@@ -111,10 +111,10 @@ def test_gpu_integration_passes_run_scoped_reap_filter():
     )
 
 
-# stream 與 headless 的 SMOKE_PROJECT 由冒煙腳本的 trap 清理。
 _PROJECT_ASSIGNMENT = re.compile(
     r'^[ \t]*(?:(?:export|local)[ \t]+)?'
-    r'(?:BASELINE_PROJECT|PROJECT_NAME|COMPOSE_PROJECT_NAME|project)='
+    r"""(?:[A-Za-z_]\w*=(?:"[^"\n]*"|'[^'\n]*'|[^\s"']*)[ \t]+)*"""
+    r'(?:BASELINE_PROJECT|PROJECT_NAME|COMPOSE_PROJECT_NAME|SMOKE_PROJECT|project)='
     r'"?([a-z0-9][a-z0-9_-]*)-\$\{?GITHUB_RUN_ID\b',
     re.MULTILINE,
 )
@@ -158,16 +158,17 @@ def _check_run_scoped_reap_filter(root, inputs, job_name):
 
 
 def test_run_scoped_project_callers_pass_reap_filter():
-    """基準、官方原生 Python 與串流畫面作業的清理篩選器須符合腳本的專案前綴與執行範圍。"""
+    """清理篩選器須符合各作業腳本依執行編號設定的 Compose 專案前綴。"""
     checked = set()
     for workflow, name, job in _gpu_reusable_jobs():
         if _check_run_scoped_reap_filter(_REPO_ROOT, job["with"], f"{workflow}/{name}"):
             checked.add((workflow, name))
-    assert len(checked) >= 3, f"至少要檢查三個依執行編號設定 Compose 專案的作業：{checked}"
     assert {
         ("main.yaml", "core-gpu"),
         ("ci-official-native-python.yaml", "core-official-nativepython"),
         ("ci-stream-visual-e2e.yaml", "stream-visual-e2e"),
+        ("ci-stream-smoke.yaml", "stream-smoke"),
+        ("ci-headless-smoke.yaml", "headless-smoke"),
     } <= checked
 
 
@@ -196,6 +197,23 @@ def test_run_scoped_reap_filter_rejects_invalid_workflow(tmp_path, missing_filte
         message = "須含專案前綴 sample-run"
     with pytest.raises(AssertionError, match=message):
         _check_run_scoped_reap_filter(tmp_path, inputs, "sample")
+
+
+def test_smoke_project_rejects_wrong_reap_filter_prefix(tmp_path):
+    """同一行前有其他變數且行尾續行時，仍須檢查 SMOKE_PROJECT 的前綴。"""
+    (tmp_path / "smoke.sh").write_text(
+        'VAR="smoke job" SMOKE_PROJECT="isaac-smoke-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}" \\\n'
+        '  echo smoke\n',
+        encoding="utf-8",
+    )
+    inputs = {
+        "run-script": "bash smoke.sh",
+        "reap-container-filter": (
+            "label=com.docker.compose.project=isaac-hl-smoke-${{ github.run_id }}-${{ github.run_attempt }}"
+        ),
+    }
+    with pytest.raises(AssertionError, match="須含專案前綴 isaac-smoke"):
+        _check_run_scoped_reap_filter(tmp_path, inputs, "smoke")
 
 
 _RUN_ID = "111"
