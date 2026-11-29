@@ -317,7 +317,7 @@ cap = "MKNOD"
 
 stream グループの GPU ジョブ `stream-visual-e2e` は stream ステージを起動し、赤いテスト用キューブが映ったフレームを Chromium が継続して受信できることを確認します。
 
-`core-gpu` ジョブは Isaac Sim 公式の `asset` と `deprecated` の Python テストを順に実行し、両方の JUnit レポートを `official-tests` アーティファクトに保存します。
+`core-gpu` ジョブは Isaac Sim 公式の Python テストを `asset`、`deprecated`、`core`、`sensors` の順に実行し、各グループの JUnit レポートを `official-tests` アーティファクトに保存します。#618 のテストでは、`PYTHONTESTS_PARALLEL=1` のときは 4 グループの並列実行を、未設定または `0` のときは順次実行を求めています。
 
 Python テストのグループごとの実行時間の上限は、既定で `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 5400 秒です。`BUCKET_TIMEOUT_SECONDS` を設定すると、すべてのグループに同じ秒数を指定できます。タイムアウトすると、ジョブは該当するコンテナを削除し、失敗を記録してから残りのグループを実行します。
 

@@ -317,7 +317,7 @@ cap = "MKNOD"
 
 stream 組的 `stream-visual-e2e` GPU job 會啟動 stream stage，驗證 Chromium 持續收到能看見紅色測試方塊的影格。
 
-`core-gpu` 工作依序執行 Isaac Sim 官方 `asset` 與 `deprecated` Python 測試，並將兩份 JUnit 報告上傳至 `official-tests` 產物。
+`core-gpu` 工作依序執行 Isaac Sim 官方 `asset`、`deprecated`、`core` 與 `sensors` 四組 Python 測試，並將各組的 JUnit 報告上傳至 `official-tests` 產物。#618 的測試要求 `PYTHONTESTS_PARALLEL=1` 時四組並行執行，未設定或設為 `0` 時依序執行。
 
 各 Python 測試分組的預設執行時限為 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 5400 秒。設定 `BUCKET_TIMEOUT_SECONDS` 可讓所有分組採用相同的秒數。分組逾時時，工作會移除該分組的容器、記錄失敗，並繼續執行其餘分組。
 

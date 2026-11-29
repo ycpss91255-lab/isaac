@@ -317,7 +317,7 @@ Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headles
 
 The stream group’s `stream-visual-e2e` GPU job boots the stream stage and checks that Chromium receives advancing frames showing the red test cube.
 
-The `core-gpu` job runs the official Isaac Sim `asset` and `deprecated` Python test buckets in sequence. Both JUnit reports are included in the `official-tests` artifact.
+The `core-gpu` job runs the official Isaac Sim Python buckets (`asset`, `deprecated`, `core`, and `sensors`) in sequence and includes their JUnit reports in the `official-tests` artifact. The tests for #618 specify parallel execution with `PYTHONTESTS_PARALLEL=1` and sequential execution when the variable is unset or `0`.
 
 The default wall-clock limits per Python bucket are `asset` 900s, `deprecated` 300s, `core` 2700s, and `sensors` 5400s. Set `BUCKET_TIMEOUT_SECONDS` to apply the same limit in seconds to every bucket. On timeout, the job removes that bucket's container, records the failure, and continues with the remaining buckets.
 

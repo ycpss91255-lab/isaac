@@ -13,7 +13,17 @@ status=0
 # Sensors took ~3600s under high load (#611), so allow 1.5x that time.
 # The four limits total 155 minutes, within the 170-minute CI step.
 declare -A bucket_limits=([asset]=900 [deprecated]=300 [core]=2700 [sensors]=5400)
-for bucket in asset deprecated core sensors; do
+buckets=(asset deprecated core sensors)
+parallel=${PYTHONTESTS_PARALLEL:-0}
+
+run_bucket() {
+  local bucket=$1 seconds container report container_report kit_output script_args tiled_case
+  local docker_status started timeout_message cache="${PWD}/isaac-sim/kit/cache"
+  if [[ ${parallel} == 1 ]]; then
+    cache+=".${bucket}"
+    mkdir -p "${cache}"
+    chmod a+rwx "${cache}"
+  fi
   seconds=${BUCKET_TIMEOUT_SECONDS:-${bucket_limits[${bucket}]}}
   container="cc-${BASELINE_PROJECT:?}-${bucket}"
   report="${artifacts}/${bucket}.xml"
@@ -42,7 +52,7 @@ for bucket in asset deprecated core sensors; do
     --label "com.docker.compose.project=${BASELINE_PROJECT:?}" \
     -e ACCEPT_EULA=Y -e PRIVACY_CONSENT=Y \
     --workdir /tmp \
-    -v "${PWD}/isaac-sim/kit/cache:/isaac-sim/kit/cache" \
+    -v "${cache}:/isaac-sim/kit/cache" \
     -v "${report}:${container_report}" \
     -v "${kit_output}:/artifacts/kit-logs" \
     --entrypoint python3 "${DOCKER_HUB_USER:?}/${IMAGE_NAME:?}:test" \
@@ -65,6 +75,26 @@ for bucket in asset deprecated core sensors; do
   # and continue through the remaining buckets so both results are available.
   python3 "${BASH_SOURCE[0]%/*}/check_official_pythontests.py" \
     "${bucket}" "${report}" "${kit_output}" "${timeout_message}" || status=1
-done
+}
+
+if [[ ${parallel} == 1 ]]; then
+  log_dir=$(mktemp -d)
+  trap 'rm -rf -- "${log_dir}"' EXIT
+  pids=()
+  for bucket in "${buckets[@]}"; do
+    (run_bucket "${bucket}"; exit "${status}") >"${log_dir}/${bucket}.log" 2>&1 &
+    pids+=("$!")
+  done
+  for pid in "${pids[@]}"; do
+    wait "${pid}" || status=1
+  done
+  for bucket in "${buckets[@]}"; do
+    cat "${log_dir}/${bucket}.log"
+  done
+else
+  for bucket in "${buckets[@]}"; do
+    run_bucket "${bucket}"
+  done
+fi
 
 exit "${status}"

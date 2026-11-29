@@ -13,6 +13,7 @@ pytestmark = pytest.mark.core
 
 ROOT = Path(__file__).resolve().parents[3]
 HELPER = ROOT / "script/ci/official_pythontests.sh"
+BUCKET_COUNTS = {"asset": 17, "deprecated": 2, "core": 18, "sensors": 14}
 
 
 def test_official_buckets_share_the_core_gpu_job_and_always_upload_reports():
@@ -56,12 +57,21 @@ bucket = args[args.index("--bucket") + 1]
 output = args[args.index("--output") + 1]
 with Path("calls").open("a") as calls:
     print(bucket, file=calls)
+active = Path("active")
+if active.is_dir():
+    marker = active / bucket
+    marker.touch()
+    Path(f"concurrent-{bucket}").write_text(str(len(list(active.iterdir()))))
+    time.sleep(0.5)
+    marker.unlink()
 assert args[:2] == ["run", "--rm"]
 assert args[args.index("--name") + 1] == f"cc-test-project-{bucket}"
 assert args[args.index("--workdir") + 1] == "/tmp"
-assert Path(output).parent == Path("/artifacts")
+assert output == f"/artifacts/{bucket}.xml"
 assert args[args.index("--label") + 1] == "com.docker.compose.project=test-project"
 assert args[args.index("--entrypoint") + 1] == "python3"
+cache_mount, = (arg for arg in args if arg.endswith(":/isaac-sim/kit/cache"))
+Path(f"cache-{bucket}").write_text(cache_mount.split(":", 1)[0])
 logs_mount = next(arg for arg in args if arg.endswith(":/artifacts/kit-logs"))
 logs = Path(logs_mount.split(":", 1)[0])
 (logs / "kit.log").write_text("fixture Kit log")
@@ -141,8 +151,23 @@ sys.exit(23 if mode == "docker" else 0)
     monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
     monkeypatch.setenv("BASELINE_PROJECT", "test-project")
     monkeypatch.delenv("MODE_BUCKET", raising=False)
+    monkeypatch.delenv("PYTHONTESTS_PARALLEL", raising=False)
+    monkeypatch.delenv("BUCKET_TIMEOUT_SECONDS", raising=False)
 
 
+def assert_bucket_launches(tmp_path, parallel):
+    calls = (tmp_path / "calls").read_text().splitlines()
+    if parallel:
+        assert sorted(calls) == sorted(BUCKET_COUNTS)
+    else:
+        assert calls == list(BUCKET_COUNTS)
+    for bucket in BUCKET_COUNTS:
+        cache = f"cache.{bucket}" if parallel else "cache"
+        expected = tmp_path / "isaac-sim/kit" / cache
+        assert (tmp_path / f"cache-{bucket}").read_text() == str(expected)
+
+
+@pytest.mark.parametrize("parallel", [False, True], ids=["serial", "parallel"])
 @pytest.mark.parametrize(
     ("mode", "success", "diagnostic"),
     [
@@ -152,37 +177,62 @@ sys.exit(23 if mode == "docker" else 0)
         ("failure", False, "failures=1"),
         ("error", False, "errors=1"),
         ("skip", False, "skipped=1"),
-        ("missing", False, "Invalid pythontests report"),
-        ("truncated", False, "Invalid pythontests report"),
+        ("missing", False, "Invalid pythontests report for asset"),
+        ("truncated", False, "Invalid pythontests report for asset"),
         ("short", False, "expected at least 17"),
         ("docker", False, "Docker exited with status 23"),
     ],
 )
-def test_runs_buckets_serially_and_checks_reports(
-    tmp_path, monkeypatch, fake_docker, mode, success, diagnostic,
+def test_runs_buckets_and_checks_reports(
+    tmp_path, monkeypatch, fake_docker, parallel, mode, success, diagnostic,
 ):
+    if parallel:
+        monkeypatch.setenv("PYTHONTESTS_PARALLEL", "1")
     monkeypatch.setenv("MODE", mode)
     reports = tmp_path / "artifacts" / "pythontests"
     reports.mkdir(parents=True)
     (reports / "asset.xml").write_text("stale report")
     result = subprocess.run(
-        ["bash", HELPER], cwd=tmp_path, capture_output=True, text=True,
+        ["bash", HELPER], cwd=tmp_path, capture_output=True, text=True, timeout=15,
     )
 
-    assert (result.returncode == 0) == success, result.stdout + result.stderr
-    assert (tmp_path / "calls").read_text().splitlines() == ["asset", "deprecated", "core", "sensors"]
-    assert diagnostic in result.stdout + result.stderr
-    assert (reports / "deprecated.xml").is_file()
-    assert list(reports.glob("sensors.*/kit.log"))
+    output = result.stdout + result.stderr
+    assert (result.returncode == 0) == success, output
+    assert diagnostic in output
+    for bucket, count in BUCKET_COUNTS.items():
+        if bucket != "asset" or mode in ("pass", "docker", "missing-rtx", "unexpected-actuator-skip"):
+            assert f"{bucket}: {count}/{count} passed" in output
+        assert (reports / f"{bucket}.xml").is_file()
+        assert list(reports.glob(f"{bucket}.*/kit.log"))
     assert (reports / "asset.xml").read_text() != "stale report"
+    assert_bucket_launches(tmp_path, parallel)
 
 
+@pytest.mark.parametrize("setting", [None, "0", "1"], ids=["default", "serial", "parallel"])
+def test_bucket_execution_overlap(tmp_path, monkeypatch, fake_docker, setting):
+    if setting is not None:
+        monkeypatch.setenv("PYTHONTESTS_PARALLEL", setting)
+    monkeypatch.setenv("MODE", "pass")
+    (tmp_path / "active").mkdir()
+    result = subprocess.run(["bash", HELPER], cwd=tmp_path, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
+    peak = max(int((tmp_path / f"concurrent-{bucket}").read_text()) for bucket in BUCKET_COUNTS)
+    if setting == "1":
+        assert peak > 1
+    else:
+        assert peak == 1
+    assert_bucket_launches(tmp_path, setting == "1")
+
+
+@pytest.mark.parametrize("parallel", [False, True], ids=["serial", "parallel"])
 @pytest.mark.parametrize(
     ("bucket", "mode"), [("deprecated", "hang-empty"), ("core", "hang-truncated")],
 )
 def test_bucket_timeout_removes_container_and_finishes_suite(
-    tmp_path, monkeypatch, fake_docker, bucket, mode,
+    tmp_path, monkeypatch, fake_docker, parallel, bucket, mode,
 ):
+    if parallel:
+        monkeypatch.setenv("PYTHONTESTS_PARALLEL", "1")
     monkeypatch.setenv("MODE", mode)
     monkeypatch.setenv("MODE_BUCKET", bucket)
     monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
@@ -200,9 +250,7 @@ def test_bucket_timeout_removes_container_and_finishes_suite(
     assert any(args[-1] == container for args in cleanup), cleanup
     assert not list(tmp_path.glob("running-*"))
 
-    counts = {"asset": 17, "deprecated": 2, "core": 18, "sensors": 14}
-    assert (tmp_path / "calls").read_text().splitlines() == list(counts)
-    for name, count in counts.items():
+    for name, count in BUCKET_COUNTS.items():
         suite = ET.parse(tmp_path / "artifacts" / "pythontests" / f"{name}.xml").getroot()
         assert suite.tag == "testsuite" and suite.get("name") == f"pythontests.{name}"
         if name == bucket:
@@ -214,6 +262,7 @@ def test_bucket_timeout_removes_container_and_finishes_suite(
             assert len(suite.findall("testcase")) == count
             for tag in ("failure", "error", "skipped"):
                 assert suite.find(f"testcase/{tag}") is None
+    assert_bucket_launches(tmp_path, parallel)
 
 
 def test_bucket_timeout_appends_failure_to_valid_failing_report(tmp_path, monkeypatch, fake_docker):
