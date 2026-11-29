@@ -7,11 +7,11 @@
 # it SOURCES this file -- which the Dockerfile installs at /entrypoint.sh --
 # between opening the host log tee and arming the watchdog:
 #
-#   logging.sh  ->  THIS FILE  ->  watchdog.sh  ->  exec "$@"
+#   logging.sh  ->  THIS FILE  ->  watchdog.sh  ->  final handoff of "$@"
 #
-# Two rules follow from being sourced rather than executed:
+# The orchestrator sources this file in its own shell, so two rules apply:
 #
-#   1. NO exec. The orchestrator owns the final `exec "$@"`. Taking over
+#   1. NO process takeover. The orchestrator owns the final handoff of "$@". Taking over
 #      the process here replaces the shell mid-source, so the watchdog
 #      never arms and the container loses its lifecycle supervision.
 #   2. NO base plumbing. Sourcing /usr/local/lib/base/logging.sh or

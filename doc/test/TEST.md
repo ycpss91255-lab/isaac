@@ -229,7 +229,7 @@ Pass/fail decision logic of the Tier A stream smoke (`script/ci/stream_smoke_lib
 | Test | Description |
 |------|-------------|
 | `entrypoint.sh is installed and executable` | Entrypoint check |
-| `base entrypoint, logging, and watchdog are installed and executable` | The base orchestrator and its helpers are present and executable under `/usr/local/lib/base/` (isaac#249). |
+| `base entrypoint, logging, and watchdog scripts are installed and executable` | The base orchestrator and its helpers are present and executable under `/usr/local/lib/base/` (isaac#249). |
 | `bash is available on PATH` | Shell sanity |
 | `NVIDIA's full streaming Kit experience is present and readable` | Checks that the image user can read the bundled `/isaac-sim/apps/isaacsim.exp.full.streaming.kit`. |
 | `devel stage drops the NGC Kit healthcheck (idle containers are not 'unhealthy')` | The NGC base image's HEALTHCHECK greps a Kit log for `App is loaded`. devel / headless / stream / test idle with no Kit by design, so the devel stage (inherited by the others) resets it with `HEALTHCHECK NONE`. |

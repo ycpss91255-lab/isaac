@@ -1,7 +1,6 @@
 """Host-side checks for the base entrypoint and repo bringup script (isaac#249)."""
 
 import json
-import re
 import shlex
 from pathlib import Path
 
@@ -35,8 +34,8 @@ def instructions():
     return result
 
 
-def test_bringup_does_not_exec():
-    assert not re.search(r"\bexec\b", _without_comment_lines(BRINGUP))
+def test_bringup_contains_no_exec_substring():
+    assert "exec" not in BRINGUP.read_text()
 
 
 def test_bringup_has_no_base_plumbing():
