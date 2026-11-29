@@ -6,6 +6,7 @@
 - **新增 3D 與 2D 光達的 Python 輸出回呼（isaac#88）。** `setup_output` 支援 `lidars_3d` 與 `lidars_2d`，分別輸出 XYZ 點雲（公尺）與平面掃描（距離以公尺計，角度以弧度計）。 單元測試要求 3D 點雲為 C 連續的 float32 `(N,3)` 陣列，2D 掃描的距離與角度各為等長的 float32 一維陣列。測試也檢查格式錯誤與非有限值會引發 `ValueError`，並確認未訂閱的光達不會被讀取。GPU 整合測試在 Jetbot 上掛載兩種光達，要求各自至少回傳一筆非空資料。Hosted 基準新增 12 項（merge main 後由 1072 增至 1084，core 由 909 增至 921），GPU 基準由 40 增至 42。
 - **新增 Git worktree 掛載的回歸測試（isaac#574）。** 驗證一般 clone 不需額外掛載，連結工作樹則須將共用 Git 目錄掛載到容器內相同的絕對路徑。另檢查執行與收集 hosted pytest 的兩處 Docker 指令都引用掛載腳本。Hosted 基準由 1069 增至 1072，core 組由 906 增至 909。
 - **GPU 整合測試依檔案列出 Kit 啟動與測試耗時（isaac#527）。** 計時範圍僅限 `test/integration/pytest/`，`test/integration/no_ros/` 的 GPU 測試檔案尚未納入。每次建立 `SimulationApp` 時計時，共用 fixture 的啟動時間只計一次。pytest 摘要列出各檔與總計的秒數，可用 `KIT_TIMING_JSON` 指定 JSON 報表路徑。新增 4 項 hosted 測試，基準由 1047 提高至 1051（core 888 → 892）。此 PR 僅提供量測工具，驗收項目仍在 #527 追蹤，尚待完成。
+- **GPU 容器清理測試涵蓋串流畫面 E2E（isaac#564）。** 測試從工作流程入口追蹤 bash 呼叫，核對清理篩選器中的 Compose 專案前綴、執行編號與嘗試次數。新增前綴不符與缺少篩選器兩個回歸案例。
 - **新增 [isaac 架構總覽](../arch/overview.html)（isaac#274）。** 七張圖說明 Python 介面、USD 場景生成、物理層級、容器與 CI，並提供 21 份 ADR 的交叉索引。新增 8 項文件測試，hosted 基準由 1023 增至 1031，docs 由 83 增至 91。
 - **新增 standalone smoke 就緒訊息的回歸測試（isaac#562）。** 模擬第一次檢查未找到 `READY`，而探針在存活檢查前已輸出 `READY` 並結束的情況。測試要求腳本回報 `PASS probe.py`。Hosted 基準由 1039 增至 1040，core 組由 887 增至 888。
 - **加強 GPU 工作流程的容器清理測試（isaac#408）。** 驗證 `core-gpu` 依序呼叫六個腳本替身，並確認新增的 Docker 呼叫會被攔截。分別改動腳本與工作流程的專案前綴，驗證兩者不一致時會比對失敗。所有依執行編號設定 Compose 專案的入口腳本，其呼叫端都須傳入含執行編號與嘗試次數的清理篩選器。新增 5 項 core 案例，hosted 基準由 1018 增至 1023，core 由 874 增至 879。
@@ -23,7 +24,7 @@
 - **IMU 改用 Isaac Sim 6.2 的 `IMU.create`（isaac#520）。** 建立感測器後回傳實際的 prim 路徑。IMU 隨每個物理步驟取樣，舊設定中的 `frequency_hz` 不再控制取樣頻率。
 - **場景生成與關節 drive 改用 Isaac Sim Core Experimental（isaac#478）。** 純函式轉接器改名為 `to_spawn_specs`。場景覆蓋採允許清單，支援可見性及語意標籤等選項。遇到 `rigid_props`、`mass_props`、`collision_props` 或物理材質鍵會指引使用者在 sim_asset 設定，由 asset_converter 寫入 USD。Hosted 基準由 924 提高至 946（core 780 → 802），GPU 基準由 35 提高至 36。
 - **串流來源產生器改用 Isaac Sim 的 `ViewportManager.set_camera_view`（isaac#535）。** 移除舊版視窗 API 與備援匯入，新增一項 hosted 測試驗證相機路徑、位置和對準目標（924 項，stream 55 項）。
-- **GPU job 的 Isaac shader / compute cache 持久化到 workspace 外（isaac#260）。** `gpu_job_cache_dirs` 把 `isaac-sim/kit/cache` 與 `isaac-sim/nvidia/computecache` 改成指向 `${ISAAC_CI_CACHE_ROOT:-$HOME/isaac-ci-cache}/<key>/{kit-cache,computecache}` 的 symlink，`<key>` 預設取 Dockerfile `ARG BASE_IMAGE` 的 tag（可用 `ISAAC_CI_CACHE_KEY` 覆寫），所以升級 Isaac Sim 會換一份新 cache；checkout 不會碰到 workspace 外的 cache。state 類目錄（`kit/data`、`ov/*`、logs 等）仍在 workspace 內、每次執行前清除，維持冷啟動。新增 4 個 bats 測試（`gpu_job_scripts_spec.bats` 7 -> 11）。Bats core 119 -> 123（併入 main 後重算）。
+- **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
 - **移除場景材質設定與生成物件時的材質綁定（isaac#567）。** 請在 URDF/sim_asset 中設定材質，由 asset_converter 寫入 USD。載入場景時，若場景頂層、`robot`、`environment`、`environment.light`、`objects` 的項目或生成時的覆寫設定含有材質欄位，就會回報錯誤。場景仍支援 USD 結構變體，串流測試的棋盤格則透過 USD 的 `displayColor` 屬性交錯顯示兩種顏色。

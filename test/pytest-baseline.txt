@@ -334,9 +334,9 @@
 # isaac#549 adds four core README checks for stale host PID claims (core +14, docs +4 in total; merged with main: hosted 1051 -> 1069).
 # isaac#574 adds three core cases for Git metadata mounts (hosted 1069 -> 1072, core 906 -> 909).
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
+# isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
-# isaac#567 retires the material suite, two diffuse-color cases and three per-module checks, adds 14 core and 2 stream cases, then 5 core cases for material keys (merged with main: hosted 1092 -> 1079, core 921 -> 906, stream 62 -> 64).
-HOSTED_UNIT_BASELINE = 1079
+HOSTED_UNIT_BASELINE = 1081
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -344,7 +344,7 @@ HOSTED_UNIT_BASELINE = 1079
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1056。
+#   以下五組的測試數量下限合計為 1081。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -387,7 +387,7 @@ HOSTED_UNIT_BASELINE = 1079
 #   isaac#375 adds 6 core cases (core 710 -> 716).
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
-HOSTED_UNIT_BASELINE_CORE = 906
+HOSTED_UNIT_BASELINE_CORE = 908
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 64
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -505,7 +505,8 @@ AGGREGATE_TARGET = 126
 #   isaac#429 adds four GPU baseline guard cases (core 126 -> 130).
 # isaac#480 replaces two package pin checks with one standalone Python smoke.
 # isaac#284 adds three stream post-run cases for the pinned viewer pull (stream 91 -> 94).
-BATS_BASELINE_CORE = 129
+# isaac#260 revision 1 adds 12 cache lifecycle cases (core 129 -> 141).
+BATS_BASELINE_CORE = 141
 BATS_BASELINE_GUI = 0
 BATS_BASELINE_STREAM = 97
 BATS_BASELINE_HEADLESS = 13

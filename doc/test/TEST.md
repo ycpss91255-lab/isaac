@@ -1,6 +1,6 @@
 # TEST.md
 
-**239 tests** total (bats). Hosted pytest collects **1079 tests**.
+**251 tests** total (bats). Hosted pytest collects **1081 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 129 | 906 | 42 | 1077 |
+| core | 141 | 908 | 42 | 1091 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 97 | 64 | 0 | 161 |
 | headless | 13 | 6 | 0 | 19 |
@@ -318,9 +318,9 @@ Behavioral guard for `script/checkout_identity.sh` and the pre build/run/stop ho
 | `guard: no .env.generated yet -> nothing to check, passes` | No resolved identity means nothing to refuse. |
 | `pre hooks: build/run/stop refuse a shared checkout and pass an isolated one` | The real baked hooks exit non-zero on the shared identity and zero on an isolated one. |
 
-## test/bats/smoke/gpu_job_scripts_spec.bats (16)
+## test/bats/smoke/gpu_job_scripts_spec.bats (28)
 
-Behavioral guard for the self-hosted GPU job scripts (`script/ci/gpu_integration_job.sh`, `script/ci/stream_smoke_job.sh`). Both jobs run through the org reusable workflow `gpu-self-hosted.yml`, which owns the runner, the fork-PR gate, the pre-checkout workspace reclaim and the checkout, and then runs one repo script. This spec pins what those steps do: the order, the `WS_PATH` pin, which env reaches which command, the writable cache dirs, and that a failing step fails the job. The Docker stub executes the mounted startup script with a temporary home directory. Its fixture `run_tests.py` writes JUnit to `/tmp/r.xml` and a Kit log under `$HOME/.nvidia-omniverse/logs/Kit/Isaac-Sim Streaming (Newton)/6.2/`. The spec runs without Docker or a GPU.
+Behavioral guard for the self-hosted GPU job scripts (`gpu_integration_job.sh`, `stream_smoke_job.sh`, and `stream_visual_e2e_job.sh`). These jobs run through the org reusable workflow `gpu-self-hosted.yml`, which owns the runner, the fork-PR gate, the pre-checkout workspace reclaim and the checkout, and then runs one repo script. This spec pins what those steps do: the order, the `WS_PATH` pin, which env reaches which command, the writable cache dirs, and that a failing step fails the job. The Docker stub executes the mounted startup script with a temporary home directory. Its fixture `run_tests.py` writes JUnit to `/tmp/r.xml` and a Kit log under `$HOME/.nvidia-omniverse/logs/Kit/Isaac-Sim Streaming (Newton)/6.2/`. The spec runs without Docker or a GPU.
 
 | Test | Description |
 |------|-------------|
@@ -336,10 +336,22 @@ Behavioral guard for the self-hosted GPU job scripts (`script/ci/gpu_integration
 | `gpu_job_cache_dirs makes the workspace world-writable (rootless Docker)` | Creates a restricted-permission file and directory, runs the integration job, and asserts both are widened to include other-read-write (and execute for directories) by the `chmod -R a+rwX` at the end of `gpu_job_cache_dirs`. On a rootless Docker daemon the container's non-root user maps to a host subuid, so the mounted workspace must be world-writable. |
 | `stream smoke job: a failed smoke fails the job and prints the full kit log` | A failing smoke exits with its status and prints the kit log. |
 | `stream smoke job: a failed smoke with no kit log still fails with the smoke's status` | A failing smoke with no log file still exits with the smoke's exit code. |
-| `gpu integration job: replaces existing cache dirs with links keyed by the BASE_IMAGE tag` | `isaac-sim/kit/cache` and `isaac-sim/nvidia/computecache` become symlinks into `<ISAAC_CI_CACHE_ROOT>/<BASE_IMAGE tag>/{kit-cache,computecache}`, outside the workspace; old workspace contents are dropped (isaac#260). |
-| `gpu integration job: ISAAC_CI_CACHE_KEY overrides the BASE_IMAGE tag` | An explicit `ISAAC_CI_CACHE_KEY` selects the persistent cache directory instead of the Dockerfile tag. |
-| `gpu integration job: both caches survive workspace cleanup between runs` | Files in the persistent cache dirs remain after the workspace `isaac-sim/` is wiped and the job runs again. |
-| `gpu integration job: baseline sees writable mounts and state dirs stay in the workspace` | Mounts are writable when the baseline stub runs; state dirs (`kit/data`, `ov/*`, ...) stay real workspace dirs, not links, so state starts cold. |
+| `gpu integration job: replaces existing cache dirs with run links keyed by BASE_IMAGE and first GPU driver` | Both workspace mounts resolve to the run directory for the image tag and first reported driver. The initial run starts empty. |
+| `gpu integration job: sanitizes the BASE_IMAGE override and still includes the driver` | The sanitized override replaces the image tag in the key and keeps the driver suffix. |
+| `gpu integration job: a failed nvidia-smi query uses nodriver` | A failed query selects the `nodriver` key. |
+| `gpu integration job: both caches survive workspace cleanup between runs` | Both caches carry writes from a successful job into the next run after workspace cleanup. |
+| `gpu integration job: baseline sees writable mounts and state dirs stay in the workspace` | The baseline sees writable cache mounts and ordinary workspace directories for Kit data, logs and other state. |
+| `warm job sees a writable copy of each seeded cache and leaves the live seed untouched` | Both mounted copies contain the seed files with widened permissions. Writes through either mount leave the live seed intact. |
+| `successful visual stream job promotes the whole run directory and removes the old seed` | The visual job holds the exclusive seed lock during both renames. The new seed has the run directory’s inode and the previous seed is removed. |
+| `failed smoke job deletes only its run and preserves both seed caches byte for byte` | The smoke job returns its workload’s exit code and removes only its own run directory. |
+| `SIGTERM after cache writes cancels the job and preserves both seed caches byte for byte` | SIGTERM after writes causes a nonzero exit. Both seed trees and a different run survive. |
+| `tag ref type uses an empty cold cache` | A tag event starts empty and discards the run, including any residue from a previous attempt. |
+| `tag ref path uses an empty cold cache` | A `refs/tags/` ref selects cold mode even without the ref type. |
+| `ISAAC_CI_COLD_CACHE=1 uses an empty cold cache` | The explicit environment override starts with empty caches and preserves the seed. |
+| `workflow_dispatch final acceptance uses an empty cold cache` | A manual dispatch with `inputs.final_acceptance` set to `true` selects cold mode. |
+| `job startup removes day-old runs and preserves recent runs` | Startup removes a 25-hour-old run and keeps a 23-hour-old run. |
+| `retention keeps exactly the current key and the most recent other key` | Pruning keeps the current key and the newest other key even when other keys have future timestamps. |
+| `concurrent successful jobs use separate runs and publish one complete seed` | Two overlapping jobs see the original seed. Both caches in the final seed come from the same successful job. |
 
 ## test/bats/smoke/cleanup_merged_worktree_spec.bats (14)
 
@@ -527,7 +539,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_track_isaac_sim_inventory.py` | 10 | `core`. Offline tar-layer fixtures for `read_layer`, `image_layers`, `image_inventory` and `inventory_diff`: whiteout, opaque whiteout, oversized metadata, index manifests and history mismatch (isaac#442). |
 | `test_track_isaac_sim_run.py` | 20 | `core`. Offline `run()` flow with faked registry, git and gh: same version opens nothing, new version opens a PR and an inventory issue, an existing branch, PR or issue opens nothing, `--dry-run` writes nothing, and main.yaml is dispatched after the PR is created (isaac#442). |
 | `test_workflow_triggers.py` | 4 | `core`. No nightly run (isaac#434 PR3): only the upstream release trackers `base-version-monitor.yaml` and `bot-isaac-sim-version.yaml` may have a `schedule`; the glob must find workflows (no vacuous pass); `ci-stream-smoke.yaml` has no `schedule` but keeps `workflow_dispatch` and is callable (`workflow_call`) from `main.yaml`; it still runs `script/ci/stream_smoke_job.sh` through the pinned org `gpu-self-hosted.yml` with the 30 minute budget. |
-| `test_workflow_pins.py` | 23 | 核對六個 GPU 呼叫端（`main.yaml`、`ci-stream-smoke.yaml`、`ci-headless-smoke.yaml`、`ci-stream-visual-e2e.yaml`、`ci-official-native-python.yaml`、`publish-stream-source.yaml`）、共用版本標籤與 Dependabot 註解。11 個參數案例涵蓋 `v0.4.0` 版本下限、數字排序與無效標籤。檢查依執行編號設定 Compose 專案的入口腳本，其作業須傳入含執行編號與嘗試次數的清理篩選器。`core-gpu` 案例驗證六個替身的呼叫順序、攔截新增的 Docker 指令，並比對篩選器與實際專案名稱。單獨改動腳本或篩選器前綴均須比對失敗（isaac#344、#403、#408）。 |
+| `test_workflow_pins.py` | 25 | 核對六個 GPU 呼叫端（`main.yaml`、`ci-stream-smoke.yaml`、`ci-headless-smoke.yaml`、`ci-stream-visual-e2e.yaml`、`ci-official-native-python.yaml`、`publish-stream-source.yaml`）、共用版本標籤與 Dependabot 註解。11 個參數案例涵蓋 `v0.4.0` 版本下限、數字排序與無效標籤。從入口追蹤 bash 呼叫，比對基準、官方原生 Python 與串流畫面 E2E 作業的清理篩選器是否包含腳本設定的專案前綴、執行編號與嘗試次數。暫存腳本案例驗證前綴不符與缺少篩選器時均會失敗（isaac#564）。`core-gpu` 案例驗證六個替身的呼叫順序、攔截新增的 Docker 指令，並比對篩選器與實際專案名稱。單獨改動腳本或篩選器前綴均須比對失敗（isaac#344、#403、#408）。 |
 | `test_owv_published_image.py` | 8 | `docs`. Checks viewer submodule removal, script image tags, the hook’s release pin and published-image override instructions in all four READMEs (isaac#284). |
 | `test_readme_cleanup_text.py` | 4 | `docs`. One case per README language (isaac#381) checks the inline force-removal warning, the compose project label lookup, the nominal per-tag size and when shared layers can be reclaimed. |
 | `test_stream_source_producer.py` | 24 | Hosted import/CLI-contract for the deterministic WebRTC stream-source producer driver `src/script/stream_source_producer.py` (isaac#223 / owv#48 / isaac#173): the module imports on a non-Isaac host without pulling `omni`/`pxr`/`isaacsim`/`carb` into `sys.modules` (every Isaac import function-local), the argparse surface exposes `--public-ip`/`--port`/`--run-seconds`, `--public-ip`/`--port` default from the `PUBLIC_IP`/`ISAAC_SIGNAL_PORT` env vars (the `docker run -e` container contract) with an explicit flag overriding the env, and `python stream_source_producer.py --help` exits 0 on a bare host (argparse exits before any Isaac import). Loads the driver by file path and mocks the rendering manager to verify the camera path, eye and target (isaac#535). Checks that checkerboard tiles use displayColor and that the producer does not author or bind materials (#567). No Isaac runtime or GPU is required. Four checks from isaac#484 cover the official experience path in both streaming scripts, removal of the repo's `apps/` directory, and removal of the Dockerfile copy step. |
