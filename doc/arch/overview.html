@@ -111,7 +111,7 @@
 
 <section id="interface">
   <h2><span class="num">2.</span> Python 對外介面與 I/O 外掛</h2>
-  <p>ADR-0023 將 Python 定為框架唯一的對外程式介面。<code>ISAAC_OUTPUT_MODE</code> 的預設值與唯一合法值都是 <code>python</code>。應用以 <code>setup_output()</code> 建立輸出，註冊 callback，並在每次 <code>app.update()</code> 後呼叫 <code>Output.step(stamp)</code>。</p>
+  <p>ADR-0023 將 Python 定為框架唯一的對外程式介面。應用以 <code>setup_output()</code> 建立輸出，註冊 callback，並在每次 <code>app.update()</code> 後呼叫 <code>Output.step(stamp)</code>。</p>
   <figure>
     <div class="diagram">
       <svg viewBox="0 0 820 106" role="img" aria-label="資料從 Isaac 讀取器經 OutputHub 傳至訂閱指定資料類型的 Python callback">
@@ -129,7 +129,7 @@
       </svg>
     </div>
     <figcaption>箭頭表示每一個模擬步驟的資料流。只有該類型有訂閱者時，hub 才呼叫讀取器，將 RGB、深度、關節狀態或 IMU 資料交給訂閱者。
-      <span class="source">來源　<a href="../../framework/isaac_devkit/output.py">output.py</a> · <a href="../../framework/isaac_devkit/output_hub.py">output_hub.py</a> · <a href="../../framework/isaac_devkit/output_mode.py">output_mode.py</a> · <a href="#adr-0023">ADR-0023</a></span>
+      <span class="source">來源　<a href="../../framework/isaac_devkit/output.py">output.py</a> · <a href="../../framework/isaac_devkit/output_hub.py">output_hub.py</a> · <a href="#adr-0023">ADR-0023</a></span>
     </figcaption>
   </figure>
   <p>ROS 2 是可替換的下游使用者。需要 ROS I/O 時，由外部 <code>isaac_ros_io</code> 提供實作，使用者以 <code>ISAAC_IO_PLUGIN=module:function</code> 指定進入點。Driver 在播放前呼叫 <code>plugin(stage, robot_prim, config)</code>；未設定時直接繼續。早期 ADR 中的 <code>isaac_ros2</code> 與 <code>ros_io</code> 是歷史設計，目前框架只依賴這個 Python 呼叫契約。</p>

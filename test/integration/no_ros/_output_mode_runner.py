@@ -23,7 +23,6 @@ def _main():
     args = parser.parse_args()
 
     os.environ["ISAAC_LIVESTREAM"] = "0"
-    os.environ["ISAAC_OUTPUT_MODE"] = "python"
     sys.path.insert(0, str(Path(args.repo_root).resolve() / "framework"))
     from isaac_devkit.output import CameraOutput, setup_output
     from isaacsim import SimulationApp

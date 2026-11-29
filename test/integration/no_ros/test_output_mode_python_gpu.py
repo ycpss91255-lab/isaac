@@ -1,7 +1,6 @@
 """GPU smoke tests for Python output mode with the official Jetbot."""
 
 import math
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -39,7 +38,6 @@ def runner_output():
             "--robot-usd",
             str(fetch_test_asset("jetbot")),
         ],
-        env={**os.environ, "ISAAC_OUTPUT_MODE": "python"},
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

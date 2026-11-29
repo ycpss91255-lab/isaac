@@ -29,6 +29,8 @@
 
 ### Removed
 
+- **移除 `output_mode.py` 與 `ISAAC_OUTPUT_MODE`（Refs #593）。** 設定此環境變數不再有任何作用，先前會引發 `ValueError` 的 `ros` 與 `both` 也不再報錯。`setup_output` 移除 `environ` 參數，回傳的 `Output` 移除 `mode` 屬性。此變更為草案（draft），待 isaac_io #422 與 #423 定案後才合併。
+
 - **精簡 Isaac Sim 執行映像（isaac#480）。** 移除額外安裝的 Isaac Lab、CUDA 13 PyTorch、建置工具與 NumPy 還原步驟。沿用 NVIDIA 隨附的套件及 Newton 元件。新增 standalone Python 冒煙檢查，確認 Isaac Lab、torch 和 xacro 均未安裝。Hosted 基準為 944（core 800），Bats 基準為 233（core 129）。
 
 - **移除自訂 USD 檢視腳本（isaac#536）。** Isaac Sim 6.2.0.1 已移除腳本依賴的擴充。若要驗證 USD 資產，請使用官方 [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html)。加入兩項回歸檢查，防止腳本或 Python 引用重新加入。Hosted 共 923 項（core 780）。
