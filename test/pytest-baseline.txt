@@ -337,8 +337,8 @@
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
-# isaac#385: test_output_cost_runner.py adds 25 core cases (lidar_3d and lidar_2d cases, delivery verification helper) and test_output_cost_doc.py 4 docs cases (merged with main: hosted 1097 -> 1126, core 926 -> 951, docs 103 -> 107).
-HOSTED_UNIT_BASELINE = 1126
+# isaac#385: test_output_cost_runner.py adds 25 core cases (lidar_3d and lidar_2d cases, delivery verification helper) and test_output_cost_doc.py 4 docs cases (merged with main: hosted 1098 -> 1127, core 927 -> 952, docs 103 -> 107).
+HOSTED_UNIT_BASELINE = 1127
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -389,7 +389,7 @@ HOSTED_UNIT_BASELINE = 1126
 #   isaac#375 adds 6 core cases (core 710 -> 716).
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
-HOSTED_UNIT_BASELINE_CORE = 951
+HOSTED_UNIT_BASELINE_CORE = 952
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 62
 HOSTED_UNIT_BASELINE_HEADLESS = 6
