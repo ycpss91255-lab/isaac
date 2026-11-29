@@ -22,7 +22,6 @@ _EXPECTED_CALLERS = {
     "ci-stream-visual-e2e.yaml",
     "ci-headless-smoke.yaml",
     "ci-official-native-python.yaml",
-    "publish-stream-source.yaml",
 }
 
 
