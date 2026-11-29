@@ -13,6 +13,7 @@ Structural guards for the things a path-filtered CI can silently get wrong:
 """
 
 from pathlib import Path
+import re
 
 import pytest
 import yaml
@@ -26,8 +27,10 @@ SCOPED = {
     "core-unit": "core",
     "stream-unit": "stream",
     "core-gpu": "core",
+    "core-official-nativepython": "core",
     "core-build": "build",
     "stream-smoke": "stream",
+    "stream-visual-e2e": "stream",
     "headless-smoke": "headless",
 }
 
@@ -47,8 +50,60 @@ def _triggers(doc):
     return doc.get("on", doc.get(True))
 
 
+def _condition(job):
+    expr = str(job["if"]).strip()
+    if expr.startswith("${{") and expr.endswith("}}"):
+        expr = expr[3:-2]
+    return " ".join(expr.split())
+
+
 def test_job_set_is_exactly_the_scoped_jobs_plus_changes_gate_release(jobs):
     assert set(jobs) == {"changes", "gate", "release", *SCOPED}
+
+
+def test_only_changes_and_docs_unit_run_unconditionally_before_gate(jobs):
+    unconditional = {name for name in jobs["gate"]["needs"] if "if" not in jobs[name]}
+    assert unconditional == {"changes", "docs-unit"}
+
+
+def _concurrency_group(doc, event_name, run_id, pr_number=None):
+    """Expand dotted context names and || fallbacks in the group template."""
+    context = {
+        "github.workflow": "CI",
+        "github.event_name": event_name,
+        "github.event.pull_request.number": pr_number,
+        "github.ref": "refs/heads/main",
+        "github.run_id": run_id,
+    }
+
+    def resolve(match):
+        for name in match.group(1).split("||"):
+            value = context[name.strip()]
+            if value:
+                return str(value)
+        return ""
+
+    return re.sub(r"\$\{\{([^{}]+)\}\}", resolve, doc["concurrency"]["group"])
+
+
+def test_concurrency_groups_pull_requests_by_number(doc):
+    group = _concurrency_group(doc, "pull_request", run_id=100, pr_number=42)
+    assert group == _concurrency_group(doc, "pull_request", run_id=101, pr_number=42)
+    assert group != _concurrency_group(doc, "pull_request", run_id=102, pr_number=43)
+
+
+@pytest.mark.parametrize("event_name", ["push", "workflow_dispatch", "merge_group"])
+def test_concurrency_groups_non_pr_runs_separately_on_the_same_ref(doc, event_name):
+    first = _concurrency_group(doc, event_name, run_id=100)
+    second = _concurrency_group(doc, event_name, run_id=101)
+    assert first != second
+
+
+def test_concurrency_cancels_in_progress_only_for_pull_requests(doc):
+    assert "concurrency" in doc
+    cancel = doc["concurrency"]["cancel-in-progress"]
+    assert isinstance(cancel, str)
+    assert " ".join(cancel.split()) == "${{ github.event_name == 'pull_request' }}"
 
 
 def test_no_trigger_level_path_filter(doc):
@@ -71,10 +126,19 @@ def test_there_is_no_schedule_trigger(doc):
     assert "schedule" not in _triggers(doc)
 
 
+def test_merge_queue_requests_checks(doc):
+    assert _triggers(doc).get("merge_group") == {"types": ["checks_requested"]}
+
+
+def test_changes_runs_unconditionally(jobs):
+    assert "if" not in jobs["changes"]
+
+
 def test_gate_needs_every_other_job_and_runs_always(jobs):
     gate = jobs["gate"]
+    assert gate.get("name", "gate") == "gate"
     assert set(gate["needs"]) == set(jobs) - {"gate", "release"}
-    assert "always()" in str(gate["if"])
+    assert _condition(gate) == "always()"
 
 
 def test_gate_runs_the_gate_script_with_needs_json(jobs):
@@ -89,7 +153,17 @@ def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
     cfg = jobs[job]
     needs = cfg["needs"] if isinstance(cfg["needs"], list) else [cfg["needs"]]
     assert "changes" in needs
-    assert f"needs.changes.outputs.{SCOPED[job]} == 'true'" in str(cfg["if"])
+    # Merge groups select every flag and have no pull_request payload.
+    expected = f"needs.changes.outputs.{SCOPED[job]} == 'true'"
+    if job in {
+        "core-gpu", "core-official-nativepython", "stream-smoke",
+        "stream-visual-e2e", "headless-smoke",
+    }:
+        expected += (
+            " && (github.event_name != 'pull_request' || "
+            "github.event.pull_request.head.repo.full_name == github.repository)"
+        )
+    assert _condition(cfg) == expected
 
 
 def test_docs_unit_always_runs_after_changes(jobs):
@@ -132,7 +206,7 @@ def test_release_waits_for_gate_and_only_runs_on_tags(jobs):
     cfg = jobs["release"]
     needs = cfg["needs"] if isinstance(cfg["needs"], list) else [cfg["needs"]]
     assert "gate" in needs
-    assert "refs/tags/" in str(cfg["if"])
+    assert _condition(cfg) == "startsWith(github.ref, 'refs/tags/')"
 
 
 def test_changes_job_exposes_every_flag_the_jobs_read(jobs):

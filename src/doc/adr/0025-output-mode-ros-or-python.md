@@ -2,7 +2,13 @@
 
 ## Status
 
-Proposed (2026-11-18).
+Superseded (2026-11-27)
+
+The owner's decision of 2026-11-27 (#388, implemented in #514) supersedes
+this ADR. isaac does not touch ROS. `ISAAC_OUTPUT_MODE` supports only
+`python`, and `isaac_ros_io` provides ROS I/O through `ISAAC_IO_PLUGIN`.
+
+Previously: Proposed (2026-11-18).
 
 Records the parts of the owner's 2026-11-18 direction (isaac#366) that are
 already decided. One question is still open (see "Open question"); the ADR
@@ -123,6 +129,7 @@ graph in `isaac`; the B arrangement is UNVERIFIED). This ADR does not choose.
   dependency at all; `ros` mode uses the bridge extension, not `rclpy`.
 - **Operations.** A receiver of `ros` mode output should use RELIABLE QoS and
   the UDPv4-only Fast DDS profile (`config/ros2/fastdds.xml`, #367).
+  (2026-11-27) The Fast DDS profile moved to a test fixture in #430. The fixture was removed in #276. `isaac_ros_io` provides the runtime profile (see [ADR-0015](0015-cross-subnet-ros2-viewing-tcp-dds.md)).
 - **Verification.** Per-mode behaviour is guarded by GPU integration tests
   (`test_output_mode_python_gpu.py`, `test_output_mode_ros_gpu.py`) and the
   resolver by hosted unit tests, instead of citing the benchmark as the

@@ -31,8 +31,6 @@ Isaac Sim 5.1 在 standalone `python.sh` 流程下，**同 process 同時啟用 
 
 `just docker run -t headless -d` 跑的是 `runheadless.sh -v`，**不是** `python.sh` 啟動腳本。它載入 `isaacsim.exp.full.streaming.kit` experience 檔，這個 experience 把 bridge 列在預載清單 — kit 從一開始就把 bridge 拉起來，跟 USD load 順序對得上，**不撞**。
 
-M1 階段 `ros2_test_pub.py` / `ros2_test_sub.py` 走 Script Editor 在這條 kit 上跑，跨 container DDS 都通，就是同一條穩定路徑。
-
 ### 解法策略
 
 把 ROS 2 訂閱 + 速度套用邏輯**寫進 USD 的 Action Graph**：
@@ -100,9 +98,11 @@ Isaac Sim 預先提供的 **30+ 個 ROS 2 OmniGraph nodes**（`/isaac-sim/exts/i
 
 Isaac Sim 6.0 已把 `isaacsim.ros2.bridge` 拆成 4 個 extension（`core`/`nodes`/`ui`/`examples`），standalone tutorial 也改成 OnImpulseEvent OmniGraph 架構 — NVIDIA 等於承認 5.1 這條路是死路。
 
-**更新（2026-08-28）：base image 已升 `nvcr.io/nvidia/isaac-sim:6.0.1`**（5.1.0 -> 6.0.1 遷移，isaac#247 / isaac#248），6.0 不再是 Early Developer Release，pre-built container 已在 nvcr.io。遷移採「最小到綠」策略：**本文件的 GUI teleop / Action Graph 路徑這次沒有重新實作**（歷史內容保留當紀錄，不移除）。實際變動的是 camera / ROS 2 出口 —— `isaacsim.ros2.bridge` 在 6.0.1 拆成 `isaacsim.ros2.core`（+ `isaacsim.ros2.nodes` 等），且 base `IsaacDriver` 現在於 Kit BOOT 階段 boot-enable `isaacsim.ros2.bridge`（`BOOT_EXTENSIONS` + `--enable` kit args）才能在 headless + `enable_cameras` 下把 camera frame 送上 ROS 2（isaac#248）。純腳本 OnImpulseEvent OmniGraph 路徑仍是未來可選的清理方向，尚未落地。
+**更新（2026-08-28）：base image 已升 `nvcr.io/nvidia/isaac-sim:6.0.1`**（5.1.0 -> 6.0.1 遷移，isaac#247 / isaac#248），6.0 不再是 Early Developer Release，pre-built container 已在 nvcr.io。遷移採「最小到綠」策略：**本文件的 GUI teleop / Action Graph 路徑這次沒有重新實作**（歷史內容保留當紀錄，不移除）。實際變動的是 camera / ROS 2 出口 —— `isaacsim.ros2.bridge` 在 6.0.1 拆成 `isaacsim.ros2.core`（+ `isaacsim.ros2.nodes` 等），且當時的 base `IsaacDriver` 於 Kit BOOT 階段 boot-enable `isaacsim.ros2.bridge`（`BOOT_EXTENSIONS` + `--enable` kit args）才能在 headless + `enable_cameras` 下把 camera frame 送上 ROS 2（isaac#248）。純腳本 OnImpulseEvent OmniGraph 路徑仍是未來可選的清理方向，尚未落地。
 
-**更新（2026-11-04）：base image 再升 `nvcr.io/nvidia/isaac-sim:6.2.0.1`（6.2.0 GA）+ Isaac Lab `v3.0.0`（isaac#295）。** 本文件的 GUI teleop / Action Graph 路徑仍未重新實作，上段結論不變；連結改指 6.2.0 文件。
+**更新（2026-11-04）：base image 再升 `nvcr.io/nvidia/isaac-sim:6.2.0.1`（6.2.0 GA）+ Isaac Lab `v3.0.0`（isaac#295）。** 本文件的 GUI teleop / Action Graph 路徑仍未重新實作，連結改指 6.2.0 文件。
+
+**更新（isaac#276）：** `IsaacDriver.BOOT_EXTENSIONS` 預設只有 `isaacsim.core.nodes`。ROS 2 I/O 由 `ISAAC_IO_PLUGIN` 載入的外部插件提供，插件所需擴充套件可透過 `ISAAC_KIT_EXTRA_ARGS` 啟用。
 
 GA 後可重評：拿掉本 MD 的 GUI 步驟 → 改純腳本路徑。本 MD 屆時可刪除。
 
@@ -117,10 +117,10 @@ GA 後可重評：拿掉本 MD 的 GUI 步驟 → 改純腳本路徑。本 MD �
    just docker build
    ```
 
-2. **OpenBase USD 已產出**：
+2. **OpenBase USD 已放在 `setup.isaac_sample.toml` 指定的主機掛載來源**：
 
    ```bash
-   ls isaac_ws/src/model/usd/robot/openbase/openbase.usda
+   ls "${WS_PATH}/sim_asset/usd/robot/guiritter/openbase/openbase.usda"
    ```
 
    這個流程使用單一 `base_link` 剛體。若需要製作 USD，請使用 [asset_converter](https://github.com/ycpss91255-lab/asset_converter)。
@@ -140,7 +140,7 @@ just docker run -t headless -d   # 啟 runheadless.sh -v
 docker ps | grep headless # 確認 Up
 ```
 
-預期：`yunchien-isaac-headless` Up。kit 跟 bridge extension 都載完約需 30-60 秒。
+預期：`<user>-isaac-headless` Up。kit 跟 bridge extension 都載完約需 30-60 秒。
 
 ![kit 啟動完成](image/01_kit_started.png)
 
@@ -163,7 +163,7 @@ Server 欄填 `localhost`（**不加** `:8011` 或任何 port 後綴）。Click 
 在 kit GUI：
 
 1. **File → Open**
-2. 路徑輸入：`/home/yunchien/work/src/model/usd/robot/openbase/openbase.usda`
+2. 路徑輸入：`/home/<user>/models/sim_asset/usd/robot/guiritter/openbase/openbase.usda`
 3. 載入完 viewport 應該看到 OpenBase 模型（一塊圓形平台 STL mesh）
 
 > 如果 viewport 黑暗 / 看不到物體：Stage 應該已經有 mesh prim 但沒燈光。先做 Step 3.1 + 3.2 補燈跟地板。
@@ -289,12 +289,12 @@ OpenBase 應該掉到 GroundPlane 上停住。沒有任何 cmd_vel 進來時 bas
 
 #### Step 10.4 — 從 host 推 `/cmd_vel`
 
+跨子網路 DDS 與 ROS I/O 的維護位置見 [ADR-0015](adr/0015-cross-subnet-ros2-viewing-tcp-dds.md)。
+
 另開 terminal：
 
 ```bash
 docker run --rm --net=host --ipc=host -e ROS_DOMAIN_ID=0 \
-    -v /home/yunchien/workspace/coreSAM_ws/isaac_ws/src/docker/config/ros2/fastdds.xml:/isaac-sim/fastdds.xml:ro \
-    -e FASTRTPS_DEFAULT_PROFILES_FILE=/isaac-sim/fastdds.xml \
     ros:humble bash -c 'source /opt/ros/humble/setup.bash && \
         ros2 topic pub /cmd_vel geometry_msgs/Twist "{linear: {x: 0.5}}" -r 10'
 ```
@@ -309,8 +309,6 @@ WebRTC viewport 內 OpenBase 應該開始沿 +x 方向移動，速度約 0.5 m/s
 
 ```bash
 docker run --rm -it --net=host --ipc=host -e ROS_DOMAIN_ID=0 \
-    -v /home/yunchien/workspace/coreSAM_ws/isaac_ws/src/docker/config/ros2/fastdds.xml:/isaac-sim/fastdds.xml:ro \
-    -e FASTRTPS_DEFAULT_PROFILES_FILE=/isaac-sim/fastdds.xml \
     ros:humble bash -c 'apt update && apt install -y ros-humble-teleop-twist-keyboard && \
         source /opt/ros/humble/setup.bash && \
         ros2 run teleop_twist_keyboard teleop_twist_keyboard'

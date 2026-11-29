@@ -1,4 +1,4 @@
-"""Single output entry point, selected by ``ISAAC_OUTPUT_MODE`` (ADR-0025).
+"""Single output entry point for Python callbacks.
 
 ``setup_output`` resolves the mode and wires the matching path:
 
@@ -6,8 +6,6 @@
   an :class:`~isaac_devkit.output_hub.OutputHub`; consumers register
   callbacks and the caller invokes :meth:`Output.step` once per
   ``app.update()``.
-* ``ros``: not available in this module yet (the native OmniGraph path
-  and its placement are tracked in ADR-0025).
 
 Import safety (ADR-0017 section 8 / ADR-0023): no Isaac or ROS import at
 module top; the Isaac-side readers are imported inside :func:`setup_output`.
@@ -23,13 +21,15 @@ CameraOutput = namedtuple(
 )
 JointOutput = namedtuple("JointOutput", "prim")
 ImuOutput = namedtuple("ImuOutput", "name prim")
+Lidar3dOutput = namedtuple("Lidar3dOutput", "name prim")
+Lidar2dOutput = namedtuple("Lidar2dOutput", "name prim")
 
 
-def make_python_sources(cameras, joint, imu):
+def make_python_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
     """Create the Isaac-side readers; return ``[(name, kind, reader)]``."""
     from isaac_devkit import output_python
 
-    return output_python.make_sources(cameras, joint, imu)
+    return output_python.make_sources(cameras, joint, imu, lidars_3d, lidars_2d)
 
 
 class Output:
@@ -53,7 +53,9 @@ class Output:
         self._hub.emit(stamp, self._sources)
 
 
-def setup_output(environ=None, *, cameras=(), joint=None, imu=None):
+def setup_output(
+    environ=None, *, cameras=(), joint=None, imu=None, lidars_3d=(), lidars_2d=()
+):
     """Wire the output path chosen by ``ISAAC_OUTPUT_MODE``.
 
     Args:
@@ -61,15 +63,18 @@ def setup_output(environ=None, *, cameras=(), joint=None, imu=None):
         cameras: Iterable of :class:`CameraOutput`.
         joint: Optional :class:`JointOutput` (articulation root prim).
         imu: Optional :class:`ImuOutput` (existing ``IsaacImuSensor`` prim).
+        lidars_3d: Iterable of :class:`Lidar3dOutput` for RTX lidar point clouds.
+        lidars_2d: Iterable of :class:`Lidar2dOutput` for planar RTX lidar scans.
 
     Raises:
         ValueError: ``ISAAC_OUTPUT_MODE`` holds an invalid value.
-        NotImplementedError: mode ``ros`` (not wired in this module yet).
     """
     mode = resolve_output_mode(environ)
-    if mode == "ros":
-        raise NotImplementedError(
-            "ISAAC_OUTPUT_MODE='ros' output is not wired yet (ADR-0025)"
-        )
-    sources = make_python_sources(tuple(cameras), joint, imu)
+    cameras = tuple(cameras)
+    lidars_3d = tuple(lidars_3d)
+    lidars_2d = tuple(lidars_2d)
+    if lidars_3d or lidars_2d:
+        sources = make_python_sources(cameras, joint, imu, lidars_3d, lidars_2d)
+    else:
+        sources = make_python_sources(cameras, joint, imu)
     return Output(mode, OutputHub(), sources)

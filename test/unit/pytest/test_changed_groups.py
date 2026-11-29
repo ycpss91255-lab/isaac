@@ -40,7 +40,7 @@ def _pr(cg, *paths):
 # -- events -------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("event", ["push", "workflow_dispatch", "schedule", ""])
+@pytest.mark.parametrize("event", ["push", "merge_group", "workflow_dispatch", "schedule", ""])
 def test_non_pr_events_run_every_group(cg, event):
     assert cg.select(event, [], repo_root=_REPO_ROOT) == ALL
 
@@ -73,20 +73,81 @@ def test_dispatch_rejects_an_unknown_group(cg):
 # -- paths --------------------------------------------------------------------
 
 
-def test_docs_only_pr_touches_only_docs(cg):
-    got = _pr(
-        cg,
-        "README.md",
-        "doc/test/TEST.md",
+@pytest.mark.parametrize(
+    "path",
+    [
         "doc/changelog/CHANGELOG.md",
-        "doc/README.ja.md",
+        "doc/test/TEST.md",
         "src/doc/adr/0011-ci-architecture-with-self-hosted-gpu-runner.md",
-    )
-    assert got == ["docs"]
+        "README.md",
+        "README.zh-TW.md",
+        "doc/README.zh-TW.md",
+        "doc/README.ja.md",
+        "doc/arch/overview.html",
+        "src/doc/adr/figure.png",
+    ],
+)
+def test_docs_only_pr_touches_only_docs(cg, path):
+    groups = _pr(cg, path)
+    assert groups == ["docs"]
+    out = cg.outputs(groups)
+    for flag in ("core", "stream", "headless", "gui", "build"):
+        assert out[flag] == "false", flag
 
 
-def test_framework_change_is_core_only(cg):
-    assert _pr(cg, "framework/isaac_devkit/driver.py") == ["core", "docs"]
+@pytest.mark.parametrize(
+    "paths, expected, build",
+    [
+        pytest.param(
+            [
+                "src/doc/adr/0011-ci-architecture-with-self-hosted-gpu-runner.md",
+                "README.md",
+                "doc/changelog/CHANGELOG.md",
+            ],
+            ["docs"], "false", id="all-docs",
+        ),
+        pytest.param(
+            ["doc/changelog/CHANGELOG.md", "framework/isaac_devkit/driver.py"],
+            ["core", "docs"], "true", id="docs-and-core",
+        ),
+        pytest.param(
+            ["doc/changelog/CHANGELOG.md", "Dockerfile"],
+            ALL, "true", id="docs-and-dockerfile",
+        ),
+        pytest.param([".github/workflows/main.yaml"], ALL, "true", id="main-workflow"),
+        pytest.param(
+            [".github/workflows/ci-stream-smoke.yaml"],
+            ["stream", "docs"], "true", id="stream-smoke",
+        ),
+        pytest.param(
+            [".github/workflows/base-version-monitor.yaml"],
+            ["docs"], "false", id="base-version-monitor",
+        ),
+    ],
+)
+def test_pr_scope_and_build(cg, paths, expected, build):
+    groups = _pr(cg, *paths)
+    assert groups == expected
+    assert cg.outputs(groups)["build"] == build
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("Dockerfile", ALL),
+        ("framework/isaac_devkit/driver.py", ["core", "docs"]),
+        ("script/ci/stream_smoke.sh", ["stream", "docs"]),
+        ("script/ci/headless_smoke.sh", ["headless", "docs"]),
+        ("script/ci/gui_smoke.sh", ["gui", "docs"]),
+    ],
+)
+def test_image_and_runtime_changes_enable_the_selected_jobs(cg, path, expected):
+    groups = _pr(cg, path)
+    assert groups == expected
+    out = cg.outputs(groups)
+    assert out["build"] == "true"
+    for flag in ("core", "stream", "headless", "gui"):
+        assert out[flag] == ("true" if flag in expected else "false"), flag
 
 
 def test_stream_script_change_is_stream(cg):
@@ -99,7 +160,7 @@ def test_stream_script_change_is_stream(cg):
 @pytest.mark.parametrize(
     "path, groups",
     [
-        ("apps/isaacsim.exp.base.python.streaming.kit", {"stream"}),
+        ("script/ci/producer_smoke.sh", {"stream"}),
         ("src/script/standalone_livestream_smoke.py", {"stream"}),
         ("script/entrypoint.sh", set(ALL)),
         ("script/hooks/pre/run.sh", set(ALL)),
@@ -115,21 +176,27 @@ def test_each_stream_smoke_input_selects_stream_for_a_pr(cg, path, groups):
 @pytest.mark.parametrize(
     "path, groups",
     [
-        ("apps/another.kit", {"stream"}),
+        ("script/ci/stream_smoke_lib.sh", {"stream"}),
         ("script/hooks/pre/build.sh", set(ALL)),
     ],
 )
-def test_scope_rules_cover_other_experiences_and_pre_hooks(cg, path, groups):
+def test_scope_rules_cover_smoke_helpers_and_pre_hooks(cg, path, groups):
     assert cg.classify(path) == groups
 
 
-def test_a_stream_spec_follows_its_declared_group(cg):
+def test_a_stream_spec_follows_its_declared_group(cg, tmp_path):
     # Not a path pattern: the spec's own `# bats file_tags=stream` decides.
     assert _pr(cg, "test/bats/smoke/post_run_hook_spec.bats") == ["stream", "docs"]
     assert _pr(cg, "test/unit/pytest/test_stream_source_producer.py") == [
         "stream",
         "docs",
     ]
+
+    path = "test/integration/no_ros/test_plugin.py"
+    module = tmp_path / path
+    module.parent.mkdir(parents=True)
+    module.write_text("import pytest\npytestmark = pytest.mark.stream\n")
+    assert cg.classify(path, repo_root=tmp_path) == {"stream"}
 
 
 def test_a_core_spec_follows_its_declared_group(cg):
@@ -160,6 +227,10 @@ def test_gui_and_headless_scripts(cg):
 
 def test_unknown_path_is_core_never_nothing(cg):
     assert _pr(cg, "some/new/dir/file.txt") == ["core", "docs"]
+
+
+def test_apps_directory_files_fall_back_to_core(cg):
+    assert cg.classify("apps/x.kit") == {"core"}
 
 
 @pytest.mark.parametrize(
@@ -249,6 +320,14 @@ def test_cli_prints_github_output_lines_for_a_push():
     assert lines["groups"] == "core,gui,stream,headless,docs"
     assert lines["core"] == "true"
     assert lines["stages"] == "gui,stream,headless"
+
+
+def test_cli_merge_group_enables_every_flag_without_pr_shas(tmp_path):
+    result = _cli({"EVENT_NAME": "merge_group"}, cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    lines = dict(line.split("=", 1) for line in result.stdout.splitlines())
+    for flag in [*ALL, "build"]:
+        assert lines[flag] == "true", flag
 
 
 def test_cli_exits_2_on_a_bad_dispatch_group():

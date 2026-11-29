@@ -27,7 +27,7 @@ sys.path.insert(0, str(_FRAMEWORK_DIR))
 
 # Top-level Isaac namespaces that must never be imported at module top
 # anywhere in the package (function-local imports only).
-_ISAAC_TOP_LEVEL = ("omni", "pxr", "isaacsim", "isaaclab")
+_ISAAC_TOP_LEVEL = ("omni", "pxr", "isaacsim")
 
 # Every module of the package, plus the package itself (its curated
 # __init__ re-export surface must also stay pure).
@@ -37,7 +37,7 @@ _DEVKIT_MODULES = (
     "isaac_devkit.usd_model",
     "isaac_devkit.materials",
     "isaac_devkit.sensors",
-    "isaac_devkit.ros_io",
+    "isaac_devkit.sensor_prim",
     "isaac_devkit.scene",
     "isaac_devkit.driver",
     "isaac_devkit.sim_version",

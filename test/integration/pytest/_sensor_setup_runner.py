@@ -70,7 +70,12 @@ def _do_setup(args, app) -> int:
         # the printed marker line.
         print(f"[RAISED] {type(exc).__name__}: {exc}", flush=True)
         return 1
-    print(f"[OK] setup_sensor returned: {result}", flush=True)
+    if not stage.GetPrimAtPath(result).IsValid():
+        raise AssertionError(f"setup_sensor returned a missing prim: {result}")
+    for graph_root in ("/World/CameraGraphs", "/World/SensorGraphs"):
+        if stage.GetPrimAtPath(graph_root).IsValid():
+            raise AssertionError(f"Unexpected publish graph at {graph_root}")
+    print(f"[SENSOR PRIM] {result}", flush=True)
     return 0
 
 
@@ -83,8 +88,10 @@ if __name__ == "__main__":
 
     sys.path.insert(0, args.script_dir)
 
-    from isaacsim import SimulationApp
-    app = SimulationApp({"headless": True})
+    from _kit_boot import time_kit_boot
+
+    with time_kit_boot() as SimulationApp:
+        app = SimulationApp({"headless": True})
 
     # Capture the exit code BEFORE app.close() because Kit's shutdown
     # path can call _exit(0) on its own, swallowing whatever returncode

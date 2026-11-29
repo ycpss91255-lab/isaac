@@ -2,6 +2,12 @@
 
 Status: Superseded by ADR-0026 (2026-11-27)
 
+**#478 修訂（2026-11-28）。** 場景生成改用 Isaac Sim Core Experimental。
+`spawn_overrides` 從 raw passthrough 收斂為明確允許的選項，例如 `visible`、
+`labels` 與 `taxonomy`。資產物理參數統一在 sim_asset 設定，由 asset_converter
+寫入 USD。場景的 `mobility` 繼續決定是否套用剛體與碰撞 schema。
+升級 Isaac Sim 時應核對映像內的 Experimental API 簽名與行為。
+
 The M2 MVP (#146) shipped the `isaac_devkit` scene layer built on **raw `pxr.Usd`**:
 `scene.build_scene` spawns ground / lights / robot / object prims with `stage.DefinePrim` +
 `GetReferences().AddReference` + variant selection, and `model_import.import_urdf` wraps the
@@ -142,15 +148,14 @@ and exposes joint-drive gains cfg the old path did not.
 
 ### 7. `materials`: color is a material parameter, not a variant set
 
-The iron / green / blue 擋板 (and analogous) variants differ by **color**, which is a material
+Variants that differ only by **color** use a material
 **parameter** on the same mesh/texture — not different assets. Color is set (and randomized for
 domain-randomization image generation) via an Isaac Lab material cfg
 (`sim_utils.PreviewSurfaceCfg(diffuse_color=...)` or an MDL cfg with a color param), carried
 through the `spawn_overrides` passthrough. The USD **variant-set** machinery in `materials.py`
 is therefore **dropped for color-only variants**. [ADR-0008](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md)'s `<model>_<suffix>` variant naming
 is retained **only** for variants that are structurally distinct (different mesh / topology /
-texture file), which is verified against the actual assets at the forklift migration (#136); on
-current evidence (one texture, color-driven) the forklift variants are color-only. This amends
+texture file). This amends
 [ADR-0008](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md) (the variant-set emphasis) and supersedes the "variant single owner" / "3b" thread in
 ADR-0017 section 9 for the color case.
 
@@ -180,8 +185,7 @@ later:
   most) the structurally-distinct-variant case. `driver.py` moves onto `AppLauncher` +
   `SimulationContext`. `sensors.py` / `ros_io.py` are untouched.
 - Timing: the re-base lands **before** `v1.0.0` (the tag is born as the Isaac Lab version).
-  The M2 example + GPU integration are reworked once onto the new spawn backend; a new
-  "Isaac Lab re-base" milestone is inserted ahead of the forklift migration.
+  The M2 example + GPU integration are reworked once onto the new spawn backend.
 - ADR-0017 sections 2 (base-tool-baked vs framework-mounted), 3 (module set responsibilities),
   and 9 (driver lifecycle first line + variant-owner note) are amended; ADR-0009 (AppLauncher +
   SimulationContext) and [ADR-0008](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md) (variant-set scope) are amended. The PRD A2 / A6 / A7 /

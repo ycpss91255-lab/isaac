@@ -1,36 +1,30 @@
 # Isaac Base Repo Convergence: `isaac_devkit` Contract, Scene/Sensor Schema, and Test Contract
 
 This repo converges from a research+env monorepo into the Isaac robot-simulation **base repo**:
-env (Dockerfile / `.base` / compose) + a mounted `isaac_devkit` Python framework + one
-ROS2-by-default bidirectional example. Application content (the forklift scenario and its
-models / drivers / scenes) migrates to `ycpss91255-research/isaac-forklift` (#136). The full
+env (Dockerfile / `.base` / compose) + a mounted `isaac_devkit` Python framework +
+ROS 2 application templates. Application assets are maintained in sim_asset. The full
 rationale lives in the convergence PRD (`doc/PRD-template-convergence.draft.md`); this ADR is
 the **committed architecture contract** (PRD "Finalized Issue Breakdown" row 2, issue #128):
 consumers code against the final shape from day one, while the implementation grows
 incrementally behind it (schema locked, implementation incremental; unimplemented paths raise
 `NotImplementedError`).
 
-Running example throughout: **camera-bot** — a minimal robot (one chassis body, one camera on
-`base_link`) that publishes a ROS 2 camera topic and consumes `/cmd_vel`. It replaces the
-forklift as the generic example so that base-repo documents carry no application vocabulary.
+Schema illustration throughout: **camera-bot** — a minimal robot (one chassis body, one camera on
+`base_link`) that publishes a ROS 2 camera topic and consumes `/cmd_vel`.
 
 ## Decision
 
 ### 1. Base-repo positioning
 
-The repo's role mirrors `ycpss91255-docker/base`: it contains a runnable example, but its
-primary job is to be the foundation that downstream scenario repos consume. Consumption model
+The repo provides the foundation for downstream scenario repos. Simulation examples come
+from NVIDIA Isaac Sim (#327). Consumption model
 (PRD A6, decided): a parent workspace holds `src/docker` (a **git submodule** pinned to a
 semver tag of this repo) next to `src/isaac` (the consumer's own robot content); the whole
-workspace mounts into the container. `new-workspace.sh` scaffolds this in one step (#134).
-Target state: zero application-specific content in base (purity grep, M3 metric, enforced in
-#137 after the migration in #136).
-
-> **Narrowed (2026-09-07).** The purity scope is narrowed from the entire repo
-> to `framework/` -- the contract layer that downstream consumers import via
-> submodule. `src/` is retained as example/application content outside the
-> submodule contract (owner decision, #137 rationale update, #273). Complete
-> separation of application content is deferred to a later version (#136).
+workspace mounts into the container. The workspace scaffold was retired in #326.
+The v1.0.0 purity gate (#137, #273) applies to the downstream framework
+contract. Core CI scans `framework/isaac_devkit/*.py` and
+`framework/pyproject.toml`. The scripts and configuration in `src/` are outside that contract.
+For scenario assets, see [sim_asset#146](https://github.com/ycpss91255-lab/sim_asset/issues/146).
 
 ### 2. Framework install = mount, not baked
 
@@ -133,7 +127,7 @@ three tiers -> `SensorNotFoundError`; unimplemented sensor paths -> `NotImplemen
 > The technical implementation choice described below (OmniGraph nodes, not
 > rclpy executors) is unchanged.
 
-Two-sided topology, structurally embodied in the example (#131/#133):
+The cross-container Jetbot test (#325) exercises both sides of the topology:
 
 - **Isaac side**: the driver runs via `/isaac-sim/python.sh` in the Isaac container (it cannot
   be an ament package — Isaac's bundled Python rules that out). Outbound: `sensors` builds the
@@ -155,7 +149,7 @@ subclasses (controller abstraction deferred until a third robot — Rule of Thre
 | Lint | ShellCheck / Hadolint / ruff / mypy / ament_lint, zero tolerance | hosted |
 | Smoke | env + wrapper + hooks (bats) | hosted |
 | Unit | framework pure surface + import-safety, no Isaac | hosted |
-| Integration | the example end-to-end **only** | self-hosted GPU |
+| Integration | end-to-end Isaac scenes using official assets | self-hosted GPU |
 
 **Pytest parity baseline = 126** (115 unit + 11 integration). The framework extraction (#130)
 ports the existing pytest suites to `isaac_devkit.*` with external-behavior assertions
@@ -180,6 +174,9 @@ matches + bound MDL path hits; L3 (camera, implemented path) — topic exists + 
 `NotImplementedError`, and a pure-side test asserts their locked catalog schema validates and
 resolves to the expected prim-path string); ros_io — publish one `/cmd_vel`, `latest()`
 returns a matching message within K ticks; no message returns `None` without blocking.
+
+**Update (#429).** The example GPU test now checks the camera mount and loaded
+modules. ROS message delivery is outside this repository’s GPU suite.
 
 **GPU CI policy**: integration runs headless (no livestream — avoids the known
 bridge+livestream crash, #228 lineage); timeout = boot budget x 1.5; at most 1 logged retry;
@@ -256,10 +253,7 @@ setup(stage); main(); shutdown(); app.close()
 Additional locked points:
 
 - **Variant single owner = `materials`**: the scene loader only passes variant names; only
-  `materials` calls `SetVariantSelection`. Current code has the call split across the scene
-  builder and the material setup; the consolidation refactor ("3b") lands with the forklift
-  migration (#136) — the interface contract is locked now, the mechanical extraction (#130)
-  keeps the status quo.
+  `materials` calls `SetVariantSelection`. ADR-0018 decision 7 amends this for color variants.
 - **`import_urdf` is greenfield**: the existing CLI returns only an exit int and the existing
   unit tests assert asset-structure layout, not prim/joint counts. The `PrimSummary` contract
   and the L1 "diff = 0" assertion are new code + new assertions, not ported external behavior.
@@ -271,8 +265,8 @@ Additional locked points:
 ## Restated generic decisions from superseded ADRs
 
 The three superseded ADRs carry generic decisions wrapped in application-specific examples.
-The generic content is restated here (camera-bot as the running example); the original files
-are stub-marked and migrate with the application content (#136).
+The generic content is restated here (camera-bot as the running example); local stubs link to the
+original decisions archived in `isaac_physics_test`.
 
 ### From ADR-0006 (per-sensor-type YAML config)
 
@@ -335,8 +329,7 @@ four layers: URDF in `src/isaac/sim/model/` -> `import_urdf` -> placement in `ro
 
 ## Per-ADR disposition table
 
-Disposition of all 16 existing ADRs. "Migrate" rows were planned to move physically in #136;
-however the `isaac-forklift` repo creation is deferred per #129. ADR-0001 / 0002 / 0003 / 0004 / 0006 / 0008 / 0010 / 0021
+Disposition of all 16 existing ADRs. ADR-0001 / 0002 / 0003 / 0004 / 0006 / 0008 / 0010 / 0021
 have been extracted to `ycpss91255-docker/isaac_physics_test` (isaac#309, isaac#342).
 
 | ADR | Title (short) | Disposition | Destination | New number |
@@ -344,13 +337,13 @@ have been extracted to `ycpss91255-docker/isaac_physics_test` (isaac#309, isaac#
 | 0001 | Chassis SE(2) slide | **DONE** -- extracted to [`isaac_physics_test`](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0001-chassis-se2-slide-for-upper-layer-algorithm.md) (isaac#342) | `isaac_physics_test` | — |
 | 0002 | cmd_vel teleop via in-kit Script Editor | **DONE** -- extracted to [`isaac_physics_test`](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0002-cmd-vel-teleop-via-in-kit-script-editor.md) (isaac#342); entrypoint already superseded by ADR-0005 | `isaac_physics_test` | — |
 | 0003 | Two-track simulation strategy | **DONE** -- extracted to [`isaac_physics_test`](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0003-two-track-simulation-strategy.md) (isaac#309) | `isaac_physics_test` | — |
-| 0004 | Model A-hybrid block model | **DONE** -- extracted to [`isaac_physics_test`](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0004-model-a-hybrid-forklift-block-model.md) (isaac#309) | `isaac_physics_test` | — |
+| 0004 | Application model | Archived in isaac#309. Asset follow-up is tracked in [sim_asset#146](https://github.com/ycpss91255-lab/sim_asset/issues/146). | `isaac_physics_test` | — |
 | 0005 | Standalone-with-livestream entrypoint | kept (light editorial de-application) | base | — |
-| 0006 | Per-sensor-type YAML config | **supersede** (this ADR section 5 + restatement above; stub header added) | extracted to [`isaac_physics_test`](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0006-per-sensor-yaml-camera-config.md) (isaac#342) | — |
+| [0006](0006-per-sensor-yaml-camera-config.md) | Per-sensor-type YAML config | **supersede** (this ADR section 5 and restatement above) | extracted to [`isaac_physics_test`](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0006-per-sensor-yaml-camera-config.md) (isaac#342) | — |
 | 0007 | Custom streaming Kit experience | kept (light editorial de-application) | base | — |
-| 0008 | L2/L3 physics vocabulary | **DONE** -- extracted to [`isaac_physics_test`](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md) (isaac#309); generic restatement above still applies | `isaac_physics_test` | — |
+| [0008](0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md) | L2/L3 physics vocabulary | **DONE** -- extracted to [`isaac_physics_test`](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md) (isaac#309), with the generic restatement above | `isaac_physics_test` | — |
 | 0009 | IsaacDriver lifecycle-only pattern | kept (light editorial de-application; `USD` class attr replaced by `SCENE` per section 9) | base | — |
-| 0010 | 4-layer Isaac Dev Kit | **supersede** (restated as the module set above; stub header added) | extracted to [`isaac_physics_test`](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0010-isaac-dev-kit-standardized-development-environment.md) (isaac#342) | — |
+| [0010](0010-isaac-dev-kit-standardized-development-environment.md) | 4-layer Isaac Dev Kit | **supersede** (restated as the module set above) | extracted to [`isaac_physics_test`](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0010-isaac-dev-kit-standardized-development-environment.md) (isaac#342) | — |
 | 0011 | CI hosted/self-hosted split | kept (already revised inline by ADR-0012 + its own 2026-06-02 update) | base | — |
 | 0012 | Research org split, dual runners | **amend** (update appended: org-axis re-derivation, below) | base | — |
 | 0013 | Test ownership + tool sublayer | **amend** (update appended: re-derivation, below) | base | — |
@@ -397,7 +390,7 @@ The research -> docker monorepo merge (#78) already undid the research/docker sp
 isaac pair (recorded in ADR-0011's 2026-06-02 update). With the base-repo convergence, the org
 axis is re-derived rather than abandoned: **`-docker` holds reusable base repos** (environment
 and framework bases, like `base` itself and this isaac base repo) **vs `-research` holds
-application / scenario source** (`isaac-forklift`, `seggpt`, `sam_manager`). The dual
+application / scenario source** (`seggpt`, `sam_manager`). The dual
 org-level runner topology and the security gates stand unchanged. Recorded as an Update
 section in ADR-0012.
 
@@ -406,10 +399,8 @@ section in ADR-0012.
 - Consumers (the example, #130-#135, and future scenario repos) code against the shapes in
   sections 4, 5, and 9 from day one; interface churn is traded for `NotImplementedError` on
   not-yet-implemented paths.
-- Nothing moves physically in this change: superseded files keep their paths (with stub
-  headers pointing here) until #136, so every existing cross-reference to ADR-0006 / 0008 /
-  0010 still resolved; those ADRs have since been extracted to `isaac_physics_test` (isaac#342).
-- The purity grep (M3, #137) excludes stub pointer lines by design.
+- ADR-0006, ADR-0008 and ADR-0010 have local pointers to their archived
+  decisions in `isaac_physics_test` and to the successor sections of this ADR.
 - ADR-0009's lifecycle-only pattern is reaffirmed; its `USD` class attr is replaced by `SCENE`
   (section 9) as part of the contract, recorded here rather than as a 0009 rewrite.
 - The pytest parity baseline (126) becomes a committed CI artifact in #130; TEST.md +
@@ -463,7 +454,7 @@ the grill record: ADR-0018 + PRD.
 - ADR-0018 (Isaac Lab spawn backend — amends sections 2 / 3 / 9 above).
 - Issues: #128 (this ADR), #127 (M0 camera smoke), #130 (framework extraction + parity
   baseline), #131 / #132 (example + GPU integration), #133 (ament templates), #134
-  (scaffold), #135 (onboarding gate), #129 / #136 (isaac-forklift repo + migration), #137
+  (scaffold), #135 (onboarding gate), #136 (asset handoff), #137
   (base purity).
 - ADRs: 0006 / 0008 / 0010 (superseded by this file), 0012 / 0013 (amended, update sections
   appended), 0009 (lifecycle pattern carried forward), 0011 (CI split — the 4-bucket

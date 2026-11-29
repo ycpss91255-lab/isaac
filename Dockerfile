@@ -17,14 +17,14 @@
 #                               +-> devel-test (lint + smoke)
 #
 # Stages:
-#   sys           - User/group, locale, timezone (+ isaac-sim group join)
+#   base          - Probe the base image's configured UID and GID
+#   sys           - Host user/group, base group membership, locale, timezone
 #   devel-base    - Development tools and packages
 #   builder       - Compile/build stage (optional; opt-in for runtime split, keeps source)
 #   devel         - Application-specific tools + entrypoint
-#                   (+ fastdds.xml, ROS_DISTRO bake, env-wrapper shim)
 #   test-tools-stage - Lint binaries (shellcheck / hadolint / bats) for devel-test
 #   devel-test    - Lint + bats smoke test (ephemeral, discarded after build)
-#   gui           - Isaac Sim desktop GUI (the only stage whose service mounts X11)
+#   gui           - Isaac Sim desktop GUI (X11 via `[stage:gui] gui.mode = "force"` in setup.toml)
 #   headless      - Isaac Sim, no streaming (ISAAC_LIVESTREAM=0; pure inference / batch)
 #   stream        - Isaac Sim + WebRTC streaming (ISAAC_LIVESTREAM=2; devel observation)
 #   producer      - Baked WebRTC stream-source producer (FROM stream; published image)
@@ -59,6 +59,11 @@
 ARG BASE_IMAGE="nvcr.io/nvidia/isaac-sim:6.2.0.1"
 ARG TEST_TOOLS_IMAGE="test-tools:local"
 
+############################## base ##############################
+# Probe under the inherited USER. The compose generator skips the base stage.
+FROM ${BASE_IMAGE} AS base
+RUN id -u > /tmp/base-uid && id -g > /tmp/base-gid
+
 ############################## sys ##############################
 # hadolint ignore=DL3006
 FROM ${BASE_IMAGE} AS sys
@@ -71,11 +76,7 @@ ARG TZ="Asia/Taipei"
 ARG APT_MIRROR_UBUNTU="tw.archive.ubuntu.com"
 ARG DEBIAN_FRONTEND=noninteractive
 
-# [isaac] The Isaac Sim 6.x base image ships with a non-root default user
-# (isaac-sim, UID 1234); switch to root so the system-setup steps below
-# (apt, locale-gen, useradd) have permission. devel stage drops back to
-# USER_NAME at the end. DL3002 false-positive is acknowledged upstream
-# (hadolint/hadolint#405); inline ignore is the recommended workaround.
+# System setup needs root. The devel stage switches to the host user.
 # hadolint ignore=DL3002,DL3066
 USER root
 
@@ -99,24 +100,54 @@ ENV LANG="en_US.UTF-8"
 ENV LANGUAGE="en_US:en"
 ENV TZ="${TZ}"
 
-# Create user (handle UID/GID conflicts).
-# [isaac] Also join the isaac-sim group (present in Isaac Sim base image)
-# so the container user can read /isaac-sim/* which is mode 0750.
+COPY --from=base /tmp/base-uid /tmp/base-gid /etc/isaac/
+
+# The MJCF UI exports beside its input XML in data/mjcf. Lab ships the
+# same Sim assets under a different group from its configured user.
+RUN set -e; official_gid="$(cat /etc/isaac/base-gid)"; \
+    for dir in /isaac-sim/exts/isaacsim.asset.importer.mjcf/data \
+               /isaac-sim/exts/isaacsim.asset.importer.mjcf.ui/data \
+               /isaac-sim/exts/isaacsim.asset.importer.mjcf/data/mjcf; do \
+        [ -d "${dir}" ] || continue; \
+        chgrp "${official_gid}" "${dir}"; \
+        chmod g+w "${dir}"; \
+    done
+
+# Kit writes to kit/data and kit/cache. The official test harness writes to /isaac-sim/_testoutput.
+RUN official_gid="$(cat /etc/isaac/base-gid)" && \
+    mkdir -p /isaac-sim/kit/data /isaac-sim/kit/cache /isaac-sim/_testoutput && \
+    chgrp "${official_gid}" /isaac-sim/kit/data /isaac-sim/kit/cache /isaac-sim/_testoutput && \
+    chmod g+wx /isaac-sim/kit/data /isaac-sim/kit/cache /isaac-sim/_testoutput
+
+# Rename colliding accounts in place so numeric file ownership stays valid.
+# A base account's home can contain official files. Give it a host-user home
+# without moving that tree. Lab has multiple passwd entries for one UID.
+# If usermod appended the renamed entry behind an alias, put it first for
+# that UID so id -un resolves to USER_NAME. Keep the other aliases intact.
 RUN if getent group "${USER_GID}" >/dev/null; then \
         groupmod -n "${USER_GROUP}" "$(getent group "${USER_GID}" | cut -d: -f1)"; \
     else \
         groupadd -g "${USER_GID}" "${USER_GROUP}"; \
     fi && \
     if getent passwd "${USER_UID}" >/dev/null; then \
-        usermod -l "${USER_NAME}" -d "/home/${USER_NAME}" -m \
-            "$(getent passwd "${USER_UID}" | cut -d: -f1)"; \
+        usermod -l "${USER_NAME}" -d "/home/${USER_NAME}" \
+            "$(getent passwd "${USER_UID}" | cut -d: -f1)" && \
+        install -d -o "${USER_UID}" -g "${USER_GID}" "/home/${USER_NAME}" && \
+        if [ "$(id -nu "${USER_UID}")" != "${USER_NAME}" ]; then \
+            awk -F: -v uid="${USER_UID}" -v entry="$(getent passwd "${USER_NAME}")" \
+                '$3 == uid && !seen++ { print entry } $0 != entry' /etc/passwd > /tmp/host-passwd && \
+            cat /tmp/host-passwd > /etc/passwd && rm /tmp/host-passwd; \
+        fi; \
     else \
         useradd -l -m -s /bin/bash -u "${USER_UID}" -g "${USER_GID}" "${USER_NAME}"; \
     fi && \
-    echo "${USER_NAME} ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
-    if getent group isaac-sim >/dev/null; then \
-        usermod -aG isaac-sim "${USER_NAME}"; \
-    fi
+    official_gid="$(cat /etc/isaac/base-gid)" && \
+    if ! official_group="$(getent group "${official_gid}" | cut -d: -f1)"; then \
+        official_group="base-${official_gid}"; \
+        groupadd -g "${official_gid}" "${official_group}"; \
+    fi && \
+    usermod -g "${USER_GID}" -aG "${official_group}" "${USER_NAME}" && \
+    echo "#${USER_UID} ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
 ############################## devel-base ##############################
 FROM sys AS devel-base
@@ -155,80 +186,6 @@ ARG CONFIG_DIR="/tmp/config"
 # Trim <repo>/config/ files that match base defaults to receive template updates.
 ARG CONFIG_SRC="config"
 
-# [isaac #149 / ADR-0018] Isaac Lab as a baked base tool (alongside Isaac
-# Sim). It is the scene-spawn backend: sim_utils spawners (build_scene),
-# and AppLauncher + SimulationContext
-# (driver). Installed against the bundled Isaac Sim binary via the
-# documented _isaac_sim symlink, into /isaac-sim's Python, so every stage
-# deriving from devel (headless / stream / devel-test) has it. Kept early
-# in devel so day-to-day config / app COPY changes below do not invalidate
-# this large layer. The framework (isaac_devkit) stays mounted, not baked
-# (ADR-0017 section 2: base tools baked + pinned, framework mounted).
-#
-# Pinned to v3.0.0 (GA) -- the release NVIDIA pairs with Isaac Sim 6.2
-# ("This release targets Isaac Sim 6.2, Python 3.12, PyTorch 2.11 with
-# CUDA 13.0"; its pyproject pins isaacsim = "6.2.0.0"). Bumped from
-# v3.0.0-beta2.patch1 (the 6.0.1 pairing) in isaac#295.
-#
-# RL learning frameworks (rl_games / rsl_rl / sb3 / skrl / robomimic) are
-# NOT installed yet (`--install none` below; Isaac Lab 3.0 treats `none`
-# as the old name for `core`): the current product is single-scene + ROS 2
-# service, no reinforcement learning. They are DEFERRED, not excluded --
-# parallel-environment / RL-style work is planned later (the "C" /
-# InteractiveScene direction in ADR-0018). When that lands, replace the
-# `--install none` line with the full install:
-#
-#     /opt/IsaacLab/isaaclab.sh --install all && \
-#
-# or install only the frameworks you need, e.g.:
-#
-#     /opt/IsaacLab/isaaclab.sh --install rl[rsl-rl],rl[skrl] && \
-#
-# PyTorch: Isaac Lab v3.0.0's installer owns the torch install. It
-# installs the pinned torch==2.11.0 / torchvision==0.26.0 from the cu130
-# index (cu130 wheels carry sm_120 kernels for the RTX 5090 runner; CUDA
-# 13 needs driver >= 580, the runner has 610), repoints Isaac Sim's
-# deprecated omni.isaac.ml_archive torch at the installed copy so no
-# launch path can load the old one, and aborts the install if any pip
-# step left a dangling pip_prebundle __init__.py (nvbugs 6343978). The
-# 6.0.1 build had to pre-install torch 2.11.0+cu128 itself (beta2's
-# installer let an older nccl without ncclCommShrink win); that step is
-# gone -- a pre-installed cu128 torch would just be uninstalled and
-# replaced by the cu130 one. The post-install check below asserts the
-# torch that ended up on the path is the CUDA 13 build.
-#
-# isaac#288 (dangling pip_prebundle symlinks): on 6.0.1 the beta2 install
-# deleted omni.isaac.core_archive's prebundled `packaging`, which
-# omni.services.pip_archive links into -> 12 dangling links, matplotlib
-# plots and the Newton experience broke. v3.0.0 filters pip_prebundle
-# paths out of PYTHONPATH during every pip operation and fails the build
-# on a new dangling __init__.py. The check below covers every pip step.
-ARG ISAACLAB_VERSION="v3.0.0"
-# cmake / build-essential are what isaaclab.sh would otherwise apt-install
-# itself (it skips that when cmake is already present).
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends git cmake build-essential && \
-    git clone --depth 1 --branch "${ISAACLAB_VERSION}" \
-        https://github.com/isaac-sim/IsaacLab.git /opt/IsaacLab && \
-    ln -s /isaac-sim /opt/IsaacLab/_isaac_sim && \
-    /opt/IsaacLab/isaaclab.sh --install none && \
-    /isaac-sim/python.sh -m pip show isaaclab && \
-    /isaac-sim/python.sh -c "import torch; v = torch.__version__; assert v.endswith('+cu130'), v; print('torch', v)" && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
-
-# [isaac#288] Fail the build if any pip step above left a pip_prebundle
-# package without its __init__.py. Isaac Sim shares prebundled packages
-# between extensions as symlink farms; a pip install that removes the copy
-# others link into breaks those extensions at runtime (6.0.1: `packaging`
-# under omni.services.pip_archive -> matplotlib + the Newton experience).
-RUN dangling="$(find /isaac-sim -xtype l -name '__init__.py' -path '*pip_prebundle*')" && \
-    if [ -n "${dangling}" ]; then \
-        echo "dangling pip_prebundle package(s):" >&2; \
-        echo "${dangling}" >&2; \
-        exit 1; \
-    fi
-
 # Add your application-specific packages here
 # RUN apt-get update && \
 #     apt-get install -y --no-install-recommends \
@@ -244,59 +201,19 @@ COPY --chown="${USER}":"${GROUP}" --chmod=0755 .base/dist/config "${CONFIG_DIR}"
 # Layer 2: <repo>/config/ overrides (per-repo, survives subtree pull).
 # Files here overlay matching paths from layer 1.
 COPY --chown="${USER}":"${GROUP}" --chmod=0755 "${CONFIG_SRC}" "${CONFIG_DIR}"
-# [isaac] Fast DDS profile (UDPv4-only, no built-in transports). Per
-# Isaac Sim 5.1 official ROS 2 install guide, required for cross-container
-# DDS to work reliably on a shared host (--net=host). Pointed to by
-# FASTRTPS_DEFAULT_PROFILES_FILE in setup.toml [environment]. Lands
-# directly at /isaac-sim/ (not via CONFIG_DIR) because the runtime path
-# is what the env var references — no override mechanism needed.
-COPY --chmod=0644 config/ros2/fastdds.xml /isaac-sim/fastdds.xml
 
-# [isaac] Custom kit experience files. Layered into /isaac-sim/apps/
-# next to NVIDIA's bundled experiences (isaacsim.exp.base.python.kit,
-# isaacsim.exp.full.streaming.kit, ...). SimulationApp drivers can opt
-# in via experience="/isaac-sim/apps/<name>.kit".
-#
-# Current entries:
-#   isaacsim.exp.base.python.streaming.kit
-#       Closes #21 fix-B: the lightweight Python experience layered with
-#       omni.kit.livestream.{core,webrtc} so SimulationApp + livestream:2
-#       actually serves a WebRTC stream. On Isaac Sim 5.1.0, loading
-#       full.streaming.kit via SimulationApp led to a reported segfault.
-#       On 6.2.0.1, 3/3 non-root runs started the server without a segfault.
-#       Client connection and default port 49100 were untested (#473, #485).
-COPY --chmod=0644 apps/*.kit /isaac-sim/apps/
-
-# [isaac] Set the ROS distro at build time via the [[build.args]] entry in
-# setup.toml with key = "ROS_DISTRO" (default value = "humble"). Bake
-# the value into a const file consumed by the headless / stream ENTRYPOINT
-# shim, so runtime `-e ROS_DISTRO=...` flags are ignored. Rebuild
-# (just docker build) to switch distros.
-ARG ROS_DISTRO=humble
-RUN mkdir -p /etc/isaac && echo "${ROS_DISTRO}" > /etc/isaac/ros-distro
+# [isaac] Streaming drivers use NVIDIA's bundled isaacsim.exp.full.streaming.kit.
+# The custom Kit experience was removed in isaac#484.
 
 # [isaac] Pre-create the extension folders Kit tries to create at boot.
 # The experience file lists ${app}/../extsUser, which the NGC image does
 # not ship, and the non-root container user cannot create it under
-# /isaac-sim (0750, owned by isaac-sim). Kit then keeps that folder as ''
+# /isaac-sim on the Sim base (0750). Kit then keeps that folder as ''
 # and scans the working directory (~/work, the repo root) for extensions,
 # warning "Extensions config 'extension.toml' doesn't exist" once per
 # top-level directory on every launch. kit/exts and kit/extsPhysics are
 # the other two folders Kit tries to create there.
 RUN mkdir -p /isaac-sim/extsUser /isaac-sim/kit/exts /isaac-sim/kit/extsPhysics
-
-# [isaac] Soft bake for devel stage (interactive shell). headless / stream
-# stages additionally run the wrapper shim below — that re-exports from
-# /etc/isaac/ros-distro at every container start, hard-baking against
-# runtime override.
-ENV ROS_DISTRO=${ROS_DISTRO} \
-    LD_LIBRARY_PATH=/isaac-sim/exts/isaacsim.ros2.core/${ROS_DISTRO}/lib
-
-# [isaac] ENTRYPOINT shim for headless / stream stages: re-reads
-# /etc/isaac/ros-distro and unconditionally exports ROS_DISTRO +
-# LD_LIBRARY_PATH before exec'ing the wrapped binary. Lives in /usr/local/bin/
-# so the headless / stream stages can name it absolutely in ENTRYPOINT.
-COPY --chmod=0755 script/isaac-ros-env-wrapper.sh /usr/local/bin/isaac-ros-env-wrapper.sh
 
 # [isaac] runheadless wrapper that reads per-host config from
 # /etc/host.yaml (mounted from <repo>/config/host.yaml by caller).
@@ -311,12 +228,8 @@ COPY --chmod=0755 script/host_yaml.sh /usr/local/lib/host_yaml.sh
 
 USER "${USER}"
 
-# [isaac] HOME is implicit on Linux but Docker's WORKDIR directive
-# interpolates only build-time ARG / ENV (not shell-set HOME). Without
-# this explicit ENV the `WORKDIR "${HOME}/work"` below silently resolves
-# to `/work` and emits a BuildKit `UndefinedVar` warning. Setting HOME
-# explicitly silences the warning and makes the WORKDIR intent — and
-# non-interactive `docker exec` cwd — match the interactive shell.
+# Use the host user's writable home for shell setup, caches and WORKDIR.
+# The Lab base exports HOME=/root.
 ENV HOME="/home/${USER_NAME}"
 
 # Setup shell, terminator, tmux. The bashrc append picks up the
@@ -338,8 +251,7 @@ RUN cat "${CONFIG_DIR}"/shell/bashrc >> "${HOME}/.bashrc" && \
 # anything else that writes under ~/.cache then fails -- concretely
 # warp's '~/.cache/warp' PermissionError kills omni.replicator.core at
 # extension startup, which unregisters the SDG node templates
-# (DispatchSync etc.) the ROS2 camera publish chain needs: graph builds,
-# zero frames published.
+# (including DispatchSync). The camera graph then builds but produces no frames.
 RUN mkdir -p "${HOME}/.cache" "${HOME}/.nv" && \
     chown "${USER}":"${GROUP}" "${HOME}/.cache" "${HOME}/.nv"
 
@@ -347,8 +259,7 @@ RUN mkdir -p "${HOME}/.cache" "${HOME}/.nv" && \
 # shell helpers that should run during `docker build` under
 # <repo>/script/docker/<name>.sh, then COPY them into a build-time
 # scratch location and RUN them. Cleanup keeps the final image lean.
-# Runtime helpers (entrypoint, ros bringup, ...) stay under
-# <repo>/script/ as before; the two classes are deliberately split.
+# Runtime helpers such as the entrypoint live under <repo>/script/.
 #
 # Example (uncomment and adapt):
 #COPY --chmod=0755 script/docker/build_helper.sh /tmp/build_helper.sh
@@ -410,6 +321,7 @@ COPY .base/dist/script/docker/lib /lint/lib
 # the COPY brings them into /lint/ so ShellCheck catches issues at
 # build time.
 #COPY script/docker/*.sh /lint/
+COPY src/script/test/standalone_smoke.sh /lint/standalone_smoke.sh
 RUN shellcheck -S warning /lint/*.sh /lint/lib/*.sh
 # [base #440] Repo-local run/stop hooks live under script/hooks/{pre,post}/
 # (nested, so the flat /lint/*.sh glob above misses them). Lint them here.
@@ -453,9 +365,13 @@ ENV BATS_LIB_PATH="/usr/lib/bats"
 COPY .base/dist/test/bats/smoke/shared/ /smoke_test/
 COPY .base/dist/test/bats/smoke/devel-test/ /smoke_test/
 COPY test/bats/smoke/ /smoke_test/
+COPY setup.toml CONTRIBUTING.md /lint/
+COPY .github/pull_request_template.md /lint/.github/
 # [isaac#402] Workflow files baked so workflow_pin_spec.bats cannot pass vacuously
 # on a missing directory (bats runs non-recursively, so this is not a spec).
 COPY .github/workflows/ /smoke_test/workflows/
+# [isaac#405] Single tag source for the gpu-self-hosted pin; workflow_pin_spec.bats reads it.
+COPY test/unit/pytest/gpu_pin.py /smoke_test/gpu_pin.py
 # [#104] Shared host.yaml parser, baked next to host_yaml_spec.bats.
 COPY script/host_yaml.sh /smoke_test/host_yaml.sh
 # [#233] Tier A stream-smoke decision logic (client-connect sequence +
@@ -472,11 +388,14 @@ COPY --chmod=0755 script/ci/stream_smoke.sh /smoke_test/stream_smoke.sh
 # so its running + RestartCount == 0 verdict is checked on every build against
 # stub run.sh / docker (no docker, no GPU).
 COPY --chmod=0755 script/ci/headless_smoke.sh /smoke_test/headless_smoke.sh
+# Bake the UID matrix helper next to its dry-run spec.
+COPY --chmod=0755 script/ci/uid_matrix.sh /smoke_test/uid_matrix.sh
 # The self-hosted GPU job scripts the org reusable workflow runs
 # (gpu-self-hosted.yml), baked next to gpu_job_scripts_spec.bats so their
 # step order and env scoping are checked on every build against stubs --
 # no docker, no GPU.
 COPY --chmod=0755 script/ci/gpu_job_lib.sh script/ci/gpu_integration_job.sh \
+     script/ci/official_startuptests.sh script/ci/startuptests_in_container.sh \
      script/ci/stream_smoke_job.sh script/ci/headless_smoke_job.sh \
      /smoke_test/
 # [base #440] Scripts under test by the migrated specs: the livestream
@@ -538,7 +457,7 @@ CMD ["sleep", "infinity"]
 ############################## gui ##############################
 # [isaac #427] Desktop GUI variant. The image is the same as devel; what
 # makes it the GUI stage is its compose service: `["stage:gui"]` in setup.toml sets
-# `"gui.mode" = "auto"`, which mounts X11 / DISPLAY here and nowhere else.
+# `"gui.mode" = "force"`, which mounts X11 / DISPLAY here and nowhere else.
 #
 # Usage:
 #   just docker run -t gui
