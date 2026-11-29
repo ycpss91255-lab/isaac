@@ -337,8 +337,8 @@
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
-# isaac#576 adds five docs guards and removes one core guide test (hosted 1097 -> 1101).
-HOSTED_UNIT_BASELINE = 1101
+# isaac#576 adds eight docs guards and removes one core guide test (hosted 1097 -> 1104).
+HOSTED_UNIT_BASELINE = 1104
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -400,8 +400,8 @@ HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#274 adds 8 docs cases (docs 83 -> 91).
 #   isaac#549 adds four docs README cases (docs 91 -> 95).
 #   isaac#284 adds 8 docs cases for the published viewer image (docs 95 -> 103).
-#   isaac#576 adds five residue checks (docs 103 -> 108).
-HOSTED_UNIT_BASELINE_DOCS = 108
+#   isaac#576 adds eight residue checks (docs 103 -> 111).
+HOSTED_UNIT_BASELINE_DOCS = 111
 
 # GPU_INTEGRATION_BASELINE -- the self-hosted GPU integration suite
 #   (test/integration/). NOT enforced at M1 (a skipped GPU job is

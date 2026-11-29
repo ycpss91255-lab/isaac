@@ -28,7 +28,8 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
-- **移除舊版 Action Graph 設定指南及相關檢查（isaac#576）。** 刪除獨立串流指南中的連結、舊指南的 Fast DDS 測試，以及映像內兩項 ROS 2 函式庫檢查。UID 矩陣也移除 `ISAACLAB_PATH` 探測。
+
+- **移除舊版 Action Graph 設定指南及相關檢查（isaac#576）。** 刪除獨立串流指南中的連結、舊指南的 Fast DDS 測試，以及映像內兩項 ROS 2 函式庫檢查。UID 矩陣也移除 `ISAACLAB_PATH` 探測。同步修訂 `zed_install.md`、`standalone_common.py` 與 `test/integration/no_ros/README.md` 的用詞，並將舊指南檔名的引用檢查擴及整個儲存庫。
 
 - **精簡 Isaac Sim 執行映像（isaac#480）。** 移除額外安裝的 Isaac Lab、CUDA 13 PyTorch、建置工具與 NumPy 還原步驟。沿用 NVIDIA 隨附的套件及 Newton 元件。新增 standalone Python 冒煙檢查，確認 Isaac Lab、torch 和 xacro 均未安裝。Hosted 基準為 944（core 800），Bats 基準為 233（core 129）。
 

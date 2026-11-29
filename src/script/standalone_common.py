@@ -1,7 +1,7 @@
 """Shared pure helpers for the standalone driver scripts in ``src/script/``.
 
 Import-safe on a host without Isaac Sim (no ``omni`` / ``pxr`` /
-``isaacsim`` / ``rclpy`` import here), so the hosted unit tests can pin it
+``isaacsim`` import here), so the hosted unit tests can pin it
 (``test/unit/pytest/test_standalone_scripts.py``).
 
 Why these exist:

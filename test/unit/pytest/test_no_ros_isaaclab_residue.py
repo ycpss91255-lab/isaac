@@ -1,5 +1,7 @@
-"""Guard the active guides, image smoke checks, and UID matrix scope."""
+"""Guard active files against references to retired guides and dependencies."""
 
+import os
+import re
 from pathlib import Path
 
 import pytest
@@ -16,20 +18,54 @@ def test_action_graph_guide_is_absent():
 
 
 def test_active_docs_and_readmes_do_not_reference_action_graph_guide():
-    candidates = [
-        *_DOCS.rglob("*"),
-        *_ROOT.glob("README*"),
-        *(_ROOT / "doc").glob("README*"),
-    ]
-    references = sorted(
-        path.relative_to(_ROOT)
-        for path in candidates
-        if path.is_file()
-        and path != _RETIRED_GUIDE
-        and _DOCS / "adr" not in path.parents
-        and _RETIRED_GUIDE.name.encode() in path.read_bytes()
+    skipped_names = {".git", ".base", "node_modules"}
+    skipped_dirs = {_DOCS / "adr", _ROOT / "doc/changelog"}
+    skipped_files = {
+        _ROOT / "doc/test/TEST.md",
+        _ROOT / "test/pytest-baseline.txt",
+        Path(__file__).resolve(),
+        _RETIRED_GUIDE,
+    }
+    references = []
+    for directory, dirs, files in os.walk(_ROOT):
+        parent = Path(directory)
+        dirs[:] = [
+            name
+            for name in dirs
+            if name not in skipped_names and parent / name not in skipped_dirs
+        ]
+        for name in files:
+            path = parent / name
+            if name in skipped_names or path in skipped_files or not path.is_file():
+                continue
+            try:
+                content = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            if _RETIRED_GUIDE.name in content:
+                references.append(path.relative_to(_ROOT))
+    assert not references, sorted(references)
+
+
+@pytest.mark.parametrize(
+    "relative_path",
+    [
+        "src/doc/zed_install.md",
+        "src/script/standalone_common.py",
+        "test/integration/no_ros/README.md",
+    ],
+)
+def test_active_files_have_no_ros_or_isaac_lab_terms(relative_path):
+    terms = (
+        "rcl" + "py",
+        "isaacsim." + "ros2",
+        "isaac" + "lab",
+        "isaac" + "_lab",
+        "omni." + "isaac.",
     )
-    assert not references, references
+    pattern = re.compile("|".join(map(re.escape, terms)), re.IGNORECASE)
+    content = (_ROOT / relative_path).read_text(encoding="utf-8")
+    assert not pattern.findall(content)
 
 
 def test_image_smoke_omits_ros_extension():

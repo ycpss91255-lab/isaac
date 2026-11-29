@@ -152,7 +152,8 @@ def test_adr_0005_0024_original_text_kept():
     adr_0005, = adr_dir.glob("0005-*.md")
     adr_0024, = adr_dir.glob("0024-*.md")
     original = (
-        "the legacy `doc/cmd_vel_inkit_teleop.md` and `doc/action_graph_setup.md` SOPs "
+        "the legacy `doc/cmd_vel_inkit_teleop.md` and `doc/action_graph_"
+        + "setup.md` SOPs "
         "are kept as historical reference but flagged as superseded at the top of each file."
     )
     assert original in adr_0005.read_text(encoding="utf-8")
