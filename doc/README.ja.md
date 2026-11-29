@@ -187,6 +187,7 @@ just docker stop
 ```
 
 `config/host.yaml` は Git の管理対象外のホスト別設定ファイルで、両方のコンテナにマウントされる。web-viewer のエントリーポイントは `network.public_ip` を `SIGNALING_SERVER` に設定する。Isaac 側では `runheadless-host-config.sh` が Kit 引数 `--/app/livestream/publicEndpointAddress` にこのアドレスを渡す。`ISAAC_LIVESTREAM` が `1` または `2` の場合、Python の `IsaacDriver` もこの引数を設定する。ドライバーでは `PUBLIC_IP` がファイルの値より優先され、`ISAAC_KIT_EXTRA_ARGS` で明示したアドレスが最優先となる。
+ドライバーが `PUBLIC_IP` を使用する場合、値に `[A-Za-z0-9.-]` 以外の文字が含まれていると `ValueError` が発生する。
 
 別のバージョンを使うには、`just docker run -t stream -d` の実行時に、環境変数または `.env` で `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` を設定する。
 

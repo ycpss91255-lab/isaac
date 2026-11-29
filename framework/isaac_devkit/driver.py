@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -113,8 +114,8 @@ def parse_livestream_simulation_app(
 ) -> tuple[Dict[str, Any], Optional[str]]:
     """Return the headless launch config and optional streaming Kit experience.
 
-    The experience file controls streaming in Isaac Sim 6.2. Modes 1 and 2
-    both select the same WebRTC experience. Mode 1 formerly used native streaming.
+    Modes 1 and 2 both select NVIDIA's bundled WebRTC experience,
+    ``isaacsim.exp.full.streaming.kit``. Mode 1 formerly used native streaming.
     """
     if env_value not in (None, "", "0", "1", "2"):
         raise ValueError(
@@ -126,7 +127,7 @@ def parse_livestream_simulation_app(
         "disable_viewport_updates": False,
     }
     if env_value in ("1", "2"):
-        return config, "/isaac-sim/apps/isaacsim.exp.base.python.streaming.kit"
+        return config, "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
     return config, None
 
 
@@ -158,6 +159,8 @@ def livestream_public_endpoint_args(
                 f"Could not resolve public_ip from {path} (exit {result.returncode})"
             )
         public_ip = result.stdout.strip()
+    elif not re.fullmatch(r"[A-Za-z0-9.-]+", public_ip):
+        raise ValueError(f"Invalid PUBLIC_IP value {public_ip!r} (expected A-Za-z0-9.-)")
     return [f"{endpoint}={public_ip}"] if public_ip else []
 
 

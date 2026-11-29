@@ -57,7 +57,7 @@ class TestParseLivestreamEnv:
             id_mod.parse_livestream_env("yes")
 
 
-STREAM_EXPERIENCE = "/isaac-sim/apps/isaacsim.exp.base.python.streaming.kit"
+STREAM_EXPERIENCE = "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
 
 
 class TestParseLivestreamSimulationApp:
@@ -103,9 +103,9 @@ class TestLivestreamPublicEndpointArgs:
             capture_output=True,
             text=True,
         ).stdout.strip()
-        assert id_mod.livestream_public_endpoint_args(mode) == [
-            f"{PUBLIC_ENDPOINT_ARG}={resolved_ip}",
-        ]
+        args = id_mod.livestream_public_endpoint_args(mode)
+        assert args == [f"{PUBLIC_ENDPOINT_ARG}={resolved_ip}"]
+        assert args == [f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8"]
 
     def test_missing_file(self, host_yaml):
         assert id_mod.livestream_public_endpoint_args("2") == []
@@ -130,6 +130,11 @@ class TestLivestreamPublicEndpointArgs:
         assert id_mod.livestream_public_endpoint_args("2") == [
             f"{PUBLIC_ENDPOINT_ARG}=192.0.2.9",
         ]
+
+    @pytest.mark.parametrize("value", ["bad ip!", "192.0.2. 8", "1.2.3.4;rm"])
+    def test_invalid_public_ip_env_raises(self, value):
+        with pytest.raises(ValueError):
+            id_mod.livestream_public_endpoint_args("2", environ={"PUBLIC_IP": value})
 
     def test_invalid_yaml_ip_raises(self, host_yaml):
         host_yaml.write_text('network:\n  public_ip: "bad ip!"\n')
