@@ -137,7 +137,7 @@ def test_camera_realsense_setup_succeeds(write_yaml):
         sensor:
           category: camera
           type: realsense
-          asset_suffix: "Isaac/Sensors/Intel/RealSense/rsd455.usd"
+          asset_suffix: "Isaac/Sensors/RealSense/D455/rsd455.usd"
         streams:
           color: true
           depth: true

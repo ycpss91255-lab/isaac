@@ -192,6 +192,13 @@ def fov_to_aperture(focal_mm, fov_deg):
     return 2.0 * focal_mm * math.tan(math.radians(fov_deg) / 2.0)
 
 
+def mm_to_camera_stage_units(length_mm, meters_per_unit):
+    """Convert millimeters to the stage units accepted by the camera setters."""
+    # The setters multiply by 10 when writing USD focal length and aperture.
+    # https://github.com/isaac-sim/IsaacSim/blob/release/6.2/source/extensions/isaacsim.core.experimental.objects/python/impl/camera.py
+    return length_mm / (1000.0 * meters_per_unit)
+
+
 # ============================================================
 # Isaac Sim prim helpers (require container)
 # ============================================================
