@@ -48,3 +48,5 @@ jobs:
       # Boot budget (SMOKE_TIMEOUT 600s) + client-connect budget
       # (SMOKE_CONNECT_TIMEOUT 120s) + dwell (SMOKE_DWELL 30s) + build/teardown.
       timeout-minutes: 30
+      # Match the SMOKE_PROJECT set by stream_smoke_job.sh for this attempt.
+      reap-container-filter: label=com.docker.compose.project=isaac-smoke-${{ github.run_id }}-${{ github.run_attempt }}
