@@ -129,6 +129,42 @@ def test_camera_without_omni_sensor_api(stage, product_type, schema, targets, ex
     _assert_sensors(stage, (str(camera.GetPath()), expected, False))
 
 
+@pytest.fixture
+def robot_and_camera_layer(stage):
+    from pxr import Sdf, Usd
+
+    layer = Sdf.Layer.CreateAnonymous()
+    asset = Usd.Stage.Open(layer)
+    asset.DefinePrim("/Robot", "Xform")
+    asset.DefinePrim("/Robot/Camera", "Camera")
+
+    robot = stage.DefinePrim("/World/Robot", "Xform")
+    product = stage.DefinePrim("/Render", "RenderProduct")
+    _schemas(product, DEPTH)
+    product.CreateRelationship("camera").SetTargets(["/World/Robot/Camera"])
+    return robot, layer
+
+
+def test_depth_camera_in_referenced_robot(stage, robot_and_camera_layer):
+    robot, layer = robot_and_camera_layer
+    robot.GetReferences().AddReference(layer.identifier, "/Robot")
+    _assert_sensors(stage, ("/World/Robot/Camera", "depth_camera", False))
+
+
+def test_depth_camera_in_loaded_robot_payload(stage, robot_and_camera_layer):
+    robot, layer = robot_and_camera_layer
+    robot.GetPayloads().AddPayload(layer.identifier, "/Robot")
+    _assert_sensors(stage, ("/World/Robot/Camera", "depth_camera", False))
+
+
+def test_depth_camera_absent_from_unloaded_robot_payload(stage, robot_and_camera_layer):
+    robot, layer = robot_and_camera_layer
+    robot.GetPayloads().AddPayload(layer.identifier, "/Robot")
+    stage.Unload(robot.GetPath())
+    assert not stage.GetPrimAtPath("/World/Robot/Camera")
+    _assert_sensors(stage)
+
+
 @pytest.mark.parametrize(("states", "expected"), [
     ([[0.0]], "2d_lidar"),
     ([list(range(-15, 16, 2))], "3d_lidar"),
