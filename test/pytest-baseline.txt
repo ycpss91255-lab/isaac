@@ -337,8 +337,8 @@
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
-# isaac#576 adds eight docs guards and removes one core guide test (hosted 1097 -> 1104).
-HOSTED_UNIT_BASELINE = 1104
+# isaac#576 adds eight docs guards and removes one core guide test (merged with main: hosted 1098 -> 1105).
+HOSTED_UNIT_BASELINE = 1105
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -389,8 +389,8 @@ HOSTED_UNIT_BASELINE = 1104
 #   isaac#375 adds 6 core cases (core 710 -> 716).
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
-#   isaac#576 removes the retired guide test (core 926 -> 925).
-HOSTED_UNIT_BASELINE_CORE = 925
+#   isaac#576 removes the retired guide test (merged with main: core 927 -> 926).
+HOSTED_UNIT_BASELINE_CORE = 926
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 62
 HOSTED_UNIT_BASELINE_HEADLESS = 6
