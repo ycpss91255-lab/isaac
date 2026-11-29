@@ -67,12 +67,13 @@ class TestParseLivestreamSimulationApp:
     @pytest.mark.parametrize("value", [None, "", "0", "1", "2"])
     def test_launch_config_and_experience(self, value):
         config, experience = id_mod.parse_livestream_simulation_app(value)
-        assert config == {"headless": True}
+        assert config["headless"] is True
+        assert "disable_viewport_updates" not in config
         assert experience == (STREAM_EXPERIENCE if value in ("1", "2") else None)
         if experience is None:
-            assert "hide_ui" not in config
+            assert config == {"headless": True}
         else:
-            assert config["hide_ui"] is True
+            assert config == {"headless": True, "hide_ui": True}
 
     @pytest.mark.parametrize("mode", ["1", "2"])
     def test_ui_includes_panels_in_stream(self, monkeypatch, mode):
