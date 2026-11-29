@@ -29,6 +29,8 @@
 
 ### Removed
 
+- **刪除舊的收斂 PRD 草稿（isaac#576）。** 收斂決策現以 [ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16) 為準。驗收清單、ADR-0017 與 ADR-0018 已改為引用該議題，儲存庫純淨度測試也已移除草稿的例外項目。
+
 - **移除舊版 Action Graph 設定指南及相關檢查（isaac#576）。** 刪除獨立串流指南中的連結、舊指南的 Fast DDS 測試，以及映像內兩項 ROS 2 函式庫檢查。UID 矩陣也移除 `ISAACLAB_PATH` 探測。同步修訂 `zed_install.md`、`standalone_common.py` 與 `test/integration/no_ros/README.md` 的用詞，並將舊指南檔名的引用檢查擴及整個儲存庫。
 
 - **精簡 Isaac Sim 執行映像（isaac#480）。** 移除額外安裝的 Isaac Lab、CUDA 13 PyTorch、建置工具與 NumPy 還原步驟。沿用 NVIDIA 隨附的套件及 Newton 元件。新增 standalone Python 冒煙檢查，確認 Isaac Lab、torch 和 xacro 均未安裝。Hosted 基準為 944（core 800），Bats 基準為 233（core 129）。

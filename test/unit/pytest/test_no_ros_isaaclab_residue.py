@@ -2,6 +2,7 @@
 
 import os
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,34 @@ pytestmark = pytest.mark.docs
 _ROOT = Path(__file__).resolve().parents[3]
 _DOCS = _ROOT / "src" / "doc"
 _RETIRED_GUIDE = _DOCS / ("action_graph_" + "setup.md")
+_CONVERGENCE_PRD_STEM = "PRD-template-" + "convergence"
+
+
+def test_convergence_prd_draft_is_absent():
+    draft = _ROOT / "doc" / (_CONVERGENCE_PRD_STEM + ".draft.md")
+    assert not draft.exists()
+
+
+def test_no_tracked_file_references_convergence_prd_draft():
+    skipped_files = {Path("doc/changelog/CHANGELOG.md"), Path("doc/test/TEST.md")}
+    tracked = subprocess.check_output(
+        ["git", "ls-files", "-z", "--", ".", ":(exclude).base"], cwd=_ROOT
+    )
+    references = []
+    for name in os.fsdecode(tracked).split("\0"):
+        if not name:
+            continue
+        relative_path = Path(name)
+        path = _ROOT / relative_path
+        if relative_path in skipped_files or not path.is_file():
+            continue
+        try:
+            content = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, FileNotFoundError):
+            continue
+        if _CONVERGENCE_PRD_STEM in content:
+            references.append(relative_path)
+    assert not references, sorted(references)
 
 
 def test_action_graph_guide_is_absent():

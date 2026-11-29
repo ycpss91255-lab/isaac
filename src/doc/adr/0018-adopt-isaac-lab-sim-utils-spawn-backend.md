@@ -19,8 +19,9 @@ This ADR adopts Isaac Lab as a **base tool** (alongside Isaac Sim itself) and re
 **preserving** the ROS-2-by-default bridge (`sensors` / `ros_io`) that is this base repo's
 differentiator. It supersedes the raw-`pxr` spawning decisions implied by ADR-0017 sections 3
 and 9, amends ADR-0009 (driver) and [ADR-0008](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md) (materials/variants), and reshapes the milestone
-plan (the re-base lands **before** the `v1.0.0` tag). The grill record that produced it is in
-the convergence PRD (`doc/PRD-template-convergence.draft.md`).
+plan (the re-base lands **before** the `v1.0.0` tag). The grill record that produced it was in
+the convergence PRD, deleted in #576. The decisions are recorded in
+[ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16).
 
 Running example unchanged: **camera-bot** (one chassis body, one camera on `base_link`,
 publishes a ROS 2 camera topic, consumes `/cmd_vel`).
@@ -199,7 +200,8 @@ later:
 
 ## Cross-references
 
-- PRD: `doc/PRD-template-convergence.draft.md` — Implementation Decisions, A2 (lifecycle),
+- Convergence PRD (deleted in #576, with decisions recorded in
+  [ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16)) — Implementation Decisions, A2 (lifecycle),
   A3 (scene), A6 (versioning / pin), A7 (API contract), Compatibility Matrix, Milestone plan.
 - ADRs: 0017 (sections 2/3/9 amended), 0009 (driver — AppLauncher + SimulationContext),
   0008 (materials/variant scope), 0006 (sensor schema — unaffected, ROS 2 outlet unchanged).
