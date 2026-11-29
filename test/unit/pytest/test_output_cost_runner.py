@@ -100,6 +100,12 @@ def test_contamination_uses_host_load_or_relative_spread(
     ) is expected
 
 
+@pytest.mark.parametrize("load, expected", [(13.9, False), (14.0, True)])
+def test_contamination_default_load_threshold(monkeypatch, load, expected):
+    runner = _load_runner(monkeypatch)
+    assert runner.is_contaminated(load, 0.0, 1.0) is expected
+
+
 def test_render_table_reports_each_measurement(monkeypatch):
     runner = _load_runner(monkeypatch)
     results = {}

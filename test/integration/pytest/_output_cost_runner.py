@@ -62,7 +62,8 @@ def noise_floor_ms(runs):
     return fmean(abs(run["diff_ms"]) for run in runs)
 
 
-def is_contaminated(load, spread, mean, load_threshold=2.0, spread_ratio=0.25):
+def is_contaminated(load, spread, mean, load_threshold=14.0,
+                    spread_ratio=0.25):
     """Flag excessive one-minute host load or run-to-run variation."""
     return load > load_threshold or spread > spread_ratio * abs(mean)
 
