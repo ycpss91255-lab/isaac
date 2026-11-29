@@ -483,7 +483,8 @@ HOSTED_UNIT_BASELINE_DOCS = 103
 # isaac#336: play the Jetbot USD with the default driver and no I/O plugin (GPU 39 -> 40).
 # isaac#363: build_scene resolves relative model paths under MODEL_PATH (three GPU cases, GPU 42 -> 45).
 # isaac#88: check delivery from both RTX lidar profiles (GPU 40 -> 42).
-GPU_INTEGRATION_BASELINE = 45
+# isaac#583: read RTX returns from a custom OmniLidar USD and a mapped picoScan100 variant (GPU 45 -> 47).
+GPU_INTEGRATION_BASELINE = 47
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
