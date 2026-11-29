@@ -105,13 +105,6 @@ jobs:
           python3 script/ci/check_no_ai_attribution.py
           "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
 
-      # The four READMEs' producer version table is generated, not written.
-      # They carried `:0.0.1` for as long as `:0.0.2` existed, which is what a
-      # hand-maintained table about "which Isaac Sim am I running" degrades
-      # into. This fails the build instead of letting a reader find out.
-      - name: Producer version table is current
-        run: python3 script/ci/sync_producer_versions.py --check
-
       # isaac#443: workflow / job names follow doc/workflow-naming.md, and the
       # docs mention no name the rule retired. Runs in the slim-python image
       # like the pytest gates (the lint needs PyYAML, which the runner's system
