@@ -68,6 +68,7 @@
 ### Added
 - **新增 Python output API 每步成本量測 runner 與紀錄（isaac#385，#365 子項）。** `test/integration/pytest/_output_cost_runner.py` 在同一個 hub 內交錯量測「無 consumer（不讀 GPU）」與「有 no-op consumer（GPU->CPU 讀取）」兩種區塊，得到每步額外毫秒數；`doc/test/output-api-cost.md` 記錄 cam_640（30 / 60 Hz）、cam_1280、depth_640、jsimu（200 Hz）五列，每列 n = 3、含預算、額外成本、佔預算比例與暖機秒數。本次量測的主機為共用且忙碌（一分鐘 load 約 10 到 69），所以五列全部標為 contaminated，只能當上限參考，待閒置主機重跑。hosted pytest core +13、docs +4（總計 +17）。
 - **成本 runner 新增 `--noise-floor` 模式（isaac#385）。** 同一個 hub 內兩段都不掛 consumer 的 baseline 對 baseline 量測，`--render` 依 mode 分開彙整並輸出每個 case 的 noise floor（n、floor ms、min..max）。僅新增量測工具，尚未取得安靜機器上的實測數字。
+- **成本 runner 新增 `lidar_3d`、`lidar_2d` 兩個 case（isaac#385）。** 與 output hub 現有的所有 kind 對齊（RTX lidar 點雲與平面掃描，各 30 Hz、預算 33.3 ms），並在量測後最多等 600 個 tick 確認 lidar 有送出非空 frame。僅新增量測工具；實測數字待安靜機器補上。
 
 - #440 GPU CI 依 core 範圍依序執行 Isaac Sim 官方 asset 與 deprecated Python 測試，並上傳各桶的 JUnit 報告。
 

@@ -5,6 +5,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -18,6 +19,8 @@ _CASES = {
     "cam_1280": ("rgb", (1280, 720), 30, 33.3),
     "depth_640": ("depth", (640, 480), 30, 33.3),
     "jsimu": ("jsimu", None, 200, 5.0),
+    "lidar_3d": ("lidar_3d", None, 30, 33.3),
+    "lidar_2d": ("lidar_2d", None, 30, 33.3),
 }
 
 
@@ -54,6 +57,15 @@ def test_cases_define_sensor_kind_resolution_rate_and_budget(monkeypatch):
         case = cases[name]
         assert (case["kind"], case["resolution"], case["hz"],
                 case["budget_ms"]) == expected, name
+
+
+@pytest.mark.parametrize("kind", ["lidar_3d", "lidar_2d"])
+@pytest.mark.parametrize("size, expected", [(0, False), (3, True)])
+def test_lidar_frame_requires_returns(monkeypatch, kind, size, expected):
+    returns = SimpleNamespace(size=size)
+    data = {"ranges": returns} if kind == "lidar_2d" else returns
+    frame = SimpleNamespace(kind=kind, data=data)
+    assert _load_runner(monkeypatch)._frame_has_output(frame) is expected
 
 
 @pytest.mark.parametrize("hz, expected", [(30, 33.3), (60, 16.7), (200, 5.0)])
@@ -136,9 +148,10 @@ def test_render_table_reports_each_measurement(monkeypatch):
 
 
 def test_parser_accepts_measurement_options(monkeypatch, tmp_path):
-    parser = _load_runner(monkeypatch).build_parser()
+    runner = _load_runner(monkeypatch)
+    parser = runner.build_parser()
     out = tmp_path / "cost.md"
-    for case in _CASES:
+    for case in runner.CASES:
         args = parser.parse_args([
             "--case", case, "--repeats", "4", "--warmup-sec", "2.5",
             "--steps", "120", "--out", str(out),
@@ -146,6 +159,13 @@ def test_parser_accepts_measurement_options(monkeypatch, tmp_path):
         assert args.case == case
         assert (args.repeats, args.warmup_sec, args.steps) == (4, 2.5, 120)
         assert Path(args.out) == out
+
+
+@pytest.mark.parametrize("case", ["lidar_3d", "lidar_2d"])
+def test_parser_accepts_lidar_case(monkeypatch, case):
+    parser = _load_runner(monkeypatch).build_parser()
+    args = parser.parse_args(["--case", case, "--out", "x", "--robot-usd", "y"])
+    assert args.case == case
 
 
 def test_noise_floor_is_opt_in_for_measurement(monkeypatch):

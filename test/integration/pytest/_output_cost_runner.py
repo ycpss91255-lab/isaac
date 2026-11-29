@@ -35,7 +35,14 @@ CASES = {
         ("cam_1280", "rgb", (1280, 720), 30),
         ("depth_640", "depth", (640, 480), 30),
         ("jsimu", "jsimu", None, 200),
+        ("lidar_3d", "lidar_3d", None, 30),
+        ("lidar_2d", "lidar_2d", None, 30),
     )
+}
+
+_LIDAR_CONFIGS = {
+    "lidar_3d": "ouster_os1.yaml",
+    "lidar_2d": "example_rotary_2d.yaml",
 }
 
 
@@ -139,6 +146,36 @@ def _discard_frame(frame):
     pass
 
 
+def _frame_has_output(frame):
+    """Return whether the frame counts toward delivery verification."""
+    if frame.kind == "lidar_3d":
+        return frame.data.size > 0
+    if frame.kind == "lidar_2d":
+        return frame.data["ranges"].size > 0
+    return True
+
+
+def _verify_output(app, out, kinds):
+    """Check delivery after timing, allowing several scans for lidar returns."""
+    missing = set(kinds)
+    max_ticks = 1 if missing.isdisjoint(_LIDAR_CONFIGS) else 600
+
+    def record(frame):
+        if _frame_has_output(frame):
+            missing.discard(frame.kind)
+
+    out.register(record, kinds=kinds)
+    try:
+        for _ in range(max_ticks):
+            app.update()
+            out.step(time.monotonic())
+            if not missing:
+                return
+        raise RuntimeError(f"missing output kinds: {sorted(missing)}")
+    finally:
+        out.unregister(record)
+
+
 def _warm_up(app, out, seconds):
     until = time.monotonic() + seconds
     while time.monotonic() < until:
@@ -214,8 +251,10 @@ def _main():
     try:
         from isaaclab.app import AppLauncher
         from isaac_devkit.output import (
-            CameraOutput, ImuOutput, JointOutput, setup_output,
+            CameraOutput, ImuOutput, JointOutput, Lidar2dOutput, Lidar3dOutput,
+            setup_output,
         )
+        from isaac_devkit.sensors import load_config, setup_sensor
 
         app = AppLauncher({"headless": True, "enable_cameras": True}).app
         import omni.timeline
@@ -241,6 +280,19 @@ def _main():
                 out = setup_output(joint=JointOutput(_CHASSIS),
                                    imu=ImuOutput("imu", _IMU))
                 kinds = ["joint_state", "imu"]
+            elif kind in _LIDAR_CONFIGS:
+                cfg = load_config(args.repo_root / "src/config/lidar"
+                                  / _LIDAR_CONFIGS[kind])
+                cfg["mount"]["parent_prim"] = _CHASSIS
+                if kind == "lidar_2d":
+                    # Tilt the planar scan toward the ground for a reliable return.
+                    cfg["mount"]["pose"]["rpy"] = [0, 15, 0]
+                prim = setup_sensor(cfg, stage)
+                if kind == "lidar_3d":
+                    out = setup_output(lidars_3d=[Lidar3dOutput(name, prim)])
+                else:
+                    out = setup_output(lidars_2d=[Lidar2dOutput(name, prim)])
+                kinds = [kind]
             else:
                 camera = CameraOutput(kind, _CAMERA, *case["resolution"],
                                       depth=kind == "depth")
@@ -261,15 +313,8 @@ def _main():
             run.update(steps=args.steps, warmup_sec=args.warmup_sec,
                        loadavg=os.getloadavg())
 
-            # Empty sensor readings skip delivery and can mimic a cheap read.
             if not args.noise_floor:
-                received = set()
-                out.register(lambda frame: received.add(frame.kind), kinds=kinds)
-                app.update()
-                out.step(time.monotonic())
-                missing = set(kinds) - received
-                if missing:
-                    raise RuntimeError(f"missing output kinds: {sorted(missing)}")
+                _verify_output(app, out, kinds)
             del register, unregister, out
             timeline.stop()
             app.update()
