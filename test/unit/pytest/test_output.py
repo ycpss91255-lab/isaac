@@ -14,6 +14,8 @@ from isaac_devkit.output import (  # noqa: E402
     CameraOutput,
     ImuOutput,
     JointOutput,
+    Lidar2dOutput,
+    Lidar3dOutput,
     setup_output,
 )
 
@@ -40,9 +42,28 @@ def test_python_mode_builds_python_sources(monkeypatch):
 
     monkeypatch.setattr(output, "make_python_sources", fake_sources)
     cam = CameraOutput("cam", "/World/Cam", 640, 480)
-    out = setup_output({"ISAAC_OUTPUT_MODE": "python"}, cameras=[cam])
+    out = setup_output(
+        {"ISAAC_OUTPUT_MODE": "python"}, cameras=[cam], lidars_3d=[], lidars_2d=[]
+    )
     assert out.mode == "python"
     assert seen == {"cameras": (cam,), "joint": None, "imu": None}
+
+
+@pytest.mark.parametrize(("clouds", "scans"), [
+    ([Lidar3dOutput("roof", "/Roof")], []),
+    ([], [Lidar2dOutput("bumper", "/Bumper")]),
+    ([Lidar3dOutput("roof", "/Roof")], [Lidar2dOutput("bumper", "/Bumper")]),
+], ids=["3d-only", "2d-only", "both"])
+def test_setup_output_forwards_lidars(monkeypatch, clouds, scans):
+    calls = []
+
+    def fake_sources(cameras, joint, imu, lidars_3d, lidars_2d):
+        calls.append((lidars_3d, lidars_2d))
+        return []
+
+    monkeypatch.setattr(output, "make_python_sources", fake_sources)
+    setup_output({}, lidars_3d=clouds, lidars_2d=scans)
+    assert calls == [(tuple(clouds), tuple(scans))]
 
 
 def test_unset_defaults_to_python(monkeypatch):

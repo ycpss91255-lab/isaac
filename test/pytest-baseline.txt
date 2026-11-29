@@ -337,7 +337,8 @@
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
-HOSTED_UNIT_BASELINE = 1097
+# isaac#578 adds 11 core cases for lidar readers, path resolution and wiring (hosted 1097 -> 1108, core 926 -> 937).
+HOSTED_UNIT_BASELINE = 1108
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -345,7 +346,7 @@ HOSTED_UNIT_BASELINE = 1097
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1097。
+#   以下五組的測試數量下限合計為 1108。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -388,7 +389,7 @@ HOSTED_UNIT_BASELINE = 1097
 #   isaac#375 adds 6 core cases (core 710 -> 716).
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
-HOSTED_UNIT_BASELINE_CORE = 926
+HOSTED_UNIT_BASELINE_CORE = 937
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 62
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -481,7 +482,8 @@ HOSTED_UNIT_BASELINE_DOCS = 103
 # isaac#336: play the Jetbot USD with the default driver and no I/O plugin (GPU 39 -> 40).
 # isaac#363: build_scene resolves relative model paths under MODEL_PATH (three GPU cases, GPU 42 -> 45).
 # isaac#88: check delivery from both RTX lidar profiles (GPU 40 -> 42).
-GPU_INTEGRATION_BASELINE = 45
+# isaac#578 checks the OS1 point cloud and forward planar ranges against a USD wall (GPU core 45 -> 47).
+GPU_INTEGRATION_BASELINE = 47
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
