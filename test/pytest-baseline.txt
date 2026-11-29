@@ -336,8 +336,9 @@
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
-# isaac#432 移除 22 項串流來源測試、6 項版本表測試及 1 項 CI 路徑案例，新增 22 項移除檢查（hosted 1098 → 1091）。
-HOSTED_UNIT_BASELINE = 1091
+# isaac#280 covers stream picture selection in the core driver and stream launcher.
+# isaac#432 移除 22 項串流來源測試、6 項版本表測試及 1 項 CI 路徑案例，新增 22 項移除檢查（hosted 1098 → 1091）；合併 isaac#280 後 1109。
+HOSTED_UNIT_BASELINE = 1109
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -388,9 +389,9 @@ HOSTED_UNIT_BASELINE = 1091
 #   isaac#375 adds 6 core cases (core 710 -> 716).
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
-HOSTED_UNIT_BASELINE_CORE = 926
+HOSTED_UNIT_BASELINE_CORE = 929
 HOSTED_UNIT_BASELINE_GUI = 0
-HOSTED_UNIT_BASELINE_STREAM = 40
+HOSTED_UNIT_BASELINE_STREAM = 55
 HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#289 adds 24 docs cases (docs 44 -> 68).
 #   isaac#363 adds 11 docs cases (docs 68 -> 79).
@@ -510,6 +511,6 @@ AGGREGATE_TARGET = 126
 # isaac#260 revision 1 adds 12 cache lifecycle cases (core 129 -> 141).
 BATS_BASELINE_CORE = 141
 BATS_BASELINE_GUI = 0
-BATS_BASELINE_STREAM = 97
+BATS_BASELINE_STREAM = 111
 BATS_BASELINE_HEADLESS = 13
 BATS_BASELINE_DOCS = 0
