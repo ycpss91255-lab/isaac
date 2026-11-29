@@ -65,7 +65,7 @@ def noise_floor_ms(runs):
 def is_contaminated(load, spread, mean, load_threshold=14.0,
                     spread_ratio=0.25):
     """Flag excessive one-minute host load or run-to-run variation."""
-    return load > load_threshold or spread > spread_ratio * abs(mean)
+    return load >= load_threshold or spread > spread_ratio * abs(mean)
 
 
 def render_table(results):
@@ -245,19 +245,25 @@ def _main():
     os.environ["ISAAC_OUTPUT_MODE"] = "python"
     os.environ["ISAAC_LIVESTREAM"] = "0"
     sys.path.insert(0, str(args.repo_root.resolve() / "framework"))
-    sys.argv = ["runner", "--enable", "isaacsim.core.nodes",
-                "--enable", "isaacsim.sensors.experimental.physics",
-                "--/app/runLoops/main/rateLimitEnabled=false"]
+    from _kit_boot import time_kit_boot
+
     app = None
     try:
-        from isaaclab.app import AppLauncher
         from isaac_devkit.output import (
             CameraOutput, ImuOutput, JointOutput, Lidar2dOutput, Lidar3dOutput,
             setup_output,
         )
         from isaac_devkit.sensors import load_config, setup_sensor
 
-        app = AppLauncher({"headless": True, "enable_cameras": True}).app
+        with time_kit_boot() as SimulationApp:
+            app = SimulationApp({
+                "headless": True,
+                "extra_args": [
+                    "--enable", "isaacsim.core.nodes",
+                    "--enable", "isaacsim.sensors.experimental.physics",
+                    "--/app/runLoops/main/rateLimitEnabled=false",
+                ],
+            })
         import omni.timeline
         import omni.usd
         from isaacsim.sensors.experimental.physics import IMU

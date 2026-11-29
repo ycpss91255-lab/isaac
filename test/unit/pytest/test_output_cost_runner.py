@@ -33,6 +33,12 @@ def _load_runner(monkeypatch):
     return runner
 
 
+def test_runner_boots_with_simulation_app():
+    source = _RUNNER.read_text(encoding="utf-8")
+    assert "isaaclab" not in source
+    assert "SimulationApp" in source
+
+
 def test_import_does_not_attempt_to_load_isaac_or_ros(monkeypatch):
     """Catch lazy or optional imports executed during module initialization."""
     forbidden = {"isaacsim", "omni", "pxr", "rclpy", "isaaclab"}
@@ -86,7 +92,8 @@ def test_share_of_budget_is_a_percentage(monkeypatch):
 
 
 @pytest.mark.parametrize("load, spread, mean, expected", [
-    (2.0, 0.25, 1.0, False),
+    (1.9, 0.25, 1.0, False),
+    (2.0, 0.25, 1.0, True),
     (2.1, 0.10, 1.0, True),
     (1.0, 0.20, 0.5, True),
     (1.0, 0.20, 2.0, False),
