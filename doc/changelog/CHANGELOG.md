@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **新增 IsaacDriver 啟動與播放流程的回歸測試（isaac#586）。** 測試要求各直播模式的啟動設定僅含 `{"headless": True}`，讓 `disable_viewport_updates` 沿用預設值。暖啟動須優先從實作模組呼叫 `enable_default_callbacks(enable_warm_start=True)`，找不到時再查套件，兩處都沒有此方法時須印出警告並繼續播放。測試也驗證設定 60 Hz 限速、固定時間步進、關閉循環及設定結束時間後，依序呼叫 `app_utils.play()` 與一次 `app_utils.update_app(steps=10)`。依據 Isaac Sim 6.2.0.1 官方原始碼 `/isaac-sim/exts/isaacsim.core.simulation_manager/isaacsim/core/simulation_manager/impl/simulation_manager.py` 與 `/isaac-sim/exts/isaacsim.core.experimental.utils/isaacsim/core/experimental/utils/impl/app.py`。Hosted 測試基準由 1098 增至 1100，core 組由 927 增至 929。
 - **新增 3D 與 2D 光達的 Python 輸出回呼（isaac#88）。** `setup_output` 支援 `lidars_3d` 與 `lidars_2d`，分別輸出 XYZ 點雲（公尺）與平面掃描（距離以公尺計，角度以弧度計）。 單元測試要求 3D 點雲為 C 連續的 float32 `(N,3)` 陣列，2D 掃描的距離與角度各為等長的 float32 一維陣列。測試也檢查格式錯誤與非有限值會引發 `ValueError`，並確認未訂閱的光達不會被讀取。GPU 整合測試在 Jetbot 上掛載兩種光達，要求各自至少回傳一筆非空資料。Hosted 基準新增 12 項（merge main 後由 1072 增至 1084，core 由 909 增至 921），GPU 基準由 40 增至 42。
 - **新增 Git worktree 掛載的回歸測試（isaac#574）。** 驗證一般 clone 不需額外掛載，連結工作樹則須將共用 Git 目錄掛載到容器內相同的絕對路徑。另檢查執行與收集 hosted pytest 的兩處 Docker 指令都引用掛載腳本。Hosted 基準由 1069 增至 1072，core 組由 906 增至 909。
 - **GPU 整合測試依檔案列出 Kit 啟動與測試耗時（isaac#527）。** 計時範圍僅限 `test/integration/pytest/`，`test/integration/no_ros/` 的 GPU 測試檔案尚未納入。每次建立 `SimulationApp` 時計時，共用 fixture 的啟動時間只計一次。pytest 摘要列出各檔與總計的秒數，可用 `KIT_TIMING_JSON` 指定 JSON 報表路徑。新增 4 項 hosted 測試，基準由 1047 提高至 1051（core 888 → 892）。此 PR 僅提供量測工具，驗收項目仍在 #527 追蹤，尚待完成。
