@@ -30,7 +30,7 @@ GROUPS = ("core", "gui", "stream", "headless", "docs")
 CI_FREE_JOBS = ("changes", "gate", "release")
 
 # Exempt from the file-name and display-name rules, by exact file name. Their
-# jobs still follow the job rule, except where the reason says otherwise.
+# jobs still follow the job rule.
 EXEMPT_FILES = {
     "main.yaml": (
         "The org-wide entry workflow: every ycpss91255-lab repo has a "
@@ -43,13 +43,7 @@ EXEMPT_FILES = {
         "regenerated beside the renamed one on the next base upgrade. Kept "
         "under its original name and content."
     ),
-    "publish-stream-source.yaml": (
-        "Removed in isaac#432 (the producer image moves out); not worth "
-        "renaming first."
-    ),
 }
-# Fully exempt, jobs included (the file is going away).
-_FULLY_EXEMPT = {"publish-stream-source.yaml"}
 
 _FILE_RE = re.compile(
     r"^(?P<category>ci|release|bot|tool)-(?P<feature>[a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$"
@@ -85,8 +79,6 @@ def _is_ci(filename):
 def _lint_file(path):
     errors = []
     filename = path.name
-    if filename in _FULLY_EXEMPT:
-        return errors
     doc = yaml.safe_load(path.read_text()) or {}
 
     if filename not in EXEMPT_FILES:
