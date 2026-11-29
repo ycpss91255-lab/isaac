@@ -333,7 +333,7 @@
 # isaac#549 adds ten core container-default cases and four README cases (1023 -> 1037).
 # isaac#549 adds four core README checks for stale host PID claims (core +14, docs +4 in total; merged with main: hosted 1051 -> 1069).
 # isaac#574 adds three core cases for Git metadata mounts (hosted 1069 -> 1072, core 906 -> 909).
-# isaac#249 adds 6 core cases for the orchestrator entrypoint (hosted 1097 -> 1103, core 926 -> 932) and 1 bats core case (141 -> 142).
+# isaac#249 adds 6 core cases for the orchestrator entrypoint (hosted 1097 -> 1104, core 926 -> 933) and 1 bats core case (141 -> 142).
 # isaac#363 adds two net core cases for required roots and literal model paths, plus one for the sensor bench model path (merged with main: hosted 1094 -> 1097, core 923 -> 926).
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
@@ -346,7 +346,7 @@ HOSTED_UNIT_BASELINE = 1104
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1097。
+#   以下五組的測試數量下限合計為 1104。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
