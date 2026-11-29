@@ -29,6 +29,8 @@
 
 ### Removed
 
+- **移除未使用的自訂例外類別（isaac#593）。** 移除 `IsaacDevkitError`、`SceneError`、`SensorConfigError`、`SensorNotFoundError`、`LinkNotFoundError` 與 `OutputModeError`。框架沿用官方 `isaacsim.core` 的做法，以 Python 內建的 `ValueError`、`FileNotFoundError` 等例外回報錯誤。isaac#593 的留言取代 ADR-0017 對 `LinkNotFoundError` 與 `SensorNotFoundError` 的錯誤契約，本次未另立 ADR。新增 9 項 core 測試並移除 3 項，Hosted 基準由 1098 增至 1103（core 927 → 932）。
+
 - **精簡 Isaac Sim 執行映像（isaac#480）。** 移除額外安裝的 Isaac Lab、CUDA 13 PyTorch、建置工具與 NumPy 還原步驟。沿用 NVIDIA 隨附的套件及 Newton 元件。新增 standalone Python 冒煙檢查，確認 Isaac Lab、torch 和 xacro 均未安裝。Hosted 基準為 944（core 800），Bats 基準為 233（core 129）。
 
 - **移除自訂 USD 檢視腳本（isaac#536）。** Isaac Sim 6.2.0.1 已移除腳本依賴的擴充。若要驗證 USD 資產，請使用官方 [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html)。加入兩項回歸檢查，防止腳本或 Python 引用重新加入。Hosted 共 923 項（core 780）。

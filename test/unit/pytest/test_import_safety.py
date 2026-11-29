@@ -33,7 +33,6 @@ _ISAAC_TOP_LEVEL = ("omni", "pxr", "isaacsim")
 # __init__ re-export surface must also stay pure).
 _DEVKIT_MODULES = (
     "isaac_devkit",
-    "isaac_devkit.exceptions",
     "isaac_devkit.usd_model",
     "isaac_devkit.materials",
     "isaac_devkit.sensors",
