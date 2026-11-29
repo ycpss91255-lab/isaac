@@ -107,6 +107,27 @@ teardown() {
   ! echo "${output}" | grep -q -- 'fixedHostPort='
 }
 
+@test "runheadless: default, empty and scene stream picture -> hideUi=true" {
+  for mode in unset '' scene; do
+    if [ "${mode}" = unset ]; then
+      unset ISAAC_STREAM_UI
+    else
+      export ISAAC_STREAM_UI="${mode}"
+    fi
+    run --separate-stderr "${WRAP}"
+    [ "$status" -eq 0 ]
+    grep -qx -- '--/app/window/hideUi=true' <<< "${output}"
+    ! grep -qx -- '--/app/window/hideUi=false' <<< "${output}" || return 1
+  done
+}
+
+@test "runheadless: ui stream picture -> hideUi=false" {
+  ISAAC_STREAM_UI=ui run --separate-stderr "${WRAP}"
+  [ "$status" -eq 0 ]
+  grep -qx -- '--/app/window/hideUi=false' <<< "${output}"
+  ! grep -qx -- '--/app/window/hideUi=true' <<< "${output}" || return 1
+}
+
 @test "runheadless: exports the stream picture from the env file" {
   export ISAAC_PORTS_ENV_FILE="${PORTS_ENV}"
   for mode in scene ui; do

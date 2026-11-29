@@ -1,6 +1,6 @@
 # TEST.md
 
-**263 tests** total (bats). Hosted pytest collects **1116 tests**.
+**265 tests** total (bats). Hosted pytest collects **1116 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -10,7 +10,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 |-------|-----:|--------------:|-----------:|------:|
 | core | 141 | 930 | 45 | 1116 |
 | gui | 0 | 0 | 0 | 0 |
-| stream | 109 | 77 | 0 | 186 |
+| stream | 111 | 77 | 0 | 188 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 103 | 0 | 103 |
 
@@ -93,7 +93,7 @@ The shared host.yaml parser (`script/host_yaml.sh`) resolves `network.public_ip`
 | `host_yaml: resolve_stream_ui returns empty for a blank value` | A blank scalar leaves the mode unspecified. |
 | `host_yaml: resolve_stream_ui rejects unknown values and lists both modes` | An invalid scalar returns status 1 and lists the choices on stderr. |
 
-## test/bats/smoke/runheadless_host_config_spec.bats (16)
+## test/bats/smoke/runheadless_host_config_spec.bats (18)
 
 The runheadless wrapper reads ports and the stream picture from the caller environment or the post-run hook's env file. It reads `public_ip` from `/etc/host.yaml`. The tests use `RUNHEADLESS_DRYRUN=1` to inspect the Kit invocation and exported settings.
 
@@ -107,6 +107,8 @@ The runheadless wrapper reads ports and the stream picture from the caller envir
 | `runheadless: absent ports env file -> no port kit-args (#234)` | No env file leaves the port args omitted (Kit defaults), the pre-#231 behavior preserved exactly. |
 | `runheadless: caller env wins over the ports env file (#234)` | An `ISAAC_*_PORT` already set by the caller overrides the file; keys the caller did not set still come from it. |
 | `runheadless: ignores unrelated keys in the ports env file (#234)` | The wrapper accepts a signal port alongside an unrelated key and a comment. |
+| `runheadless: default, empty and scene stream picture -> hideUi=true` | An unset, empty, or `scene` value emits only `--/app/window/hideUi=true` for the UI setting. |
+| `runheadless: ui stream picture -> hideUi=false` | The `ui` value emits only `--/app/window/hideUi=false` for the UI setting. |
 | `runheadless: exports the stream picture from the env file` | Checks the exported value for both modes at dry-run exit. |
 | `runheadless: caller stream picture overrides an invalid file value` | A caller can choose either mode or explicitly select the default with an empty value. |
 | `runheadless: invalid stream picture in the file aborts startup` | An invalid file value fails with both valid modes on stderr. |
