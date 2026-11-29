@@ -213,9 +213,7 @@
 #   Planar-script extraction merged with main (isaac#342): main's 462 minus the 10
 #   removed planar guards = 452 (confirmed against the real hosted count).
 #
-#   The output-API helpers (#365 part 1) add 36: test_stamp.py (4, the
-#   nanosec-carry regression), test_buffers.py (7, the float32 depth byte
-#   regression + the C-contiguous contract), test_no_ros_import_in_devkit.py
+#   The output-API helpers (#365 part 1) add 36: 11 helper tests, test_no_ros_import_in_devkit.py
 #   (21, AST guard for rclpy / rosidl_* / builtin_interfaces / isaacsim.ros2
 #   at module top, plus detector self-tests), and +2 each in
 #   test_import_safety.py and test_no_module_top_isaac_import.py for the two
@@ -337,7 +335,8 @@
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
-HOSTED_UNIT_BASELINE = 1098
+# isaac#593 replaces 11 helper tests and 6 per-module checks with 4 removal checks (hosted 1098 -> 1085, core 927 -> 914).
+HOSTED_UNIT_BASELINE = 1085
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -388,7 +387,7 @@ HOSTED_UNIT_BASELINE = 1098
 #   isaac#375 adds 6 core cases (core 710 -> 716).
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
-HOSTED_UNIT_BASELINE_CORE = 927
+HOSTED_UNIT_BASELINE_CORE = 914
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 62
 HOSTED_UNIT_BASELINE_HEADLESS = 6
