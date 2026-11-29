@@ -28,6 +28,7 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
+- **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 
 - **移除 `output_mode.py` 與 `ISAAC_OUTPUT_MODE`（Refs #593）。** 設定此環境變數不再有任何作用，先前會引發 `ValueError` 的 `ros` 與 `both` 也不再報錯。`setup_output` 移除 `environ` 參數，回傳的 `Output` 移除 `mode` 屬性。此變更為草案（draft），待 isaac_io #422 與 #423 定案後才合併。
 

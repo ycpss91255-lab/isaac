@@ -1,4 +1,4 @@
-"""GPU smoke tests for Python output mode with the official Jetbot."""
+"""GPU smoke tests for the Python output path with the official Jetbot."""
 
 import math
 from pathlib import Path
@@ -17,7 +17,7 @@ from test_assets import fetch_test_asset  # noqa: E402
 pytestmark = pytest.mark.core
 
 REPO_ROOT = _TEST_DIR.parent
-RUNNER = Path(__file__).with_name("_output_mode_runner.py")
+RUNNER = Path(__file__).with_name("_output_runner.py")
 PYTHON_SH = "/isaac-sim/python.sh"
 SUBPROC_TIMEOUT_SEC = 900
 
