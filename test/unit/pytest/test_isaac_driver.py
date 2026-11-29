@@ -1,5 +1,6 @@
 """Host-side tests for the IsaacDriver launch configuration and lifecycle."""
 
+import subprocess
 import sys
 import types
 from copy import deepcopy
@@ -14,6 +15,8 @@ from isaac_devkit import driver as id_mod  # noqa: E402  (path injection before 
 pytestmark = pytest.mark.core
 
 OMWR_MODEL = "usd/robot/custom/omwr/omwr.usd"
+HOST_YAML_LIB = Path(__file__).resolve().parents[3] / "script" / "host_yaml.sh"
+PUBLIC_ENDPOINT_ARG = "--/app/livestream/publicEndpointAddress"
 
 
 # ---------- parse_livestream_env ----------
@@ -76,6 +79,62 @@ class TestParseLivestreamSimulationApp:
     def test_unknown_value_raises(self, value):
         with pytest.raises(ValueError, match=repr(value)):
             id_mod.parse_livestream_simulation_app(value)
+
+
+@pytest.fixture
+def host_yaml(tmp_path, monkeypatch):
+    """Point endpoint resolution at an isolated host config and the repo parser."""
+    path = tmp_path / "host.yaml"
+    monkeypatch.setenv("HOST_YAML_FILE", str(path))
+    monkeypatch.setenv("HOST_YAML_LIB", str(HOST_YAML_LIB))
+    monkeypatch.delenv("PUBLIC_IP", raising=False)
+    return path
+
+
+class TestLivestreamPublicEndpointArgs:
+    @pytest.mark.parametrize("mode", ["1", "2"])
+    @pytest.mark.parametrize("scalar", ["192.0.2.8", '"192.0.2.8"'])
+    def test_matches_shell_resolver(self, host_yaml, mode, scalar):
+        host_yaml.write_text(f"network:\n  public_ip: {scalar}  # stream host\n")
+        resolved_ip = subprocess.run(
+            ["bash", "-c", '. "$1" && resolve_public_ip "$2"', "bash",
+             str(HOST_YAML_LIB), str(host_yaml)],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        assert id_mod.livestream_public_endpoint_args(mode) == [
+            f"{PUBLIC_ENDPOINT_ARG}={resolved_ip}",
+        ]
+
+    def test_missing_file(self, host_yaml):
+        assert id_mod.livestream_public_endpoint_args("2") == []
+
+    def test_empty_value(self, host_yaml):
+        host_yaml.write_text("network:\n  public_ip:\n")
+        assert id_mod.livestream_public_endpoint_args("2") == []
+
+    @pytest.mark.parametrize("mode", [None, "", "0"])
+    def test_livestream_disabled(self, host_yaml, mode):
+        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
+        assert id_mod.livestream_public_endpoint_args(mode) == []
+
+    def test_manual_endpoint_takes_precedence(self, host_yaml):
+        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
+        user_args = ["--/app/livestream/port=49100", f"{PUBLIC_ENDPOINT_ARG}=192.0.2.9"]
+        assert id_mod.livestream_public_endpoint_args("2", user_args=user_args) == []
+
+    def test_public_ip_env_overrides_yaml(self, host_yaml, monkeypatch):
+        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
+        monkeypatch.setenv("PUBLIC_IP", "192.0.2.9")
+        assert id_mod.livestream_public_endpoint_args("2") == [
+            f"{PUBLIC_ENDPOINT_ARG}=192.0.2.9",
+        ]
+
+    def test_invalid_yaml_ip_raises(self, host_yaml):
+        host_yaml.write_text('network:\n  public_ip: "bad ip!"\n')
+        with pytest.raises(ValueError):
+            id_mod.livestream_public_endpoint_args("2")
 
 
 # ---------- resolve_repo_relative_usd ----------
@@ -410,6 +469,21 @@ class TestLifecycleOrderSpy:
 
 
 class TestSimulationAppLaunch:
+    def test_run_appends_livestream_public_endpoint(self, monkeypatch, host_yaml):
+        _install_simulation_app(monkeypatch, [])
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        monkeypatch.setenv("ISAAC_LIVESTREAM", "2")
+        monkeypatch.setenv("ISAAC_KIT_EXTRA_ARGS", "--/app/livestream/port=49100")
+        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
+
+        driver = _HostedDriver()
+        driver.run()
+
+        assert driver._app.config["extra_args"][-2:] == [
+            "--/app/livestream/port=49100",
+            f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8",
+        ]
+
     @pytest.mark.parametrize("value, tokens", [
         (None, []),
         ("", []),

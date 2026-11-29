@@ -35,6 +35,7 @@ from __future__ import annotations
 import importlib
 import os
 import signal
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -129,6 +130,37 @@ def parse_livestream_simulation_app(
     return config, None
 
 
+def livestream_public_endpoint_args(
+    env_value: Optional[str], environ=None, host_yaml_file=None, user_args=()
+) -> list[str]:
+    """Resolve a streaming endpoint from PUBLIC_IP or the shared host.yaml resolver."""
+    endpoint = "--/app/livestream/publicEndpointAddress"
+    if env_value not in ("1", "2") or any(
+        arg.partition("=")[0] == endpoint for arg in user_args
+    ):
+        return []
+
+    env = os.environ if environ is None else environ
+    public_ip = env.get("PUBLIC_IP")
+    if not public_ip:
+        path = Path(host_yaml_file or env.get("HOST_YAML_FILE") or "/etc/host.yaml")
+        if not path.is_file():
+            return []
+        library = env.get("HOST_YAML_LIB") or "/usr/local/lib/host_yaml.sh"
+        result = subprocess.run(
+            ["bash", "-c", '. "$1" && resolve_public_ip "$2"', "bash", library, path],
+            env=env,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        if result.returncode:
+            raise ValueError(
+                f"Could not resolve public_ip from {path} (exit {result.returncode})"
+            )
+        public_ip = result.stdout.strip()
+    return [f"{endpoint}={public_ip}"] if public_ip else []
+
+
 def boot_extension_kit_args(extensions) -> list:
     """Build ordered Kit ``--enable <ext>`` pairs for SimulationApp's extra_args."""
     args: list = []
@@ -201,12 +233,13 @@ class IsaacDriver:
         Construct SimulationApp before importing stage APIs. Kit installs
         signal handlers during startup, so register ours after construction.
         """
-        config, experience = parse_livestream_simulation_app(
-            os.environ.get("ISAAC_LIVESTREAM")
-        )
+        livestream = os.environ.get("ISAAC_LIVESTREAM")
+        config, experience = parse_livestream_simulation_app(livestream)
+        user_args = os.environ.get("ISAAC_KIT_EXTRA_ARGS", "").split()
         config["extra_args"] = (
             boot_extension_kit_args(self.BOOT_EXTENSIONS)
-            + os.environ.get("ISAAC_KIT_EXTRA_ARGS", "").split()
+            + user_args
+            + livestream_public_endpoint_args(livestream, user_args=user_args)
         )
 
         from isaacsim import SimulationApp
