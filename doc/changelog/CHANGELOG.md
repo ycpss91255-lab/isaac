@@ -18,7 +18,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
-- **LiDAR YAML 格式有破壞性變更（isaac#583）。** 內建型號改用 `sensor.config`，可用 `variant` 指定變體名稱或變體集與名稱的對照表。例如 Ouster OS1 使用 `config: OS1` 和 `variant: OS1_REV7_128ch10hz1024res`。原先使用 `profile: custom` 與 JSON `config_path` 的設定須改以 `sensor.usd_path` 指向 OmniLidar USD 資產。新增 12 個 core 測試，hosted 基準由 1098 提高至 1110（core 927 → 939）。另新增兩項 GPU 整合測試，分別從自訂 USD 與以對照表選取的 SICK picoScan100 變體讀取光達回波，GPU 基準由 45 提高至 47。
+- **LiDAR YAML 格式有破壞性變更（isaac#583）。** 內建型號改用 `sensor.config`，可用 `variant` 指定變體名稱或變體集與名稱的對照表。例如 Ouster OS1 使用 `config: OS1` 和 `variant: OS1_REV7_128ch10hz1024res`。原先使用 `profile: custom` 與 JSON `config_path` 的設定須改以 `sensor.usd_path` 指向 OmniLidar USD 資產。新增 12 個 core 測試，hosted 基準由 1091 提高至 1103（core 926 → 938）。另新增兩項 GPU 整合測試，分別從自訂 USD 與以對照表選取的 SICK picoScan100 變體讀取光達回波，GPU 基準由 45 提高至 47。
 - **場景模型從掛載目錄載入（isaac#363）。** 相對模型路徑與 `package://` URI 依序搜尋 `MODEL_PATH` 中以冒號分隔的目錄。未設定或為空字串時會拋出 `ValueError`。相對路徑保留完整前綴，絕對路徑可直接使用。Hosted 測試增至 1097 項，core 增至 926 項。
 - **串流 viewer 改用固定版本的公開映像（isaac#284）。** 本機缺少映像時，post-run hook 會從 GHCR 拉取 `0.3.0` 版，可用 `OWV_IMAGE` 覆寫。移除 `web_viewer` 子模組與 `.gitmodules`。
 - **縮減容器的預設權限（isaac#549）。** 預設關閉特權模式，移除整個 `/dev` 的映射、額外的 Linux capabilities 與 `seccomp:unconfined`，並改用容器自己的 PID 與 IPC 命名空間。串流仍使用主機網路。保留 `shm_size = "16g"` 為 Kit 媒體管線預留共享記憶體空間，使用預設的 64 MB 也通過了 stream-smoke。四語 README 說明如何在 `setup.local.toml` 為 GUI 或特殊裝置開放所需權限。
@@ -29,6 +29,7 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
+- **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 
 - **精簡 Isaac Sim 執行映像（isaac#480）。** 移除額外安裝的 Isaac Lab、CUDA 13 PyTorch、建置工具與 NumPy 還原步驟。沿用 NVIDIA 隨附的套件及 Newton 元件。新增 standalone Python 冒煙檢查，確認 Isaac Lab、torch 和 xacro 均未安裝。Hosted 基準為 944（core 800），Bats 基準為 233（core 129）。
 
