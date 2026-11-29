@@ -12,7 +12,7 @@ per kind, steps the app and prints marker lines (Kit's ``app.close`` calls
 
     [HUB RGB] count=N dtype=... shape=...
     [HUB DEPTH] count=N dtype=... shape=...
-    [HUB DEPTH_EMPTY] count=N inf=K zero=Z nan=M
+    [HUB DEPTH_EMPTY] count=N total=T finite=F inf=K zero=Z nan=M
     [HUB JOINT] count=N names=K
     [HUB IMU] count=N orientation_len=4
     [HUB LIDAR3D] count=N dtype=... shape=...
@@ -156,6 +156,7 @@ def _main():
             depth = latest["depth"]
             print(
                 f"[HUB DEPTH_EMPTY] count={counts['depth']} "
+                f"total={depth.size} finite={np.count_nonzero(np.isfinite(depth))} "
                 f"inf={np.count_nonzero(np.isposinf(depth))} "
                 f"zero={np.count_nonzero(depth == 0)} "
                 f"nan={np.count_nonzero(np.isnan(depth))}", flush=True,

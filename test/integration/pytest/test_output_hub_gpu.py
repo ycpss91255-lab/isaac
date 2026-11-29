@@ -70,15 +70,17 @@ def test_depth_callback_delivers_float32_hw(runner_output):
 @requires_isaac
 def test_empty_depth_has_positive_infinity_without_zeros_or_nans(runner_output):
     marker = re.search(
-        r"^\[HUB DEPTH_EMPTY\] count=(\d+) inf=(\d+) zero=(\d+) nan=(\d+)$",
+        r"^\[HUB DEPTH_EMPTY\] count=(\d+) total=(\d+) finite=(\d+) "
+        r"inf=(\d+) zero=(\d+) nan=(\d+)$",
         runner_output, re.MULTILINE,
     )
     assert marker, runner_output[-1500:]
-    count, inf, zero, nan = map(int, marker.groups())
+    count, total, finite, inf, zero, nan = map(int, marker.groups())
     assert count > 0
     assert inf > 0
     assert zero == 0
     assert nan == 0
+    assert inf + finite == total
 
 
 @requires_isaac
