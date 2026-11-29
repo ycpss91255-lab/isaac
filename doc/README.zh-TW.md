@@ -188,6 +188,15 @@ just docker stop
 
 `config/host.yaml` 是 gitignored、per-machine。它的 `network.public_ip` 會 mount 進兩個 container：Isaac 端由 `runheadless-host-config.sh` 讀取轉成 Kit `publicEndpointAddress` 參數；web-viewer 端由 entrypoint 讀取設成 `SIGNALING_SERVER`。
 
+若要在串流畫面顯示 Isaac Sim 的選單、面板與 Stage 樹，請在啟動串流容器前，於 `config/host.yaml` 設定 `livestream.ui`。
+
+```yaml
+livestream:
+  ui: ui
+```
+
+省略 `ui` 或設為 `scene` 時，只會串流場景（`hide_ui=True`）。設為 `ui` 時，驅動程式會使用 `hide_ui=False`。 [NVIDIA SimulationApp 設定說明](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
+
 如需切換 viewer 版本，請在執行 `just docker run -t stream -d` 時，於環境變數或 `.env` 中設定 `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>`。
 
 需求：Chrome 或 Chromium（Firefox 不相容）。每個正在跑的 Isaac Sim 只能同時連一個互動 client。
