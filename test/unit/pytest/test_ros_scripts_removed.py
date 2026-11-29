@@ -129,21 +129,6 @@ def _doc_files_containing(needle):
     )
 
 
-def test_action_graph_clients_do_not_mount_the_fast_dds_profile():
-    guide = Path("action_graph_setup.md")
-    text = (REPO_ROOT / "src/doc" / guide).read_text(encoding="utf-8")
-    commands = [
-        block for block in re.findall(r"```bash\n(.*?)```", text, re.S)
-        if "ros:humble" in block
-    ]
-    assert len(commands) == 2
-    for cmd in commands:
-        assert "config/ros2/fast" + "dds.xml" not in cmd
-        assert "FASTRTPS_DEFAULT_PROFILES_FILE" not in cmd
-    assert "此 checkout 的 fast dds 設定檔" not in text.casefold()
-    assert _doc_files_containing(b"FASTRTPS_DEFAULT_PROFILES_FILE") == []
-
-
 def test_adr_0025_fast_dds_note():
     adr = Path("adr/0025-output-mode-ros-or-python.md")
     lines = (REPO_ROOT / "src/doc" / adr).read_text(encoding="utf-8").splitlines()

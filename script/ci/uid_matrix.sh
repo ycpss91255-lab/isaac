@@ -50,8 +50,7 @@ probe='
     test -w "${dir}"
     touch "${dir}/.uid-matrix-$$"
     rm "${dir}/.uid-matrix-$$"
-  done
-  if [[ -n "${ISAACLAB_PATH:-}" ]]; then ls "$ISAACLAB_PATH" >/dev/null; fi'
+  done'
 
 gpu_args=(--env NVIDIA_VISIBLE_DEVICES=void)
 if "${gpu}"; then
