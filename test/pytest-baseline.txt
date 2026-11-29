@@ -336,6 +336,7 @@
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
+# isaac#567 退役材質測試套件、兩個 diffuse-color 案例與三個模組檢查，新增 14 個 core 與 2 個 stream 案例，再新增 5 個 core 案例（合併 main 後 hosted 1094 -> 1081，core 923 -> 908，stream 62 -> 64）。
 HOSTED_UNIT_BASELINE = 1081
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
