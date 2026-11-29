@@ -229,10 +229,10 @@
 
 <section id="stages">
   <h2><span class="num">6.</span> Docker stage 與執行用途</h2>
-  <p>Dockerfile 以 NVIDIA 官方 <code>nvcr.io/nvidia/isaac-sim:6.2.0.1</code> 為基礎，經 <code>sys → devel-base → devel</code> 建立共用層。ADR-0014 依是否需要 WebRTC viewer 區分 <code>stream</code> 和 <code>headless</code>。目前 Dockerfile 另外提供桌面 <code>gui</code>、測試工具和串流來源映像。</p>
+  <p>Dockerfile 以 NVIDIA 官方 <code>nvcr.io/nvidia/isaac-sim:6.2.0.1</code> 為基礎，經 <code>sys → devel-base → devel</code> 建立共用層。ADR-0014 依是否需要 WebRTC viewer 區分 <code>stream</code> 和 <code>headless</code>。目前 Dockerfile 另外提供桌面 <code>gui</code> 與 <code>devel-test</code> 測試工具。</p>
   <figure>
     <div class="diagram">
-      <svg viewBox="0 0 820 184" role="img" aria-label="devel 衍生 gui、headless、devel-test 與 stream，stream 再衍生 producer">
+      <svg viewBox="0 0 820 149" role="img" aria-label="devel 衍生 gui、headless、devel-test 與 stream">
         <rect class="infra" x="298" y="12" width="224" height="36"/>
         <text x="410" y="36">devel</text>
         <path class="edge" d="M410 48 V63 H110 V79"/>
@@ -251,15 +251,13 @@
         <rect class="svc" x="618" y="83" width="184" height="54"/>
         <text x="710" y="106">stream</text>
         <text class="note" x="710" y="126">WebRTC 觀察</text>
-        <path class="edge" d="M710 137 V154"/>
-        <text x="710" y="174">producer</text>
       </svg>
     </div>
-    <figcaption>箭頭代表 Dockerfile 的 <code>FROM</code> 關係。<code>devel-test</code> 與各執行 stage 共用 <code>devel</code>，另裝 Bats 與 pytest 等測試工具。<code>producer</code> 從 <code>stream</code> 建立，啟動時執行固定的串流來源腳本。
+    <figcaption>箭頭代表 Dockerfile 的 <code>FROM</code> 關係。<code>devel-test</code> 與各執行 stage 共用 <code>devel</code>，另裝 Bats 與 pytest 等測試工具。
       <span class="source">來源　<a href="../../Dockerfile">Dockerfile</a> · <a href="../../setup.toml">setup.toml</a> · <a href="../../script/hooks/post/run.sh">script/hooks/post/run.sh</a> · <a href="#adr-0014">ADR-0014</a></span>
     </figcaption>
   </figure>
-  <p><code>headless</code> 與 <code>stream</code> 啟動後都會等待使用者執行 driver。前者設定 <code>ISAAC_LIVESTREAM=0</code>，後者設定 <code>2</code>。串流冒煙腳本與 <code>producer</code> 均選用 NVIDIA 的 <code>isaacsim.exp.full.streaming.kit</code>。以 <code>just docker run -t stream -d</code> 啟動時，post-run hook 預設也會啟動 web-viewer；之後可在同一個容器啟動 Kit，讓瀏覽器連線觀察。</p>
+  <p><code>headless</code> 與 <code>stream</code> 啟動後都會等待使用者執行 driver。前者設定 <code>ISAAC_LIVESTREAM=0</code>，後者設定 <code>2</code>。串流冒煙腳本選用 NVIDIA 的 <code>isaacsim.exp.full.streaming.kit</code>。以 <code>just docker run -t stream -d</code> 啟動時，post-run hook 預設也會啟動 web-viewer；之後可在同一個容器啟動 Kit，讓瀏覽器連線觀察。</p>
 </section>
 
 <section id="ci">
@@ -313,7 +311,7 @@
         <tr id="adr-0007">
           <td><a href="../../src/doc/adr/0007-custom-streaming-experience-for-simulationapp.md">ADR-0007</a></td>
           <td><a href="#stages">§6 串流設定（已取代）</a></td>
-          <td>自訂 Kit experience 已移除。串流冒煙腳本與 producer 改用 NVIDIA 的 full streaming experience。</td>
+          <td>自訂 Kit experience 已移除。串流冒煙腳本改用 NVIDIA 的 full streaming experience。</td>
         </tr>
         <tr id="adr-0008">
           <td><a href="../../src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md">ADR-0008</a></td>
