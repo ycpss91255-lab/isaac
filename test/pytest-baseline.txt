@@ -333,6 +333,7 @@
 # isaac#549 adds ten core container-default cases and four README cases (1023 -> 1037).
 # isaac#549 adds four core README checks for stale host PID claims (core +14, docs +4 in total; merged with main: hosted 1051 -> 1069).
 # isaac#574 adds three core cases for Git metadata mounts (hosted 1069 -> 1072, core 906 -> 909).
+# isaac#363 adds two net core cases for required roots and literal model paths, plus one for the sensor bench model path (merged with main: hosted 1094 -> 1097, core 923 -> 926).
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
@@ -479,8 +480,9 @@ HOSTED_UNIT_BASELINE_DOCS = 103
 # isaac#478: pin the collision schema contract on the live stage.
 # isaac#390: test_output_mode_python_gpu.py adds 3 core cases (GPU 36 -> 39).
 # isaac#336: play the Jetbot USD with the default driver and no I/O plugin (GPU 39 -> 40).
+# isaac#363: build_scene resolves relative model paths under MODEL_PATH (three GPU cases, GPU 42 -> 45).
 # isaac#88: check delivery from both RTX lidar profiles (GPU 40 -> 42).
-GPU_INTEGRATION_BASELINE = 42
+GPU_INTEGRATION_BASELINE = 45
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
