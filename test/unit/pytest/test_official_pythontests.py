@@ -237,15 +237,22 @@ def test_bucket_timeout_appends_failure_to_valid_failing_report(tmp_path, monkey
 
 
 def test_documented_bucket_timeouts_fit_step_budget():
-    readme = (ROOT / "README.md").read_text()
-    script = HELPER.read_text()
-    defaults = {}
-    for bucket in ("asset", "deprecated", "core", "sensors"):
-        match = re.search(rf"\b{bucket}\b[`\s:|=(\-]*(\d+)(?:s|seconds?)?\b", readme, re.I)
-        assert match, f"README should give the default timeout in seconds for {bucket}"
-        assert match[1] in script, f"{bucket}'s documented default should appear in {HELPER.name}"
-        defaults[bucket] = int(match[1])
-    assert defaults["sensors"] == 5400
+    expected = {"asset": 900, "deprecated": 300, "core": 2700, "sensors": 5400}
+    declaration = re.search(r"^declare -A bucket_limits=\(([^)\n]*)\)", HELPER.read_text(), re.M)
+    assert declaration, f"{HELPER.name} should declare bucket_limits"
+    defaults = {
+        bucket: int(seconds)
+        for bucket, seconds in re.findall(r"\[(\w+)\]=(\d+)(?=\s|$)", declaration[1])
+    }
+    assert defaults == expected
+
+    for path in ("README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md"):
+        readme = (ROOT / path).read_text()
+        for bucket, seconds in defaults.items():
+            match = re.search(rf"\b{bucket}\b[`\s:|=(\-]*(\d+)(?:s|seconds?)?\b", readme, re.I)
+            assert match, f"{path} should give the default timeout in seconds for {bucket}"
+            assert int(match[1]) == seconds, f"{path} disagrees with {HELPER.name} for {bucket}"
+
     workflow = yaml.safe_load((ROOT / ".github/workflows/main.yaml").read_text())
     minutes = workflow["jobs"]["core-gpu"]["with"]["step-timeout-minutes"]
     assert min(defaults.values()) > 0
