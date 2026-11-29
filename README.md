@@ -27,6 +27,8 @@ From a fresh clone, run these two first-time steps from the repo root:
 ```
 
 > The cache dirs must exist and be owned by you **before** a container mounts them. Otherwise the docker daemon creates them as **root**, and Kit cannot write its caches. `init_isaac_dirs.sh` creates them, and the pre-run hook runs it again before every `just docker run`. If they are already root-owned, the script stops and prints a `chown` fix.
+>
+> Before running `just docker run`, create any additional bind-mount sources declared in `setup.toml` or `setup.local.toml`. For a directory such as `./models`, run `mkdir -p ./models` from the repository root. For a file mount, put the file at the source path.
 
 Then pick **one** path. The stages are independent: build only the stage you are going to run. The devel build is **not** needed before the headless path.
 
