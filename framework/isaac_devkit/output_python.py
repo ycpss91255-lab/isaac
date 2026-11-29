@@ -1,28 +1,29 @@
-"""Isaac-side readers for python output mode (isaac#365).
+"""Experimental RTX and physics sensor readers for Python output mode.
 
-Every Isaac import is function-local (ADR-0017 section 8 / ADR-0023); the
-readers only run against a live stage and are covered by the GPU suite.
-Each reader returns the raw reading, or ``None`` while no valid data
-exists; :class:`~isaac_devkit.output_hub.OutputHub` normalises it.
+Isaac imports are function-local (ADR-0017 section 8 / ADR-0023). Each reader
+returns data for OutputHub to normalize, or None until the sensor is ready.
 """
+
+# Isaac Sim 6.2 sensor APIs: https://docs.isaacsim.omniverse.nvidia.com/6.2.0/
+# Implementations in the Isaac Sim image:
+# /isaac-sim/exts/isaacsim.sensors.experimental.rtx/**/camera_sensor.py
+# /isaac-sim/exts/isaacsim.sensors.experimental.physics/**/joint_state_sensor.py
+# /isaac-sim/exts/isaacsim.sensors.experimental.physics/**/imu_sensor.py
 
 
 def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
     """Create annotators / sensors; return ``[(name, kind, reader)]``."""
     sources = []
     if cameras:
-        import omni.replicator.core as rep
+        from isaacsim.sensors.experimental.rtx import CameraSensor
 
         for cam in cameras:
-            product = rep.create.render_product(
-                cam.prim, (cam.width, cam.height)
-            )
             kind = "depth" if cam.depth else "rgb"
-            annotator = rep.AnnotatorRegistry.get_annotator(
-                "distance_to_image_plane" if cam.depth else "rgb"
+            annotator = "distance_to_image_plane" if cam.depth else "rgb"
+            sensor = CameraSensor(
+                cam.prim, resolution=(cam.height, cam.width), annotators=[annotator]
             )
-            annotator.attach([product])
-            sources.append((cam.name, kind, _annotator_reader(annotator)))
+            sources.append((cam.name, kind, _camera_reader(sensor, annotator)))
     if joint is not None:
         from isaacsim.sensors.experimental.physics import JointStateSensor
 
@@ -49,26 +50,28 @@ def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
     return sources
 
 
-def _annotator_reader(annotator):
+def _camera_reader(sensor, annotator):
+    import numpy as np
+
     def read():
-        data = annotator.get_data()
-        if data is None or getattr(data, "size", 0) == 0:
+        data, _ = sensor.get_data(annotator)
+        if data is None:
             return None
-        return data
+        return np.ascontiguousarray(data.numpy())
 
     return read
 
 
 def _joint_reader(sensor):
     def read():
-        reading = sensor.get_sensor_reading()
-        if not reading.is_valid:
+        reading = sensor.get_data()
+        if not reading["is_valid"]:
             return None
         return {
-            "names": list(reading.dof_names),
-            "positions": list(reading.positions),
-            "velocities": list(reading.velocities),
-            "efforts": list(reading.efforts),
+            "names": list(reading["dof_names"]),
+            "positions": reading["positions"],
+            "velocities": reading["velocities"],
+            "efforts": reading["efforts"],
         }
 
     return read
@@ -76,16 +79,13 @@ def _joint_reader(sensor):
 
 def _imu_reader(sensor):
     def read():
-        r = sensor.get_sensor_reading()
-        if not r.is_valid:
+        reading = sensor.get_data()
+        if reading["physics_step"] == 0:
             return None
         return {
-            "lin_acc": [r.linear_acceleration_x, r.linear_acceleration_y,
-                        r.linear_acceleration_z],
-            "ang_vel": [r.angular_velocity_x, r.angular_velocity_y,
-                        r.angular_velocity_z],
-            "orientation": [r.orientation_w, r.orientation_x,
-                            r.orientation_y, r.orientation_z],
+            "lin_acc": reading["linear_acceleration"],
+            "ang_vel": reading["angular_velocity"],
+            "orientation": reading["orientation"],
         }
 
     return read
