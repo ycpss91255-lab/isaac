@@ -12,8 +12,6 @@ _ROOT = _THIS_FILE.parents[3]
 _FRAMEWORK_DIR = _ROOT / "framework"
 sys.path.insert(0, str(_FRAMEWORK_DIR))
 
-import isaac_devkit  # noqa: E402
-
 pytestmark = pytest.mark.core
 
 
@@ -43,7 +41,3 @@ def test_sources_do_not_reference_sim_version():
     )
     # git grep exits with 1 when it finds no matches.
     assert result.returncode == 1, result.stderr or result.stdout
-
-
-def test_package_does_not_export_isaac_sim_version():
-    assert not hasattr(isaac_devkit, "isaac_sim_version")

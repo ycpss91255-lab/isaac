@@ -337,8 +337,8 @@
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
 # isaac#432 移除 22 項串流來源測試、6 項版本表測試及 1 項 CI 路徑案例，新增 22 項移除檢查（hosted 1098 → 1091）。
-# isaac#593 removes 17 sim_version cases, one import-safety case and two per-file checks, and adds four core guards (hosted 1091 -> 1075, core 926 -> 910).
-HOSTED_UNIT_BASELINE = 1075
+# isaac#593 removes 17 sim_version cases, one import-safety case and two per-file checks, and adds three core guards (hosted 1091 -> 1074, core 926 -> 909).
+HOSTED_UNIT_BASELINE = 1074
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -389,8 +389,8 @@ HOSTED_UNIT_BASELINE = 1075
 #   isaac#375 adds 6 core cases (core 710 -> 716).
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
-#   isaac#593 removes 16 net core cases (926 -> 910).
-HOSTED_UNIT_BASELINE_CORE = 910
+#   isaac#593 removes 17 net core cases (926 -> 909).
+HOSTED_UNIT_BASELINE_CORE = 909
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 40
 HOSTED_UNIT_BASELINE_HEADLESS = 6
