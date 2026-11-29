@@ -86,6 +86,9 @@ if mode == "missing":
 if mode == "truncated":
     report.write_text("<testsuite")
     sys.exit(0)
+hang_after_report = mode == "hang-failure"
+if hang_after_report:
+    mode = "failure"
 count = {"asset": 17, "deprecated": 2, "core": 18, "sensors": 14}[bucket]
 if mode == "short":
     count -= 1
@@ -129,6 +132,8 @@ if bucket == "sensors":
         names.pop()
     write_kit_results("isaacsim.sensors.experimental.rtx", names)
 ET.ElementTree(suite).write(report)
+if hang_after_report:
+    time.sleep(10)
 sys.exit(23 if mode == "docker" else 0)
 """
     )
@@ -209,6 +214,26 @@ def test_bucket_timeout_removes_container_and_finishes_suite(
             assert len(suite.findall("testcase")) == count
             for tag in ("failure", "error", "skipped"):
                 assert suite.find(f"testcase/{tag}") is None
+
+
+def test_bucket_timeout_appends_failure_to_valid_failing_report(tmp_path, monkeypatch, fake_docker):
+    monkeypatch.setenv("MODE", "hang-failure")
+    monkeypatch.setenv("MODE_BUCKET", "deprecated")
+    monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
+    result = subprocess.run(
+        ["bash", HELPER], cwd=tmp_path, capture_output=True, text=True, timeout=15,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode != 0, output
+    assert "deprecated: timed out after 2s" in output
+
+    suite = ET.parse(tmp_path / "artifacts" / "pythontests" / "deprecated.xml").getroot()
+    assert suite.tag == "testsuite" and suite.get("name") == "pythontests.deprecated"
+    assert suite.find("testcase[@name='test-0']/failure") is not None
+    assert suite.find("testcase[@name='test-1']") is not None
+    assert suite.find("testcase[@name='bucket_timeout']/failure") is not None
+    assert int(suite.attrib["tests"]) == len(suite.findall("testcase")) == 3
+    assert int(suite.attrib["failures"]) == len(suite.findall("testcase/failure")) == 2
 
 
 def test_documented_bucket_timeouts_fit_step_budget():

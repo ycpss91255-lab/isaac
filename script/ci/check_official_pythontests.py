@@ -60,8 +60,7 @@ def check_kit(bucket, output_dir):
             print(f"RTX regression passed: {case}")
 
 
-def check_report(bucket, path):
-    suite = ET.parse(path).getroot()
+def check_report(bucket, suite):
     if suite.tag != "testsuite" or suite.get("name") != f"pythontests.{bucket}":
         raise ValueError(f"expected testsuite pythontests.{bucket}")
     total = int(suite.attrib["tests"])
@@ -85,14 +84,22 @@ if __name__ == "__main__":
     bucket, path, output_dir = sys.argv[1:4]
     timeout_message = sys.argv[4] if len(sys.argv) > 4 else ""
     try:
-        if not check_report(bucket, path):
-            sys.exit(1)
+        suite = ET.parse(path).getroot()
+        passed = check_report(bucket, suite)
         if not timeout_message:
+            if not passed:
+                sys.exit(1)
             check_kit(bucket, Path(output_dir))
     except (OSError, ET.ParseError, ValueError, KeyError) as exc:
-        if timeout_message:
-            suite = ET.Element("testsuite", name=f"pythontests.{bucket}", tests="1", failures="1", errors="0")
-            case = ET.SubElement(suite, "testcase", name="bucket_timeout")
-            ET.SubElement(case, "failure", message=timeout_message)
-            ET.ElementTree(suite).write(path, encoding="utf-8")
-        sys.exit(f"Invalid pythontests report for {bucket}: {exc}")
+        print(f"Invalid pythontests report for {bucket}: {exc}", file=sys.stderr)
+        if not timeout_message:
+            sys.exit(1)
+        suite = ET.Element("testsuite", name=f"pythontests.{bucket}", tests="0", failures="0", errors="0")
+
+    if timeout_message:
+        case = ET.SubElement(suite, "testcase", name="bucket_timeout")
+        ET.SubElement(case, "failure", message=timeout_message)
+        suite.set("tests", str(int(suite.attrib["tests"]) + 1))
+        suite.set("failures", str(int(suite.attrib["failures"]) + 1))
+        ET.ElementTree(suite).write(path, encoding="utf-8")
+        sys.exit(1)
