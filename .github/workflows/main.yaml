@@ -202,56 +202,103 @@ jobs:
       build_args: |
         BATS_SKIP_GROUPS=${{ needs.changes.outputs.bats_skip }}
 
-  # M2 GPU integration gate (PRD #4-int / isaac#132), core group: boots
-  # headless Isaac for real on the self-hosted GPU runner (Kit refuses to boot
-  # without an NVIDIA GPU runtime). needs: core-unit so a fast M1 failure skips
-  # the expensive GPU run; it does NOT need core-build (it builds its own
-  # devel-test image locally, warm-cached on the runner). The --gpu gate reads
-  # the HOSTED_UNIT baseline NUMBER (it does not re-run the hosted suite).
+  # After core-unit passes, five jobs can run in parallel: the GPU pytest
+  # gate (including the UID matrix), official startuptests, and three groups
+  # of official pythontests. The deprecated bucket takes only 11 s, so it
+  # shares the asset job to avoid provisioning a runner for a short test.
+  # Each job builds the test image on its own host using the runner's Docker
+  # layer cache. Transferring the 31 GB image through artifacts or a registry
+  # costs more than a cached build.
   #
-  # The job runs through the org reusable workflow gpu-self-hosted.yml, which
-  # owns the runner labels, the pre-checkout workspace reclaim and the
-  # checkout. The step logic lives in script/ci/gpu_integration_job.sh
-  # (guard: test/bats/smoke/gpu_job_scripts_spec.bats). Every self-hosted job
-  # in the org goes through that one workflow so the runner group can be
-  # locked to it: a fork PR that edits its own workflow then cannot reach
-  # the host.
-  #
-  # Fork-PR safety: this job is *structurally* gated to same-repo refs
-  # (push / workflow_dispatch / PRs whose head is THIS repo), so a forked
-  # PR's code can never execute on the self-hosted host -- not even if a
-  # maintainer accidentally clicks "Approve and run". The reusable workflow
-  # carries the same gate; this caller-side copy is kept so the gate is
-  # visible here and holds even if the callee changes. This is stronger
-  # than relying on the org-level outside-collaborator approval gate
-  # alone, which is a human gate. Contributors with their own GPU can
-  # still run the full suite in their own fork: a push in the fork
-  # dispatches onto the fork owner's runner, never this host. See the
-  # ycpss91255-lab/github_runner security model for the host-side
-  # rationale (runner user is in the docker group == root-equivalent).
+  # The caller and the org reusable workflow both restrict self-hosted PR
+  # runs to branches in this repository. Each part has its own Compose
+  # project so teardown on a shared host only reaps that part's containers.
   core-gpu:
     needs: [changes, core-unit]
-    # Runs when the core group is selected. Non-PR events (push / tag /
-    # workflow_dispatch) always select it; PR events additionally run only
-    # when the PR head repo IS this repo (a collaborator branch), never a
-    # fork. Keeps untrusted fork code off the self-hosted GPU host.
     if: >-
       needs.changes.outputs.core == 'true' &&
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository)
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
-      # Also runs the UID matrix with a GPU import for each host identity.
       run-script: ./script/ci/gpu_integration_job.sh
-      artifact-name: official-tests
-      artifact-path: |
-        artifacts/startuptests
-        artifacts/pythontests
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'  # TODO(#625): replace with the measured value
+      timeout-minutes: 60
+      step-timeout-minutes: 50
+      script-env: ISAAC_GPU_PART=pytest
+      reap-container-filter: label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}-pytest
+
+  core-gpu-startuptests:
+    needs: [changes, core-unit]
+    if: >-
+      needs.changes.outputs.core == 'true' &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      run-script: ./script/ci/gpu_integration_job.sh
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'  # TODO(#625): replace with the measured value
+      timeout-minutes: 30
+      step-timeout-minutes: 20
+      script-env: ISAAC_GPU_PART=startuptests
+      artifact-name: official-tests-startuptests
+      artifact-path: artifacts/startuptests
       artifact-when: always
-      # The official core and sensors buckets run serially on one GPU.
-      timeout-minutes: 180
-      step-timeout-minutes: 170
-      reap-container-filter: label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}
+      reap-container-filter: label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}-startuptests
+
+  core-gpu-pythontests-asset:
+    needs: [changes, core-unit]
+    if: >-
+      needs.changes.outputs.core == 'true' &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      run-script: ./script/ci/gpu_integration_job.sh
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'  # TODO(#625): replace with the measured value
+      timeout-minutes: 40
+      step-timeout-minutes: 30
+      script-env: ISAAC_GPU_PART=pythontests-asset
+      artifact-name: official-tests-pythontests-asset
+      artifact-path: artifacts/pythontests
+      artifact-when: always
+      reap-container-filter: label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}-pythontests-asset
+
+  core-gpu-pythontests-core:
+    needs: [changes, core-unit]
+    if: >-
+      needs.changes.outputs.core == 'true' &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      run-script: ./script/ci/gpu_integration_job.sh
+      runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'  # TODO(#625): replace with the measured value
+      timeout-minutes: 90
+      step-timeout-minutes: 80
+      script-env: ISAAC_GPU_PART=pythontests-core
+      artifact-name: official-tests-pythontests-core
+      artifact-path: artifacts/pythontests
+      artifact-when: always
+      reap-container-filter: label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}-pythontests-core
+
+  core-gpu-pythontests-sensors:
+    needs: [changes, core-unit]
+    if: >-
+      needs.changes.outputs.core == 'true' &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      run-script: ./script/ci/gpu_integration_job.sh
+      runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'  # TODO(#625): replace with the measured value
+      timeout-minutes: 100
+      step-timeout-minutes: 90
+      script-env: ISAAC_GPU_PART=pythontests-sensors
+      artifact-name: official-tests-pythontests-sensors
+      artifact-path: artifacts/pythontests
+      artifact-when: always
+      reap-container-filter: label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}-pythontests-sensors
 
   # Stream group GPU job (isaac#434, formerly the nightly schedule of ci-stream-smoke.yaml
   # schedule): boots the stream stage on the GPU runner and asserts the WebRTC
@@ -300,7 +347,21 @@ jobs:
   # it pending, and fails when any job failed or was cancelled, or when
   # `changes` itself did not succeed (script/ci/gate_result.py).
   gate:
-    needs: [changes, docs-unit, core-unit, stream-unit, core-build, core-gpu, stream-smoke, stream-visual-e2e, headless-smoke, core-official-nativepython]
+    needs:
+      - changes
+      - docs-unit
+      - core-unit
+      - stream-unit
+      - core-build
+      - core-gpu
+      - core-gpu-startuptests
+      - core-gpu-pythontests-asset
+      - core-gpu-pythontests-core
+      - core-gpu-pythontests-sensors
+      - stream-smoke
+      - stream-visual-e2e
+      - headless-smoke
+      - core-official-nativepython
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
