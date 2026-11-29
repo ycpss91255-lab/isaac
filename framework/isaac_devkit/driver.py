@@ -107,31 +107,66 @@ def parse_livestream_env(env_value: Optional[str]) -> Dict[str, Any]:
     )
 
 
+def _host_setting(name: str) -> Optional[str]:
+    """Read a launch setting from the caller, then from the host handoff."""
+    if name in os.environ:
+        return os.environ[name]
+    path = (
+        os.environ.get("ISAAC_PORTS_ENV_FILE") or "/etc/isaac/livestream-ports.env"
+    )
+    try:
+        with open(path, encoding="utf-8") as settings:
+            for line in settings:
+                if line.startswith(f"{name}="):
+                    return line.rstrip("\n").partition("=")[2]
+    except FileNotFoundError:
+        pass
+    return None
+
+
 def resolve_stream_hide_ui() -> bool:
     """Resolve SimulationApp's hide_ui from the caller or the host handoff.
 
     Raises:
         ValueError: If the selected stream picture is unknown.
     """
-    value = os.environ.get("ISAAC_STREAM_UI")
-    if value is None:
-        path = (
-            os.environ.get("ISAAC_PORTS_ENV_FILE")
-            or "/etc/isaac/livestream-ports.env"
-        )
-        try:
-            with open(path, encoding="utf-8") as settings:
-                for line in settings:
-                    if line.startswith("ISAAC_STREAM_UI="):
-                        value = line.rstrip("\n").partition("=")[2]
-                        break
-        except FileNotFoundError:
-            pass
+    value = _host_setting("ISAAC_STREAM_UI")
     if value in (None, "", "scene"):
         return True
     if value == "ui":
         return False
     raise ValueError(f"invalid ISAAC_STREAM_UI {value!r} (expected scene, ui)")
+
+
+def _validate_physics_engine(engine: str) -> str:
+    if engine not in ("physx", "newton"):
+        raise ValueError(
+            f"invalid ISAAC_PHYSICS_ENGINE {engine!r} (expected physx, newton)"
+        )
+    return engine
+
+
+def resolve_physics_engine() -> str:
+    """Resolve the configured physics engine, defaulting to PhysX."""
+    engine = _host_setting("ISAAC_PHYSICS_ENGINE") or "physx"
+    return _validate_physics_engine(engine)
+
+
+def physics_engine_kit_args(engine: str) -> list[str]:
+    """Build the Kit arguments that select the engine at startup."""
+    _validate_physics_engine(engine)
+    args = [f"--/exts/isaacsim.core.simulation_manager/default_engine={engine}"]
+    if engine == "newton":
+        args.extend(["--enable", "isaacsim.physics.newton"])
+    return args
+
+
+def verify_active_physics_engine(configured: str, active: str) -> None:
+    """Raise RuntimeError if Kit started with a different physics engine."""
+    if active != configured:
+        raise RuntimeError(
+            f"Configured physics engine {configured!r}, but Kit started {active!r}"
+        )
 
 
 def parse_livestream_simulation_app(
@@ -232,8 +267,10 @@ class IsaacDriver:
         config, experience = parse_livestream_simulation_app(
             os.environ.get("ISAAC_LIVESTREAM")
         )
+        engine = resolve_physics_engine()
         config["extra_args"] = (
             boot_extension_kit_args(self.BOOT_EXTENSIONS)
+            + physics_engine_kit_args(engine)
             + os.environ.get("ISAAC_KIT_EXTRA_ARGS", "").split()
         )
 
@@ -243,6 +280,11 @@ class IsaacDriver:
             self._app = SimulationApp(config)
         else:
             self._app = SimulationApp(config, experience)
+
+        # Verify startup before entering the lifecycle: Kit's close() exits 0.
+        from isaacsim.core.simulation_manager import SimulationManager
+
+        verify_active_physics_engine(engine, SimulationManager.get_active_physics_engine())
 
         # Override Kit's SIGINT (which swallows Ctrl+C) so the loop can
         # observe ``_should_quit`` and break out cleanly.

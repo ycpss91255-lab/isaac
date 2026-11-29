@@ -27,7 +27,11 @@ import time
 from pathlib import Path
 
 from isaacsim import SimulationApp
-from isaac_devkit.driver import parse_livestream_simulation_app
+from isaac_devkit.driver import (
+    parse_livestream_simulation_app,
+    physics_engine_kit_args,
+    resolve_physics_engine,
+)
 
 SMOKE_DURATION_SEC = 30.0
 TICK_LOG_EVERY = 60
@@ -36,6 +40,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 LOG_PATH = SCRIPT_DIR / "standalone_livestream_smoke.log"
 
 config, experience = parse_livestream_simulation_app("2")
+config["extra_args"] = physics_engine_kit_args(resolve_physics_engine())
 sim_app = SimulationApp(config, experience=experience)
 
 # Imports below must come after SimulationApp() — they load Kit-side modules.
