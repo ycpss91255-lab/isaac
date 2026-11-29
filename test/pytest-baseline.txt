@@ -334,11 +334,11 @@
 # isaac#549 adds four core README checks for stale host PID claims (core +14, docs +4 in total; merged with main: hosted 1051 -> 1069).
 # isaac#574 adds three core cases for Git metadata mounts (hosted 1069 -> 1072, core 906 -> 909).
 # isaac#363 adds two net core cases for required roots and literal model paths, plus one for the sensor bench model path (merged with main: hosted 1094 -> 1097, core 923 -> 926).
-# isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
+# isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1085 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
-# isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
-# isaac#567 退役材質測試套件、兩個 diffuse-color 案例與三個模組檢查，新增 14 個 core 與 2 個 stream 案例，再新增 5 個 core 案例（合併 main 後 hosted 1097 -> 1084，core 926 -> 911，stream 62 -> 64）。
-HOSTED_UNIT_BASELINE = 1084
+# isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1085, core 909 -> 921).
+# isaac#567 退役材質測試套件、兩個 diffuse-color 案例與三個模組檢查，新增 14 個 core 與 2 個 stream 案例，再新增 5 個 core 案例（合併 main 後 hosted 1098 -> 1085，core 927 -> 912，stream 62 -> 64）。
+HOSTED_UNIT_BASELINE = 1085
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -346,7 +346,7 @@ HOSTED_UNIT_BASELINE = 1084
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1084。
+#   以下五組的測試數量下限合計為 1085。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -389,7 +389,7 @@ HOSTED_UNIT_BASELINE = 1084
 #   isaac#375 adds 6 core cases (core 710 -> 716).
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
-HOSTED_UNIT_BASELINE_CORE = 911
+HOSTED_UNIT_BASELINE_CORE = 912
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 64
 HOSTED_UNIT_BASELINE_HEADLESS = 6
