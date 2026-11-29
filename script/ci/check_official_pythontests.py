@@ -82,10 +82,17 @@ def check_report(bucket, path):
 
 
 if __name__ == "__main__":
-    bucket, path, output_dir = sys.argv[1:]
+    bucket, path, output_dir = sys.argv[1:4]
+    timeout_message = sys.argv[4] if len(sys.argv) > 4 else ""
     try:
         if not check_report(bucket, path):
             sys.exit(1)
-        check_kit(bucket, Path(output_dir))
+        if not timeout_message:
+            check_kit(bucket, Path(output_dir))
     except (OSError, ET.ParseError, ValueError, KeyError) as exc:
+        if timeout_message:
+            suite = ET.Element("testsuite", name=f"pythontests.{bucket}", tests="1", failures="1", errors="0")
+            case = ET.SubElement(suite, "testcase", name="bucket_timeout")
+            ET.SubElement(case, "failure", message=timeout_message)
+            ET.ElementTree(suite).write(path, encoding="utf-8")
         sys.exit(f"Invalid pythontests report for {bucket}: {exc}")

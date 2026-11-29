@@ -1,6 +1,9 @@
 """The official Python buckets use the existing scoped GPU workflow."""
 
+import re
 import subprocess
+import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -25,24 +28,8 @@ def test_official_buckets_share_the_core_gpu_job_and_always_upload_reports():
     assert inputs["timeout-minutes"] >= 180
 
 
-@pytest.mark.parametrize(
-    ("mode", "success", "diagnostic"),
-    [
-        ("pass", True, "sensors: 14/14 passed"),
-        ("missing-rtx", False, "missing RTX regression"),
-        ("unexpected-actuator-skip", False, "unexpected actuator skip"),
-        ("failure", False, "failures=1"),
-        ("error", False, "errors=1"),
-        ("skip", False, "skipped=1"),
-        ("missing", False, "Invalid pythontests report"),
-        ("truncated", False, "Invalid pythontests report"),
-        ("short", False, "expected at least 17"),
-        ("docker", False, "Docker exited with status 23"),
-    ],
-)
-def test_runs_buckets_serially_and_checks_reports(
-    tmp_path, monkeypatch, mode, success, diagnostic,
-):
+@pytest.fixture
+def fake_docker(tmp_path, monkeypatch):
     (tmp_path / ".env.generated").write_text("DOCKER_HUB_USER=fixture\nIMAGE_NAME=isaac\n")
     docker = tmp_path / "docker"
     docker.write_text(
@@ -51,15 +38,26 @@ import argparse
 import json
 import os
 import sys
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 args = sys.argv[1:]
+if args[0] == "container":
+    args = args[1:]
+if args[0] in ("rm", "kill"):
+    with Path("cleanup").open("a") as calls:
+        print(" ".join(args), file=calls)
+    if args[0] == "kill" or "-f" in args or "--force" in args:
+        Path("running-" + args[-1]).unlink(missing_ok=True)
+    sys.exit(0)
+
 bucket = args[args.index("--bucket") + 1]
 output = args[args.index("--output") + 1]
 with Path("calls").open("a") as calls:
     print(bucket, file=calls)
 assert args[:2] == ["run", "--rm"]
+assert args[args.index("--name") + 1] == f"cc-test-project-{bucket}"
 assert args[args.index("--workdir") + 1] == "/tmp"
 assert Path(output).parent == Path("/artifacts")
 assert args[args.index("--label") + 1] == "com.docker.compose.project=test-project"
@@ -72,7 +70,17 @@ report = Path(mount.split(":", 1)[0])
 parser = argparse.ArgumentParser()
 parser.add_argument("--script-args", required=True)
 settings = parser.parse_args(args[args.index("/isaac-sim/run_tests.py") + 7:]).script_args
-mode = os.environ["MODE"] if bucket == "asset" else "pass"
+mode = os.environ["MODE"] if bucket == os.environ.get("MODE_BUCKET", "asset") else "pass"
+if mode in ("hang-empty", "hang-truncated"):
+    if mode == "hang-truncated":
+        report.write_text("<testsuite")
+    # The named container survives termination of the fake Docker client.
+    running = Path("running-" + args[args.index("--name") + 1])
+    running.touch()
+    deadline = time.monotonic() + 10
+    while running.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    sys.exit(1)
 if mode == "missing":
     sys.exit(0)
 if mode == "truncated":
@@ -127,6 +135,27 @@ sys.exit(23 if mode == "docker" else 0)
     docker.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
     monkeypatch.setenv("BASELINE_PROJECT", "test-project")
+    monkeypatch.delenv("MODE_BUCKET", raising=False)
+
+
+@pytest.mark.parametrize(
+    ("mode", "success", "diagnostic"),
+    [
+        ("pass", True, "sensors: 14/14 passed"),
+        ("missing-rtx", False, "missing RTX regression"),
+        ("unexpected-actuator-skip", False, "unexpected actuator skip"),
+        ("failure", False, "failures=1"),
+        ("error", False, "errors=1"),
+        ("skip", False, "skipped=1"),
+        ("missing", False, "Invalid pythontests report"),
+        ("truncated", False, "Invalid pythontests report"),
+        ("short", False, "expected at least 17"),
+        ("docker", False, "Docker exited with status 23"),
+    ],
+)
+def test_runs_buckets_serially_and_checks_reports(
+    tmp_path, monkeypatch, fake_docker, mode, success, diagnostic,
+):
     monkeypatch.setenv("MODE", mode)
     reports = tmp_path / "artifacts" / "pythontests"
     reports.mkdir(parents=True)
@@ -141,3 +170,58 @@ sys.exit(23 if mode == "docker" else 0)
     assert (reports / "deprecated.xml").is_file()
     assert list(reports.glob("sensors.*/kit.log"))
     assert (reports / "asset.xml").read_text() != "stale report"
+
+
+@pytest.mark.parametrize(
+    ("bucket", "mode"), [("deprecated", "hang-empty"), ("core", "hang-truncated")],
+)
+def test_bucket_timeout_removes_container_and_finishes_suite(
+    tmp_path, monkeypatch, fake_docker, bucket, mode,
+):
+    monkeypatch.setenv("MODE", mode)
+    monkeypatch.setenv("MODE_BUCKET", bucket)
+    monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
+    start = time.monotonic()
+    result = subprocess.run(
+        ["bash", HELPER], cwd=tmp_path, capture_output=True, text=True, timeout=15,
+    )
+    # Allow time for the healthy buckets and cleanup, but less than the fake hang.
+    assert time.monotonic() - start < 8, f"{bucket} exceeded its wall-clock limit"
+    output = result.stdout + result.stderr
+    assert result.returncode != 0, output
+    assert f"{bucket}: timed out after 2s" in output
+    container = f"cc-test-project-{bucket}"
+    cleanup = [line.split() for line in (tmp_path / "cleanup").read_text().splitlines()]
+    assert any(args[-1] == container for args in cleanup), cleanup
+    assert not list(tmp_path.glob("running-*"))
+
+    counts = {"asset": 17, "deprecated": 2, "core": 18, "sensors": 14}
+    assert (tmp_path / "calls").read_text().splitlines() == list(counts)
+    for name, count in counts.items():
+        suite = ET.parse(tmp_path / "artifacts" / "pythontests" / f"{name}.xml").getroot()
+        assert suite.tag == "testsuite" and suite.get("name") == f"pythontests.{name}"
+        if name == bucket:
+            assert suite.get("tests") == suite.get("failures") == "1"
+            assert len(suite.findall("testcase")) == 1
+            assert suite.find("testcase[@name='bucket_timeout']/failure") is not None
+        else:
+            assert f"{name}: {count}/{count} passed" in output
+            assert len(suite.findall("testcase")) == count
+            for tag in ("failure", "error", "skipped"):
+                assert suite.find(f"testcase/{tag}") is None
+
+
+def test_documented_bucket_timeouts_fit_step_budget():
+    readme = (ROOT / "README.md").read_text()
+    script = HELPER.read_text()
+    defaults = {}
+    for bucket in ("asset", "deprecated", "core", "sensors"):
+        match = re.search(rf"\b{bucket}\b[`\s:|=(\-]*(\d+)(?:s|seconds?)?\b", readme, re.I)
+        assert match, f"README should give the default timeout in seconds for {bucket}"
+        assert match[1] in script, f"{bucket}'s documented default should appear in {HELPER.name}"
+        defaults[bucket] = int(match[1])
+    assert defaults["sensors"] == 5400
+    workflow = yaml.safe_load((ROOT / ".github/workflows/main.yaml").read_text())
+    minutes = workflow["jobs"]["core-gpu"]["with"]["step-timeout-minutes"]
+    assert min(defaults.values()) > 0
+    assert sum(defaults.values()) < minutes * 60
