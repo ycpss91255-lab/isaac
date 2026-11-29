@@ -1,4 +1,4 @@
-"""Measure headless Jetbot RGB output in Python mode (isaac#390)."""
+"""Measure headless Jetbot RGB output via the Python output path (isaac#390)."""
 
 import argparse
 import math

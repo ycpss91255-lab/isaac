@@ -6,7 +6,7 @@ Run with Isaac's python:
         --repo-root <repo> --robot-usd <official jetbot.usd>
 
 Builds a ground + the official Jetbot, adds a camera, IMU and two lidars,
-calls ``setup_output`` in python mode, registers one callback per kind,
+calls ``setup_output`` with the Python output path, registers one callback per kind,
 steps the app and prints marker lines (Kit's ``app.close`` calls
 ``_exit(0)``, so the test asserts on markers, not the exit code):
 
