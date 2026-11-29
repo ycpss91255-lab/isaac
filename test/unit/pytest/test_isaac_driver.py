@@ -1,5 +1,6 @@
 """Host-side tests for the IsaacDriver launch configuration and lifecycle."""
 
+import re
 import sys
 import types
 from copy import deepcopy
@@ -54,15 +55,30 @@ class TestParseLivestreamEnv:
             id_mod.parse_livestream_env("yes")
 
 
-STREAM_EXPERIENCE = "/isaac-sim/apps/isaacsim.exp.base.python.streaming.kit"
+STREAM_EXPERIENCE = "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
 
 
 class TestParseLivestreamSimulationApp:
+    @pytest.fixture(autouse=True)
+    def isolate_stream_ui(self, monkeypatch, tmp_path):
+        monkeypatch.delenv("ISAAC_STREAM_UI", raising=False)
+        monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(tmp_path / "missing.env"))
+
     @pytest.mark.parametrize("value", [None, "", "0", "1", "2"])
     def test_launch_config_and_experience(self, value):
         config, experience = id_mod.parse_livestream_simulation_app(value)
         assert config == {"headless": True}
         assert experience == (STREAM_EXPERIENCE if value in ("1", "2") else None)
+        if experience is None:
+            assert "hide_ui" not in config
+        else:
+            assert config["hide_ui"] is True
+
+    @pytest.mark.parametrize("mode", ["1", "2"])
+    def test_ui_includes_panels_in_stream(self, monkeypatch, mode):
+        monkeypatch.setenv("ISAAC_STREAM_UI", "ui")
+        config, _ = id_mod.parse_livestream_simulation_app(mode)
+        assert config["hide_ui"] is False
 
     def test_streaming_modes_return_identical_config_and_experience(self):
         assert (
@@ -464,15 +480,32 @@ class TestSimulationAppLaunch:
         assert sys.argv == ["driver.py", "--caller-option"]
 
     @pytest.mark.parametrize("mode", ["0", "1", "2"])
-    def test_run_passes_livestream_and_experience(self, monkeypatch, mode):
+    def test_run_passes_livestream_and_experience(self, monkeypatch, tmp_path, mode):
         _install_simulation_app(monkeypatch, [])
         monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         monkeypatch.setenv("ISAAC_LIVESTREAM", mode)
+        handoff = tmp_path / "livestream-ports.env"
+        handoff.write_text("ISAAC_STREAM_UI=ui\n", encoding="utf-8")
+        monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(handoff))
+        monkeypatch.delenv("ISAAC_STREAM_UI", raising=False)
         driver = _HostedDriver()
         driver.run()
         assert driver._app.config["headless"] is True
         assert "livestream" not in driver._app.config
         assert driver._app.experience == (STREAM_EXPERIENCE if mode != "0" else None)
+        if mode != "0":
+            assert driver._app.config["hide_ui"] is False
+
+    def test_invalid_stream_ui_fails_before_kit_starts(self, monkeypatch):
+        calls = []
+        _install_simulation_app(monkeypatch, calls)
+        monkeypatch.setenv("ISAAC_LIVESTREAM", "2")
+        monkeypatch.setenv("ISAAC_STREAM_UI", "panels")
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        with pytest.raises(ValueError) as error:
+            _HostedDriver().run()
+        assert {"scene", "ui"} <= set(re.findall(r"\w+", str(error.value)))
+        assert calls == []
 
     def test_invalid_livestream_fails_before_kit_starts(self, monkeypatch):
         calls = []

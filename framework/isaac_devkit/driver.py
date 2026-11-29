@@ -107,6 +107,33 @@ def parse_livestream_env(env_value: Optional[str]) -> Dict[str, Any]:
     )
 
 
+def resolve_stream_hide_ui() -> bool:
+    """Resolve SimulationApp's hide_ui from the caller or the host handoff.
+
+    Raises:
+        ValueError: If the selected stream picture is unknown.
+    """
+    value = os.environ.get("ISAAC_STREAM_UI")
+    if value is None:
+        path = (
+            os.environ.get("ISAAC_PORTS_ENV_FILE")
+            or "/etc/isaac/livestream-ports.env"
+        )
+        try:
+            with open(path, encoding="utf-8") as settings:
+                for line in settings:
+                    if line.startswith("ISAAC_STREAM_UI="):
+                        value = line.rstrip("\n").partition("=")[2]
+                        break
+        except FileNotFoundError:
+            pass
+    if value in (None, "", "scene"):
+        return True
+    if value == "ui":
+        return False
+    raise ValueError(f"invalid ISAAC_STREAM_UI {value!r} (expected scene, ui)")
+
+
 def parse_livestream_simulation_app(
     env_value: Optional[str],
 ) -> tuple[Dict[str, Any], Optional[str]]:
@@ -122,7 +149,8 @@ def parse_livestream_simulation_app(
         )
     config = {"headless": True}
     if env_value in ("1", "2"):
-        return config, "/isaac-sim/apps/isaacsim.exp.base.python.streaming.kit"
+        config["hide_ui"] = resolve_stream_hide_ui()
+        return config, "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
     return config, None
 
 
