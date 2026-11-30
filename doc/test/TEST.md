@@ -597,7 +597,7 @@ For `test/integration/pytest/`, the terminal summary prints a `[FILE-TIMING]` ro
 |------|-------------|
 | `test_camera_headless.py::test_camera_custom_yaml_creates_prims_headless` | 從 `custom.yaml` 建立相機，驗證 color、depth 兩個 USD Camera prim 的路徑、CUDA 與 Vulkan 初始化及正常結束標記。 |
 | `test_example_gpu_integration.py` (6) | 檢查 Jetbot 場景啟動與結束、CUDA 與 Vulkan 初始化、底盤剛體、連桿與關節數量、底盤下的 Camera prim，以及 SIGINT 關閉流程。 |
-| `test_sensor_setup_integration.py` (7) | 使用含 `ros:` 的 YAML 建立 RealSense、兩種 LiDAR 及 IMU，檢查回傳的 prim 與掛載位置，並驗證 IMU 拒絕非剛體的父節點。另讀取隨附的 RealSense 與自訂相機 YAML，檢查相機 schema、取樣頻率、視野與 render product 解析度。 |
+| `test_sensor_setup_integration.py` (7) | 使用含 `ros:` 的 YAML 建立 RealSense、兩種 LiDAR 及 IMU，檢查回傳的 prim 與掛載位置，並驗證 IMU 拒絕非剛體的父節點。另讀取隨附的 RealSense 與自訂相機 YAML，檢查相機 schema、取樣頻率、視野與 render product 解析度，並斷言 focal、aperture 與 clipping 的絕對值。 |
 | `test_lidar_data_integration.py` (2) | Loads a locally exported OmniLidar USD or a SICK picoScan100 `Product` and `Profile` mapping through sensor YAML. Checks the composed range or both variant selections and requires positive finite ranges from the RTX `generic-model-output` annotator. |
 | `test_joint_drive_integration.py` (1) | Creates a revolute USD joint, applies a runtime drive and reads the angular stiffness and damping back from its DriveAPI. |
 | `test_output_hub_gpu.py` (6) | The runner steps the official Jetbot scene for 300 ticks. Callback markers report RGB uint8 `480x640x3`, depth float32 `480x640`, joint names and IMU orientation length 4 (isaac#365, isaac#384). The Ouster OS1 and Example Rotary 2D configurations must each deliver a populated frame. The lidar markers check float32 `(N,3)` points and equal-length float32 `(N,)` ranges and angles (isaac#88). |

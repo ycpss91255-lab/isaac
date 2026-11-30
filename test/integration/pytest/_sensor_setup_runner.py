@@ -61,6 +61,10 @@ def _camera_report(stage, mount_path):
         cameras[str(prim.GetPath())] = {
             "schemas": list(prim.GetAppliedSchemas()),
             "tickRate": tick_rate.Get() if tick_rate else None,
+            "focal": focal,
+            "hap": horizontal,
+            "vap": vertical,
+            "clip": list(camera.GetClippingRangeAttr().Get()),
             "hfov": math.degrees(2 * math.atan(horizontal / (2 * focal))),
             "vfov": math.degrees(2 * math.atan(vertical / (2 * focal))),
             "render_products": {},

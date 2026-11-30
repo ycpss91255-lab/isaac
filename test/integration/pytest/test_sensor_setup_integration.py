@@ -174,16 +174,28 @@ def test_shipped_custom_camera_settings():
     for path, camera in cameras.items():
         assert "OmniSensorAPI" in camera["schemas"], path
         assert camera["tickRate"] == 30.0, path
+        assert camera["focal"] == pytest.approx(0.18, abs=1e-4), path
+        assert camera["hap"] == pytest.approx(0.36, abs=1e-4), path
+        assert camera["vap"] == pytest.approx(0.2078461, abs=1e-4), path
         assert camera["hfov"] == pytest.approx(90.0, abs=0.5), path
         assert camera["vfov"] == pytest.approx(60.0, abs=0.5), path
         _assert_render_resolutions(cameras, path, [1280, 720])
+    assert cameras[f"{mount}/depth"]["clip"] == pytest.approx([0.1, 15.0])
+    near, far = cameras[f"{mount}/color"]["clip"]
+    assert near == pytest.approx(1.0)
+    assert far == pytest.approx(1e6, rel=1e-3)
 
 
 def test_shipped_realsense_camera_settings():
     cameras = _read_camera_report(CAMERA_CONFIG_DIR / "realsense.yaml")
     root = "/World/Robot/carriage/RealSenseMount/RSD455"
     assert cameras[f"{root}/Camera_OmniVision_OV9782_Color"]["render_products"] == {}
-    depth_products = cameras[f"{root}/Camera_Pseudo_Depth"]["render_products"]
+    depth = cameras[f"{root}/Camera_Pseudo_Depth"]
+    assert depth["focal"] == pytest.approx(1.93, abs=0.01)
+    assert depth["hap"] == pytest.approx(3.896, abs=0.01)
+    assert depth["vap"] == pytest.approx(2.453, abs=0.01)
+    assert depth["clip"] == pytest.approx([0.4, 6.0])
+    depth_products = depth["render_products"]
     assert list(depth_products.values()) == [[2048, 1080]], depth_products
     for path, camera in cameras.items():
         # RtxCamera.create(usd_path=...) 載入資產時，也會將 OmniSensorAPI 套用到左右紅外線相機。
