@@ -5,6 +5,7 @@ import runpy
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -111,3 +112,38 @@ def test_standalone_smoke_engine_at_boot(handoff, monkeypatch, engine):
         runpy.run_path(str(SCRIPT_DIR / "standalone_livestream_smoke.py"))
     if engine == "bullet":
         assert {"physx", "newton"} <= set(re.findall(r"\w+", str(error.value)))
+
+
+@pytest.mark.parametrize("configured, active", [
+    ("physx", "physx"),
+    ("newton", "newton"),
+    ("newton", "physx"),
+])
+def test_standalone_smoke_verifies_active_engine(handoff, monkeypatch, configured, active):
+    class SignalSetupReached(Exception):
+        """Stop after startup verification, before the script installs signal handlers."""
+
+    get_active = Mock(return_value=active)
+    verify = Mock(wraps=driver.verify_active_physics_engine)
+
+    def launch(config, experience=None):
+        manager = SimpleNamespace(get_active_physics_engine=get_active)
+        monkeypatch.setitem(sys.modules, "isaacsim.core.simulation_manager",
+                            SimpleNamespace(SimulationManager=manager))
+        return SimpleNamespace()
+
+    handoff.write_text(f"ISAAC_PHYSICS_ENGINE={configured}\n")
+    monkeypatch.setenv("ISAAC_STREAM_UI", "scene")
+    monkeypatch.setattr(driver, "verify_active_physics_engine", verify)
+    monkeypatch.setitem(sys.modules, "isaacsim", SimpleNamespace(SimulationApp=launch))
+    monkeypatch.setitem(sys.modules, "pxr", SimpleNamespace(Gf=None, UsdGeom=None, UsdLux=None))
+    omni = SimpleNamespace(usd=SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "omni", omni)
+    monkeypatch.setitem(sys.modules, "omni.usd", omni.usd)
+    monkeypatch.setattr("signal.signal", Mock(side_effect=SignalSetupReached))
+
+    with pytest.raises(SignalSetupReached if configured == active else RuntimeError):
+        runpy.run_path(str(SCRIPT_DIR / "standalone_livestream_smoke.py"))
+
+    get_active.assert_called_once_with()
+    verify.assert_called_once_with(configured, active)
