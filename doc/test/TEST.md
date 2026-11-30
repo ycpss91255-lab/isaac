@@ -1,6 +1,6 @@
 # TEST.md
 
-**266 tests** total (bats). Hosted pytest collects **1139 tests**.
+**267 tests** total (bats). Hosted pytest collects **1188 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 142 | 959 | 47 | 1148 |
+| core | 143 | 1008 | 47 | 1198 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 111 | 55 | 0 | 166 |
 | headless | 13 | 6 | 0 | 19 |
@@ -44,12 +44,21 @@ all five terms, scope exclusions, scan errors and CI wiring.
 
 ## Official Isaac Sim Python buckets (#438, #440)
 
-The scoped `core-gpu` job runs `asset` (17 scripts), `deprecated` (2), `core` (18), and
-`sensors` (14) serially after the startup tests. Core PR changes select the job. Pushes to
-main and release tags run all groups. Manual dispatch defaults to all groups. The
-`official-tests` artifact retains each bucket's JUnit XML and per-extension Kit logs on
-success and failure. All buckets are attempted when an earlier bucket fails. The gate
-checks JUnit and prints each bucket's script pass rate and summed execution time.
+Five scoped jobs share the core GPU work (isaac#626). `core-gpu` runs the GPU pytest and
+the UID matrix, `core-gpu-startuptests` runs the startup tests, `core-gpu-pythontests-asset`
+runs `asset` (17 scripts) and `deprecated` (2; 11 s, so it shares the asset job),
+`core-gpu-pythontests-core` runs `core` (18) and `core-gpu-pythontests-sensors` runs
+`sensors` (14). They all start after `core-unit`, each declares its own `vram-gb-<N>`
+runner label, timeouts, artifact (`official-tests-<part>`) and run-scoped teardown filter,
+and `gate` needs all five, so a failed part can be re-run alone. Every job builds the test
+image on its own host from the runner's Docker layer cache; shipping the 31 GB image
+through an artifact or registry costs more than a cached build. Core PR changes select the
+jobs. Pushes to main and release tags run all groups. Manual dispatch defaults to all
+groups. Each `official-tests-<part>` artifact retains each bucket's JUnit XML and
+per-extension Kit logs on success and failure. All buckets of a job are attempted when an
+earlier bucket fails. The gate checks JUnit and prints each bucket's script pass rate and
+summed execution time. `script/ci/gpu_integration_job.sh` selects the part from
+`ISAAC_GPU_PART` (unset or `all` runs every part in sequence).
 The core bucket uses a 600-second default Kit subprocess timeout to accommodate cold
 shader compilation in `core.utils`. Extensions retain their explicit timeouts.
 
@@ -333,7 +342,7 @@ Behavioral guard for `script/checkout_identity.sh` and the pre build/run/stop ho
 | `guard: no .env.generated yet -> nothing to check, passes` | No resolved identity means nothing to refuse. |
 | `pre hooks: build/run/stop refuse a shared checkout and pass an isolated one` | The real baked hooks exit non-zero on the shared identity and zero on an isolated one. |
 
-## test/bats/smoke/gpu_job_scripts_spec.bats (28)
+## test/bats/smoke/gpu_job_scripts_spec.bats (29)
 
 Behavioral guard for the self-hosted GPU job scripts (`gpu_integration_job.sh`, `stream_smoke_job.sh`, and `stream_visual_e2e_job.sh`). These jobs run through the org reusable workflow `gpu-self-hosted.yml`, which owns the runner, the fork-PR gate, the pre-checkout workspace reclaim and the checkout, and then runs one repo script. This spec pins what those steps do: the order, the `WS_PATH` pin, which env reaches which command, the writable cache dirs, and that a failing step fails the job. The Docker stub executes the mounted startup script with a temporary home directory. Its fixture `run_tests.py` writes JUnit to `/tmp/r.xml` and a Kit log under `$HOME/.nvidia-omniverse/logs/Kit/Isaac-Sim Streaming (Newton)/6.2/`. The spec runs without Docker or a GPU.
 
@@ -367,6 +376,7 @@ Behavioral guard for the self-hosted GPU job scripts (`gpu_integration_job.sh`, 
 | `job startup removes day-old runs and preserves recent runs` | Startup removes a 25-hour-old run and keeps a 23-hour-old run. |
 | `retention keeps exactly the current key and the most recent other key` | Pruning keeps the current key and the newest other key even when other keys have future timestamps. |
 | `concurrent successful jobs use separate runs and publish one complete seed` | Two overlapping jobs see the original seed. Both caches in the final seed come from the same successful job. |
+| `core GPU siblings in one run hold separate cache directories and identity locks` | Two parts of the same run (`pythontests-core`, `pythontests-sensors`) mount `run-<id>-<attempt>-<part>` directories and hold their own locks at the same time, so one never waits for or deletes the other (isaac#626). |
 
 ## test/bats/smoke/cleanup_merged_worktree_spec.bats (14)
 
@@ -448,8 +458,8 @@ Guard: every reusable-workflow reference to the org's `gpu-self-hosted.yml` must
 |------|-------------|
 | `no workflow references gpu-self-hosted.yml@main` | Greps every workflow YAML under `.github/workflows/` and fails if any references `gpu-self-hosted.yml@main`. |
 | `every gpu-self-hosted.yml caller meets the minimum release tag` | main.yaml, ci-stream-smoke.yaml, ci-headless-smoke.yaml, ci-official-native-python.yaml and ci-stream-visual-e2e.yaml must each exist and reference `gpu-self-hosted.yml`. Every reference across all workflows must use a `vX.Y.Z` release tag at or above `GPU_REUSABLE_MIN_TAG`. The spec's `setup` fails when the workflows directory is absent (the devel-test image now bakes `.github/workflows/`). |
-| `core-gpu passes the run-scoped reap-container-filter` | Parses main.yaml with PyYAML (never greps) and asserts the `core-gpu` job uses the org’s `gpu-self-hosted.yml` at or above the minimum release tag and its `with:` carries `reap-container-filter` equal to `label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}` (isaac#344). |
-| `reap-container-filter names the BASELINE_PROJECT gpu_integration_job.sh runs` | Runs the real `gpu_integration_job.sh` against stubs with `GITHUB_RUN_ID=111 GITHUB_RUN_ATTEMPT=2`, captures the `BASELINE_PROJECT` it exports, renders the workflow filter with the same values and asserts they name the same compose project (isaac#344). |
+| `every core GPU job passes its part-specific run-scoped reap-container-filter` | Parses main.yaml with PyYAML (never greps) and asserts each of the five core GPU jobs uses the org’s `gpu-self-hosted.yml` at or above the minimum release tag and its `with:` carries `reap-container-filter` equal to `label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}-<part>` (isaac#344, #626). |
+| `each core GPU reap-container-filter names the BASELINE_PROJECT its part runs` | Runs the real `gpu_integration_job.sh` once per part against stubs with `ISAAC_GPU_PART=<part>`, `GITHUB_RUN_ID=111 GITHUB_RUN_ATTEMPT=2`, captures the `BASELINE_PROJECT` it exports, renders that job's filter with the same values and asserts they name the same compose project (isaac#344, #626). |
 
 ## test/bats/smoke/run_bats_spec.bats (8)
 
@@ -491,15 +501,15 @@ Guard: every reusable-workflow reference to the org's `gpu-self-hosted.yml` must
 | `uid_matrix: dry-run plans each host identity on the Sim base` | One plan per UID/GID case including the GID-conflict case. |
 | `uid_matrix: --no-gpu dry-run honors the Lab base and devel target overrides` | `BASE_IMAGE` and `UID_MATRIX_TARGET` overrides are passed through; no GPU flags. |
 | `uid_matrix: every devel identity checks, creates and removes a file in each MJCF data directory, kit/data, kit/cache and _testoutput` | Replays the CPU probe for all four identities and checks each write and removal. |
-| `core-gpu: a failing GPU UID matrix fails the integration job` | A matrix failure propagates to the job. |
+| `core-gpu: a failing GPU UID matrix fails the pytest part and the full job` | A matrix failure propagates to the job, for the `pytest` part and for the unsplit `all` run. |
 
 ## test/unit/pytest/ — hosted unit (pytest, not in the bats count above)
 
-The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the USD default driver and launcher and one GPU case. isaac#438 adds two core cases for Kit result validation. isaac#437 adds eleven core cases for the scoped standalone workflow and runner. isaac#416 adds two core checks for the CHANGELOG entry and this document's hosted count summary. isaac#440 adds nine core cases for the official Python buckets. isaac#399 adds four core cases for standalone smoke path portability and Docker lint coverage. Issue #528 adds seven core tests for the pre-run hook using base's TOML parser. They cover listing missing mounts while startup proceeds, a changed source at an existing target, a complete list with an extra mount and custom mode, inherited volumes with and without a local file, explicit empty lists, and advisory parse failures. isaac#478 adds 22 core cases for the scene backend and override contract. isaac#535 adds one stream case for camera framing. isaac#536 adds two core removal guards. isaac#429 adds 18 net core cases. isaac#474 adds 40 core cases for host UID/GID setup and the recursive ownership guard. isaac#375 adds 6 core cases for AST-based detection of hard-coded variants. isaac#480 replaces four NumPy pin cases with two base-dependency guards. Issue #484 adds two net stream tests for the official streaming experience and one core test for CI scope selection, bringing the total from 885 to 888 before isaac#276 removed 35 core tests. isaac#493 adds 6 core cases for PR scope and build selection. isaac#491 adds 19 core cases, including checks that non-Markdown docs paths select only the `docs` group. CI runs `test/assert_pytest_baseline.sh` to enforce the per-group floors in `test/pytest-baseline.txt` and the 80% coverage floor for the framework’s pure Python code.
+The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the USD default driver and launcher and one GPU case. isaac#438 adds two core cases for Kit result validation. isaac#437 adds eleven core cases for the scoped standalone workflow and runner. isaac#416 adds two core checks for the CHANGELOG entry and this document's hosted count summary. isaac#440 adds nine core cases for the official Python buckets. isaac#399 adds four core cases for standalone smoke path portability and Docker lint coverage. Issue #528 adds seven core tests for the pre-run hook using base's TOML parser. They cover listing missing mounts while startup proceeds, a changed source at an existing target, a complete list with an extra mount and custom mode, inherited volumes with and without a local file, explicit empty lists, and advisory parse failures. isaac#478 adds 22 core cases for the scene backend and override contract. isaac#535 adds one stream case for camera framing. isaac#536 adds two core removal guards. isaac#429 adds 18 net core cases. isaac#474 adds 40 core cases for host UID/GID setup and the recursive ownership guard. isaac#375 adds 6 core cases for AST-based detection of hard-coded variants. isaac#480 replaces four NumPy pin cases with two base-dependency guards. Issue #484 adds two net stream tests for the official streaming experience and one core test for CI scope selection, bringing the total from 885 to 888 before isaac#276 removed 35 core tests. isaac#493 adds 6 core cases for PR scope and build selection. isaac#626 adds 49 core cases for the split core GPU jobs. isaac#491 adds 19 core cases, including checks that non-Markdown docs paths select only the `docs` group. CI runs `test/assert_pytest_baseline.sh` to enforce the per-group floors in `test/pytest-baseline.txt` and the 80% coverage floor for the framework’s pure Python code.
 
 | File | Collected | Scope |
 |------|:---------:|-------|
-| `test_gpu_vram_labels.py` | 12 | `core`. Checks the five expected GPU workflow callers, each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). |
+| `test_gpu_vram_labels.py` | 20 | `core`. Checks the nine expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). |
 | `test_kit_timing.py` | 4 | `core`. Checks that every Kit runner in `test/integration/pytest/` times its boot, each boot counts once, file durations add up to the suite total, and the JSON report matches the terminal rows (isaac#527). |
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_readme_container_permissions.py` | 4 | `docs`. Checks that each README explains the local privilege override in its container permissions section (isaac#549). |
@@ -547,9 +557,10 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_stream_visual_probe.py` | 2 | Browser frame sampling, fresh navigation on retry and diagnostic capture. |
 | `test_stream_visual_verdict.py` | 12 | Pixel statistics, known-colour thresholds and WebRTC requirements. |
 | `test_stream_visual_wiring.py` | 5 | 驗證 stream 組觸發條件、GPU 工作流程、失敗時的產物上傳、必要檢查，以及容器清理篩選器只命中同一次執行與嘗試的容器。 |
-| `test_main_workflow_scope.py` | 29 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and calls `gate_result.py` with `toJSON(needs)`; each scoped job needs `changes` and checks its own flag; `docs-unit` has no condition; `core-gpu` keeps the fork guard and needs `core-unit`; `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml`, needs `stream-unit` and has the same fork guard; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks, and the job conditions admit every job through `gate` while reserving `release` for tags (isaac#453). |
+| `test_main_workflow_scope.py` | 37 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and calls `gate_result.py` with `toJSON(needs)`; each scoped job needs `changes` and checks its own flag; `docs-unit` has no condition; all five core GPU jobs keep the fork guard and need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml`, needs `stream-unit` and has the same fork guard; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks, and the job conditions admit every job through `gate` while reserving `release` for tags (isaac#453). |
 | `test_official_nativepython.py` | 18 | `core`. Scoped and manual GPU workflow, required CI gate, artifact upload, Docker network and mounts, the complete NVIDIA bucket, and failure propagation for JUnit, both examples and the driver launch probe (#437). Checks the step timeout and verifies that a timed-out case and its children are killed while the next case completes. Pins the 1500 s watchdog default in code and all four READMEs and checks that the watchdog docstring identifies the runner's dependency on `subprocess.run` in the live-output path (#558). |
-| `test_official_pythontests.py` | 11 | `core`. Checks shared GPU workflow and artifact wiring, sequential bucket execution, and failure on Docker errors or failed, skipped, missing, malformed, or incomplete JUnit results. Also checks retained Kit logs, RTX regression coverage, and the actuator skip allowlist (isaac#438, #440). |
+| `test_official_pythontests.py` | 13 | `core`. Checks per-part GPU workflow and artifact wiring, sequential bucket execution within a job, bucket selection by argument, and failure on Docker errors or failed, skipped, missing, malformed, or incomplete JUnit results. Also checks retained Kit logs, RTX regression coverage, and the actuator skip allowlist (isaac#438, #440). |
+| `test_core_gpu_split.py` | 23 | `core`. The five core GPU jobs of `main.yaml` (isaac#626): all exist and `gate` needs them, each runs its own `ISAAC_GPU_PART` with a step timeout below the job timeout, each selects exactly one `vram-gb-<N>` label from the allowed set, artifacts and reap filters are distinct and an artifact name always comes with a path, each part runs only its own suites (stubbed), an unknown part and an unknown bucket fail. |
 | `test_official_startuptests.py` | 3 | `core`. The per-PR GPU job calls the official Isaac Sim suite helper, the helper has no Isaac Lab dependency, and the reusable workflow uploads `artifacts/startuptests` on success and failure (isaac#436). |
 | `test_workflow_naming.py` | 42 | `core`. Workflow naming rule and lint (isaac#443), `script/ci/lint_workflow_names.py` + `doc/workflow-naming.md`: the real `.github/workflows/` follows the rule (and the glob finds `main.yaml` and `ci-stream-smoke.yaml`, no vacuous pass; the pre-rename stream smoke file is gone); detector self-tests on temp trees for bad file names (`.yml`, no category, uppercase, underscores), bad display names (parenthesised note, wrong case, wrong category), non-kebab job ids, a CI job with no group prefix, job-level `name:`; the allowed CI ids (`changes` / `gate` / `release` / `<group>-...`) and a bot job needing only kebab-case; exemptions are by exact file name and each carries a reason; `main.yaml` is exempt from file and display name but not from the job rule; base's `init.sh` still generates `base-version-monitor.yaml` under that name and only creates it when absent (the reason it keeps its name); the doc lists every category, group and exemption; retired names (`RETIRED_NAMES` in the lint: the old job ids, the old stream smoke file name and display name) are reported in docs while the new file name and history (changelog, ADRs) are not. |
 | `test_track_isaac_sim.py` | 24 | `core`. Official Isaac Sim stable tag filtering, version ordering, suite and script changes, Traditional Chinese PR text, deduplication and the Dockerfile pin (isaac#442). |
@@ -557,7 +568,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_track_isaac_sim_inventory.py` | 10 | `core`. Offline tar-layer fixtures for `read_layer`, `image_layers`, `image_inventory` and `inventory_diff`: whiteout, opaque whiteout, oversized metadata, index manifests and history mismatch (isaac#442). |
 | `test_track_isaac_sim_run.py` | 20 | `core`. Offline `run()` flow with faked registry, git and gh: same version opens nothing, new version opens a PR and an inventory issue, an existing branch, PR or issue opens nothing, `--dry-run` writes nothing, and main.yaml is dispatched after the PR is created (isaac#442). |
 | `test_workflow_triggers.py` | 4 | `core`. No nightly run (isaac#434 PR3): only the upstream release trackers `base-version-monitor.yaml` and `bot-isaac-sim-version.yaml` may have a `schedule`; the glob must find workflows (no vacuous pass); `ci-stream-smoke.yaml` has no `schedule` but keeps `workflow_dispatch` and is callable (`workflow_call`) from `main.yaml`; it still runs `script/ci/stream_smoke_job.sh` through the pinned org `gpu-self-hosted.yml` with the 30 minute budget. |
-| `test_workflow_pins.py` | 26 | 核對五個 GPU 呼叫端（`main.yaml`、`ci-stream-smoke.yaml`、`ci-headless-smoke.yaml`、`ci-stream-visual-e2e.yaml`、`ci-official-native-python.yaml`）、共用版本標籤與 Dependabot 註解。11 個參數案例涵蓋 `v0.4.0` 版本下限、數字排序與無效標籤。從入口追蹤 bash 呼叫，比對基準、官方原生 Python 與串流畫面 E2E 作業的清理篩選器是否包含腳本設定的專案前綴、執行編號與嘗試次數。暫存腳本案例驗證前綴不符與缺少篩選器時均會失敗（isaac#564）。`core-gpu` 案例驗證六個替身的呼叫順序、攔截新增的 Docker 指令，並比對篩選器與實際專案名稱。單獨改動腳本或篩選器前綴均須比對失敗（isaac#344、#403、#408）。涵蓋 `SMOKE_PROJECT=` 寫法，並檢查 stream-smoke 與 headless-smoke 的篩選器前綴（isaac#577）。 |
+| `test_workflow_pins.py` | 34 | 核對五個 GPU 呼叫端（`main.yaml`、`ci-stream-smoke.yaml`、`ci-headless-smoke.yaml`、`ci-stream-visual-e2e.yaml`、`ci-official-native-python.yaml`）、共用版本標籤與 Dependabot 註解。11 個參數案例涵蓋 `v0.4.0` 版本下限、數字排序與無效標籤。從入口追蹤 bash 呼叫，比對基準、官方原生 Python 與串流畫面 E2E 作業的清理篩選器是否包含腳本設定的專案前綴、執行編號與嘗試次數。暫存腳本案例驗證前綴不符與缺少篩選器時均會失敗（isaac#564）。`core-gpu` 各部分案例（isaac#626）驗證六個替身的呼叫順序、攔截新增的 Docker 指令，並比對篩選器與實際專案名稱。單獨改動腳本或篩選器前綴均須比對失敗（isaac#344、#403、#408）。涵蓋 `SMOKE_PROJECT=` 寫法，並檢查 stream-smoke 與 headless-smoke 的篩選器前綴（isaac#577）。 |
 | `test_owv_published_image.py` | 8 | `docs`. Checks viewer submodule removal, script image tags, the hook’s release pin and published-image override instructions in all four READMEs (isaac#284). |
 | `test_readme_cleanup_text.py` | 4 | `docs`. One case per README language (isaac#381) checks the inline force-removal warning, the compose project label lookup, the nominal per-tag size and when shared layers can be reclaimed. |
 | `test_xc_compose_project_isolation.py` | 4 | Hosted guard for the isaac-side root cause of `ycpss91255-lab/omniverse_web_viewer#55`: the cross-container round-trip's default `COMPOSE_PROJECT` is the dedicated `xc-isaac-roundtrip` (not the `${DOCKER_HUB_USER}-${IMAGE_NAME}` stream-stack project, e.g. `<user>-isaac`), so its project-level teardown can never reach a co-hosted manual `stream` container; asserts the dedicated literal, the isolation intent (distinct from any `${user}-${image}` derivation, which would still coincide), and that the `XC_COMPOSE_PROJECT` env override still wins. Loads the integration module by file path with env cleaned -- pure, no docker/GPU. |
