@@ -34,7 +34,8 @@ def lidar_3d_cfg(tmp_path):
         "sensor": {
             "category": "lidar",
             "type": "lidar_3d",
-            "profile": "Ouster/OS1_Rev7_128ch_10Hz",
+            "config": "OS1",
+            "variant": "OS1_REV7_128ch10hz1024res",
         },
         "ros": {
             "topic_prefix": "/lidar_3d",
@@ -111,7 +112,8 @@ def lidar_no_ros_cfg(tmp_path):
         "sensor": {
             "category": "lidar",
             "type": "lidar_3d",
-            "profile": "Ouster/OS1_Rev7_128ch_10Hz",
+            "config": "OS1",
+            "variant": "OS1_REV7_128ch10hz1024res",
         },
     }
     path = tmp_path / "lidar_no_ros.yaml"
@@ -167,7 +169,8 @@ class TestLoadConfig:
     def test_loads_valid_lidar(self, lidar_3d_cfg):
         cfg = sensor_prim.load_config(lidar_3d_cfg)
         assert cfg["sensor"]["category"] == "lidar"
-        assert cfg["sensor"]["profile"] == "Ouster/OS1_Rev7_128ch_10Hz"
+        assert cfg["sensor"]["config"] == "OS1"
+        assert cfg["sensor"]["variant"] == "OS1_REV7_128ch10hz1024res"
 
     def test_loads_valid_imu(self, imu_cfg):
         cfg = sensor_prim.load_config(imu_cfg)
@@ -185,6 +188,49 @@ class TestLoadConfig:
     def test_rejects_missing_file(self, tmp_path):
         with pytest.raises(FileNotFoundError):
             sensor_prim.load_config(tmp_path / "nope.yaml")
+
+
+class TestLidarSchema:
+    @pytest.mark.parametrize("fields", [{}, {"config": "OS1", "usd_path": "custom.usda"}],
+                             ids=["neither", "both"])
+    def test_requires_exactly_one_source(self, fields):
+        cfg = {"sensor": {"category": "lidar", "type": "lidar_3d", **fields}}
+        with pytest.raises(ValueError, match=r"\b(config|usd_path)\b"):
+            sensor_prim._validate_lidar(cfg, source="<test>")
+
+    @pytest.mark.parametrize(("fields", "replacement"), [
+        ({"profile": "OS1_REV7_128ch10hz1024res"}, "config"),
+        ({"profile": "custom", "config_path": "old.json"}, "usd_path"),
+        ({"profile": "OS1_REV7_128ch10hz1024res", "config": "OS1"}, "config"),
+    ])
+    def test_profile_error_names_replacement(self, fields, replacement):
+        cfg = {"sensor": {"category": "lidar", "type": "lidar_3d", **fields}}
+        with pytest.raises(ValueError, match=r"\bprofile\b") as error:
+            sensor_prim._validate_lidar(cfg, source="<test>")
+        assert replacement in str(error.value)
+
+    def test_accepts_variant_mapping(self, lidar_3d_cfg):
+        cfg = yaml.safe_load(lidar_3d_cfg.read_text())
+        variant = {"configuration": "OS1_REV7_128ch10hz1024res"}
+        cfg["sensor"]["variant"] = variant
+        lidar_3d_cfg.write_text(yaml.safe_dump(cfg))
+        assert sensor_prim.load_config(lidar_3d_cfg)["sensor"]["variant"] == variant
+
+    def test_rejects_invalid_variant_type(self):
+        cfg = {"sensor": {"category": "lidar", "type": "lidar_3d", "config": "OS1", "variant": 123}}
+        with pytest.raises(ValueError, match="variant"):
+            sensor_prim._validate_lidar(cfg, source="<test>")
+
+    @pytest.mark.parametrize(("filename", "config", "variant"), [
+        ("ouster_os1.yaml", "OS1", "OS1_REV7_128ch10hz1024res"),
+        ("example_rotary_2d.yaml", "Example_Rotary_2D", None),
+    ])
+    def test_shipped_lidar_config(self, filename, config, variant):
+        catalog = Path(__file__).resolve().parents[3] / "src/config/lidar"
+        sensor = sensor_prim.load_config(catalog / filename)["sensor"]
+        assert "profile" not in sensor
+        assert sensor["config"] == config
+        assert sensor.get("variant") == variant
 
 
 # ============================================================
