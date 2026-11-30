@@ -7,11 +7,13 @@ on:
 permissions:
   contents: read
 
-# The shared GPU runner serializes this job with stream-smoke.
+# This job and stream-smoke may share a GPU when their declared VRAM fits.
 jobs:
   core-official-nativepython:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
+      # RTX 5090 peak 10630 MiB × 1.25 ≈ 13288 MiB, so request 16 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'
       run-script: ./script/ci/official_nativepython_job.sh
       timeout-minutes: 60
       # Reserve five minutes for cleanup and artifact upload.
