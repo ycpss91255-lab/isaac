@@ -101,6 +101,7 @@ def _camera_params(stage):
 
 
 def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_after):
+    import carb.settings
     import numpy as np
     import omni.timeline
     from isaac_devkit.output_hub import OutputHub
@@ -112,8 +113,15 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
     hub = OutputHub()
     hub.register(lambda frame: frames.update({frame.kind: frame.data}))
 
+    # Source construction can override the RTX anti-aliasing setting.
+    settings = carb.settings.get_settings()
+    aa_path = "/rtx/post/aa/op"
+    settings.set(aa_path, 0)
+    for _ in range(5):
+        app.update()
     omni.timeline.get_timeline_interface().play()
     for tick in range(_STEPS * 2):  # RTX warm-up takes ~190 ticks on a cold run
+        settings.set(aa_path, 0)
         app.update()
         frames.clear()
         hub.emit(time.monotonic(), sources)
@@ -134,6 +142,8 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
                     field: np.asarray(values).tolist() for field, values in data.items()
                 }
 
+    aa_op = settings.get(aa_path)
+    print(f"[PARITY AA] op={aa_op}", flush=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     np.savez(out_dir / "frames.npz", **saved_frames)
     (out_dir / "physics.json").write_text(json.dumps(physics), encoding="utf-8")
@@ -141,6 +151,7 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
         "images": images,
         "camera_before": camera_before,
         "camera_after": camera_after,
+        "aa_op": aa_op,
     }
     (out_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
 
@@ -173,6 +184,7 @@ def _compare(legacy_dir, new_dir):
 
     legacy_meta = json.loads((legacy_dir / "metadata.json").read_text(encoding="utf-8"))
     new_meta = json.loads((new_dir / "metadata.json").read_text(encoding="utf-8"))
+    print(f"[PARITY AA] legacy_op={legacy_meta.get('aa_op')} new_op={new_meta.get('aa_op')}")
     max_diffs = {}
     first_frames = {}
     with (np.load(legacy_dir / "frames.npz") as legacy_frames,
@@ -249,14 +261,6 @@ def _capture(args):
         with time_kit_boot() as SimulationApp:
             app = SimulationApp({"headless": True, "extra_args": extra_args})
         from isaacsim.sensors.experimental.physics import IMU
-
-        import carb.settings
-
-        # TAA makes RGB differ between boots even with identical code.
-        # Disable it for bit-exact comparison across boots.
-        carb.settings.get_settings().set("/rtx/post/aa/op", 0)
-        print("[PARITY AA] op=0", flush=True)
-
         from pxr import Gf, UsdGeom
 
         stage = _build_stage(args.robot_usd)

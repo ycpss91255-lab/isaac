@@ -43,8 +43,10 @@ def test_output_parity(tmp_path):
         capture_output=True, text=True, timeout=900,
     )
     out = result.stdout
+    lines = out.splitlines()
     diagnostic = out[-3000:] + result.stderr[-2000:]
     assert result.returncode == 0, diagnostic
+    assert "[PARITY AA] legacy_op=0 new_op=0" in lines, diagnostic
     for tag in ("RGB", "DEPTH"):
         marker = re.search(
             rf"^\[PARITY {tag}\] equal=1 frames=(\d+) mismatched=0$", out, re.MULTILINE,
@@ -63,7 +65,6 @@ def test_output_parity(tmp_path):
     for tag in ("JOINT", "IMU"):
         marker = re.search(rf"^\[PARITY {tag}\] equal=1 frames=(\d+)$", out, re.MULTILINE)
         assert marker and int(marker.group(1)) >= 1, diagnostic
-    lines = out.splitlines()
     for marker in (
         "[PARITY CONTIG] rgb=1 depth=1",
         "[PARITY SHAPE] rgb=480x640x3 depth=480x640",
