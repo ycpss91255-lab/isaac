@@ -48,6 +48,8 @@ if args[0] == "container":
 if args[0] in ("rm", "kill"):
     with Path("cleanup").open("a") as calls:
         print(" ".join(args), file=calls)
+    if args[0] == "rm" and os.environ.get("RM_FAILS") == "1":
+        sys.exit(1)
     if args[0] == "kill" or "-f" in args or "--force" in args:
         Path("running-" + args[-1]).unlink(missing_ok=True)
     sys.exit(0)
@@ -141,6 +143,7 @@ sys.exit(23 if mode == "docker" else 0)
     monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
     monkeypatch.setenv("BASELINE_PROJECT", "test-project")
     monkeypatch.delenv("MODE_BUCKET", raising=False)
+    monkeypatch.delenv("RM_FAILS", raising=False)
 
 
 @pytest.mark.parametrize(
@@ -214,6 +217,27 @@ def test_bucket_timeout_removes_container_and_finishes_suite(
             assert len(suite.findall("testcase")) == count
             for tag in ("failure", "error", "skipped"):
                 assert suite.find(f"testcase/{tag}") is None
+
+
+def test_bucket_timeout_warns_when_container_cleanup_fails(tmp_path, monkeypatch, fake_docker):
+    bucket = "deprecated"
+    monkeypatch.setenv("MODE", "hang-empty")
+    monkeypatch.setenv("MODE_BUCKET", bucket)
+    monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
+    monkeypatch.setenv("RM_FAILS", "1")
+    result = subprocess.run(
+        ["bash", HELPER], cwd=tmp_path, capture_output=True, text=True, timeout=15,
+    )
+
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert f"{bucket}: timed out after 2s" in result.stderr
+    suite = ET.parse(tmp_path / "artifacts" / "pythontests" / f"{bucket}.xml").getroot()
+    assert suite.find("testcase[@name='bucket_timeout']/failure") is not None
+    container = f"cc-test-project-{bucket}"
+    assert any(
+        "failed to remove container" in line and container in line
+        for line in result.stderr.splitlines()
+    ), result.stderr
 
 
 def test_bucket_timeout_appends_failure_to_valid_failing_report(tmp_path, monkeypatch, fake_docker):

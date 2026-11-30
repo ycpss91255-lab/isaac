@@ -52,7 +52,7 @@ for bucket in asset deprecated core sensors; do
   # timeout exits 124, or 137 when older coreutils report the KILL signal.
   if (( (docker_status == 124 || docker_status == 137) && SECONDS - started >= seconds )); then
     # The watchdog killed the Docker client. Remove the container and its Kit children.
-    docker rm -f "${container}" || true
+    docker rm -f "${container}" || echo "${bucket}: failed to remove container ${container}" >&2
     timeout_message="${bucket}: timed out after ${seconds}s"
     echo "${timeout_message}" >&2
     status=1
