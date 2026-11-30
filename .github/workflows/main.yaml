@@ -222,7 +222,8 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'  # TODO(#625): replace with the measured value
+      # RTX 5090 peak 3694 MiB x 1.25, so request 8 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       timeout-minutes: 60
       step-timeout-minutes: 50
       script-env: ISAAC_GPU_PART=pytest
@@ -237,7 +238,8 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'  # TODO(#625): replace with the measured value
+      # RTX 5090 peak 1270 MiB x 1.25, so request 2 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-2"]'
       timeout-minutes: 30
       step-timeout-minutes: 20
       script-env: ISAAC_GPU_PART=startuptests
@@ -255,7 +257,8 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'  # TODO(#625): replace with the measured value
+      # RTX 5090 peak 787 MiB x 1.25, so request 1 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-1"]'
       timeout-minutes: 40
       step-timeout-minutes: 30
       script-env: ISAAC_GPU_PART=pythontests-asset
@@ -273,7 +276,8 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'  # TODO(#625): replace with the measured value
+      # RTX 5090 peak pending measurement, provisional 16 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'
       timeout-minutes: 90
       step-timeout-minutes: 80
       script-env: ISAAC_GPU_PART=pythontests-core
@@ -291,7 +295,8 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'  # TODO(#625): replace with the measured value
+      # RTX 5090 peak 8763 MiB x 1.25, so request 16 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'
       timeout-minutes: 100
       step-timeout-minutes: 90
       script-env: ISAAC_GPU_PART=pythontests-sensors

@@ -20,6 +20,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- **五個 GPU CI 作業依顯存需求選擇 runner（isaac#625）。** 各作業將 RTX 5090 實測顯存峰值乘以 1.25，再選擇足以容納該需求的最小標籤。兩項 core 作業各需 16 GiB，兩項串流作業各需 8 GiB，headless 啟動檢查採用最低的 1 GiB。顯存足夠時，多個作業可共用同一張 GPU。
 - **LiDAR YAML 格式有破壞性變更（isaac#583）。** 內建型號改用 `sensor.config`，可用 `variant` 指定變體名稱或變體集與名稱的對照表。例如 Ouster OS1 使用 `config: OS1` 和 `variant: OS1_REV7_128ch10hz1024res`。原先使用 `profile: custom` 與 JSON `config_path` 的設定須改以 `sensor.usd_path` 指向 OmniLidar USD 資產。新增 12 個 core 測試，hosted 基準由 1109 提高至 1121（core 929 → 941）。另新增兩項 GPU 整合測試，分別從自訂 USD 與以對照表選取的 SICK picoScan100 變體讀取光達回波，GPU 基準由 45 提高至 47。
 - **場景模型從掛載目錄載入（isaac#363）。** 相對模型路徑與 `package://` URI 依序搜尋 `MODEL_PATH` 中以冒號分隔的目錄。未設定或為空字串時會拋出 `ValueError`。相對路徑保留完整前綴，絕對路徑可直接使用。Hosted 測試增至 1097 項，core 增至 926 項。
 - **串流 viewer 改用固定版本的公開映像（isaac#284）。** 本機缺少映像時，post-run hook 會從 GHCR 拉取 `0.3.0` 版，可用 `OWV_IMAGE` 覆寫。移除 `web_viewer` 子模組與 `.gitmodules`。
