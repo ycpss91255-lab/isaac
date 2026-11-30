@@ -1,4 +1,4 @@
-"""The official Python buckets use the existing scoped GPU workflow."""
+"""The official Python buckets run in three scoped GPU jobs."""
 
 import subprocess
 from pathlib import Path
@@ -12,37 +12,19 @@ ROOT = Path(__file__).resolve().parents[3]
 HELPER = ROOT / "script/ci/official_pythontests.sh"
 
 
-def test_official_buckets_share_the_core_gpu_job_and_always_upload_reports():
+@pytest.mark.parametrize("part", ["pythontests-asset", "pythontests-core", "pythontests-sensors"])
+def test_official_bucket_jobs_always_upload_reports(part):
     workflow = yaml.safe_load((ROOT / ".github/workflows/main.yaml").read_text())
-    job = workflow["jobs"]["core-gpu"]
+    job = workflow["jobs"][f"core-gpu-{part}"]
     assert "needs.changes.outputs.core == 'true'" in job["if"]
     inputs = job["with"]
     assert HELPER.name in (ROOT / inputs["run-script"]).read_text()
-    assert inputs["artifact-path"].splitlines() == [
-        "artifacts/startuptests", "artifacts/pythontests",
-    ]
+    assert inputs["artifact-path"].splitlines() == ["artifacts/pythontests"]
+    assert inputs["artifact-name"] == f"official-tests-{part}"
     assert inputs["artifact-when"] == "always"
-    assert inputs["timeout-minutes"] >= 180
 
 
-@pytest.mark.parametrize(
-    ("mode", "success", "diagnostic"),
-    [
-        ("pass", True, "sensors: 14/14 passed"),
-        ("missing-rtx", False, "missing RTX regression"),
-        ("unexpected-actuator-skip", False, "unexpected actuator skip"),
-        ("failure", False, "failures=1"),
-        ("error", False, "errors=1"),
-        ("skip", False, "skipped=1"),
-        ("missing", False, "Invalid pythontests report"),
-        ("truncated", False, "Invalid pythontests report"),
-        ("short", False, "expected at least 17"),
-        ("docker", False, "Docker exited with status 23"),
-    ],
-)
-def test_runs_buckets_serially_and_checks_reports(
-    tmp_path, monkeypatch, mode, success, diagnostic,
-):
+def _prepare_bucket_runner(tmp_path, monkeypatch, mode="pass"):
     (tmp_path / ".env.generated").write_text("DOCKER_HUB_USER=fixture\nIMAGE_NAME=isaac\n")
     docker = tmp_path / "docker"
     docker.write_text(
@@ -131,6 +113,28 @@ sys.exit(23 if mode == "docker" else 0)
     reports = tmp_path / "artifacts" / "pythontests"
     reports.mkdir(parents=True)
     (reports / "asset.xml").write_text("stale report")
+    return reports
+
+
+@pytest.mark.parametrize(
+    ("mode", "success", "diagnostic"),
+    [
+        ("pass", True, "sensors: 14/14 passed"),
+        ("missing-rtx", False, "missing RTX regression"),
+        ("unexpected-actuator-skip", False, "unexpected actuator skip"),
+        ("failure", False, "failures=1"),
+        ("error", False, "errors=1"),
+        ("skip", False, "skipped=1"),
+        ("missing", False, "Invalid pythontests report"),
+        ("truncated", False, "Invalid pythontests report"),
+        ("short", False, "expected at least 17"),
+        ("docker", False, "Docker exited with status 23"),
+    ],
+)
+def test_runs_buckets_serially_and_checks_reports(
+    tmp_path, monkeypatch, mode, success, diagnostic,
+):
+    reports = _prepare_bucket_runner(tmp_path, monkeypatch, mode)
     result = subprocess.run(
         ["bash", HELPER], cwd=tmp_path, capture_output=True, text=True,
     )

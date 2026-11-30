@@ -40,7 +40,7 @@ setup() {
   cp "${BATS_TEST_DIRNAME}/startuptests_docker_stub.py" "${FAKE}/bin/docker"
   chmod +x "${FAKE}/script/ci/"*.sh "${FAKE}/bin/docker"
   export PATH="${FAKE}/bin:${PATH}"
-  unset DOCKER_HUB_USER STARTUP_RC BASELINE_RC
+  unset ISAAC_GPU_PART DOCKER_HUB_USER STARTUP_RC BASELINE_RC
   unset STARTUP_JUNIT_FAILURES STARTUP_JUNIT_ERRORS STARTUP_JUNIT_WRAPPED STARTUP_JUNIT_TRUNCATED
 
   export CALLS="${FAKE}/calls.log"
@@ -243,7 +243,7 @@ PY
 }
 
 @test "gpu integration job: successful startuptests retain JUnit and the Kit log" {
-  STARTUP_JUNIT_WRAPPED=1 run bash "${FAKE}/script/ci/gpu_integration_job.sh"
+  ISAAC_GPU_PART=startuptests BASELINE_RC=7 STARTUP_JUNIT_WRAPPED=1 run bash "${FAKE}/script/ci/gpu_integration_job.sh"
   [ "${status}" -eq 0 ]
   assert_startuptests_report testsuites 0 0
   assert_startuptests_log 0
@@ -304,7 +304,7 @@ PY
 
 @test "gpu integration job: sanitizes the BASE_IMAGE override and still includes the driver" {
   echo 'ARG BASE_IMAGE="nvcr.io/nvidia/isaac-sim:9.9.9"' > "${FAKE}/Dockerfile"
-  export ISAAC_CI_CACHE_KEY="Runner_2.test/cache"
+  export ISAAC_CI_CACHE_KEY="Runner_2.test/cache" ISAAC_GPU_PART=all
   install_cache_probe
   run bash "${FAKE}/script/ci/gpu_integration_job.sh"
   [ "${status}" -eq 0 ]
@@ -600,4 +600,44 @@ STUB
     touch "${expected}/job-${winner}"
   done
   diff -r "${BATS_TEST_TMPDIR}/original" "${seed}"
+}
+
+@test "core GPU siblings in one run hold separate cache directories and identity locks" {
+  install_cache_probe script/ci/official_pythontests.sh
+  export BARRIER="${BATS_TEST_TMPDIR}/ready"
+  mkdir "${BARRIER}"
+  cat > "${FAKE}/after-cache-write.sh" <<'STUB'
+run_dir="$(dirname "$(cat observed/kit-cache.target)")"
+[[ "${run_dir##*/}" == "run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${ISAAC_GPU_PART}" ]]
+[[ -f "${run_dir}.lock" ]]
+# The active part must hold its own lock throughout the workload.
+rc=0
+flock -sn -E 73 "${run_dir}.lock" true || rc=$?
+[[ "${rc}" == 73 ]]
+touch "${BARRIER}/${ISAAC_GPU_PART}"
+for ((i = 0; i < 200; i++)); do
+  if [[ -f "${BARRIER}/pythontests-core" && -f "${BARRIER}/pythontests-sensors" ]]; then
+    exit 0
+  fi
+  sleep 0.05
+done
+echo "Sibling GPU parts could not use their caches concurrently" >&2
+exit 1
+STUB
+  local second="${BATS_TEST_TMPDIR}/second-workspace" core_pid sensors_pid
+  cp -a "${FAKE}" "${second}"
+  ISAAC_GPU_PART=pythontests-core bash "${FAKE}/script/ci/gpu_integration_job.sh" &
+  core_pid=$!
+  GITHUB_WORKSPACE="${second}" ISAAC_GPU_PART=pythontests-sensors \
+    bash "${second}/script/ci/gpu_integration_job.sh" &
+  sensors_pid=$!
+  local core_rc=0 sensors_rc=0
+  wait "${core_pid}" || core_rc=$?
+  wait "${sensors_pid}" || sensors_rc=$?
+  [ "${core_rc}" -eq 0 ]
+  [ "${sensors_rc}" -eq 0 ]
+  local key_dir
+  key_dir="$(find "${ISAAC_CI_CACHE_ROOT}" -mindepth 1 -maxdepth 1 -type d)"
+  assert_run_mounts "${key_dir}/run-1234-2-pythontests-core"
+  assert_run_mounts "${key_dir}/run-1234-2-pythontests-sensors" "${second}"
 }

@@ -151,12 +151,13 @@ gpu_job_finish_cache() {
 }
 
 gpu_job_cache_dirs() {
+  local part_suffix="${1:-}"
   local cache_root="${ISAAC_CI_CACHE_ROOT:-${HOME}/isaac-ci-cache}"
   local key seed stale
   gpu_job_group "Pre-create Isaac Sim cache mount dirs (writable)"
   key="$(gpu_job_cache_key)"
   gpu_cache_key_dir="${cache_root%/}/${key}"
-  gpu_cache_run="${gpu_cache_key_dir}/run-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
+  gpu_cache_run="${gpu_cache_key_dir}/run-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}${part_suffix}"
   seed="${gpu_cache_key_dir}/seed"
   gpu_cache_cold=false
   if gpu_job_cold_cache; then

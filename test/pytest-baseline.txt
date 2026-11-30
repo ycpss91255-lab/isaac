@@ -338,8 +338,11 @@
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
 # isaac#280 covers stream picture selection in the core driver and stream launcher.
 # isaac#432 移除 22 項串流來源測試、6 項版本表測試及 1 項 CI 路徑案例，新增 22 項移除檢查（hosted 1098 → 1091）；合併 isaac#280 後 1109。
-# isaac#576 adds ten docs guards and removes one core guide test (merged with main: hosted 1109 -> 1118).
-HOSTED_UNIT_BASELINE = 1118
+# isaac#583 adds 12 core cases for the experimental lidar schema (merged with main: hosted 1109 -> 1121, core 929 -> 941).
+# isaac#625 adds 12 hosted cases for GPU runner labels and run-scoped cleanup (1121 -> 1133).
+# isaac#626 adds 49 core cases for the split GPU jobs (hosted 1133 -> 1182, core 953 -> 1002).
+# isaac#576 adds ten docs guards and removes one core guide test (hosted 1182 -> 1191).
+HOSTED_UNIT_BASELINE = 1191
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -347,12 +350,12 @@ HOSTED_UNIT_BASELINE = 1118
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1118。
 #   collects each group with `-m <group>` and checks it against its own floor.
+#   以下五組的測試數量下限合計為 1191。
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
-#   stream   -- test_stream_visual_*.py
-#   docs     -- test_producer_stage_removed.py, test_no_ai_attribution.py, test_adr_drop_isaac_lab.py, test_readme_multi_instance.py,
+#   stream   -- test_stream_ui.py, test_stream_visual_*.py
+#   docs     -- test_no_ros_isaaclab_residue.py, test_producer_stage_removed.py, test_no_ai_attribution.py, test_adr_drop_isaac_lab.py, test_readme_multi_instance.py,
 #               test_readme_cleanup_text.py, test_model_readme_layout.py, test_stage_names_docs.py, test_arch_overview.py
 #   The 25 new tests of test_test_groups.py (isaac#434) are core: 540 -> 565.
 #   The scoped CI (isaac#434 PR2) adds test_changed_groups.py (38), test_ci_gate.py
@@ -390,8 +393,10 @@ HOSTED_UNIT_BASELINE = 1118
 #   isaac#375 adds 6 core cases (core 710 -> 716).
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
-#   isaac#576 removes the retired guide test (merged with main: core 929 -> 928).
-HOSTED_UNIT_BASELINE_CORE = 928
+#   isaac#583 adds 12 core cases (929 -> 941).
+#   isaac#625 adds 12 core cases (941 -> 953).
+#   isaac#576 removes the retired guide test (core 1002 -> 1001).
+HOSTED_UNIT_BASELINE_CORE = 1001
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 55
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -485,12 +490,15 @@ HOSTED_UNIT_BASELINE_DOCS = 129
 # isaac#336: play the Jetbot USD with the default driver and no I/O plugin (GPU 39 -> 40).
 # isaac#363: build_scene resolves relative model paths under MODEL_PATH (three GPU cases, GPU 42 -> 45).
 # isaac#88: check delivery from both RTX lidar profiles (GPU 40 -> 42).
-GPU_INTEGRATION_BASELINE = 45
+# isaac#583: read RTX returns from a custom OmniLidar USD and a mapped picoScan100 variant (GPU 45 -> 47).
+GPU_INTEGRATION_BASELINE = 47
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
 #   isaac#173 的兩組下限原合計 836（802 hosted-unit + 35 GPU-integration），
 #   加入容器清理範圍測試後為 837（803 hosted-unit + 35 GPU-integration）；isaac#327 移除範例後為 844（809 + 35）。
+#   isaac#625 raises the sum of the hosted and GPU floors from 1168 to 1180 (1133 + 47).
+#   The merged hosted and GPU floors sum to 1238 (1191 + 47).
 AGGREGATE_TARGET = 126
 
 # BATS_BASELINE_<GROUP> -- floors for the devel-test bats specs, per group
@@ -512,8 +520,8 @@ AGGREGATE_TARGET = 126
 # isaac#480 replaces two package pin checks with one standalone Python smoke.
 # isaac#284 adds three stream post-run cases for the pinned viewer pull (stream 91 -> 94).
 # isaac#260 revision 1 adds 12 cache lifecycle cases (core 129 -> 141).
-#   isaac#576 removes two bundled ROS library checks (merged with main: core 141 -> 139).
-BATS_BASELINE_CORE = 139
+#   isaac#576 removes two bundled ROS library checks (core 142 -> 140, total 266 -> 264).
+BATS_BASELINE_CORE = 140
 BATS_BASELINE_GUI = 0
 BATS_BASELINE_STREAM = 111
 BATS_BASELINE_HEADLESS = 13
