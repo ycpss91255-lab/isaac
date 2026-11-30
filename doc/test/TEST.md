@@ -1,6 +1,6 @@
 # TEST.md
 
-**265 tests** total (bats). Hosted pytest collects **1110 tests**.
+**265 tests** total (bats). Hosted pytest collects **1134 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 930 | 46 | 1117 |
+| core | 141 | 954 | 48 | 1143 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 111 | 55 | 0 | 166 |
 | headless | 13 | 6 | 0 | 19 |
@@ -498,6 +498,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 
 | File | Collected | Scope |
 |------|:---------:|-------|
+| `test_gpu_vram_labels.py` | 12 | `core`. Checks the five expected GPU workflow callers, each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). |
 | `test_kit_timing.py` | 4 | `core`. Checks that every Kit runner in `test/integration/pytest/` times its boot, each boot counts once, file durations add up to the suite total, and the JSON report matches the terminal rows (isaac#527). |
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_readme_container_permissions.py` | 4 | `docs`. Checks that each README explains the local privilege override in its container permissions section (isaac#549). |
@@ -522,8 +523,8 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_run_scene_just.py` | 3 | Checks recipe registration and captures the arguments sent to the exec wrapper for USD and driver paths containing spaces. |
 | `test_run_scene.py` | 10 | Checks custom driver discovery, USD precedence, CLI dispatch and the Python script entry point. |
 | `test_camera_setup.py` | 29 | Camera surface of `isaac_devkit.sensors` (former `camera_setup.py`): `validate_camera`, unified `load_config`, role -> Camera Helper type, FOV -> aperture math. |
-| `test_sensor_setup.py` | 26 | `isaac_devkit.sensors` (former `sensor_setup.py`): YAML load, shared validation, category dispatch, per-category validation (lidar profile, IMU rigid-body rule), plus `_enable_extensions` through the `omni.kit.app` extension manager with `isaacsim.core.utils` unimportable and a static no-`isaacsim.core.utils`-import scan (isaac#248). |
-| `test_sensor_prim.py` | 23 | `isaac_devkit.sensor_prim` (layer a, ADR-0024): config loading, shared/per-category validation, `ros:` section optional (loads without `ros:`, validates `ros:` when present), host-pure helpers (`fov_to_aperture`, `role_to_helper_type`), `get_category`. |
+| `test_sensor_setup.py` | 29 | `isaac_devkit.sensors` (former `sensor_setup.py`): YAML load, shared validation, category dispatch, per-category validation (lidar config and custom USD selection, IMU rigid-body rule), plus `_enable_extensions` through the `omni.kit.app` extension manager with `isaacsim.core.utils` unimportable and a static no-`isaacsim.core.utils`-import scan (isaac#248). |
+| `test_sensor_prim.py` | 32 | `isaac_devkit.sensor_prim` (layer a, ADR-0024): config loading, shared/per-category validation, `ros:` section optional (loads without `ros:`, validates `ros:` when present), host-pure helpers (`fov_to_aperture`, `role_to_helper_type`), `get_category`. |
 | `test_sensors_dispatch.py` | 10 | 驗證相容入口與感測器設定。自訂相機在有、無 `ros:` 的情況下均建立 color、depth 兩個 Camera prim，並回傳掛載路徑。 |
 | `test_material_setup.py` | 29 | `isaac_devkit.materials`: material YAML load / validate, variant enumeration, prim-material mapping, plus `material_cfg_from_yaml` (ADR-0018 decision 7) -- color-only variant -> per-prim spawn cfg-param mapping (`{prim: {shader, diffuse_color (r,g,b), ...}}`), JSON-serializable / GPU-free, the seam `build_scene` uses to set Preview Surface diffuse color. |
 | `test_scene_builder.py` | 75 | Checks YAML loading and validation, model path resolution (including `MODEL_PATH` and `package://`), instance expansion and sensor config resolution. The pure `to_spawn_specs` adapter checks ordered ground, light, robot and prop specs, scalar-first orientation, mobility, variants, diffuse color, and JSON serialization. It also checks the override allowlist and rejects five physics keys across robot, prop, light and ground settings, with an error directing authors to sim_asset and asset_converter. |
@@ -577,7 +578,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 
 ### test/integration/pytest/
 
-The GPU suite collects **46 tests**, all run inside the Isaac test container. `test/assert_pytest_baseline.sh --gpu` requires at least one pass, enforces the collection floor and checks the cross-runner aggregate. Both directories under `test/integration/` are collected.
+The GPU suite collects **48 tests**, all run inside the Isaac test container. `test/assert_pytest_baseline.sh --gpu` requires at least one pass, enforces the collection floor and checks the cross-runner aggregate. Both directories under `test/integration/` are collected.
 
 For `test/integration/pytest/`, the terminal summary prints a `[FILE-TIMING]` row per file and a `TOTAL` row. Each row splits elapsed time, including fixture setup and teardown, into Kit construction (`kit_boot_sec`) and the remaining time (`test_body_sec`). Set `KIT_TIMING_JSON` to a file path to save the same measurements.
 
@@ -586,8 +587,9 @@ For `test/integration/pytest/`, the terminal summary prints a `[FILE-TIMING]` ro
 | `test_camera_headless.py::test_camera_custom_yaml_creates_prims_headless` | 從 `custom.yaml` 建立相機，驗證 color、depth 兩個 USD Camera prim 的路徑、CUDA 與 Vulkan 初始化及正常結束標記。 |
 | `test_example_gpu_integration.py` (6) | 檢查 Jetbot 場景啟動與結束、CUDA 與 Vulkan 初始化、底盤剛體、連桿與關節數量、底盤下的 Camera prim，以及 SIGINT 關閉流程。 |
 | `test_sensor_setup_integration.py` (5) | 使用含 `ros:` 的 YAML 建立 RealSense、兩種 LiDAR 及 IMU，檢查回傳的 prim 與掛載位置，並驗證 IMU 拒絕非剛體的父節點。 |
+| `test_lidar_data_integration.py` (2) | Loads a locally exported OmniLidar USD or a SICK picoScan100 `Product` and `Profile` mapping through sensor YAML. Checks the composed range or both variant selections and requires positive finite ranges from the RTX `generic-model-output` annotator. |
 | `test_joint_drive_integration.py` (1) | Creates a revolute USD joint, applies a runtime drive and reads the angular stiffness and damping back from its DriveAPI. |
-| `test_output_hub_gpu.py` (7) | The runner steps the official Jetbot scene for 300 ticks. Callback markers report RGB uint8 `480x640x3`, depth float32 `480x640`, joint names and IMU orientation length 4 (isaac#365, isaac#384). The sky-facing camera must report at least one `+inf` depth pixel, with no zeros or NaNs (isaac#608). The Ouster OS1 and Example Rotary 2D profiles must each deliver a populated frame. The lidar markers check float32 `(N,3)` points and equal-length float32 `(N,)` ranges and angles (isaac#88). |
+| `test_output_hub_gpu.py` (7) | The runner steps the official Jetbot scene for 300 ticks. Callback markers report RGB uint8 `480x640x3`, depth float32 `480x640`, joint names and IMU orientation length 4 (isaac#365, isaac#384). The sky-facing camera must report at least one `+inf` depth pixel, with no zeros or NaNs (isaac#608). The Ouster OS1 and Example Rotary 2D configurations must each deliver a populated frame. The lidar markers check float32 `(N,3)` points and equal-length float32 `(N,)` ranges and angles (isaac#88). |
 | `test_kit_extra_args_integration.py` (2) | `ISAAC_KIT_EXTRA_ARGS` (isaac#422): `_kit_extra_args_runner.py` boots a minimal `IsaacDriver` and reads `/app/isaac_test/marker` back through carb settings. With `ISAAC_KIT_EXTRA_ARGS=--/app/isaac_test/marker=1` the value is `1`; without the variable the setting is absent (control). First proof is the CI GPU job. |
 | `test_build_scene_adapter.py` (8) | The runner builds an in-memory scene from the official Jetbot and NVIDIA cube USDs fetched via `test/test_assets.py` (#325). Checks clean exit, ground and light creation, the robot and its `/World/Robot/chassis` prim, a dynamic cube with `RigidBodyAPI`, the existing ground and prop collision schemas, optional variant sets, and identity orientation for zero roll, pitch and yaw. |
 | `test_capture_noise.py` (3) | Capture-speckle fix (isaac#266): one Kit boot (`_capture_noise_runner.py`) builds a lit room and captures it TWICE through the SAME render product -- once as replicator creates it, once after `apply_converged_render_settings` (inlined from the former `viz_render` module, now in `ycpss91255-lab/isaac_physics_test`) authors the recipe on the RenderProduct prim. Asserts the default leg is CLEAN, i.e. NGX-denoised (isaac#294: since #285 set `gpu_capabilities = all` the container gets the `ngx` capability, so the old "default must still be noisy" guard was inverted -- a default leg back near 53 now means NGX dropped out again), that the mode reads back as `PathTracing` off the live prim (a carb `/rtx/rendermode` write reads back unchanged, so this is what separates "applied" from "attempted"), and that the converged frame is clean (absolute ceiling, no relative-to-default check since both legs are now clean) with no fully black pixels. The metric is neighbouring-pixel mean absolute difference, NOT frame `std`: `std` is dominated by scene contrast, which is why every failed hypothesis in the issue "left std unchanged" and looked equally inert. Reference on the RTX 5090: pre-#285 default 53.0 vs converged 2.1; post-#285 default ~0.41 vs converged ~1.53 (CI run 34233956492). |
