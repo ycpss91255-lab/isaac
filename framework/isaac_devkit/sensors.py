@@ -116,26 +116,17 @@ def _setup_lidar(cfg, stage):
     mount_prim = stage.DefinePrim(mount_path, "Xform")
     set_xform_pose(mount_prim, cfg["mount"]["pose"])
 
-    _enable_extensions("isaacsim.sensors.rtx")
+    _enable_extensions("isaacsim.sensors.experimental.rtx")
 
-    import omni.kit.commands
-    lidar_name = "lidar"
-    lidar_path = f"{mount_path}/{lidar_name}"
+    from isaacsim.sensors.experimental.rtx import Lidar
 
-    if sensor["profile"] == "custom":
-        omni.kit.commands.execute(
-            "IsaacSensorCreateRtxLidar",
-            path=f"/{lidar_name}",
-            parent=mount_path,
-            config=sensor["config_path"],
-        )
+    # https://docs.isaacsim.omniverse.nvidia.com/latest/sensors/isaacsim_sensors_rtx_lidar.html
+    # Image source: /isaac-sim/exts/isaacsim.sensors.experimental.rtx/.../impl/lidar.py
+    lidar_path = f"{mount_path}/lidar"
+    if "usd_path" in sensor:
+        Lidar.create(lidar_path, usd_path=sensor["usd_path"])
     else:
-        omni.kit.commands.execute(
-            "IsaacSensorCreateRtxLidar",
-            path=f"/{lidar_name}",
-            parent=mount_path,
-            config=sensor["profile"],
-        )
+        Lidar.create(lidar_path, config=sensor["config"], variant=sensor.get("variant"))
 
     return lidar_path
 
@@ -232,7 +223,7 @@ def _setup_realsense(cfg, stage):
                          +-- Camera_OmniVision_OV9782_Left   (optional)
                          +-- Camera_OmniVision_OV9782_Right  (optional)
     """
-    from pxr import Usd, UsdGeom, UsdPhysics, UsdRender
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics, UsdRender
 
     from isaac_devkit.sensor_prim import resolve_asset_url, set_xform_pose
 
@@ -288,7 +279,7 @@ def _setup_realsense(cfg, stage):
         if "width" in override and "height" in override:
             width, height = override["width"], override["height"]
             if path in asset_products:
-                asset_products[path].GetResolutionAttr().Set((width, height))
+                asset_products[path].GetResolutionAttr().Set(Gf.Vec2i(int(width), int(height)))
             # Restore the asset's vertical aperture (USD tenths of a stage unit).
             aperture = UsdGeom.Camera(prim).GetVerticalApertureAttr().Get()
             _set_camera_resolution(stage, camera, width, height)

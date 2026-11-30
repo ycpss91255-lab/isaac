@@ -5,7 +5,7 @@ Invoked by ``test_sensor_setup_integration.py`` as a subprocess so
 ``SimulationApp`` boots fresh per invocation.
 
 The runner builds a *minimal* in-memory stage with a single body prim
-at ``/World/Robot/base_link`` (either RigidBody or plain Xform,
+at the YAML mount's parent path (either RigidBody or plain Xform,
 controlled by ``--body-mode``), then calls ``sensor_setup.setup_sensor``
 with the YAML fixture handed in by the test.
 
@@ -21,7 +21,7 @@ CLI:
     /isaac-sim/python.sh _sensor_setup_runner.py \\
         --yaml <path to sensor.yaml> \\
         --script-dir <repo>/framework \\
-        --body-mode {rigid,xform}
+        --body-mode {rigid,xform} [--report]
 
 Exit codes:
     0 = setup_sensor returned without raising
@@ -30,19 +30,51 @@ Exit codes:
 """
 
 import argparse
+import json
+import math
 import sys
-from pathlib import Path
 
 
-def _build_minimal_stage(stage, body_mode: str):
+def _build_minimal_stage(stage, parent_path: str, body_mode: str):
     from pxr import Sdf, UsdGeom, UsdPhysics
     UsdGeom.Xform.Define(stage, Sdf.Path("/World"))
     UsdGeom.Xform.Define(stage, Sdf.Path("/World/Robot"))
-    base_link = UsdGeom.Xform.Define(stage, Sdf.Path("/World/Robot/base_link"))
+    body = UsdGeom.Xform.Define(stage, Sdf.Path(parent_path))
     if body_mode == "rigid":
         # ApplyAPI on the prim, not the schema class -- matches the
         # USD rigid-body shape isaac_devkit.sensors expects in production.
-        UsdPhysics.RigidBodyAPI.Apply(base_link.GetPrim())
+        UsdPhysics.RigidBodyAPI.Apply(body.GetPrim())
+
+
+def _camera_report(stage, mount_path):
+    from pxr import Usd, UsdGeom, UsdRender
+
+    cameras = {}
+    for prim in Usd.PrimRange(stage.GetPrimAtPath(mount_path)):
+        if not prim.IsA(UsdGeom.Camera):
+            continue
+        camera = UsdGeom.Camera(prim)
+        focal = camera.GetFocalLengthAttr().Get()
+        horizontal = camera.GetHorizontalApertureAttr().Get()
+        vertical = camera.GetVerticalApertureAttr().Get()
+        tick_rate = prim.GetAttribute("omni:sensor:tickRate")
+        cameras[str(prim.GetPath())] = {
+            "schemas": list(prim.GetAppliedSchemas()),
+            "tickRate": tick_rate.Get() if tick_rate else None,
+            "hfov": math.degrees(2 * math.atan(horizontal / (2 * focal))),
+            "vfov": math.degrees(2 * math.atan(vertical / (2 * focal))),
+            "render_products": {},
+        }
+
+    # Runtime render products can live outside the referenced camera asset.
+    for prim in stage.TraverseAll():
+        if prim.IsA(UsdRender.Product):
+            product = UsdRender.Product(prim)
+            for target in product.GetCameraRel().GetTargets():
+                if str(target) in cameras:
+                    products = cameras[str(target)]["render_products"]
+                    products[str(prim.GetPath())] = list(product.GetResolutionAttr().Get())
+    return cameras
 
 
 def _do_setup(args, app) -> int:
@@ -59,9 +91,8 @@ def _do_setup(args, app) -> int:
         app.update()
 
     stage = ctx.get_stage()
-    _build_minimal_stage(stage, args.body_mode)
-
     cfg = load_config(args.yaml)
+    _build_minimal_stage(stage, cfg["mount"]["parent_prim"], args.body_mode)
     try:
         result = setup_sensor(cfg, stage)
     except Exception as exc:  # noqa: BLE001
@@ -76,6 +107,8 @@ def _do_setup(args, app) -> int:
         if stage.GetPrimAtPath(graph_root).IsValid():
             raise AssertionError(f"Unexpected publish graph at {graph_root}")
     print(f"[SENSOR PRIM] {result}", flush=True)
+    if args.report:
+        print(f"[CAMERA REPORT] {json.dumps(_camera_report(stage, result))}", flush=True)
     return 0
 
 
@@ -84,6 +117,7 @@ if __name__ == "__main__":
     parser.add_argument("--yaml", required=True)
     parser.add_argument("--script-dir", required=True)
     parser.add_argument("--body-mode", required=True, choices=["rigid", "xform"])
+    parser.add_argument("--report", action="store_true", help="Report camera and render product attributes")
     args = parser.parse_args()
 
     sys.path.insert(0, args.script_dir)

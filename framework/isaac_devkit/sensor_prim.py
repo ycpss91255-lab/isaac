@@ -106,13 +106,26 @@ def _validate_ros(cfg, source):
 def _validate_lidar(cfg, source):
     """Validate LiDAR-specific fields."""
     sensor = cfg["sensor"]
-    if "profile" not in sensor:
-        raise ValueError(f"{source}: lidar sensor needs 'profile'")
-
-    if sensor["profile"] == "custom" and "config_path" not in sensor:
+    if "profile" in sensor or "config_path" in sensor:
         raise ValueError(
-            f"{source}: lidar profile='custom' requires 'config_path'"
+            f"{source}: replace lidar 'profile' with 'config' and optional 'variant'. "
+            "For a custom lidar, replace 'config_path' with 'usd_path' to an OmniLidar USD asset."
         )
+    if ("config" in sensor) == ("usd_path" in sensor):
+        raise ValueError(f"{source}: lidar needs exactly one of 'config' or 'usd_path'")
+    key = "config" if "config" in sensor else "usd_path"
+    if not isinstance(sensor[key], str) or not sensor[key].strip():
+        raise ValueError(f"{source}: lidar '{key}' must be a non-empty string")
+
+    if "variant" in sensor:
+        if "config" not in sensor:
+            raise ValueError(f"{source}: lidar 'variant' requires 'config'")
+        variant = sensor["variant"]
+        if not isinstance(variant, str) and not (
+            isinstance(variant, dict)
+            and all(isinstance(k, str) and isinstance(v, str) for k, v in variant.items())
+        ):
+            raise ValueError(f"{source}: lidar 'variant' must be a string or a mapping of strings")
 
     # publish_type validation only when ros: is present.
     ros = cfg.get("ros")

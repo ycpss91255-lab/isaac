@@ -2,12 +2,14 @@
 host-runnable, no Isaac Sim required.
 
 Tests cover: YAML loading, shared validation (mount/ros), category dispatch,
-per-category validation (lidar profile, IMU rigid body requirement),
+per-category validation (lidar config, IMU rigid body requirement),
 and config file examples.
 """
 
+import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -29,7 +31,8 @@ def lidar_3d_cfg(tmp_path):
         "sensor": {
             "category": "lidar",
             "type": "lidar_3d",
-            "profile": "Ouster/OS1_Rev7_128ch_10Hz",
+            "config": "OS1",
+            "variant": "OS1_REV7_128ch10hz1024res",
         },
         "ros": {
             "topic_prefix": "/lidar_3d",
@@ -52,7 +55,7 @@ def lidar_2d_cfg(tmp_path):
         "sensor": {
             "category": "lidar",
             "type": "lidar_2d",
-            "profile": "SLAMTEC/RPLIDAR_S2E",
+            "config": "Example_Rotary_2D",
         },
         "ros": {
             "topic_prefix": "/scan",
@@ -60,15 +63,15 @@ def lidar_2d_cfg(tmp_path):
             "publish_type": "laser_scan",
         },
     }
-    path = tmp_path / "rplidar_s2e.yaml"
+    path = tmp_path / "example_rotary_2d.yaml"
     path.write_text(yaml.dump(cfg))
     return path
 
 
 @pytest.fixture
 def lidar_custom_cfg(tmp_path):
-    custom_json = tmp_path / "my_lidar.json"
-    custom_json.write_text("{}")
+    custom_usd = tmp_path / "my_lidar.usda"
+    custom_usd.write_text("#usda 1.0\n")
     cfg = {
         "mount": {
             "parent_prim": "/World/Robot/base_link",
@@ -77,8 +80,7 @@ def lidar_custom_cfg(tmp_path):
         "sensor": {
             "category": "lidar",
             "type": "lidar_3d",
-            "profile": "custom",
-            "config_path": str(custom_json),
+            "usd_path": str(custom_usd),
         },
         "ros": {
             "topic_prefix": "/lidar",
@@ -145,7 +147,8 @@ class TestLoadConfig:
     def test_loads_valid_lidar(self, lidar_3d_cfg):
         cfg = sensor_setup.load_config(lidar_3d_cfg)
         assert cfg["sensor"]["category"] == "lidar"
-        assert cfg["sensor"]["profile"] == "Ouster/OS1_Rev7_128ch_10Hz"
+        assert cfg["sensor"]["config"] == "OS1"
+        assert cfg["sensor"]["variant"] == "OS1_REV7_128ch10hz1024res"
 
     def test_loads_valid_imu(self, imu_cfg):
         cfg = sensor_setup.load_config(imu_cfg)
@@ -204,21 +207,10 @@ class TestValidateShared:
 
 
 class TestValidateLidar:
-    def test_rejects_missing_profile(self, tmp_path):
-        cfg = {
-            "mount": {"parent_prim": "/x", "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
-            "sensor": {"category": "lidar", "type": "lidar_3d"},
-            "ros": {"topic_prefix": "/x", "frame_id_prefix": "x", "publish_type": "point_cloud"},
-        }
-        path = tmp_path / "bad.yaml"
-        path.write_text(yaml.dump(cfg))
-        with pytest.raises(ValueError, match="profile"):
-            sensor_setup.load_config(path)
-
     def test_rejects_missing_publish_type(self, tmp_path):
         cfg = {
             "mount": {"parent_prim": "/x", "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
-            "sensor": {"category": "lidar", "type": "lidar_3d", "profile": "X/Y"},
+            "sensor": {"category": "lidar", "type": "lidar_3d", "config": "OS1"},
             "ros": {"topic_prefix": "/x", "frame_id_prefix": "x"},
         }
         path = tmp_path / "bad.yaml"
@@ -229,7 +221,7 @@ class TestValidateLidar:
     def test_rejects_invalid_publish_type(self, tmp_path):
         cfg = {
             "mount": {"parent_prim": "/x", "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
-            "sensor": {"category": "lidar", "type": "lidar_3d", "profile": "X/Y"},
+            "sensor": {"category": "lidar", "type": "lidar_3d", "config": "OS1"},
             "ros": {"topic_prefix": "/x", "frame_id_prefix": "x", "publish_type": "image"},
         }
         path = tmp_path / "bad.yaml"
@@ -245,21 +237,9 @@ class TestValidateLidar:
         cfg = sensor_setup.load_config(lidar_2d_cfg)
         assert cfg["ros"]["publish_type"] == "laser_scan"
 
-    def test_custom_profile_requires_config_path(self, tmp_path):
-        cfg = {
-            "mount": {"parent_prim": "/x", "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
-            "sensor": {"category": "lidar", "type": "lidar_3d", "profile": "custom"},
-            "ros": {"topic_prefix": "/x", "frame_id_prefix": "x", "publish_type": "point_cloud"},
-        }
-        path = tmp_path / "bad.yaml"
-        path.write_text(yaml.dump(cfg))
-        with pytest.raises(ValueError, match="config_path"):
-            sensor_setup.load_config(path)
-
-    def test_custom_profile_with_config_path(self, lidar_custom_cfg):
+    def test_loads_custom_usd_path(self, lidar_custom_cfg):
         cfg = sensor_setup.load_config(lidar_custom_cfg)
-        assert cfg["sensor"]["profile"] == "custom"
-        assert "config_path" in cfg["sensor"]
+        assert cfg["sensor"]["usd_path"] == str(lidar_custom_cfg.parent / "my_lidar.usda")
 
 
 class TestValidateImu:
@@ -308,6 +288,69 @@ def extension_app(stub_module):
     kit.get_app = Mock()
     kit.get_app.return_value.get_extension_manager.return_value = manager
     return app
+
+
+@pytest.mark.parametrize("fields", [
+    {"config": "OS1", "variant": "OS1_REV7_128ch10hz1024res"},
+    {"config": "OS1", "variant": {"configuration": "OS1_REV7_128ch10hz1024res"}},
+    {"config": "OS1"},
+    {"usd_path": "/assets/custom_lidar.usda"},
+], ids=["variant", "variant-mapping", "default-variant", "custom-usd"])
+def test_setup_lidar_creates_sensor_at_mount(extension_app, monkeypatch, fields):
+    extension = "isaacsim.sensors.experimental.rtx"
+    rtx = ModuleType(extension)
+    calls = []
+
+    class Lidar:
+        @staticmethod
+        def create(path, *, config=None, variant=None, usd_path=None):
+            calls.append((path, config, variant, usd_path))
+            return SimpleNamespace(paths=[path])
+
+    rtx.Lidar = Lidar
+
+    def enable_lidar(name):
+        assert name == extension
+        monkeypatch.setitem(sys.modules, extension, rtx)
+        return True
+
+    extension_app.enable_extension.side_effect = enable_lidar
+    monkeypatch.setitem(sys.modules, "isaacsim.sensors.rtx", None)
+    monkeypatch.setattr("isaac_devkit.sensor_prim.set_xform_pose", Mock())
+    stage = Mock()
+    stage.GetPrimAtPath.return_value.IsValid.return_value = True
+    cfg = {
+        "mount": {
+            "parent_prim": "/World/Robot/base_link",
+            "pose": {"xyz": [0, 0, 0.5], "rpy": [0, 0, 0]},
+        },
+        "sensor": {"category": "lidar", "type": "lidar_3d", **fields},
+        "ros": {
+            "frame_id_prefix": "roof",
+            "topic_prefix": "/roof",
+            "publish_type": "point_cloud",
+        },
+    }
+
+    path = sensor_setup._setup_lidar(cfg, stage)
+
+    expected_path = "/World/Robot/base_link/roof_mount/lidar"
+    assert path == expected_path
+    assert calls == [
+        (expected_path, fields.get("config"), fields.get("variant"), fields.get("usd_path"))
+    ]
+    extension_app.enable_extension.assert_called_once_with(extension)
+
+
+def test_no_deprecated_lidar_api_in_framework_or_config():
+    root = Path(__file__).resolve().parents[3]
+    result = subprocess.run(
+        ["grep", "-rnIE", "--exclude-dir=__pycache__",
+         r"isaacsim\.sensors\.rtx\b|IsaacSensorCreateRtxLidar", "framework", "src/config"],
+        cwd=root, capture_output=True, text=True,
+    )
+    # grep exits 1 for no matches, 0 for matches, and 2 on error.
+    assert result.returncode == 1, result.stdout + result.stderr
 
 
 class TestEnableExtensions:
