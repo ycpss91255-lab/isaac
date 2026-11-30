@@ -33,7 +33,7 @@
 ### Removed
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 
-- **移除公開 API `isaac_devkit.sim_version.isaac_sim_version`（isaac#593）。** Isaac Sim 版本讀取功能改由 `isaac_physics_test` 維護。原先呼叫此 API 的外部使用者須自行讀取 `/isaac-sim/VERSION`。
+- **移除公開 API `isaac_devkit.sim_version.isaac_sim_version`（isaac#593）。** Isaac Sim 版本讀取功能預計由 `isaac_physics_test` 提供（isaac_physics_test#27 完成前不合併）。同時移除隨模組存在的 `isaac_variant` 寫死掃描守衛（`test_no_driver_hardcodes_the_isaac_variant`），repo 內已無 `isaac_variant` 使用處。原先呼叫此 API 的外部使用者須自行讀取 `/isaac-sim/VERSION`。
 
 - **精簡 Isaac Sim 執行映像（isaac#480）。** 移除額外安裝的 Isaac Lab、CUDA 13 PyTorch、建置工具與 NumPy 還原步驟。沿用 NVIDIA 隨附的套件及 Newton 元件。新增 standalone Python 冒煙檢查，確認 Isaac Lab、torch 和 xacro 均未安裝。Hosted 基準為 944（core 800），Bats 基準為 233（core 129）。
 
