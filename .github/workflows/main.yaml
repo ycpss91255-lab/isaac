@@ -105,13 +105,6 @@ jobs:
           python3 script/ci/check_no_ai_attribution.py
           "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
 
-      # The four READMEs' producer version table is generated, not written.
-      # They carried `:0.0.1` for as long as `:0.0.2` existed, which is what a
-      # hand-maintained table about "which Isaac Sim am I running" degrades
-      # into. This fails the build instead of letting a reader find out.
-      - name: Producer version table is current
-        run: python3 script/ci/sync_producer_versions.py --check
-
       # isaac#443: workflow / job names follow doc/workflow-naming.md, and the
       # docs mention no name the rule retired. Runs in the slim-python image
       # like the pytest gates (the lint needs PyYAML, which the runner's system
@@ -248,6 +241,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository)
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
+      # RTX 5090 peak 8860 MiB × 1.25 = 11075 MiB, so request 16 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'
       # Also runs the UID matrix with a GPU import for each host identity.
       run-script: ./script/ci/gpu_integration_job.sh
       artifact-name: official-tests
@@ -258,6 +253,7 @@ jobs:
       # The official core and sensors buckets run serially on one GPU.
       timeout-minutes: 180
       step-timeout-minutes: 170
+      # The reusable workflow runs its reap step with if: always() for this attempt's project.
       reap-container-filter: label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}
 
   # Stream group GPU job (isaac#434, formerly the nightly schedule of ci-stream-smoke.yaml

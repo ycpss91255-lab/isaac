@@ -154,13 +154,12 @@ def test_stream_script_change_is_stream(cg):
     assert _pr(cg, "script/ci/stream_smoke.sh") == ["stream", "docs"]
     assert _pr(cg, "script/runheadless-host-config.sh") == ["stream", "docs"]
     assert _pr(cg, "script/hooks/post/run.sh") == ["stream", "docs"]
-    assert _pr(cg, "src/script/stream_source_producer.py") == ["stream", "docs"]
+    assert _pr(cg, "script/host_yaml.sh") == ["stream", "docs"]
 
 
 @pytest.mark.parametrize(
     "path, groups",
     [
-        ("script/ci/producer_smoke.sh", {"stream"}),
         ("src/script/standalone_livestream_smoke.py", {"stream"}),
         ("script/entrypoint.sh", set(ALL)),
         ("script/hooks/pre/run.sh", set(ALL)),
@@ -187,7 +186,7 @@ def test_scope_rules_cover_smoke_helpers_and_pre_hooks(cg, path, groups):
 def test_a_stream_spec_follows_its_declared_group(cg, tmp_path):
     # Not a path pattern: the spec's own `# bats file_tags=stream` decides.
     assert _pr(cg, "test/bats/smoke/post_run_hook_spec.bats") == ["stream", "docs"]
-    assert _pr(cg, "test/unit/pytest/test_stream_source_producer.py") == [
+    assert _pr(cg, "test/unit/pytest/test_stream_visual_job.py") == [
         "stream",
         "docs",
     ]
@@ -205,7 +204,7 @@ def test_a_core_spec_follows_its_declared_group(cg):
 
 
 def test_a_docs_group_test_runs_docs_not_core(cg):
-    assert _pr(cg, "test/unit/pytest/test_producer_versions.py") == ["docs"]
+    assert _pr(cg, "test/unit/pytest/test_producer_stage_removed.py") == ["docs"]
 
 
 def test_a_deleted_or_unknown_test_path_is_core(cg):

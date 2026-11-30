@@ -109,25 +109,60 @@ def parse_livestream_env(env_value: Optional[str]) -> Dict[str, Any]:
     )
 
 
+def resolve_stream_hide_ui() -> bool:
+    """Resolve SimulationApp's hide_ui from the caller or the host handoff.
+
+    Raises:
+        ValueError: If the selected stream picture is unknown.
+    """
+    value = os.environ.get("ISAAC_STREAM_UI")
+    if value is None:
+        path = (
+            os.environ.get("ISAAC_PORTS_ENV_FILE")
+            or "/etc/isaac/livestream-ports.env"
+        )
+        try:
+            with open(path, encoding="utf-8") as settings:
+                for line in settings:
+                    if line.startswith("ISAAC_STREAM_UI="):
+                        value = line.rstrip("\n").partition("=")[2]
+                        break
+        except FileNotFoundError:
+            pass
+    if value in (None, "", "scene"):
+        return True
+    if value == "ui":
+        return False
+    raise ValueError(f"invalid ISAAC_STREAM_UI {value!r} (expected scene, ui)")
+
+
 def parse_livestream_simulation_app(
-    env_value: Optional[str],
+    env_value: Optional[str], *, extra_args: Optional[list[str]] = None,
 ) -> tuple[Dict[str, Any], Optional[str]]:
     """Return the headless launch config and optional streaming Kit experience.
 
     Modes 1 and 2 both select NVIDIA's bundled WebRTC experience,
     ``isaacsim.exp.full.streaming.kit``. Mode 1 formerly used native streaming.
+    An endpoint in extra_args takes precedence over PUBLIC_IP and host.yaml.
     """
     if env_value not in (None, "", "0", "1", "2"):
         raise ValueError(
             f"unsupported ISAAC_LIVESTREAM value {env_value!r}; "
             "expected one of '', '0', '1', '2'"
         )
-    config = {
+    config: Dict[str, Any] = {
         "headless": True,
         "disable_viewport_updates": False,
     }
     if env_value in ("1", "2"):
+        config["hide_ui"] = resolve_stream_hide_ui()
+        args = extra_args or []
+        config["extra_args"] = args + livestream_public_endpoint_args(
+            env_value, user_args=args
+        )
         return config, "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
+    if extra_args is not None:
+        config["extra_args"] = extra_args
     return config, None
 
 
@@ -237,12 +272,10 @@ class IsaacDriver:
         signal handlers during startup, so register ours after construction.
         """
         livestream = os.environ.get("ISAAC_LIVESTREAM")
-        config, experience = parse_livestream_simulation_app(livestream)
         user_args = os.environ.get("ISAAC_KIT_EXTRA_ARGS", "").split()
-        config["extra_args"] = (
-            boot_extension_kit_args(self.BOOT_EXTENSIONS)
-            + user_args
-            + livestream_public_endpoint_args(livestream, user_args=user_args)
+        config, experience = parse_livestream_simulation_app(
+            livestream,
+            extra_args=boot_extension_kit_args(self.BOOT_EXTENSIONS) + user_args,
         )
 
         from isaacsim import SimulationApp
