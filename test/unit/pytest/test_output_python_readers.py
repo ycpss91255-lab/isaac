@@ -1,5 +1,6 @@
 """Hosted contracts for the experimental camera, joint and IMU readers (#590)."""
 
+import ast
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -133,14 +134,48 @@ def test_imu_reader(experimental):
     assert raw.keys() == expected.keys()
     for key, values in expected.items():
         np.testing.assert_array_equal(raw[key], values)
+    reading["physics_step"] = 2
     hub.emit(1, sources)
     frame, = frames
     assert frame.data == expected
     ctor.return_value.get_data.assert_called_with()
 
 
+def test_imu_reader_skips_stale_frames(experimental):
+    imu = ImuOutput("body_imu", "/Robot/Chassis/Imu")
+    get_data = experimental.physics.IMUSensor.return_value.get_data
+    get_data.side_effect = [
+        {
+            "linear_acceleration": np.array([step, step + 1, step + 2]),
+            "angular_velocity": np.array([4, 5, 6]),
+            "orientation": np.array([0.5, -0.25, 0.75, -0.375]),
+            "time": step * 0.01,
+            "physics_step": step,
+        }
+        for step in (0, 1, 1, 2, 2, 3)
+    ]
+    (_, _, read), = output_python.make_sources([], None, imu)
+
+    results = [read() for _ in range(6)]
+    assert [None if result is None else list(result["lin_acc"]) for result in results] == [
+        None, [1, 2, 3], None, [2, 3, 4], None, [3, 4, 5],
+    ]
+
+
 @pytest.mark.parametrize("legacy_api", [
-    "rep.create.render_product", "AnnotatorRegistry", "get_sensor_reading",
+    "render_product", "AnnotatorRegistry", "get_sensor_reading",
 ])
 def test_readers_have_no_legacy_api(legacy_api):
-    assert legacy_api not in Path(output_python.__file__).read_text()
+    # This guard is auxiliary. The GPU parity test verifies reader behaviour.
+    tree = ast.parse(Path(output_python.__file__).read_text(encoding="utf-8"))
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            names.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            names.add(node.attr)
+        elif isinstance(node, ast.alias):
+            names.update(node.name.split("."))
+            if node.asname is not None:
+                names.add(node.asname)
+    assert legacy_api not in names

@@ -1,16 +1,23 @@
-"""Compare legacy and experimental output readers on the same Jetbot ticks (#590)."""
+"""Capture Jetbot output in separate Kit boots and compare saved ticks (#590).
+
+Run legacy and new with Isaac's python.sh. Run compare with any Python
+that has NumPy. CameraSensor can change the authored camera aperture,
+so each capture builds its own stage and uses one set of sources.
+"""
 
 import argparse
+import hashlib
+import json
 import os
 import sys
 import time
-from collections import Counter
 from pathlib import Path
 
-from _kit_boot import time_kit_boot
 from _output_hub_runner import (
     _CAMERA, _CHASSIS, _HEIGHT, _IMU, _STEPS, _WIDTH, _array_shape, _build_stage,
 )
+
+_IMAGE_KINDS = ("rgb", "depth")
 
 
 def _legacy_sources(cameras, joint, imu):
@@ -93,87 +100,135 @@ def _camera_params(stage):
             camera.GetFocalLengthAttr().Get())
 
 
-def _compare_ticks(app, legacy_sources, new_sources):
+def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_after):
     import numpy as np
     import omni.timeline
     from isaac_devkit.output_hub import OutputHub
 
-    legacy_hub, new_hub = OutputHub(), OutputHub()
-    legacy_frames, new_frames = {}, {}
-    legacy_hub.register(lambda frame: legacy_frames.update({frame.kind: frame.data}))
-    new_hub.register(lambda frame: new_frames.update({frame.kind: frame.data}))
+    images = {kind: {} for kind in _IMAGE_KINDS}
+    physics = {"joint_state": {}, "imu": {}}
+    saved_frames = {}
+    frames = {}
+    hub = OutputHub()
+    hub.register(lambda frame: frames.update({frame.kind: frame.data}))
 
-    counts = Counter()
-    kinds = ("rgb", "depth", "joint_state", "imu")
-    equal = dict.fromkeys(kinds, True)
-    contiguous = {"rgb": True, "depth": True}
-    shapes = {}
-    seen = Counter()
     omni.timeline.get_timeline_interface().play()
     for tick in range(_STEPS * 2):  # RTX warm-up takes ~190 ticks on a cold run
         app.update()
-        legacy_frames.clear()
-        new_frames.clear()
-        stamp = time.monotonic()
-        legacy_hub.emit(stamp, legacy_sources)
-        new_hub.emit(stamp, new_sources)
-        for kind in kinds:
-            seen["legacy", kind] += kind in legacy_frames
-            seen["new", kind] += kind in new_frames
-            if kind not in legacy_frames or kind not in new_frames:
-                # Allow independent warm-up until the first paired reading.
-                if counts[kind] and (kind in legacy_frames) != (kind in new_frames):
-                    equal[kind] = False
-                continue
-            reference, current = legacy_frames[kind], new_frames[kind]
-            counts[kind] += 1
-            if kind in contiguous:
-                expected_shape = (_HEIGHT, _WIDTH, 3) if kind == "rgb" else (_HEIGHT, _WIDTH)
-                assert current.shape == expected_shape, (tick, kind, current.shape)
-                shapes[kind] = _array_shape(current)
-                contiguous[kind] &= current.flags.c_contiguous
-                match = np.array_equal(reference, current)
+        frames.clear()
+        hub.emit(time.monotonic(), sources)
+        for kind, data in frames.items():
+            if kind in images:
+                images[kind][tick] = {
+                    "sha256": hashlib.sha256(data.tobytes()).hexdigest(),
+                    "dtype": str(data.dtype),
+                    "shape": _array_shape(data),
+                    "c_contiguous": data.flags.c_contiguous,
+                }
+                if tick >= compare_from:
+                    # The sensor can reuse the buffer on subsequent updates.
+                    saved_frames[f"{kind}_{tick}"] = data.copy()
             else:
-                # Both hubs have normalized the joint and IMU fields to lists.
-                match = reference == current
-            if not match and equal[kind]:
-                print(f"First {kind} mismatch at tick {tick}", flush=True)
-            equal[kind] &= match
+                # Convert any NumPy scalars left in the hub's lists to JSON values.
+                physics[kind][tick] = {
+                    field: np.asarray(values).tolist() for field, values in data.items()
+                }
 
-    for kind, tag in (("rgb", "RGB"), ("depth", "DEPTH"),
-                      ("joint_state", "JOINT"), ("imu", "IMU")):
-        passed = counts[kind] > 0 and equal[kind]
-        frames = f" frames={counts[kind]}" if kind in contiguous else ""
-        print(f"[PARITY {tag}] equal={int(passed)}{frames}", flush=True)
-    print(f"[PARITY CONTIG] rgb={int(contiguous['rgb'] and counts['rgb'] > 0)} "
-          f"depth={int(contiguous['depth'] and counts['depth'] > 0)}", flush=True)
-    print(f"[PARITY SEEN] {dict(seen)}", flush=True)
-    print(f"[PARITY SHAPE] rgb={shapes.get('rgb')} depth={shapes.get('depth')}", flush=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    np.savez(out_dir / "frames.npz", **saved_frames)
+    (out_dir / "physics.json").write_text(json.dumps(physics), encoding="utf-8")
+    metadata = {
+        "images": images,
+        "camera_before": camera_before,
+        "camera_after": camera_after,
+    }
+    (out_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
 
 
-def _main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--repo-root", required=True)
-    parser.add_argument("--robot-usd", required=True)
-    args = parser.parse_args()
+def _compare_images(legacy_frames, new_frames, keys):
+    import numpy as np
+
+    mismatched = 0
+    max_diff = float("nan")
+    for key in keys:
+        reference, current = legacy_frames[key], new_frames[key]
+        if reference.shape != current.shape:
+            mismatched += 1
+            continue
+        different = reference != current
+        has_difference = different.any()
+        mismatched += int(has_difference or reference.dtype != current.dtype)
+        difference = 0.0
+        if has_difference:
+            # Promote RGB before subtracting and skip equal depth infinities.
+            with np.errstate(invalid="ignore"):
+                delta = reference[different].astype(np.float64) - current[different]
+            difference = np.nan_to_num(np.abs(delta), nan=np.inf, posinf=np.inf).max()
+        max_diff = np.fmax(max_diff, difference)
+    return mismatched, max_diff
+
+
+def _compare(legacy_dir, new_dir):
+    import numpy as np
+
+    legacy_meta = json.loads((legacy_dir / "metadata.json").read_text(encoding="utf-8"))
+    new_meta = json.loads((new_dir / "metadata.json").read_text(encoding="utf-8"))
+    max_diffs = {}
+    with (np.load(legacy_dir / "frames.npz") as legacy_frames,
+          np.load(new_dir / "frames.npz") as new_frames):
+        paired_keys = set(legacy_frames.files) & set(new_frames.files)
+        for kind in _IMAGE_KINDS:
+            keys = [key for key in paired_keys if key.startswith(f"{kind}_")]
+            mismatched, max_diffs[kind] = _compare_images(legacy_frames, new_frames, keys)
+            equal = bool(keys) and mismatched == 0
+            print(f"[PARITY {kind.upper()}] equal={int(equal)} "
+                  f"frames={len(keys)} mismatched={mismatched}")
+
+    legacy_physics = json.loads((legacy_dir / "physics.json").read_text(encoding="utf-8"))
+    new_physics = json.loads((new_dir / "physics.json").read_text(encoding="utf-8"))
+    for kind, tag in (("joint_state", "JOINT"), ("imu", "IMU")):
+        legacy_readings, new_readings = legacy_physics[kind], new_physics[kind]
+        ticks = legacy_readings.keys() & new_readings.keys()
+        equal = bool(ticks) and all(legacy_readings[t] == new_readings[t] for t in ticks)
+        print(f"[PARITY {tag}] equal={int(equal)} frames={len(ticks)}")
+
+    contiguous, shapes = {}, {}
+    for kind in _IMAGE_KINDS:
+        frames = new_meta["images"][kind].values()
+        contiguous[kind] = int(bool(frames) and all(frame["c_contiguous"] for frame in frames))
+        shapes[kind] = ",".join(sorted({frame["shape"] for frame in frames})) or "None"
+    print(f"[PARITY CONTIG] rgb={contiguous['rgb']} depth={contiguous['depth']}")
+    print(f"[PARITY SHAPE] rgb={shapes['rgb']} depth={shapes['depth']}")
+
+    legacy_before = tuple(legacy_meta["camera_before"])
+    legacy_after = tuple(legacy_meta["camera_after"])
+    new_before = tuple(new_meta["camera_before"])
+    new_after = tuple(new_meta["camera_after"])
+    print(f"[PARITY CAMPARAMS] legacy_before={legacy_before} legacy_after={legacy_after} "
+          f"new_before={new_before} new_after={new_after} changed={int(new_after != new_before)}")
+    print(f"[PARITY CAMDIFF] legacy_vs_new_after_equal={int(legacy_after == new_after)}")
+    print(f"[PARITY MAXDIFF] rgb={max_diffs['rgb']} depth={max_diffs['depth']}")
+    print("[PARITY COMPARE DONE]", flush=True)
+
+
+def _capture(args):
     os.environ["ISAAC_LIVESTREAM"] = "0"
     os.environ["ISAAC_OUTPUT_MODE"] = "python"
-    sys.path.insert(0, str(Path(args.repo_root).resolve() / "framework"))
+    sys.path.insert(0, str(args.repo_root.resolve() / "framework"))
 
     app = None
     try:
+        from _kit_boot import time_kit_boot
         from isaac_devkit.output import CameraOutput, ImuOutput, JointOutput
-        from isaac_devkit.output_python import make_sources
 
+        extra_args = [
+            "--enable", "isaacsim.core.nodes",
+            "--enable", "isaacsim.sensors.experimental.physics",
+        ]
+        if args.mode == "new":
+            extra_args.extend(["--enable", "isaacsim.sensors.experimental.rtx"])
         with time_kit_boot() as SimulationApp:
-            app = SimulationApp({
-                "headless": True,
-                "extra_args": [
-                    "--enable", "isaacsim.core.nodes",
-                    "--enable", "isaacsim.sensors.experimental.physics",
-                    "--enable", "isaacsim.sensors.experimental.rtx",
-                ],
-            })
+            app = SimulationApp({"headless": True, "extra_args": extra_args})
         from isaacsim.sensors.experimental.physics import IMU
 
         stage = _build_stage(args.robot_usd)
@@ -185,15 +240,16 @@ def _main():
             CameraOutput("hub_depth", _CAMERA, _WIDTH, _HEIGHT, True),
         ]
         joint, imu = JointOutput(_CHASSIS), ImuOutput("hub_imu", _IMU)
-        legacy_sources = _legacy_sources(cameras, joint, imu)
         before = _camera_params(stage)
-        new_sources = make_sources(cameras, joint, imu)
-        after = _camera_params(stage)
-        print("Camera parameters (horizontal aperture, vertical aperture, focal length)", flush=True)
-        print(f"[PARITY CAMPARAMS] before={before} after={after} "
-              f"changed={int(before != after)}", flush=True)
+        if args.mode == "legacy":
+            sources = _legacy_sources(cameras, joint, imu)
+        else:
+            from isaac_devkit.output_python import make_sources
 
-        _compare_ticks(app, legacy_sources, new_sources)
+            sources = make_sources(cameras, joint, imu)
+        after = _camera_params(stage)
+
+        _capture_ticks(app, sources, args.out_dir, args.compare_from, before, after)
         print("[PARITY EXIT CLEAN]", flush=True)
     except Exception as exc:  # noqa: BLE001 -- Kit reports failures via markers
         import traceback
@@ -203,6 +259,30 @@ def _main():
     finally:
         if app is not None:
             app.close()
+
+
+def _main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=("legacy", "new", "compare"), required=True)
+    parser.add_argument("--repo-root", type=Path)
+    parser.add_argument("--robot-usd")
+    parser.add_argument("--out-dir", type=Path)
+    parser.add_argument("--compare-from", type=int, default=2 * _STEPS - 50,
+                        help="first tick to save in frames.npz (default: %(default)s)")
+    parser.add_argument("--legacy-dir", type=Path)
+    parser.add_argument("--new-dir", type=Path)
+    args = parser.parse_args()
+
+    if args.mode == "compare":
+        if args.legacy_dir is None or args.new_dir is None:
+            parser.error("compare mode requires --legacy-dir and --new-dir")
+        _compare(args.legacy_dir, args.new_dir)
+    else:
+        if args.repo_root is None or args.robot_usd is None or args.out_dir is None:
+            parser.error(f"{args.mode} mode requires --repo-root, --robot-usd and --out-dir")
+        if args.compare_from < 0:
+            parser.error("--compare-from must be nonnegative")
+        _capture(args)
 
 
 if __name__ == "__main__":

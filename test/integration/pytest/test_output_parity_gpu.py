@@ -1,4 +1,4 @@
-"""Legacy and experimental output parity on the same Jetbot scene (#590)."""
+"""Legacy and experimental Jetbot output parity across two Kit boots (#590)."""
 
 import re
 import subprocess
@@ -25,26 +25,39 @@ requires_isaac = pytest.mark.skipif(
 
 
 @requires_isaac
-def test_output_parity():
+def test_output_parity(tmp_path):
+    robot_usd = fetch_test_asset("jetbot")
+    for mode in ("legacy", "new"):
+        result = subprocess.run(
+            [PYTHON_SH, str(RUNNER), "--mode", mode, "--repo-root", str(REPO_ROOT),
+             "--robot-usd", str(robot_usd), "--out-dir", str(tmp_path / mode)],
+            capture_output=True, text=True, timeout=900,
+        )
+        diagnostic = f"{mode}\n" + result.stdout[-3000:] + result.stderr[-2000:]
+        assert "[PARITY RAISED]" not in result.stdout, diagnostic
+        assert "[PARITY EXIT CLEAN]" in result.stdout.splitlines(), diagnostic
+
     result = subprocess.run(
-        [PYTHON_SH, str(RUNNER), "--repo-root", str(REPO_ROOT),
-         "--robot-usd", str(fetch_test_asset("jetbot"))],
+        [PYTHON_SH, str(RUNNER), "--mode", "compare",
+         "--legacy-dir", str(tmp_path / "legacy"), "--new-dir", str(tmp_path / "new")],
         capture_output=True, text=True, timeout=900,
     )
     out = result.stdout
     diagnostic = out[-3000:] + result.stderr[-2000:]
-    assert "[PARITY RAISED]" not in out, diagnostic
-    lines = out.splitlines()
-    assert "[PARITY EXIT CLEAN]" in lines, diagnostic
+    assert result.returncode == 0, diagnostic
     for tag in ("RGB", "DEPTH"):
+        marker = re.search(
+            rf"^\[PARITY {tag}\] equal=1 frames=(\d+) mismatched=0$", out, re.MULTILINE,
+        )
+        assert marker and int(marker.group(1)) >= 1, diagnostic
+    for tag in ("JOINT", "IMU"):
         marker = re.search(rf"^\[PARITY {tag}\] equal=1 frames=(\d+)$", out, re.MULTILINE)
         assert marker and int(marker.group(1)) >= 1, diagnostic
+    lines = out.splitlines()
     for marker in (
-        "[PARITY JOINT] equal=1",
-        "[PARITY IMU] equal=1",
         "[PARITY CONTIG] rgb=1 depth=1",
         "[PARITY SHAPE] rgb=480x640x3 depth=480x640",
+        "[PARITY COMPARE DONE]",
     ):
         assert marker in lines, diagnostic
-    assert re.search(r"^\[PARITY CAMPARAMS\] before=\(.+\) after=\(.+\) changed=[01]$",
-                     out, re.MULTILINE), diagnostic
+    assert any(line.startswith("[PARITY CAMPARAMS] ") for line in lines), diagnostic

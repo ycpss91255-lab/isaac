@@ -1,7 +1,7 @@
 """Experimental RTX and physics sensor readers for Python output mode.
 
 Isaac imports are function-local (ADR-0017 section 8 / ADR-0023). Each reader
-returns data for OutputHub to normalize, or None until the sensor is ready.
+returns data for OutputHub to normalize, or None when no new reading is ready.
 """
 
 # Isaac Sim 6.2 sensor APIs: https://docs.isaacsim.omniverse.nvidia.com/6.2.0/
@@ -78,15 +78,22 @@ def _joint_reader(sensor):
 
 
 def _imu_reader(sensor):
+    # An invalid get_data() reading retains the previous values and physics step.
+    last_step = 0
+
     def read():
+        nonlocal last_step
         reading = sensor.get_data()
-        if reading["physics_step"] == 0:
+        step = reading["physics_step"]
+        if step == 0 or step == last_step:
             return None
-        return {
+        data = {
             "lin_acc": reading["linear_acceleration"],
             "ang_vel": reading["angular_velocity"],
             "orientation": reading["orientation"],
         }
+        last_step = step
+        return data
 
     return read
 
