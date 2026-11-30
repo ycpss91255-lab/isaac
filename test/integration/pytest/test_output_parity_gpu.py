@@ -19,9 +19,32 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 RUNNER = Path(__file__).with_name("_output_parity_runner.py")
 PYTHON_SH = "/isaac-sim/python.sh"
 
+# Across legacy DLSS boots (/rtx/post/aa/op reads back 3), mean absolute
+# differences reached 0.048 and differing fractions reached 0.046. Scale each
+# limit with the measured noise and allow for runs with unusually low noise.
+RGB_NOISE_MULTIPLIER = 3.0
+RGB_MIN_MEAN_LIMIT = 0.10
+RGB_MIN_FRAC_LIMIT = 0.10
+
 requires_isaac = pytest.mark.skipif(
     not Path(PYTHON_SH).exists(), reason="needs the Isaac container"
 )
+
+
+def rgb_within_noise_floor(
+    noise_equal: int,
+    candidate_equal: int,
+    noise_mean: float,
+    noise_frac: float,
+    cand_mean: float,
+    cand_frac: float,
+) -> bool:
+    """Check candidate RGB differences against this run's two legacy captures."""
+    if noise_equal == 1:
+        return candidate_equal == 1
+    mean_limit = max(RGB_NOISE_MULTIPLIER * noise_mean, RGB_MIN_MEAN_LIMIT)
+    frac_limit = max(RGB_NOISE_MULTIPLIER * noise_frac, RGB_MIN_FRAC_LIMIT)
+    return cand_mean <= mean_limit and cand_frac <= frac_limit
 
 
 @requires_isaac
@@ -61,20 +84,21 @@ def test_output_parity(tmp_path):
     candidate_rgb = rgb_pattern.search(out)
     assert noise_rgb and int(noise_rgb.group(2)) >= 1, diagnostic
     assert candidate_rgb and int(candidate_rgb.group(2)) >= 1, diagnostic
-    # DLSS noise prevents proving bit-exact RGB parity across boots.
-    # The two legacy boots measure the noise floor. If they differ, evaluate RGB
-    # against that noise floor using the mean and differing-value limits below.
-    if noise_rgb.group(1) == "1":
-        assert candidate_rgb.group(1) == "1", diagnostic
-    else:
-        rgbdiff_pattern = re.compile(
-            r"^\[PARITY RGBDIFF\] mean_abs_diff=(\d+\.\d{6}) "
-            r"frac_differing=(\d+\.\d{6}) max_diff=\S+$", re.MULTILINE,
-        )
-        rgbdiff = rgbdiff_pattern.search(out)
-        assert rgbdiff_pattern.search(noise.stdout) and rgbdiff, diagnostic
-        assert float(rgbdiff.group(1)) <= 0.5, diagnostic
-        assert float(rgbdiff.group(2)) <= 0.15, diagnostic
+    rgbdiff_pattern = re.compile(
+        r"^\[PARITY RGBDIFF\] mean_abs_diff=(\d+\.\d{6}) "
+        r"frac_differing=(\d+\.\d{6}) max_diff=\S+$", re.MULTILINE,
+    )
+    noise_diff = rgbdiff_pattern.search(noise.stdout)
+    candidate_diff = rgbdiff_pattern.search(out)
+    assert noise_diff and candidate_diff, diagnostic
+    assert rgb_within_noise_floor(
+        noise_equal=int(noise_rgb.group(1)),
+        candidate_equal=int(candidate_rgb.group(1)),
+        noise_mean=float(noise_diff.group(1)),
+        noise_frac=float(noise_diff.group(2)),
+        cand_mean=float(candidate_diff.group(1)),
+        cand_frac=float(candidate_diff.group(2)),
+    ), diagnostic
 
     depth = re.search(
         r"^\[PARITY DEPTH\] equal=1 frames=(\d+) mismatched=0$", out, re.MULTILINE,
