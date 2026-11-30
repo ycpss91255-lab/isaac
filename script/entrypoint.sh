@@ -11,9 +11,9 @@
 #
 # The orchestrator sources this file in its own shell, so two rules apply:
 #
-#   1. NO process takeover. The orchestrator owns the final handoff of "$@". Taking over
-#      the process here replaces the shell mid-source, so the watchdog
-#      never arms and the container loses its lifecycle supervision.
+#   1. NO process takeover. The orchestrator owns the final handoff of "$@".
+#      Taking over the process here replaces the shell mid-source, so the
+#      watchdog never arms and the container loses its lifecycle supervision.
 #   2. NO base plumbing. Sourcing /usr/local/lib/base/logging.sh or
 #      /usr/local/lib/base/watchdog.sh is the orchestrator's job. The
 #      orchestrator ships from .base/ and updates with every subtree pull;
