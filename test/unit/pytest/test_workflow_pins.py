@@ -10,7 +10,10 @@ import yaml
 
 import pytest
 
-from gpu_pin import GPU_REUSABLE_MIN_TAG, GPU_REUSABLE_PATH, GPU_REUSABLE_TAG, tag_at_least_min
+from gpu_pin import (
+    CORE_GPU_PARTS, GPU_REUSABLE_MIN_TAG, GPU_REUSABLE_PATH, GPU_REUSABLE_TAG,
+    tag_at_least_min,
+)
 
 pytestmark = pytest.mark.core
 
@@ -47,12 +50,12 @@ def _gpu_reusable_jobs():
                 yield path.name, name, job
 
 
-def _gpu_integration_job():
-    """讀取 main.yaml 的 core-gpu 作業。"""
+def _gpu_integration_job(job_id):
+    """讀取 main.yaml 的指定 GPU 作業。"""
     doc = yaml.safe_load(
         (_WORKFLOWS / "main.yaml").read_text(encoding="utf-8")
     )
-    return doc["jobs"]["core-gpu"]
+    return doc["jobs"][job_id]
 
 
 def test_gpu_reusable_callers_share_one_tag():
@@ -90,23 +93,16 @@ def test_dependabot_comment_matches_gpu_reusable_tag():
     )
 
 
-def has_reap_filter(job):
-    return "reap-container-filter" in job.get("with", {})
-
-
-def test_core_gpu_requires_reap_filter_input():
-    assert has_reap_filter(_gpu_integration_job())
-
-
-def test_gpu_integration_passes_run_scoped_reap_filter():
+@pytest.mark.parametrize(("job_id", "part"), CORE_GPU_PARTS.items())
+def test_gpu_integration_passes_run_scoped_reap_filter(job_id, part):
     """取消作業時，共用工作流程依呼叫端提供的篩選器清理容器（isaac#344）。"""
-    job = _gpu_integration_job()
+    job = _gpu_integration_job(job_id)
     path, _, tag = job["uses"].partition("@")
     assert path == GPU_REUSABLE_PATH
     assert tag_at_least_min(tag)
     assert job["with"]["reap-container-filter"] == (
         "label=com.docker.compose.project="
-        "isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}"
+        "isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}-" + part
     )
 
 
@@ -163,7 +159,7 @@ def test_run_scoped_project_callers_pass_reap_filter():
         if _check_run_scoped_reap_filter(_REPO_ROOT, job["with"], f"{workflow}/{name}"):
             checked.add((workflow, name))
     assert {
-        ("main.yaml", "core-gpu"),
+        *(("main.yaml", job_id) for job_id in CORE_GPU_PARTS),
         ("ci-official-native-python.yaml", "core-official-nativepython"),
         ("ci-stream-visual-e2e.yaml", "stream-visual-e2e"),
         ("ci-stream-smoke.yaml", "stream-smoke"),
@@ -224,7 +220,7 @@ def _write_stub(path, body):
     path.chmod(0o755)
 
 
-def _run_gpu_job(tmp_path, mutation=None):
+def _run_gpu_job(tmp_path, script_env="", *, mutation=None):
     """在暫存目錄執行作業，回傳基準檢查收到的專案名稱與替身呼叫順序。"""
     ci = tmp_path / "script" / "ci"
     ci.mkdir(parents=True)
@@ -238,14 +234,24 @@ def _run_gpu_job(tmp_path, mutation=None):
         assert old in source, f"{name} 找不到要替換的文字：{old!r}"
         script.write_text(source.replace(old, new, 1), encoding="utf-8")
 
-    record_call = 'echo "${0##*/}" >> "$CALL_LOG"\n'
+    record_call = """set -eu
+{
+  printf '%s' "${0##*/}"
+  for arg in "$@"; do printf '\\t%s' "$arg"; done
+  printf '\\n'
+} >> "$CALL_LOG"
+"""
+    observe_suite = """[[ -d isaac-sim/kit/cache && -d isaac-sim/nvidia/computecache ]]
+readlink -e isaac-sim/kit/cache isaac-sim/nvidia/computecache > cache-targets
+echo "$BASELINE_PROJECT" >> "$OBSERVED"
+"""
     for rel, body in (
         ("script/setup.sh", "echo 'WS_PATH=/x' > .env.generated\n"),
-        ("script/build.sh", ""),
+        ("script/build.sh", '[[ "$(cat .env.generated)" == "WS_PATH=$GITHUB_WORKSPACE" ]]\n'),
         ("script/ci/uid_matrix.sh", ""),
-        ("script/ci/official_startuptests.sh", ""),
-        ("script/ci/official_pythontests.sh", ""),
-        ("test/assert_pytest_baseline.sh", 'echo "$BASELINE_PROJECT" > "$OBSERVED"\n'),
+        ("script/ci/official_startuptests.sh", observe_suite),
+        ("script/ci/official_pythontests.sh", observe_suite),
+        ("test/assert_pytest_baseline.sh", observe_suite),
     ):
         _write_stub(tmp_path / rel, record_call + body)
 
@@ -253,8 +259,8 @@ def _run_gpu_job(tmp_path, mutation=None):
     stub_bin.mkdir()
     # PATH 僅開放共用腳本使用的系統工具，新增其他外部指令時會立即報錯。
     for name in (
-        "awk", "bash", "chmod", "cp", "dirname", "find", "flock", "ln", "mkdir",
-        "mv", "rm", "sed", "sort",
+        "awk", "bash", "cat", "chmod", "cp", "dirname", "find", "flock", "ln", "mkdir",
+        "mv", "readlink", "rm", "sed", "sort",
     ):
         (stub_bin / name).symlink_to(shutil.which(name, path="/usr/bin:/bin"))
     for name in ("docker", "git", "sudo", "ssh"):
@@ -275,12 +281,19 @@ def _run_gpu_job(tmp_path, mutation=None):
         "OBSERVED": str(observed),
         "ISAAC_CI_CACHE_ROOT": str(tmp_path / "ci-cache"),
     }
+    for line in script_env.splitlines():
+        name, _, value = line.partition("=")
+        if name == "ISAAC_GPU_PART":
+            env[name] = value
     subprocess.run(
-        ["bash", ci / "gpu_integration_job.sh"], check=True, env=env, cwd=tmp_path
+        ["bash", ci / "gpu_integration_job.sh"], check=True, env=env, cwd=tmp_path,
+        capture_output=True, text=True,
     )
-    project = observed.read_text(encoding="utf-8").strip()
+    projects = observed.read_text(encoding="utf-8").splitlines()
+    assert len(set(projects)) == 1, projects
+    project = projects[0]
     calls = call_log.read_text(encoding="utf-8").splitlines()
-    return project, calls
+    return project, [call.split("\t") for call in calls]
 
 
 def _reap_filter_matches_project(template, project):
@@ -290,31 +303,38 @@ def _reap_filter_matches_project(template, project):
     return rendered == f"label=com.docker.compose.project={project}"
 
 
-def test_reap_filter_matches_script_baseline_project(tmp_path):
+@pytest.mark.parametrize("job_id", CORE_GPU_PARTS)
+def test_reap_filter_matches_script_baseline_project(tmp_path, job_id):
     """篩選器須選中基準檢查實際使用的 Compose 專案（isaac#344）。"""
-    project, _ = _run_gpu_job(tmp_path)
-    template = _gpu_integration_job()["with"]["reap-container-filter"]
+    inputs = _gpu_integration_job(job_id)["with"]
+    project, _ = _run_gpu_job(tmp_path, inputs["script-env"])
+    template = inputs["reap-container-filter"]
     assert _reap_filter_matches_project(template, project)
 
 
-def test_gpu_job_calls_all_stubs_in_order(tmp_path):
+@pytest.mark.parametrize("script_env", ["", "ISAAC_GPU_PART=all"], ids=["unset", "all"])
+def test_gpu_job_calls_all_stubs_in_order(tmp_path, script_env):
     """完整執行須依序呼叫六個腳本替身，記錄中不得出現額外呼叫。"""
-    _, calls = _run_gpu_job(tmp_path)
-    assert calls == [
-        "setup.sh",
-        "build.sh",
-        "uid_matrix.sh",
-        "assert_pytest_baseline.sh",
-        "official_startuptests.sh",
-        "official_pythontests.sh",
+    project, calls = _run_gpu_job(tmp_path, script_env)
+    assert project == f"isaac-baseline-{_RUN_ID}-{_RUN_ATTEMPT}"
+    assert calls[:5] == [
+        ["setup.sh", "apply"],
+        ["build.sh", "-t", "test"],
+        ["uid_matrix.sh"],
+        ["assert_pytest_baseline.sh", "--gpu"],
+        ["official_startuptests.sh"],
     ]
+    assert calls[5:] in (
+        [["official_pythontests.sh"]],
+        [["official_pythontests.sh", "asset", "deprecated", "core", "sensors"]],
+    )
 
 
 def test_gpu_job_rejects_unstubbed_docker(tmp_path):
     """共用函式新增 docker 呼叫時，替身須記錄指令並中止作業。"""
     mutation = ("gpu_job_lib.sh", "gpu_job_build() {", "gpu_job_build() {\n  docker ps")
     with pytest.raises(subprocess.CalledProcessError) as error:
-        _run_gpu_job(tmp_path, mutation)
+        _run_gpu_job(tmp_path, mutation=mutation)
     assert error.value.returncode == 99
     calls = (tmp_path / "calls.log").read_text(encoding="utf-8").splitlines()
     assert calls[-1] == "UNSTUBBED docker"
@@ -323,14 +343,17 @@ def test_gpu_job_rejects_unstubbed_docker(tmp_path):
 def test_reap_filter_detects_changed_script_prefix(tmp_path):
     """僅改動腳本匯出的專案前綴時，原篩選器須比對失敗。"""
     mutation = ("gpu_integration_job.sh", "isaac-baseline-", "isaac-other-")
-    project, _ = _run_gpu_job(tmp_path, mutation)
-    template = _gpu_integration_job()["with"]["reap-container-filter"]
+    inputs = _gpu_integration_job("core-gpu")["with"]
+    project, _ = _run_gpu_job(tmp_path, inputs["script-env"], mutation=mutation)
+    template = inputs["reap-container-filter"]
     assert not _reap_filter_matches_project(template, project)
 
 
 def test_reap_filter_detects_changed_workflow_prefix(tmp_path):
     """僅改動工作流程的篩選器前綴時，與實際專案的比對須失敗。"""
-    project, _ = _run_gpu_job(tmp_path)
-    template = _gpu_integration_job()["with"]["reap-container-filter"]
+    inputs = _gpu_integration_job("core-gpu")["with"]
+    project, _ = _run_gpu_job(tmp_path, inputs["script-env"])
+    template = inputs["reap-container-filter"]
+    assert _reap_filter_matches_project(template, project)
     mutated = template.replace("isaac-baseline-", "isaac-other-", 1)
     assert not _reap_filter_matches_project(mutated, project)

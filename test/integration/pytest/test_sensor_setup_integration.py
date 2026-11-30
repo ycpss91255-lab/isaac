@@ -128,9 +128,7 @@ def test_imu_setup_succeeds_on_rigid_body(write_yaml):
 
 
 def test_camera_realsense_setup_succeeds(write_yaml):
-    # realsense reuses the bundled rsd455.usd via the camera_setup module.
-    # The first run may download the asset; subsequent runs hit the
-    # Isaac Sim cache. Either way setup_sensor itself should return.
+    # 首次執行時 Isaac Sim 可能需要下載 D455 資產，之後即可使用快取。
     yaml = write_yaml("camera_realsense", textwrap.dedent("""\
         mount:
           parent_prim: "/World/Robot/base_link"
@@ -147,9 +145,6 @@ def test_camera_realsense_setup_succeeds(write_yaml):
           ir_left: false
           ir_right: false
           imu: false
-        overrides:
-          color: {width: 640, height: 480}
-          depth: {width: 640, height: 480}
         ros:
           topic_prefix: "/camera"
           frame_id_prefix: "camera"
@@ -187,12 +182,13 @@ def test_shipped_custom_camera_settings():
 def test_shipped_realsense_camera_settings():
     cameras = _read_camera_report(CAMERA_CONFIG_DIR / "realsense.yaml")
     root = "/World/Robot/carriage/RealSenseMount/RSD455"
-    _assert_render_resolutions(cameras, f"{root}/Camera_OmniVision_OV9782_Color", [1280, 800])
-    _assert_render_resolutions(cameras, f"{root}/Camera_Pseudo_Depth", [1280, 720])
+    assert cameras[f"{root}/Camera_OmniVision_OV9782_Color"]["render_products"] == {}
+    depth_products = cameras[f"{root}/Camera_Pseudo_Depth"]["render_products"]
+    assert list(depth_products.values()) == [[2048, 1080]], depth_products
     for path, camera in cameras.items():
+        # RtxCamera.create(usd_path=...) 載入資產時，也會將 OmniSensorAPI 套用到左右紅外線相機。
         assert "OmniSensorAPI" in camera["schemas"], path
-        # The D455 config inherits its tick rate from the asset.
-        assert isinstance(camera["tickRate"], (int, float)), path
+        assert camera["tickRate"] == 90.0, path
         assert camera["hfov"] == pytest.approx(90.532, abs=0.5), path
         assert camera["vfov"] == pytest.approx(64.871, abs=0.5), path
 

@@ -223,7 +223,7 @@ def _setup_realsense(cfg, stage):
                          +-- Camera_OmniVision_OV9782_Left   (optional)
                          +-- Camera_OmniVision_OV9782_Right  (optional)
     """
-    from pxr import Gf, Usd, UsdGeom, UsdPhysics, UsdRender
+    from pxr import Usd, UsdGeom, UsdPhysics
 
     from isaac_devkit.sensor_prim import resolve_asset_url, set_xform_pose
 
@@ -242,12 +242,6 @@ def _setup_realsense(cfg, stage):
     set_xform_pose(mount_prim, cfg["mount"]["pose"])
 
     rsd455_root = f"{mount_path}/RSD455"
-    cameras = {
-        "color": "Camera_OmniVision_OV9782_Color",
-        "depth": "Camera_Pseudo_Depth",
-        "ir_left": "Camera_OmniVision_OV9782_Left",
-        "ir_right": "Camera_OmniVision_OV9782_Right",
-    }
     rsd_prim = stage.GetPrimAtPath(rsd455_root)
     if rsd_prim.IsValid():
         UsdGeom.Xformable(rsd_prim).SetResetXformStack(True)
@@ -255,35 +249,11 @@ def _setup_realsense(cfg, stage):
             if p.HasAPI(UsdPhysics.RigidBodyAPI):
                 UsdPhysics.RigidBodyAPI(p).CreateRigidBodyEnabledAttr().Set(False)
 
-    # CameraSensor adopts the resolution of a render product supplied by the asset.
-    asset_products = {}
-    for prim in Usd.PrimRange(mount_prim):
-        if prim.IsA(UsdRender.Product):
-            product = UsdRender.Product(prim)
-            targets = product.GetCameraRel().GetTargets()
-            if len(targets) == 1:
-                asset_products.setdefault(str(targets[0]), product)
-
-    for stream, name in cameras.items():
-        depth_range = cfg["sensor"].get("depth_range_m") if stream == "depth" else None
-        if not cfg["streams"].get(stream) and not depth_range:
-            continue
-        path = f"{rsd455_root}/{name}"
-        prim = stage.GetPrimAtPath(path)
-        if not prim.IsValid():
-            continue
-        override = cfg.get("overrides", {}).get(stream, {}) if cfg["streams"].get(stream) else {}
-        camera = RtxCamera(path, tick_rate=override.get("fps"), reset_xform_op_properties=False)
-        if depth_range:
-            _set_camera_clipping(camera.camera, depth_range, stage)
-        if "width" in override and "height" in override:
-            width, height = override["width"], override["height"]
-            if path in asset_products:
-                asset_products[path].GetResolutionAttr().Set(Gf.Vec2i(int(width), int(height)))
-            # Restore the asset's vertical aperture (USD tenths of a stage unit).
-            aperture = UsdGeom.Camera(prim).GetVerticalApertureAttr().Get()
-            _set_camera_resolution(stage, camera, width, height)
-            camera.camera.set_apertures(vertical_apertures=aperture / 10.0)
+    depth_range = cfg["sensor"].get("depth_range_m")
+    depth_path = f"{rsd455_root}/Camera_Pseudo_Depth"
+    if depth_range and stage.GetPrimAtPath(depth_path).IsValid():
+        camera = RtxCamera(depth_path, reset_xform_op_properties=False)
+        _set_camera_clipping(camera.camera, depth_range, stage)
 
     return mount_path
 

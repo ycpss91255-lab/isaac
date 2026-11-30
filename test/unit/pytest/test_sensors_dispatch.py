@@ -176,54 +176,42 @@ def test_custom_camera_dispatch_applies_per_camera_settings(camera_scene, with_r
 
 def test_realsense_dispatch_creates_asset_and_configures_child_cameras(camera_scene, stub_module):
     cfg = sensor_setup.load_config(_CAMERA_CONFIG / "realsense.yaml")
-    # Exercise dispatch independently of the shipped YAML path regression.
-    cfg["sensor"]["asset_suffix"] = "Isaac/Sensors/RealSense/D455/rsd455.usd"
     cfg["sensor"]["depth_range_m"] = [0.35, 8.0]
-    cfg["overrides"] = {
-        "color": {"width": 960, "height": 540},
-        "depth": {"width": 848, "height": 480},
-    }
     stub_module("isaacsim.storage.native").get_assets_root_path = lambda: "/test-assets"
     mount = f"{cfg['mount']['parent_prim']}/RealSenseMount"
 
     assert sensor_setup.setup_sensor(cfg, camera_scene.stage) == mount
-    assert camera_scene.references == [(mount, f"/test-assets/{cfg['sensor']['asset_suffix']}")]
-    color = f"{mount}/RSD455/Camera_OmniVision_OV9782_Color"
+    assert camera_scene.references == [(mount, "/test-assets/Isaac/Sensors/RealSense/D455/rsd455.usd")]
     depth = f"{mount}/RSD455/Camera_Pseudo_Depth"
-    assert camera_scene.resolutions[color] == (540, 960)
-    assert camera_scene.resolutions[depth] == (480, 848)
+    assert camera_scene.resolutions == {}
     assert camera_scene.optics[depth].clipping == (0.35, 8.0)
 
 
-def test_realsense_override_writes_vec2i_render_product_resolution(camera_scene, stub_module):
-    from pxr import Gf, Usd, UsdRender
+def test_realsense_ignores_overrides_and_preserves_asset_render_products(camera_scene, stub_module):
+    from pxr import Usd, UsdRender
 
-    class Vec2i:
-        def __init__(self, width, height):
-            assert type(width) is int and type(height) is int
-            self.width = width
-            self.height = height
-
-    Gf.Vec2i = Vec2i
     cfg = sensor_setup.load_config(_CAMERA_CONFIG / "realsense.yaml")
-    cfg["overrides"]["color"] = {"width": 960, "height": 540}
+    del cfg["sensor"]["depth_range_m"]
+    cfg["overrides"] = {
+        "color": {"width": 960, "height": 540, "fps": 30},
+        "depth": {"width": 848, "height": 480, "fps": 15},
+    }
     stub_module("isaacsim.storage.native").get_assets_root_path = lambda: "/test-assets"
     mount = f"{cfg['mount']['parent_prim']}/RealSenseMount"
+    depth = f"{mount}/RSD455/Camera_Pseudo_Depth"
     product_prim = Mock()
+    product_prim.HasAPI.return_value = False
     product_prim.IsA.side_effect = lambda schema: schema is UsdRender.Product
     Usd.PrimRange.return_value = [product_prim]
     product = UsdRender.Product.return_value
-    product.GetCameraRel.return_value.GetTargets.return_value = [
-        f"{mount}/RSD455/Camera_OmniVision_OV9782_Color"
-    ]
+    product.GetCameraRel.return_value.GetTargets.return_value = [depth]
 
     sensor_setup.setup_sensor(cfg, camera_scene.stage)
 
-    write = product.GetResolutionAttr.return_value.Set
-    write.assert_called_once()
-    (value,) = write.call_args.args
-    assert isinstance(value, Vec2i)
-    assert (value.width, value.height) == (960, 540)
+    assert camera_scene.resolutions == {}
+    assert camera_scene.rates == {}
+    assert depth not in camera_scene.optics
+    product.GetResolutionAttr.return_value.Set.assert_not_called()
 
 
 def test_imu_dispatch_creates_sensor_and_returns_authored_path(monkeypatch):
