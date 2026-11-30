@@ -210,9 +210,16 @@ jobs:
   # layer cache. Transferring the 31 GB image through artifacts or a registry
   # costs more than a cached build.
   #
-  # The caller and the org reusable workflow both restrict self-hosted PR
-  # runs to branches in this repository. Each part has its own Compose
-  # project so teardown on a shared host only reaps that part's containers.
+  # The org's gpu-self-hosted.yml selects runners by label and reclaims the
+  # workspace before checkout. Steps live in script/ci/gpu_integration_job.sh
+  # and are tested by test/bats/smoke/gpu_job_scripts_spec.bats.
+  # Each job's if allows push, workflow_dispatch, and PRs whose head repo is
+  # this repo, so fork PR code never runs on a self-hosted runner. The caller
+  # repeats the reusable workflow's gate to keep that restriction visible here.
+  # The --gpu gate reads HOSTED_UNIT baseline counts without rerunning the
+  # hosted suite.
+  # Each part has its own Compose project so teardown on a shared host only
+  # reaps that part's containers.
   core-gpu:
     needs: [changes, core-unit]
     if: >-
@@ -295,7 +302,7 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      # RTX 5090 peak 8763 MiB x 1.25, so request 16 GiB.
+      # RTX 5090 peak 8837 MiB x 1.25, so request 16 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'
       timeout-minutes: 100
       step-timeout-minutes: 90
