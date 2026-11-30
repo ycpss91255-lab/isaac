@@ -18,6 +18,8 @@ import re
 import pytest
 import yaml
 
+from gpu_pin import CORE_GPU_PARTS
+
 pytestmark = pytest.mark.core
 
 _MAIN = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "main.yaml"
@@ -26,7 +28,7 @@ SCOPED = {
     "docs-unit": None,
     "core-unit": "core",
     "stream-unit": "stream",
-    "core-gpu": "core",
+    **dict.fromkeys(CORE_GPU_PARTS, "core"),
     "core-official-nativepython": "core",
     "core-build": "build",
     "stream-smoke": "stream",
@@ -156,7 +158,7 @@ def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
     # Merge groups select every flag and have no pull_request payload.
     expected = f"needs.changes.outputs.{SCOPED[job]} == 'true'"
     if job in {
-        "core-gpu", "core-official-nativepython", "stream-smoke",
+        *CORE_GPU_PARTS, "core-official-nativepython", "stream-smoke",
         "stream-visual-e2e", "headless-smoke",
     }:
         expected += (
@@ -182,9 +184,10 @@ def test_stream_smoke_is_a_stream_group_job_that_waits_for_stream_unit(jobs):
     )
 
 
-def test_gpu_job_waits_for_core_unit_and_keeps_the_fork_guard(jobs):
-    cfg = jobs["core-gpu"]
-    assert "core-unit" in cfg["needs"]
+@pytest.mark.parametrize("job", CORE_GPU_PARTS)
+def test_gpu_job_waits_for_core_unit_and_keeps_the_fork_guard(jobs, job):
+    cfg = jobs[job]
+    assert sorted(cfg["needs"]) == ["changes", "core-unit"]
     assert "github.event.pull_request.head.repo.full_name == github.repository" in str(
         cfg["if"]
     )

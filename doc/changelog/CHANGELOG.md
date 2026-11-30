@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **`core-gpu` 拆成五個 GitHub job，可分散到多台 runner（isaac#626）。** `core-gpu`（GPU pytest 與 UID 矩陣）、`core-gpu-startuptests`、`core-gpu-pythontests-asset`（`asset` 與只需 11 秒的 `deprecated`）、`core-gpu-pythontests-core`、`core-gpu-pythontests-sensors` 各自宣告 `vram-gb-<N>` 標籤、逾時、產物（`official-tests-<part>`）與以 `ISAAC_GPU_PART` 區分的 Compose project 和清理篩選器；`gate` 依賴全部五個 job，失敗時只需重跑失敗的那一個。`gpu_integration_job.sh` 依 `ISAAC_GPU_PART` 選擇要跑的部分（未設定或 `all` 維持原本依序全跑），快取執行目錄加上部分名稱後綴，同一次 run 的兄弟 job 不會互相等鎖或刪除對方的目錄；`official_pythontests.sh` 可用參數指定要跑的 bucket。每個 job 在自己的主機上以 runner 的 Docker 層快取建置 test image，不經 artifact 或 registry 傳送 31 GB 的映像。新增 49 項 core 測試與 1 項 bats，hosted 基準由 1133 增至 1182（core 953 -> 1002），bats core 141 -> 142。
 - **可在 `config/host.yaml` 選擇串流畫面（isaac#280）。** `livestream.ui` 預設為 `scene`，只顯示場景。設為 `ui` 會一併顯示 Isaac Sim 的選單、面板與 Stage 樹。串流驅動程式使用官方的 `isaacsim.exp.full.streaming.kit`，無效設定會在啟動時列出兩個可用值。串流啟動腳本現在一律明確傳入 `--/app/window/hideUi`：預設的 `scene` 模式使用 `hideUi=true`，而官方 `isaacsim.exp.full.streaming.kit` 的預設值為 `hideUi=false`。先前使用此腳本的使用者升級後只會看到場景，如需繼續顯示介面，請設定 `livestream.ui: ui`。兩個 Bats 測試案例分別驗證省略、留空或設為 `scene` 時傳入 `hideUi=true`，以及設為 `ui` 時傳入 `hideUi=false`。
 - **新增 3D 與 2D 光達的 Python 輸出回呼（isaac#88）。** `setup_output` 支援 `lidars_3d` 與 `lidars_2d`，分別輸出 XYZ 點雲（公尺）與平面掃描（距離以公尺計，角度以弧度計）。 單元測試要求 3D 點雲為 C 連續的 float32 `(N,3)` 陣列，2D 掃描的距離與角度各為等長的 float32 一維陣列。測試也檢查格式錯誤與非有限值會引發 `ValueError`，並確認未訂閱的光達不會被讀取。GPU 整合測試在 Jetbot 上掛載兩種光達，要求各自至少回傳一筆非空資料。Hosted 基準新增 12 項（merge main 後由 1072 增至 1084，core 由 909 增至 921），GPU 基準由 40 增至 42。
 - **新增 Git worktree 掛載的回歸測試（isaac#574）。** 驗證一般 clone 不需額外掛載，連結工作樹則須將共用 Git 目錄掛載到容器內相同的絕對路徑。另檢查執行與收集 hosted pytest 的兩處 Docker 指令都引用掛載腳本。Hosted 基準由 1069 增至 1072，core 組由 906 增至 909。
@@ -33,7 +34,7 @@
 ### Removed
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 
-- **移除 ROS 2 時間戳記與位元組緩衝區輔助模組（isaac#593）。** 移除 `isaac_devkit.stamp` 與 `isaac_devkit.buffers`。新增四項回歸測試，確認兩個模組的原始檔均已移除，Python 也無法找到這些模組。Hosted 測試由 1133 項降至 1120 項，core 由 953 項降至 940 項。
+- **移除 ROS 2 時間戳記與位元組緩衝區輔助模組（isaac#593）。** 移除 `isaac_devkit.stamp` 與 `isaac_devkit.buffers`。新增四項回歸測試，確認兩個模組的原始檔均已移除，Python 也無法找到這些模組。Hosted 測試由 1182 項降至 1169 項，core 由 1002 項降至 989 項。
 
 - **精簡 Isaac Sim 執行映像（isaac#480）。** 移除額外安裝的 Isaac Lab、CUDA 13 PyTorch、建置工具與 NumPy 還原步驟。沿用 NVIDIA 隨附的套件及 Newton 元件。新增 standalone Python 冒煙檢查，確認 Isaac Lab、torch 和 xacro 均未安裝。Hosted 基準為 944（core 800），Bats 基準為 233（core 129）。
 
