@@ -10,8 +10,8 @@ container. The companion static guard is the ruff TID253 rule in
 ``framework/pyproject.toml``.
 
 Red state note (isaac#130 scaffold): the six module cases fail with
-``ModuleNotFoundError`` until each module lands; the package and
-``exceptions`` cases pass from the scaffold commit onward.
+``ModuleNotFoundError`` until each module lands; the package case
+passes from the scaffold commit onward.
 """
 
 import importlib
