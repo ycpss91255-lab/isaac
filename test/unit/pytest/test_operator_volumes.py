@@ -67,6 +67,7 @@ def run_hook(tmp_path):
             env={
                 **os.environ,
                 "FILE_PATH": str(tmp_path),
+                "HOME": str(tmp_path),
                 "ISAAC_IDENTITY_LIB": str(script / "checkout_identity.sh"),
                 "PATH": f"{tmp_path}:{os.environ['PATH']}",
                 "TOML_BRIDGE_FORCE_DOCKER": "0",
@@ -150,10 +151,27 @@ def test_existing_bind_sources_including_file_are_silent(run_hook, tmp_path):
     assert run_hook() == ""
 
 
-def test_missing_relative_operator_source_reports_absolute_path(run_hook, tmp_path):
+def test_missing_relative_operator_source_is_checked_only_at_top_level(run_hook, tmp_path):
     (tmp_path / "workspace/logs").mkdir()
+    stage = '["stage:headless"]\n"volumes.mount_1" = "./models:/models:ro"\n'
+    assert run_hook(stage) == ""
     error = run_hook(REPO_VOLUMES + MODEL_VOLUME, expected_status=1)
     assert_missing_sources(error, tmp_path / "models")
+
+
+def test_home_relative_bind_source_expands_before_check(run_hook, tmp_path):
+    (tmp_path / "workspace/logs").mkdir()
+    local = REPO_VOLUMES + MODEL_VOLUME.replace("./models", "~/models")
+    error = run_hook(local, expected_status=1)
+    assert_missing_sources(error, tmp_path / "models")
+    (tmp_path / "models").mkdir()
+    assert run_hook(local) == ""
+
+
+def test_bind_source_with_undefined_variable_is_ignored(run_hook, tmp_path):
+    (tmp_path / "workspace/logs").mkdir()
+    local = REPO_VOLUMES + MODEL_VOLUME.replace("./models", "${WS_PATH}/${MISSING_DIR}/models")
+    assert run_hook(local) == ""
 
 
 def test_named_volume_is_ignored(run_hook, tmp_path):
