@@ -264,8 +264,8 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      # RTX 5090 peak 787 MiB x 1.25, so request 1 GiB.
-      runner-labels: '["self-hosted", "gpu", "vram-gb-1"]'
+      # RTX 5090 peak 823 MiB x 1.25 = 1029 MiB > 1 GiB, so request 2 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-2"]'
       timeout-minutes: 40
       step-timeout-minutes: 30
       script-env: ISAAC_GPU_PART=pythontests-asset
