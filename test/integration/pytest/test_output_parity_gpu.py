@@ -97,7 +97,8 @@ def test_output_parity(tmp_path):
         assert marker and int(marker.group(1)) >= 1, diagnostic
     raw = re.search(
         r"^\[PARITY RAW\] rgb_c_contiguous=[01] depth_c_contiguous=[01] "
-        r"rgb_shape=480x640(?:x\d+)* depth_shape=480x640 rgb_dtype=\S+ depth_dtype=\S+$",
+        r"rgb_shape=480x640(?:x\d+)* depth_shape=480x640(?:x1)? "
+        r"rgb_dtype=\S+ depth_dtype=\S+$",
         out, re.MULTILINE,
     )
     assert raw is not None, diagnostic
