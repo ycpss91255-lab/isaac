@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if (( $# == 0 )); then
+  set -- asset deprecated core sensors
+fi
+for bucket in "$@"; do
+  case "${bucket}" in
+    asset|deprecated|core|sensors) ;;
+    *)
+      echo "Unknown pythontests bucket '${bucket}'." >&2
+      exit 1
+      ;;
+  esac
+done
+
 # gpu_integration_job.sh runs from the checkout where setup wrote the image tag.
 # shellcheck source=/dev/null
 . ./.env.generated
@@ -8,7 +21,7 @@ set -euo pipefail
 artifacts="${PWD}/artifacts/pythontests"
 mkdir -p "${artifacts}"
 status=0
-for bucket in asset deprecated core sensors; do
+for bucket in "$@"; do
   report="${artifacts}/${bucket}.xml"
   container_report="/artifacts/${bucket}.xml"
   kit_output="$(mktemp -d "${artifacts}/${bucket}.XXXXXX")"
