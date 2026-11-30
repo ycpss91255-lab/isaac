@@ -1,6 +1,6 @@
 # TEST.md
 
-**266 tests** total (bats). Hosted pytest collects **1167 tests**.
+**266 tests** total (bats). Hosted pytest collects **1169 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 142 | 987 | 47 | 1176 |
+| core | 142 | 989 | 47 | 1178 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 111 | 55 | 0 | 166 |
 | headless | 13 | 6 | 0 | 19 |
@@ -539,7 +539,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_material_removal.py` | 5 | Checks that the material module, shim, obsolete tests and references are gone and that scene spawning does not construct or bind visual materials (#567). |
 | `test_scene_builder.py` | 86 | Checks YAML loading and validation, model path resolution (including `MODEL_PATH` and `package://`), instance expansion and sensor config resolution. The pure `to_spawn_specs` adapter checks ordered ground, light, robot and prop specs, scalar-first orientation, mobility, structural variants, and JSON serialization. Before resolving models, scene loading rejects material fields at the top level, in `robot`, `environment`, and `environment.light`, in object entries, and in spawn overrides (#567). It also checks the override allowlist and rejects five physics keys across robot, prop, light and ground settings, with an error directing authors to sim_asset and asset_converter. |
 | `test_no_urdf_import.py` | 6 | Enforces the USD-only boundary and verifies that the USD helpers remain importable. |
-| `test_isaac_driver.py` | 60 | Checks the full streaming experience in both streaming modes, the default and explicit UI settings, and rejection of an invalid picture before Kit starts. Also covers livestream environment parsing, USD resolution, boot extension ordering, Kit-free construction, and the `SCENE` class attribute. A fake `SimulationApp` records headless mode, streaming experience, and the boot arguments followed by whitespace-split `ISAAC_KIT_EXTRA_ARGS` in `extra_args`. The tests check caller `sys.argv` during and after construction, invalid livestream rejection before startup, signal registration and lifecycle order, traceback output before close, and `ISAAC_IO_PLUGIN` invocation and error handling before timeline play. `TestPlayTimeline` checks warm start callback preference, package fallback, and the warning when neither callback is available. It verifies all three settings (fixed time stepping, rate limiting enabled, and a 60 Hz limit) and the call order from disabling looping through setting the end time, starting playback, and running 10 warmup updates. |
+| `test_isaac_driver.py` | 62 | Checks the full streaming experience in both streaming modes, the default and explicit UI settings, and rejection of an invalid picture before Kit starts. Also covers both livestream helpers, including a launch config without `disable_viewport_updates` (exactly `{"headless": True}` outside streaming, plus `hide_ui` in streaming), USD resolution, boot extension ordering, Kit-free construction, and the `SCENE` class attribute. A fake `SimulationApp` records headless mode, streaming experience, and the boot arguments followed by whitespace-split `ISAAC_KIT_EXTRA_ARGS` in `extra_args`. The tests check caller `sys.argv` during and after construction, invalid livestream rejection before startup, signal registration and lifecycle order, traceback output before close, and `ISAAC_IO_PLUGIN` invocation and error handling before timeline play. `TestPlayTimeline` checks implementation-first warm start, package fallback, and the warning when neither manager exposes `enable_default_callbacks`. It verifies the three 60 Hz pacing settings, timeline looping and end time, then `app_utils.play()` followed by one `app_utils.update_app(steps=10)` call. Direct `SimulationApp.update()` calls fail the test. |
 | `test_prim_summary.py` | 3 | Checks the `PrimSummary` fields, link and joint classification from USD prim records, and empty-stage handling. |
 | `test_example_sim_removed.py` | 1 | Guards against restoring the bundled simulation example or importing its driver. |
 | `test_dockerfile_no_ros.py` | 4 | Checks image inputs, build arguments and environment settings for obsolete ROS configuration. |
