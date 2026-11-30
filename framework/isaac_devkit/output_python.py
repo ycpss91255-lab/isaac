@@ -17,13 +17,24 @@ def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
     if cameras:
         from isaacsim.sensors.experimental.rtx import CameraSensor
 
+        annotators_by_camera = {}
+        camera_sources = []
         for cam in cameras:
+            key = (cam.prim, cam.width, cam.height)
             kind = "depth" if cam.depth else "rgb"
             annotator = "distance_to_image_plane" if cam.depth else "rgb"
-            sensor = CameraSensor(
-                cam.prim, resolution=(cam.height, cam.width), annotators=[annotator]
+            annotators_by_camera.setdefault(key, {})[annotator] = None
+            camera_sources.append((cam.name, kind, key, annotator))
+
+        # One sensor per camera and resolution shares one render product, as in the legacy path.
+        sensors = {
+            (prim, width, height): CameraSensor(
+                prim, resolution=(height, width), annotators=list(annotators)
             )
-            sources.append((cam.name, kind, _camera_reader(sensor, annotator)))
+            for (prim, width, height), annotators in annotators_by_camera.items()
+        }
+        for name, kind, key, annotator in camera_sources:
+            sources.append((name, kind, _camera_reader(sensors[key], annotator)))
     if joint is not None:
         from isaacsim.sensors.experimental.physics import JointStateSensor
 

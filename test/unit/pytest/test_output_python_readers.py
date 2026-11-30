@@ -4,7 +4,7 @@ import ast
 import sys
 from pathlib import Path
 from types import ModuleType
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -81,6 +81,65 @@ def test_camera_reader(experimental, kind, annotator, channels, dtype):
     assert all(args == ((annotator,), {}) for args in get_data.call_args_list)
     assert frame.data.flags.c_contiguous
     np.testing.assert_array_equal(frame.data, pixels if kind == "rgb" else pixels[:, :, 0])
+
+
+def test_cameras_share_one_sensor_per_prim_and_resolution(experimental):
+    cameras = [
+        CameraOutput("front_rgb", "/Robot/Cam", 640, 480, False),
+        CameraOutput("front_depth", "/Robot/Cam", 640, 480, True),
+    ]
+    rgb = np.full((480, 640, 3), 42, dtype=np.uint8)
+    depth = np.full((480, 640, 1), 1.5, dtype=np.float32)
+    rgb_data = Mock(spec_set=["numpy"])
+    rgb_data.numpy.return_value = rgb
+    depth_data = Mock(spec_set=["numpy"])
+    depth_data.numpy.return_value = depth
+    readings = {
+        "rgb": (rgb_data, {}),
+        "distance_to_image_plane": (depth_data, {}),
+    }
+    ctor = experimental.rtx.CameraSensor
+    get_data = ctor.return_value.get_data
+    get_data.side_effect = readings.__getitem__
+
+    sources = output_python.make_sources(cameras, None, None)
+
+    ctor.assert_called_once_with(
+        "/Robot/Cam", resolution=(480, 640), annotators=["rgb", "distance_to_image_plane"],
+    )
+    assert [(name, kind) for name, kind, _ in sources] == [
+        ("front_rgb", "rgb"), ("front_depth", "depth"),
+    ]
+    (_, _, read_rgb), (_, _, read_depth) = sources
+    np.testing.assert_array_equal(read_rgb(), rgb)
+    np.testing.assert_array_equal(read_depth(), depth)
+    assert get_data.call_args_list == [call("rgb"), call("distance_to_image_plane")]
+
+
+def test_cameras_with_different_resolution_use_separate_sensors(experimental):
+    cameras = [
+        CameraOutput("front_rgb", "/Robot/Cam", 640, 480, False),
+        CameraOutput("front_depth", "/Robot/Cam", 320, 240, True),
+    ]
+    ctor = experimental.rtx.CameraSensor
+    rgb_sensor = Mock(spec_set=["get_data"])
+    depth_sensor = Mock(spec_set=["get_data"])
+    ctor.side_effect = [rgb_sensor, depth_sensor]
+    rgb_sensor.get_data.return_value = (None, {})
+    depth_sensor.get_data.return_value = (None, {})
+
+    sources = output_python.make_sources(cameras, None, None)
+
+    assert ctor.call_args_list == [
+        call("/Robot/Cam", resolution=(480, 640), annotators=["rgb"]),
+        call("/Robot/Cam", resolution=(240, 320), annotators=["distance_to_image_plane"]),
+    ]
+    (_, _, read_rgb), (_, _, read_depth) = sources
+    assert read_rgb() is None
+    rgb_sensor.get_data.assert_called_once_with("rgb")
+    depth_sensor.get_data.assert_not_called()
+    assert read_depth() is None
+    depth_sensor.get_data.assert_called_once_with("distance_to_image_plane")
 
 
 def test_joint_reader(experimental):
