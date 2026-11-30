@@ -53,8 +53,7 @@ def setup_sensors(stage, scene):
     ADR-0017 section 5: resolves each scene ``sensors[]`` entry through
     the three-tier catalog (user catalog -> base default catalog ->
     NVIDIA Isaac builtin profiles), and places it on the named robot link.
-    The contract specifies ``ValueError`` for a catalog miss or an unknown
-    placement link.
+    Errors are reported with built-in exceptions.
 
     v1 (isaac#130) lands the shape only; the camera resolution path
     arrives with isaac#131.
@@ -123,26 +122,17 @@ def _setup_lidar(cfg, stage):
     mount_prim = stage.DefinePrim(mount_path, "Xform")
     set_xform_pose(mount_prim, cfg["mount"]["pose"])
 
-    _enable_extensions("isaacsim.sensors.rtx")
+    _enable_extensions("isaacsim.sensors.experimental.rtx")
 
-    import omni.kit.commands
-    lidar_name = "lidar"
-    lidar_path = f"{mount_path}/{lidar_name}"
+    from isaacsim.sensors.experimental.rtx import Lidar
 
-    if sensor["profile"] == "custom":
-        omni.kit.commands.execute(
-            "IsaacSensorCreateRtxLidar",
-            path=f"/{lidar_name}",
-            parent=mount_path,
-            config=sensor["config_path"],
-        )
+    # https://docs.isaacsim.omniverse.nvidia.com/latest/sensors/isaacsim_sensors_rtx_lidar.html
+    # Image source: /isaac-sim/exts/isaacsim.sensors.experimental.rtx/.../impl/lidar.py
+    lidar_path = f"{mount_path}/lidar"
+    if "usd_path" in sensor:
+        Lidar.create(lidar_path, usd_path=sensor["usd_path"])
     else:
-        omni.kit.commands.execute(
-            "IsaacSensorCreateRtxLidar",
-            path=f"/{lidar_name}",
-            parent=mount_path,
-            config=sensor["profile"],
-        )
+        Lidar.create(lidar_path, config=sensor["config"], variant=sensor.get("variant"))
 
     return lidar_path
 

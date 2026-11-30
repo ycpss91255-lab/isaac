@@ -152,12 +152,12 @@ run():
 `scene.yaml`（環境 + import 另兩檔）/ `robot.yaml`（可自主移動，巢狀 sensors）/ `object.yaml`（被動，每筆 `mobility: dynamic|static`）。各檔自帶 xyzrpy placement。**YAML schema 不變**（仍是使用者友善合約）；round-6 起 `build_scene` 後面接 **Isaac Lab `sim_utils` cfg adapter**（環境/燈 → `GroundPlaneCfg`/`DistantLightCfg`；robot/object USD → `UsdFileCfg`；`mobility` → 物理屬性 cfg），curated 欄位翻譯 + `spawn_overrides:` 直通帶任意 Isaac Lab cfg 參數（見 Implementation Decisions / ADR-0018）。
 
 ### A4. Sensor（catalog / 解析 / override / link）
-- **catalog（層1，完整 sensor spec、不含 mount）**：暴露所有 Isaac 可調參數（camera 解析度/fps/fov/光圈/焦距/clipping/projection、lidar profile/custom config、imu rate/filter）。SDF 有對應用 SDF 名，Isaac 獨有照 Isaac 名。內部 per-stream 覆寫鍵改名 `stream_overrides:`（避開 placement `overrides:` 衝突）。
+- **catalog（層1，完整 sensor spec、不含 mount）**：暴露所有 Isaac 可調參數（camera 解析度/fps/fov/光圈/焦距/clipping/projection、lidar 內建 `config` 與選填的 `variant` 或自訂資產的 `usd_path`、imu rate/filter）。SDF 有對應用 SDF 名，Isaac 獨有照 Isaac 名。內部 per-stream 覆寫鍵改名 `stream_overrides:`（避開 placement `overrides:` 衝突）。
 - **placement（層2，robot/object.yaml 巢狀 sensors）**：兩區塊——(1) mount：`sensor`(name) + `link`(USD link，選填，預設 base_link) + `xyz`/`rpy`；(2) `overrides:` deep-merge 蓋 catalog。
 - **解析切面（誠實標）**：**pure** = 讀 yaml/驗 schema/deep-merge/依命名規則**算出預期 prim path 字串**（可測）；**Isaac** = 驗 link prim 真的存在 + 掛接（需 live stage）。
 - **three-tier 解析（最高優先在上）**：user catalog(`src/isaac/sim/config/sensor/`) → **base repo 預設 catalog**（isaac_devkit 隨 mount 提供的 default catalog 層，這個 repo 自帶）→ NV Isaac 內建 profile。三層 deep-merge：base 預設覆蓋 NV，user 覆蓋 base 預設。沒給 topic override 時自動以 entity name 當 topic namespace 前綴（v1 stub 可後補）。
   - base 預設 catalog 的家：`framework/isaac_devkit/`（隨框架 mount，bump submodule 即更新），消費端可不寫任何 catalog 就拿到合理預設；要改才在 `src/isaac/sim/config/sensor/` 覆蓋。
-- **錯誤契約**：link 不存在 → raise `LinkNotFoundError`；catalog 三層全 miss → `SensorNotFoundError`；deep-merge list 欄位 = replace（非 append）。未實作路徑 raise `NotImplementedError`。
+- **錯誤契約**依 #593 owner 決定，link 不存在或三層 catalog 都找不到項目時，一律使用 Python 內建例外。未實作路徑拋出 `NotImplementedError`。deep-merge 時，list 欄位整體取代。
 
 ### A5. 資料夾架構
 **base repo**（root = 消費端 `src/docker`）：`Dockerfile/compose/.base/apps/web_viewer` + `config/`(env 級 instances) + `script/`(wrapper+hooks+`new-workspace.sh`) + `framework/`(pyproject+`isaac_devkit/{__init__,driver,usd_model,materials,sensors,ros_io,scene}.py` + `isaac_devkit/` 內附 **base 預設 sensor catalog** 資料，three-tier 的中間層、隨 mount 提供) + `example/`(README i18n + `sim/`{model,config/sensor,scene,example_driver.py} + `ros2/src/`{ament_python,ament_cmake 各一}) + `doc/`(adr+changelog+test+readme) + `test/`(smoke/bats, unit/pytest+import-safety, integration/pytest example 端到端) + README。現有 root `src/` 整個移除。
@@ -188,7 +188,7 @@ run():
 - `PrimSummary` 記錄 USD 的 prim 數、joint 數、link 路徑、root prim 與檔案路徑。
 - **variant / 材質（round-6/ADR-0018 修訂）**：顏色變體（鐵/綠/藍擋板）＝**材質 cfg 參數**（`sim_utils.PreviewSurfaceCfg(diffuse_color=...)` 走 `spawn_overrides` 直通，DR 隨機此參數），**不用 variant set**。USD variant set 僅留**結構性變體**（不同 mesh/topology/貼圖檔）；forklift 變體屬色或結構於 #7b/#136 對 asset 確認（現有跡象＝色）。原「variant single owner = `materials`」/「3b」僅對結構性變體仍適用；色變體無 owner 問題。`build_scene` 改用 Isaac Lab cfg spawn（A7 簽名不變，body 改）。
 - `build_scene` body：YAML→Isaac Lab `sim_utils` cfg（`UsdFileCfg`/`GroundPlaneCfg`/…）→ `cfg.func()` spawn。
-- 例外階層：`IsaacDevkitError` ← `SceneError` / `SensorConfigError`(`SensorNotFoundError`/`LinkNotFoundError`) / …；stub 路徑 `NotImplementedError`。
+- 錯誤一律使用 Python 內建例外（見 #593 owner 決定）。stub 路徑拋出 `NotImplementedError`。
 
 ## Testing & Acceptance Criteria
 
