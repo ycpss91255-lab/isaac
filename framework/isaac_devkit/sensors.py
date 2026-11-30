@@ -124,26 +124,17 @@ def _setup_lidar(cfg, stage):
     mount_prim = stage.DefinePrim(mount_path, "Xform")
     set_xform_pose(mount_prim, cfg["mount"]["pose"])
 
-    _enable_extensions("isaacsim.sensors.rtx")
+    _enable_extensions("isaacsim.sensors.experimental.rtx")
 
-    import omni.kit.commands
-    lidar_name = "lidar"
-    lidar_path = f"{mount_path}/{lidar_name}"
+    from isaacsim.sensors.experimental.rtx import Lidar
 
-    if sensor["profile"] == "custom":
-        omni.kit.commands.execute(
-            "IsaacSensorCreateRtxLidar",
-            path=f"/{lidar_name}",
-            parent=mount_path,
-            config=sensor["config_path"],
-        )
+    # https://docs.isaacsim.omniverse.nvidia.com/latest/sensors/isaacsim_sensors_rtx_lidar.html
+    # Image source: /isaac-sim/exts/isaacsim.sensors.experimental.rtx/.../impl/lidar.py
+    lidar_path = f"{mount_path}/lidar"
+    if "usd_path" in sensor:
+        Lidar.create(lidar_path, usd_path=sensor["usd_path"])
     else:
-        omni.kit.commands.execute(
-            "IsaacSensorCreateRtxLidar",
-            path=f"/{lidar_name}",
-            parent=mount_path,
-            config=sensor["profile"],
-        )
+        Lidar.create(lidar_path, config=sensor["config"], variant=sensor.get("variant"))
 
     return lidar_path
 
