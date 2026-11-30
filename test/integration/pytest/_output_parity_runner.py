@@ -100,7 +100,29 @@ def _camera_params(stage):
             camera.GetFocalLengthAttr().Get())
 
 
-def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_after):
+def _measure_raw_camera():
+    from isaacsim.sensors.experimental.rtx import CameraSensor
+
+    measurements = {}
+    original_get_data = CameraSensor.get_data
+
+    def get_data(sensor, *args, **kwargs):
+        result = original_get_data(sensor, *args, **kwargs)
+        data, _ = result
+        if data is not None and args:
+            array = data.numpy()
+            measurement = measurements.setdefault(args[0], {"c_contiguous": True, "calls": 0})
+            measurement["c_contiguous"] &= array.flags.c_contiguous
+            measurement["shape"] = _array_shape(array)
+            measurement["dtype"] = str(array.dtype)
+            measurement["calls"] += 1
+        return result
+
+    CameraSensor.get_data = get_data
+    return measurements
+
+
+def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_after, raw_camera):
     import carb.settings
     import numpy as np
     import omni.timeline
@@ -113,15 +135,8 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
     hub = OutputHub()
     hub.register(lambda frame: frames.update({frame.kind: frame.data}))
 
-    # Source construction can override the RTX anti-aliasing setting.
-    settings = carb.settings.get_settings()
-    aa_path = "/rtx/post/aa/op"
-    settings.set(aa_path, 0)
-    for _ in range(5):
-        app.update()
     omni.timeline.get_timeline_interface().play()
     for tick in range(_STEPS * 2):  # RTX warm-up takes ~190 ticks on a cold run
-        settings.set(aa_path, 0)
         app.update()
         frames.clear()
         hub.emit(time.monotonic(), sources)
@@ -142,7 +157,7 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
                     field: np.asarray(values).tolist() for field, values in data.items()
                 }
 
-    aa_op = settings.get(aa_path)
+    aa_op = carb.settings.get_settings().get("/rtx/post/aa/op")
     print(f"[PARITY AA] op={aa_op}", flush=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     np.savez(out_dir / "frames.npz", **saved_frames)
@@ -152,6 +167,7 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
         "camera_before": camera_before,
         "camera_after": camera_after,
         "aa_op": aa_op,
+        "raw_camera": raw_camera,
     }
     (out_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
 
@@ -219,9 +235,13 @@ def _compare(legacy_dir, new_dir):
     new_physics = json.loads((new_dir / "physics.json").read_text(encoding="utf-8"))
     for kind, tag in (("joint_state", "JOINT"), ("imu", "IMU")):
         legacy_readings, new_readings = legacy_physics[kind], new_physics[kind]
+        ticks_equal = legacy_readings.keys() == new_readings.keys()
         ticks = legacy_readings.keys() & new_readings.keys()
-        equal = bool(ticks) and all(legacy_readings[t] == new_readings[t] for t in ticks)
-        print(f"[PARITY {tag}] equal={int(equal)} frames={len(ticks)}")
+        equal = ticks_equal and bool(ticks) and all(
+            legacy_readings[t] == new_readings[t] for t in ticks
+        )
+        print(f"[PARITY {tag}] equal={int(equal)} frames={len(ticks)} "
+              f"ticks_equal={int(ticks_equal)}")
 
     contiguous, shapes = {}, {}
     for kind in _IMAGE_KINDS:
@@ -230,6 +250,14 @@ def _compare(legacy_dir, new_dir):
         shapes[kind] = ",".join(sorted({frame["shape"] for frame in frames})) or "None"
     print(f"[PARITY CONTIG] rgb={contiguous['rgb']} depth={contiguous['depth']}")
     print(f"[PARITY SHAPE] rgb={shapes['rgb']} depth={shapes['depth']}")
+
+    raw_camera = new_meta.get("raw_camera", {})
+    raw_rgb = raw_camera.get("rgb", {})
+    raw_depth = raw_camera.get("distance_to_image_plane", {})
+    print(f"[PARITY RAW] rgb_c_contiguous={int(raw_rgb.get('c_contiguous', False))} "
+          f"depth_c_contiguous={int(raw_depth.get('c_contiguous', False))} "
+          f"rgb_shape={raw_rgb.get('shape')} depth_shape={raw_depth.get('shape')} "
+          f"rgb_dtype={raw_rgb.get('dtype')} depth_dtype={raw_depth.get('dtype')}")
 
     legacy_before = tuple(legacy_meta["camera_before"])
     legacy_after = tuple(legacy_meta["camera_after"])
@@ -259,7 +287,7 @@ def _capture(args):
         if args.mode == "new":
             extra_args.extend(["--enable", "isaacsim.sensors.experimental.rtx"])
         with time_kit_boot() as SimulationApp:
-            app = SimulationApp({"headless": True, "extra_args": extra_args})
+            app = SimulationApp({"headless": True, "anti_aliasing": 0, "extra_args": extra_args})
         from isaacsim.sensors.experimental.physics import IMU
         from pxr import Gf, UsdGeom
 
@@ -276,15 +304,17 @@ def _capture(args):
         ]
         joint, imu = JointOutput(_CHASSIS), ImuOutput("hub_imu", _IMU)
         before = _camera_params(stage)
+        raw_camera = {}
         if args.mode == "legacy":
             sources = _legacy_sources(cameras, joint, imu)
         else:
             from isaac_devkit.output_python import make_sources
 
+            raw_camera = _measure_raw_camera()
             sources = make_sources(cameras, joint, imu)
         after = _camera_params(stage)
 
-        _capture_ticks(app, sources, args.out_dir, args.compare_from, before, after)
+        _capture_ticks(app, sources, args.out_dir, args.compare_from, before, after, raw_camera)
         print("[PARITY EXIT CLEAN]", flush=True)
     except Exception as exc:  # noqa: BLE001 -- Kit reports failures via markers
         import traceback

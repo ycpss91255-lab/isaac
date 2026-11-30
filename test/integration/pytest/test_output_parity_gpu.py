@@ -63,8 +63,16 @@ def test_output_parity(tmp_path):
     assert float(stats["rgb_mean"]) > 10, diagnostic
     assert int(stats["depth_unique"]) > 1, diagnostic
     for tag in ("JOINT", "IMU"):
-        marker = re.search(rf"^\[PARITY {tag}\] equal=1 frames=(\d+)$", out, re.MULTILINE)
+        marker = re.search(
+            rf"^\[PARITY {tag}\] equal=1 frames=(\d+) ticks_equal=1$", out, re.MULTILINE,
+        )
         assert marker and int(marker.group(1)) >= 1, diagnostic
+    raw = re.search(
+        r"^\[PARITY RAW\] rgb_c_contiguous=[01] depth_c_contiguous=[01] "
+        r"rgb_shape=480x640(?:x\d+)* depth_shape=480x640 rgb_dtype=\S+ depth_dtype=\S+$",
+        out, re.MULTILINE,
+    )
+    assert raw is not None, diagnostic
     for marker in (
         "[PARITY CONTIG] rgb=1 depth=1",
         "[PARITY SHAPE] rgb=480x640x3 depth=480x640",
