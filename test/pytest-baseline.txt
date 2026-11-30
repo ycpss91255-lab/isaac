@@ -338,7 +338,7 @@
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
 # isaac#583 adds 12 core cases for the experimental lidar schema (merged with main: hosted 1109 -> 1121, core 929 -> 941).
 # isaac#625 adds 12 hosted cases for GPU runner labels and run-scoped cleanup (1121 -> 1133).
-HOSTED_UNIT_BASELINE = 1174
+HOSTED_UNIT_BASELINE = 1182
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -391,7 +391,7 @@ HOSTED_UNIT_BASELINE = 1174
 #   isaac#474 adds 40 core cases (720 -> 760).
 #   isaac#583 adds 12 core cases (929 -> 941).
 #   isaac#625 adds 12 core cases (941 -> 953).
-HOSTED_UNIT_BASELINE_CORE = 994
+HOSTED_UNIT_BASELINE_CORE = 1002
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 55
 HOSTED_UNIT_BASELINE_HEADLESS = 6

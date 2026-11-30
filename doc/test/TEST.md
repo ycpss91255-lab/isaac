@@ -1,6 +1,6 @@
 # TEST.md
 
-**266 tests** total (bats). Hosted pytest collects **1174 tests**.
+**266 tests** total (bats). Hosted pytest collects **1182 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 142 | 994 | 47 | 1183 |
+| core | 142 | 1002 | 47 | 1191 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 111 | 55 | 0 | 166 |
 | headless | 13 | 6 | 0 | 19 |
