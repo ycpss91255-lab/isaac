@@ -318,7 +318,7 @@ cap = "MKNOD"
 
 stream グループの GPU ジョブ `stream-visual-e2e` は stream ステージを起動し、赤いテスト用キューブが映ったフレームを Chromium が継続して受信できることを確認します。
 
-`core-gpu` ジョブは Isaac Sim 公式の `asset` と `deprecated` の Python テストを順に実行し、両方の JUnit レポートを `official-tests` アーティファクトに保存します。
+`core-gpu-pythontests-asset` ジョブは Isaac Sim 公式の `asset` と `deprecated` の Python テストを順に実行し、両方の JUnit レポートを `official-tests-pythontests-asset` アーティファクトに保存します。
 
 core の変更範囲に応じて起動する `core-official-nativepython` ジョブは、NVIDIA 公式の standalone Python テスト一式と livestream、hello_world のサンプルを実行します。テスト一式の各ケースは既定で 1500 秒、実行ステップは 55 分、ジョブ全体は 60 分でタイムアウトします。ローカル実行手順と成果物は [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437) を参照してください。
 
@@ -345,7 +345,7 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest \
     test/integration/pytest/test_camera_headless.py
 ```
 
-CI の `core-gpu` ジョブでは、Isaac Sim 公式の `core` と `sensors` の Python テストも実行する。実行条件、成果物、既知の例外は[テストガイド](test/TEST.md#official-isaac-sim-python-buckets-438-440)を参照。
+CI の `core-gpu-pythontests-core` と `core-gpu-pythontests-sensors` ジョブは、Isaac Sim 公式の `core` と `sensors` の Python テストを並行して実行する。実行条件、成果物、既知の例外は[テストガイド](test/TEST.md#official-isaac-sim-python-buckets-438-440)を参照。
 
 `test/integration/` を指定すると、GPU 統合テストと [ROS 非依存の検証](../test/integration/no_ros/README.md) の両方を実行できます。
 
