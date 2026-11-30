@@ -188,17 +188,19 @@ def _compare(legacy_dir, new_dir):
             print(f"[PARITY {kind.upper()}] equal={int(equal)} "
                   f"frames={len(keys)} mismatched={mismatched}")
 
-    rgb_nonzero = rgb_std = depth_finite = 0.0
+    rgb_nonzero = rgb_mean = rgb_std = depth_finite = 0.0
     depth_unique = 0
     rgb, depth = first_frames.get("rgb"), first_frames.get("depth")
     if rgb is not None and rgb.size:
         rgb_nonzero = np.count_nonzero(rgb) / rgb.size
+        rgb_mean = rgb.mean()
         rgb_std = rgb.std()
     if depth is not None and depth.size:
         finite = np.isfinite(depth)
         depth_finite = np.count_nonzero(finite) / depth.size
         depth_unique = np.unique(depth[finite]).size
-    print(f"[PARITY STATS] rgb_nonzero={rgb_nonzero:.6f} rgb_std={rgb_std:.6f} "
+    print(f"[PARITY STATS] rgb_nonzero={rgb_nonzero:.6f} rgb_mean={rgb_mean:.6f} "
+          f"rgb_std={rgb_std:.6f} "
           f"depth_finite={depth_finite:.6f} depth_unique={depth_unique}")
 
     legacy_physics = json.loads((legacy_dir / "physics.json").read_text(encoding="utf-8"))
@@ -247,12 +249,12 @@ def _capture(args):
         with time_kit_boot() as SimulationApp:
             app = SimulationApp({"headless": True, "extra_args": extra_args})
         from isaacsim.sensors.experimental.physics import IMU
-        from pxr import Gf, UsdLux
+        from pxr import Gf, UsdGeom
 
         stage = _build_stage(args.robot_usd)
-        light = UsdLux.DomeLight.Define(stage, "/World/ParityLight")
-        light.CreateIntensityAttr(1000.0)
-        light.CreateColorAttr(Gf.Vec3f(1.0, 1.0, 1.0))
+        # A camera inside the chassis renders nearly black, making RGB parity vacuous.
+        camera = UsdGeom.Xformable(stage.GetPrimAtPath(_CAMERA))
+        camera.GetOrderedXformOps()[0].Set(Gf.Vec3d(0.0, 0.0, 3.0))
         for _ in range(10):
             app.update()
         IMU.create(_IMU)

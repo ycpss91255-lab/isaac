@@ -51,12 +51,15 @@ def test_output_parity(tmp_path):
         )
         assert marker and int(marker.group(1)) >= 1, diagnostic
     stats = re.search(
-        r"^\[PARITY STATS\] rgb_nonzero=(\d+\.\d{6}) rgb_std=\d+\.\d{6} "
-        r"depth_finite=\d+\.\d{6} depth_unique=(\d+)$", out, re.MULTILINE,
+        r"^\[PARITY STATS\] rgb_nonzero=(?P<rgb_nonzero>\d+\.\d{6}) "
+        r"rgb_mean=(?P<rgb_mean>\d+\.\d{6}) rgb_std=\d+\.\d{6} "
+        r"depth_finite=\d+\.\d{6} depth_unique=(?P<depth_unique>\d+)$",
+        out, re.MULTILINE,
     )
     assert stats is not None, diagnostic
-    assert float(stats.group(1)) > 0, diagnostic
-    assert int(stats.group(2)) > 1, diagnostic
+    assert float(stats["rgb_nonzero"]) > 0, diagnostic
+    assert float(stats["rgb_mean"]) > 10, diagnostic
+    assert int(stats["depth_unique"]) > 1, diagnostic
     for tag in ("JOINT", "IMU"):
         marker = re.search(rf"^\[PARITY {tag}\] equal=1 frames=(\d+)$", out, re.MULTILINE)
         assert marker and int(marker.group(1)) >= 1, diagnostic
