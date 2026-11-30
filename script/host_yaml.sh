@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# host_yaml.sh -- shared host.yaml `network.public_ip` extraction +
-# validation. Sourced by both call sites so they never drift (#104):
+# host_yaml.sh -- extract and validate host network and livestream settings.
+# Shared by the host and container launch scripts:
 #   - script/hooks/post/run.sh      (host side, sourced from repo_root)
 #   - script/ci/stream_smoke.sh     (host side, sourced from repo_root)
 #   - script/runheadless-host-config.sh (container side, sourced from
@@ -86,4 +86,47 @@ resolve_port() {
     return 1
   fi
   printf '%s' "${val}"
+}
+
+# Resolve the direct livestream.ui child in the same block format as ports.
+# Missing and blank settings leave the choice to the launcher.
+resolve_stream_ui() {
+  local file="$1" value
+  [ -f "${file}" ] || return 0
+  value="$(awk '
+    /^[[:space:]]*(#|$)/ { next }
+    {
+      indent = match($0, /[^[:space:]]/) - 1
+      if (!root_seen) { root_indent = indent; root_seen = 1 }
+      if (in_ui && indent <= child_indent) exit
+    }
+    indent == root_indent {
+      stream = ($0 ~ /^[[:space:]]*livestream:[[:space:]]*(#.*)?$/)
+      child_indent = 0
+      next
+    }
+    stream {
+      if (!child_indent) child_indent = indent
+      if (indent == child_indent && $1 == "ui:") {
+        in_ui = 1
+        sub(/^[[:space:]]*ui:/, "")
+      }
+      if (in_ui) {
+        sub(/[[:space:]]+#.*$/, "")
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+        if (length($0)) print
+      }
+    }
+  ' "${file}")" || return 1
+  case "${value}" in
+    \"*\") value="${value:1:-1}" ;;
+    \'*\') value="${value:1:-1}" ;;
+  esac
+  case "${value}" in
+    ''|scene|ui) printf '%s' "${value}" ;;
+    *)
+      printf '[host.yaml] ERROR: invalid livestream.ui %s in %s (expected scene, ui).\n' \
+        "'${value}'" "${file}" >&2
+      return 1 ;;
+  esac
 }

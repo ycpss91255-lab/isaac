@@ -143,3 +143,42 @@ teardown() {
   [ "$status" -eq 1 ]
   [[ "${stderr}" == *ERROR* ]]
 }
+
+@test "host_yaml: resolve_stream_ui accepts scene and ui" {
+  for mode in scene ui; do
+    printf 'livestream:\n  ui: "%s"  # streamed picture\n' "${mode}" > "${YAML}"
+    run --separate-stderr resolve_stream_ui "${YAML}"
+    [ "$status" -eq 0 ]
+    [ "${output}" = "${mode}" ]
+  done
+}
+
+@test "host_yaml: resolve_stream_ui returns empty for a missing file" {
+  run --separate-stderr resolve_stream_ui "${BATS_TEST_TMPDIR}/missing.yaml"
+  [ "$status" -eq 0 ]
+  [ -z "${output}" ]
+}
+
+@test "host_yaml: resolve_stream_ui ignores ui outside livestream" {
+  printf 'network:\n  ui: ui\nlivestream:\n  ports:\n    signal: 49200\n' > "${YAML}"
+  run --separate-stderr resolve_stream_ui "${YAML}"
+  [ "$status" -eq 0 ]
+  [ -z "${output}" ]
+}
+
+@test "host_yaml: resolve_stream_ui returns empty for a blank value" {
+  printf 'livestream:\n  ui:  # use the default\n' > "${YAML}"
+  run --separate-stderr resolve_stream_ui "${YAML}"
+  [ "$status" -eq 0 ]
+  [ -z "${output}" ]
+}
+
+@test "host_yaml: resolve_stream_ui rejects unknown values and lists both modes" {
+  printf 'livestream:\n  ui: panels\n' > "${YAML}"
+  run --separate-stderr resolve_stream_ui "${YAML}"
+  [ "$status" -eq 1 ]
+  [ -z "${output}" ]
+  [[ "${stderr}" == *ERROR* ]]
+  grep -qw scene <<< "${stderr}"
+  grep -qw ui <<< "${stderr}"
+}
