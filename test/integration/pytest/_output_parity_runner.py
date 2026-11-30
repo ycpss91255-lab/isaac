@@ -177,10 +177,12 @@ def _compare_images(legacy_frames, new_frames, keys):
 
     mismatched = 0
     max_diff = float("nan")
+    total_mean_abs_diff = total_frac_differing = 0.0
     for key in keys:
         reference, current = legacy_frames[key], new_frames[key]
         if reference.shape != current.shape:
             mismatched += 1
+            total_mean_abs_diff = total_frac_differing = float("nan")
             continue
         different = reference != current
         has_difference = different.any()
@@ -190,9 +192,14 @@ def _compare_images(legacy_frames, new_frames, keys):
             # Promote RGB before subtracting and skip equal depth infinities.
             with np.errstate(invalid="ignore"):
                 delta = reference[different].astype(np.float64) - current[different]
-            difference = np.nan_to_num(np.abs(delta), nan=np.inf, posinf=np.inf).max()
+            abs_delta = np.nan_to_num(np.abs(delta), nan=np.inf, posinf=np.inf)
+            difference = abs_delta.max()
+            total_mean_abs_diff += abs_delta.sum() / reference.size
+            total_frac_differing += abs_delta.size / reference.size
         max_diff = np.fmax(max_diff, difference)
-    return mismatched, max_diff
+    frame_count = len(keys) or float("nan")
+    return (mismatched, max_diff, total_mean_abs_diff / frame_count,
+            total_frac_differing / frame_count)
 
 
 def _compare(legacy_dir, new_dir):
@@ -207,14 +214,20 @@ def _compare(legacy_dir, new_dir):
           np.load(new_dir / "frames.npz") as new_frames):
         paired_keys = set(legacy_frames.files) & set(new_frames.files)
         for kind in _IMAGE_KINDS:
-            keys = [key for key in paired_keys if key.startswith(f"{kind}_")]
+            keys = sorted(key for key in paired_keys if key.startswith(f"{kind}_"))
             if keys:
                 first_key = min(keys, key=lambda key: int(key.rsplit("_", 1)[1]))
                 first_frames[kind] = new_frames[first_key]
-            mismatched, max_diffs[kind] = _compare_images(legacy_frames, new_frames, keys)
+            mismatched, max_diff, mean_abs_diff, frac_differing = _compare_images(
+                legacy_frames, new_frames, keys,
+            )
+            max_diffs[kind] = max_diff
             equal = bool(keys) and mismatched == 0
             print(f"[PARITY {kind.upper()}] equal={int(equal)} "
                   f"frames={len(keys)} mismatched={mismatched}")
+            if kind == "rgb":
+                print(f"[PARITY RGBDIFF] mean_abs_diff={mean_abs_diff:.6f} "
+                      f"frac_differing={frac_differing:.6f} max_diff={max_diff}")
 
     rgb_nonzero = rgb_mean = rgb_std = depth_finite = 0.0
     depth_unique = 0
