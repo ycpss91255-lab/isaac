@@ -174,15 +174,32 @@ def _compare(legacy_dir, new_dir):
     legacy_meta = json.loads((legacy_dir / "metadata.json").read_text(encoding="utf-8"))
     new_meta = json.loads((new_dir / "metadata.json").read_text(encoding="utf-8"))
     max_diffs = {}
+    first_frames = {}
     with (np.load(legacy_dir / "frames.npz") as legacy_frames,
           np.load(new_dir / "frames.npz") as new_frames):
         paired_keys = set(legacy_frames.files) & set(new_frames.files)
         for kind in _IMAGE_KINDS:
             keys = [key for key in paired_keys if key.startswith(f"{kind}_")]
+            if keys:
+                first_key = min(keys, key=lambda key: int(key.rsplit("_", 1)[1]))
+                first_frames[kind] = new_frames[first_key]
             mismatched, max_diffs[kind] = _compare_images(legacy_frames, new_frames, keys)
             equal = bool(keys) and mismatched == 0
             print(f"[PARITY {kind.upper()}] equal={int(equal)} "
                   f"frames={len(keys)} mismatched={mismatched}")
+
+    rgb_nonzero = rgb_std = depth_finite = 0.0
+    depth_unique = 0
+    rgb, depth = first_frames.get("rgb"), first_frames.get("depth")
+    if rgb is not None and rgb.size:
+        rgb_nonzero = np.count_nonzero(rgb) / rgb.size
+        rgb_std = rgb.std()
+    if depth is not None and depth.size:
+        finite = np.isfinite(depth)
+        depth_finite = np.count_nonzero(finite) / depth.size
+        depth_unique = np.unique(depth[finite]).size
+    print(f"[PARITY STATS] rgb_nonzero={rgb_nonzero:.6f} rgb_std={rgb_std:.6f} "
+          f"depth_finite={depth_finite:.6f} depth_unique={depth_unique}")
 
     legacy_physics = json.loads((legacy_dir / "physics.json").read_text(encoding="utf-8"))
     new_physics = json.loads((new_dir / "physics.json").read_text(encoding="utf-8"))
@@ -230,8 +247,12 @@ def _capture(args):
         with time_kit_boot() as SimulationApp:
             app = SimulationApp({"headless": True, "extra_args": extra_args})
         from isaacsim.sensors.experimental.physics import IMU
+        from pxr import Gf, UsdLux
 
         stage = _build_stage(args.robot_usd)
+        light = UsdLux.DomeLight.Define(stage, "/World/ParityLight")
+        light.CreateIntensityAttr(1000.0)
+        light.CreateColorAttr(Gf.Vec3f(1.0, 1.0, 1.0))
         for _ in range(10):
             app.update()
         IMU.create(_IMU)
