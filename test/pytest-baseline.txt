@@ -339,8 +339,8 @@
 # isaac#432 移除 22 項串流來源測試、6 項版本表測試及 1 項 CI 路徑案例，新增 22 項移除檢查（hosted 1098 → 1091）。
 # isaac#583 adds 12 core cases for the experimental lidar schema (merged with main: hosted 1109 -> 1121, core 929 -> 941).
 # isaac#625 adds 12 hosted cases for GPU runner labels and run-scoped cleanup (1121 -> 1133).
-# isaac#593 removes 17 sim_version cases, one import-safety case and two per-file checks, and adds three core guards (hosted 1133 -> 1116, core 953 -> 936).
-HOSTED_UNIT_BASELINE = 1116
+# isaac#593 removes 17 sim_version cases, one import-safety case and two per-file checks, and adds three core guards (hosted 1182 -> 1165, core 1002 -> 985).
+HOSTED_UNIT_BASELINE = 1165
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -348,7 +348,7 @@ HOSTED_UNIT_BASELINE = 1116
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1116。
+#   以下五組的測試數量下限合計為 1165。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -393,8 +393,8 @@ HOSTED_UNIT_BASELINE = 1116
 #   isaac#474 adds 40 core cases (720 -> 760).
 #   isaac#583 adds 12 core cases (929 -> 941).
 #   isaac#625 adds 12 core cases (941 -> 953).
-#   isaac#593 removes 17 net core cases (953 -> 936).
-HOSTED_UNIT_BASELINE_CORE = 936
+#   isaac#593 removes 17 net core cases (1002 -> 985).
+HOSTED_UNIT_BASELINE_CORE = 985
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 55
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -516,7 +516,7 @@ AGGREGATE_TARGET = 126
 # isaac#480 replaces two package pin checks with one standalone Python smoke.
 # isaac#284 adds three stream post-run cases for the pinned viewer pull (stream 91 -> 94).
 # isaac#260 revision 1 adds 12 cache lifecycle cases (core 129 -> 141).
-BATS_BASELINE_CORE = 141
+BATS_BASELINE_CORE = 142
 BATS_BASELINE_GUI = 0
 BATS_BASELINE_STREAM = 111
 BATS_BASELINE_HEADLESS = 13
