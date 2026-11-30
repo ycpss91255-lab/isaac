@@ -12,7 +12,7 @@
 # setup.toml); the Dockerfile itself carries no X11 packages.
 #
 #   sys -> devel-base -> devel -+-> gui
-#                               +-> stream -> producer
+#                               +-> stream
 #                               +-> headless
 #                               +-> devel-test (lint + smoke)
 #
@@ -27,7 +27,6 @@
 #   gui           - Isaac Sim desktop GUI (X11 via `[stage:gui] gui.mode = "force"` in setup.toml)
 #   headless      - Isaac Sim, no streaming (ISAAC_LIVESTREAM=0; pure inference / batch)
 #   stream        - Isaac Sim + WebRTC streaming (ISAAC_LIVESTREAM=2; devel observation)
-#   producer      - Baked WebRTC stream-source producer (FROM stream; published image)
 #   runtime-base  - Minimal runtime base (sudo + tini + ldd-driven libs), optional
 #   runtime       - Minimal runtime image (COPY --from=builder install trees), optional
 #   runtime-test  - Runtime install-check smoke (ephemeral, optional)
@@ -501,58 +500,6 @@ FROM devel AS stream
 
 ENV ISAAC_LIVESTREAM=2
 CMD ["sleep", "infinity"]
-
-############################## producer ##############################
-# [isaac #223 / owv#48 / #173] Deterministic WebRTC stream-source producer.
-# Published as a pullable, pinned GHCR image
-# (ghcr.io/ycpss91255-lab/isaac-stream-source:<tag>, via
-# .github/workflows/publish-stream-source.yaml) so the omniverse_web_viewer
-# visual e2e (owv#48) and the Tier B browser-frames smoke (isaac#173) always
-# have a real, reproducible WebRTC source without a live desktop Isaac
-# session. Unlike the headless / stream stages (which idle and have driver
-# scripts exec'd in from the bind-mounted workspace), this stage BAKES its
-# driver and boots it directly, so `docker run --network=host -e
-# PUBLIC_IP=<ip> <image>` launches a running producer with no volume mount.
-#
-# src/ is not carried by any base stage (it is bind-mounted at runtime for
-# the devel / headless / stream stages), so the single driver file is COPY'd
-# in explicitly here. COPY writes as the builder (not the image USER), so it
-# lands root-owned under /opt without a USER switch.
-#
-# The COPY mode must keep the execute bit for group/other (0755, not 0644):
-# the published :0.0.1 image had /opt/isaac-producer at 0644, which the
-# non-root image USER could not traverse, so CMD exited 1 (isaac#244).
-#
-# The driver reads PUBLIC_IP / ISAAC_SIGNAL_PORT from env (its argparse
-# defaults); ISAAC_LIVESTREAM=2 is inherited from the stream stage.
-FROM stream AS producer
-
-# What this image is, in the image, so nobody has to run an 18 GB container to
-# find out (isaac#252 aftermath). The version tag deliberately does NOT encode
-# the Isaac Sim version -- it just increments -- so the base image is recorded
-# here instead, where it cannot drift from what was actually built.
-#
-#   docker inspect <image> \
-#     --format '{{index .Config.Labels "org.opencontainers.image.base.name"}}'
-#
-# script/ci/sync_producer_versions.py reads exactly this label, from the
-# registry and without pulling, to regenerate the READMEs' version table.
-# `org.opencontainers.image.*` are the OCI-specified keys; MAINTAINER is the
-# deprecated instruction these replaced.
-ARG BASE_IMAGE
-ARG GIT_SHA="unknown"
-LABEL org.opencontainers.image.base.name="${BASE_IMAGE}"
-LABEL org.opencontainers.image.revision="${GIT_SHA}"
-LABEL org.opencontainers.image.source="https://github.com/ycpss91255-lab/isaac"
-LABEL org.opencontainers.image.description="Deterministic WebRTC stream-source producer for downstream viewer e2e (isaac#223)"
-
-COPY --chmod=0755 src/script/stream_source_producer.py \
-     /opt/isaac-producer/stream_source_producer.py
-
-ENV PUBLIC_IP="" \
-    ISAAC_SIGNAL_PORT=49100
-
-CMD ["/isaac-sim/python.sh", "/opt/isaac-producer/stream_source_producer.py"]
 
 ############################## builder + runtime split (optional) ##############################
 # Three concrete stages for repos that need a separate runtime image

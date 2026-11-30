@@ -24,6 +24,8 @@
 #                  future launcher identical, with one owner of the port
 #                  resolution. Caller env wins, so an explicit `-e` still
 #                  overrides host.yaml; an absent file is a no-op.
+#   stream picture ISAAC_STREAM_UI from env or the same file selects whether
+#                  the Kit window shows the scene alone or the full interface.
 #   public address network.public_ip from /etc/host.yaml (mounted by the
 #                  post-run hook). Absent/empty -> no publicEndpointAddress
 #                  arg; Isaac advertises its container IP, which is fine
@@ -47,21 +49,18 @@ set -euo pipefail
 
 PUBLIC_IP="$(resolve_public_ip "${HOST_YAML_FILE:-/etc/host.yaml}")" || exit 1
 
-# Per-host livestream ports handed off by the post-run hook (#231/#234).
-# Parsed, not sourced: only the three ISAAC_*_PORT keys are honored, and
-# only when the caller left them unset, so nothing else in the file can
-# reach this environment and an explicit `-e` always wins. The trailing
-# `|| [ -n "${key}" ]` keeps a final line without a newline.
+# Read only the supported settings. An explicitly empty picture selects scene.
 ports_env_file="${ISAAC_PORTS_ENV_FILE:-/etc/isaac/livestream-ports.env}"
 if [ -f "${ports_env_file}" ]; then
-  while IFS='=' read -r key value || [ -n "${key}" ]; do
-    case "${key}" in
-      ISAAC_SIGNAL_PORT | ISAAC_MEDIA_PORT | ISAAC_API_PORT) ;;
+  while IFS= read -r line || [ -n "${line}" ]; do
+    line="${line%$'\r'}"
+    key="${line%%=*}"
+    case "${line}" in
+      ISAAC_STREAM_UI=*) [[ -v ISAAC_STREAM_UI ]] && continue ;;
+      ISAAC_SIGNAL_PORT=*|ISAAC_MEDIA_PORT=*|ISAAC_API_PORT=*) [[ -n "${!key:-}" ]] && continue ;;
       *) continue ;;
     esac
-    if [ -z "${!key:-}" ]; then
-      export "${key}=${value}"
-    fi
+    export "${key}=${line#*=}"
   done < "${ports_env_file}"
 fi
 
@@ -69,6 +68,15 @@ kit_args=(
   -v
   --/app/livestream/nvcf/quitOnSessionEnded=false
 )
+
+# runheadless.sh launches Kit directly, bypassing Python's SimulationApp config.
+case "${ISAAC_STREAM_UI:-}" in
+  ''|scene) kit_args+=(--/app/window/hideUi=true) ;;
+  ui) kit_args+=(--/app/window/hideUi=false) ;;
+  *)
+    printf 'ERROR: invalid ISAAC_STREAM_UI %s (expected scene, ui).\n' "'${ISAAC_STREAM_UI}'" >&2
+    exit 1 ;;
+esac
 
 if [ -n "${ISAAC_SIGNAL_PORT:-}" ]; then
   kit_args+=("--/app/livestream/port=${ISAAC_SIGNAL_PORT}")
