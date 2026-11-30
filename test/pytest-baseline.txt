@@ -337,7 +337,8 @@
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
 # isaac#583 adds 12 core cases for the experimental lidar schema (merged with main: hosted 1109 -> 1121, core 929 -> 941).
-HOSTED_UNIT_BASELINE = 1121
+# isaac#625 adds 12 hosted cases for GPU runner labels and run-scoped cleanup (1121 -> 1133).
+HOSTED_UNIT_BASELINE = 1133
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -345,7 +346,7 @@ HOSTED_UNIT_BASELINE = 1121
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1090。
+#   以下五組的測試數量下限合計為 1133。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -389,7 +390,8 @@ HOSTED_UNIT_BASELINE = 1121
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
 #   isaac#583 adds 12 core cases (929 -> 941).
-HOSTED_UNIT_BASELINE_CORE = 941
+#   isaac#625 adds 12 core cases (941 -> 953).
+HOSTED_UNIT_BASELINE_CORE = 953
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 55
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -489,6 +491,7 @@ GPU_INTEGRATION_BASELINE = 47
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
 #   isaac#173 的兩組下限原合計 836（802 hosted-unit + 35 GPU-integration），
 #   加入容器清理範圍測試後為 837（803 hosted-unit + 35 GPU-integration）；isaac#327 移除範例後為 844（809 + 35）。
+#   isaac#625 raises the sum of the hosted and GPU floors from 1168 to 1180 (1133 + 47).
 AGGREGATE_TARGET = 126
 
 # BATS_BASELINE_<GROUP> -- floors for the devel-test bats specs, per group

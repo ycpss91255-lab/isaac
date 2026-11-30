@@ -241,6 +241,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository)
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
+      # RTX 5090 peak 8860 MiB × 1.25 = 11075 MiB, so request 16 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'
       # Also runs the UID matrix with a GPU import for each host identity.
       run-script: ./script/ci/gpu_integration_job.sh
       artifact-name: official-tests
@@ -251,6 +253,7 @@ jobs:
       # The official core and sensors buckets run serially on one GPU.
       timeout-minutes: 180
       step-timeout-minutes: 170
+      # The reusable workflow runs its reap step with if: always() for this attempt's project.
       reap-container-filter: label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}
 
   # Stream group GPU job (isaac#434, formerly the nightly schedule of ci-stream-smoke.yaml
