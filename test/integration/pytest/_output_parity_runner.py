@@ -249,6 +249,14 @@ def _capture(args):
         with time_kit_boot() as SimulationApp:
             app = SimulationApp({"headless": True, "extra_args": extra_args})
         from isaacsim.sensors.experimental.physics import IMU
+
+        import carb.settings
+
+        # TAA makes RGB differ between boots even with identical code.
+        # Disable it for bit-exact comparison across boots.
+        carb.settings.get_settings().set("/rtx/post/aa/op", 0)
+        print("[PARITY AA] op=0", flush=True)
+
         from pxr import Gf, UsdGeom
 
         stage = _build_stage(args.robot_usd)
