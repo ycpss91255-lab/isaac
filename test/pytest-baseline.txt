@@ -333,13 +333,13 @@
 # isaac#549 adds four core README checks for stale host PID claims (core +14, docs +4 in total; merged with main: hosted 1051 -> 1069).
 # isaac#574 adds three core cases for Git metadata mounts (hosted 1069 -> 1072, core 906 -> 909).
 # isaac#363 adds two net core cases for required roots and literal model paths, plus one for the sensor bench model path (merged with main: hosted 1094 -> 1097, core 923 -> 926).
-# isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1085 -> 1092).
+# isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
-# isaac#280 covers stream picture selection in the core driver and stream launcher.
-# isaac#432 移除 22 項串流來源測試、6 項版本表測試及 1 項 CI 路徑案例，新增 22 項移除檢查（hosted 1098 → 1091）；合併 isaac#280 後 1109。
-# isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1109 -> 1094，core 929 -> 914）。
-HOSTED_UNIT_BASELINE = 1094
+# isaac#583 adds 12 core cases for the experimental lidar schema (merged with main: hosted 1109 -> 1121, core 929 -> 941).
+# isaac#625 adds 12 hosted cases for GPU runner labels and run-scoped cleanup (1121 -> 1133).
+# isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1133 -> 1118，core 953 -> 938）。
+HOSTED_UNIT_BASELINE = 1118
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -347,7 +347,7 @@ HOSTED_UNIT_BASELINE = 1094
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1094。
+#   以下五組的測試數量下限合計為 1118。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -390,7 +390,9 @@ HOSTED_UNIT_BASELINE = 1094
 #   isaac#375 adds 6 core cases (core 710 -> 716).
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
-HOSTED_UNIT_BASELINE_CORE = 914
+#   isaac#583 adds 12 core cases (929 -> 941).
+#   isaac#625 adds 12 core cases (941 -> 953).
+HOSTED_UNIT_BASELINE_CORE = 938
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 55
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -483,12 +485,14 @@ HOSTED_UNIT_BASELINE_DOCS = 119
 # isaac#336: play the Jetbot USD with the default driver and no I/O plugin (GPU 39 -> 40).
 # isaac#363: build_scene resolves relative model paths under MODEL_PATH (three GPU cases, GPU 42 -> 45).
 # isaac#88: check delivery from both RTX lidar profiles (GPU 40 -> 42).
-GPU_INTEGRATION_BASELINE = 45
+# isaac#583: read RTX returns from a custom OmniLidar USD and a mapped picoScan100 variant (GPU 45 -> 47).
+GPU_INTEGRATION_BASELINE = 47
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
 #   isaac#173 的兩組下限原合計 836（802 hosted-unit + 35 GPU-integration），
 #   加入容器清理範圍測試後為 837（803 hosted-unit + 35 GPU-integration）；isaac#327 移除範例後為 844（809 + 35）。
+#   isaac#625 raises the sum of the hosted and GPU floors from 1168 to 1180 (1133 + 47).
 AGGREGATE_TARGET = 126
 
 # BATS_BASELINE_<GROUP> -- floors for the devel-test bats specs, per group
