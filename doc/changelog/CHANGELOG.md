@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **`core-gpu` 拆成五個 GitHub job，可分散到多台 runner（isaac#626）。** `core-gpu`（GPU pytest 與 UID 矩陣）、`core-gpu-startuptests`、`core-gpu-pythontests-asset`（`asset` 與只需 11 秒的 `deprecated`）、`core-gpu-pythontests-core`、`core-gpu-pythontests-sensors` 各自宣告 `vram-gb-<N>` 標籤、逾時、產物（`official-tests-<part>`）與以 `ISAAC_GPU_PART` 區分的 Compose project 和清理篩選器；`gate` 依賴全部五個 job，失敗時只需重跑失敗的那一個。`gpu_integration_job.sh` 依 `ISAAC_GPU_PART` 選擇要跑的部分（未設定或 `all` 維持原本依序全跑），快取執行目錄加上部分名稱後綴，同一次 run 的兄弟 job 不會互相等鎖或刪除對方的目錄；`official_pythontests.sh` 可用參數指定要跑的 bucket。每個 job 在自己的主機上以 runner 的 Docker 層快取建置 test image，不經 artifact 或 registry 傳送 31 GB 的映像。新增 49 項 core 測試與 1 項 bats，hosted 基準由 1133 增至 1182（core 953 -> 1002），bats core 141 -> 142。
 - **可在 `config/host.yaml` 選擇串流畫面（isaac#280）。** `livestream.ui` 預設為 `scene`，只顯示場景。設為 `ui` 會一併顯示 Isaac Sim 的選單、面板與 Stage 樹。串流驅動程式使用官方的 `isaacsim.exp.full.streaming.kit`，無效設定會在啟動時列出兩個可用值。串流啟動腳本現在一律明確傳入 `--/app/window/hideUi`：預設的 `scene` 模式使用 `hideUi=true`，而官方 `isaacsim.exp.full.streaming.kit` 的預設值為 `hideUi=false`。先前使用此腳本的使用者升級後只會看到場景，如需繼續顯示介面，請設定 `livestream.ui: ui`。兩個 Bats 測試案例分別驗證省略、留空或設為 `scene` 時傳入 `hideUi=true`，以及設為 `ui` 時傳入 `hideUi=false`。
 - **新增 3D 與 2D 光達的 Python 輸出回呼（isaac#88）。** `setup_output` 支援 `lidars_3d` 與 `lidars_2d`，分別輸出 XYZ 點雲（公尺）與平面掃描（距離以公尺計，角度以弧度計）。 單元測試要求 3D 點雲為 C 連續的 float32 `(N,3)` 陣列，2D 掃描的距離與角度各為等長的 float32 一維陣列。測試也檢查格式錯誤與非有限值會引發 `ValueError`，並確認未訂閱的光達不會被讀取。GPU 整合測試在 Jetbot 上掛載兩種光達，要求各自至少回傳一筆非空資料。Hosted 基準新增 12 項（merge main 後由 1072 增至 1084，core 由 909 增至 921），GPU 基準由 40 增至 42。
 - **新增 Git worktree 掛載的回歸測試（isaac#574）。** 驗證一般 clone 不需額外掛載，連結工作樹則須將共用 Git 目錄掛載到容器內相同的絕對路徑。另檢查執行與收集 hosted pytest 的兩處 Docker 指令都引用掛載腳本。Hosted 基準由 1069 增至 1072，core 組由 906 增至 909。
@@ -45,7 +46,7 @@
 
 ### Fixed
 
-- **限制官方 Python 測試各分組的執行時間（isaac#611）。** 分組逾時時會強制移除容器，連同 Kit 子程序一併終止，再繼續執行其餘分組。清理容器失敗時會在 stderr 輸出警告。每次逾時都會在 JUnit 報告中新增 `bucket_timeout` 失敗案例；若報告為空或無效，則會重建報告。可用 `BUCKET_TIMEOUT_SECONDS` 覆寫各分組的預設時限。
+- **限制官方 Python 測試各分組的執行時間（isaac#611）。** 預設時限為 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。以 `official_pythontests.sh <bucket>` 執行單一分組時也適用相同的逾時處理。分組逾時時會強制移除容器，連同 Kit 子程序一併終止，再繼續執行其餘分組。清理容器失敗時會在 stderr 輸出警告。每次逾時都會在 JUnit 報告中新增 `bucket_timeout` 失敗案例；若報告為空或無效，則會重建報告。可用 `BUCKET_TIMEOUT_SECONDS` 覆寫各分組的預設時限。
 - **修正串流與無頭冒煙測試的容器清理範圍（isaac#577）。** 兩個工作流程依執行編號與嘗試次數比對 Compose 專案標籤，只清理該次嘗試的容器；通用測試也涵蓋 `SMOKE_PROJECT=`。Hosted 測試增至 1098 項，core 增至 927 項。
 - **stream smoke 把解析出的連接埠傳進容器（isaac#563）。** `stream_smoke.sh` 讀 `ISAAC_SIGNAL_PORT` / `ISAAC_MEDIA_PORT`（host.yaml 的訊號連接埠優先），但啟動 Kit 的 `docker exec -d` 沒帶入，Kit 仍綁預設 49100，與 client 連的連接埠不一致。現在 `docker exec -d` 以 `-e` 傳入同一組值。新增 3 個 Bats 案例（自訂值、預設值、host.yaml 優先）。
 - **延長串流畫面驗證的重試時間（isaac#556）。** 驗證腳本會將 `VISUAL_E2E_TOTAL_TIMEOUT_S` 傳入 Playwright 探測容器，設定總等待秒數，預設為 600 秒。每次重試都重新載入檢視器，最多等候畫面 30 秒。驗證失敗時，主控台與 `result.json` 會記錄實際等待秒數及最後一幀的判定結果；若未取得畫面，則記為 `no frame`。失敗重試之間會退避 1 秒，且只記錄前 20 次嘗試（`attemptCount` 記總次數），避免連線被拒時空轉。新增 7 項 hosted 測試，總數由 989 增至 996，stream 由 55 增至 62。

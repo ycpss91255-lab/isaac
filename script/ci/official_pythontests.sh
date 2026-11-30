@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if (( $# == 0 )); then
+  set -- asset deprecated core sensors
+fi
+for bucket in "$@"; do
+  case "${bucket}" in
+    asset|deprecated|core|sensors) ;;
+    *)
+      echo "Unknown pythontests bucket '${bucket}'." >&2
+      exit 1
+      ;;
+  esac
+done
+
 # gpu_integration_job.sh runs from the checkout where setup wrote the image tag.
 # shellcheck source=/dev/null
 . ./.env.generated
@@ -8,12 +21,12 @@ set -euo pipefail
 artifacts="${PWD}/artifacts/pythontests"
 mkdir -p "${artifacts}"
 status=0
-# Successful runs took up to ~764s for asset and ~14s for deprecated (#440),
-# and ~1720s for core (#438); limits are about 1.5x (asset 1.2x, deprecated 20x for cold start).
-# Sensors took ~3600s under high load (#611), so allow 1.5x that time.
-# The four limits total 155 minutes, within the 170-minute CI step.
-declare -A bucket_limits=([asset]=900 [deprecated]=300 [core]=2700 [sensors]=5400)
-for bucket in asset deprecated core sensors; do
+# Observed runtimes reached ~764s for asset and ~14s for deprecated (#440),
+# ~1720s for core (#438), and ~3600s for sensors under high load (#611).
+# main.yaml gives asset + deprecated a 30-minute step, core 80 minutes, and sensors 90.
+# Each job's bucket limits plus 600s for build and cleanup must fit within its step.
+declare -A bucket_limits=([asset]=900 [deprecated]=300 [core]=2700 [sensors]=4500)
+for bucket in "$@"; do
   seconds=${BUCKET_TIMEOUT_SECONDS:-${bucket_limits[${bucket}]}}
   container="cc-${BASELINE_PROJECT:?}-${bucket}"
   report="${artifacts}/${bucket}.xml"

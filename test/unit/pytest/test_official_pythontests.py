@@ -1,4 +1,4 @@
-"""The official Python buckets use the existing scoped GPU workflow."""
+"""The official Python buckets run in three scoped GPU jobs."""
 
 import re
 import subprocess
@@ -9,27 +9,27 @@ from pathlib import Path
 import pytest
 import yaml
 
+from test_workflow_pins import _run_gpu_job
+
 pytestmark = pytest.mark.core
 
 ROOT = Path(__file__).resolve().parents[3]
 HELPER = ROOT / "script/ci/official_pythontests.sh"
 
 
-def test_official_buckets_share_the_core_gpu_job_and_always_upload_reports():
+@pytest.mark.parametrize("part", ["pythontests-asset", "pythontests-core", "pythontests-sensors"])
+def test_official_bucket_jobs_always_upload_reports(part):
     workflow = yaml.safe_load((ROOT / ".github/workflows/main.yaml").read_text())
-    job = workflow["jobs"]["core-gpu"]
+    job = workflow["jobs"][f"core-gpu-{part}"]
     assert "needs.changes.outputs.core == 'true'" in job["if"]
     inputs = job["with"]
     assert HELPER.name in (ROOT / inputs["run-script"]).read_text()
-    assert inputs["artifact-path"].splitlines() == [
-        "artifacts/startuptests", "artifacts/pythontests",
-    ]
+    assert inputs["artifact-path"].splitlines() == ["artifacts/pythontests"]
+    assert inputs["artifact-name"] == f"official-tests-{part}"
     assert inputs["artifact-when"] == "always"
-    assert inputs["timeout-minutes"] >= 180
 
 
-@pytest.fixture
-def fake_docker(tmp_path, monkeypatch):
+def _prepare_bucket_runner(tmp_path, monkeypatch, mode="pass"):
     (tmp_path / ".env.generated").write_text("DOCKER_HUB_USER=fixture\nIMAGE_NAME=isaac\n")
     docker = tmp_path / "docker"
     docker.write_text(
@@ -144,6 +144,12 @@ sys.exit(23 if mode == "docker" else 0)
     monkeypatch.setenv("BASELINE_PROJECT", "test-project")
     monkeypatch.delenv("MODE_BUCKET", raising=False)
     monkeypatch.delenv("RM_FAILS", raising=False)
+    monkeypatch.delenv("BUCKET_TIMEOUT_SECONDS", raising=False)
+    monkeypatch.setenv("MODE", mode)
+    reports = tmp_path / "artifacts" / "pythontests"
+    reports.mkdir(parents=True)
+    (reports / "asset.xml").write_text("stale report")
+    return reports
 
 
 @pytest.mark.parametrize(
@@ -162,12 +168,9 @@ sys.exit(23 if mode == "docker" else 0)
     ],
 )
 def test_runs_buckets_serially_and_checks_reports(
-    tmp_path, monkeypatch, fake_docker, mode, success, diagnostic,
+    tmp_path, monkeypatch, mode, success, diagnostic,
 ):
-    monkeypatch.setenv("MODE", mode)
-    reports = tmp_path / "artifacts" / "pythontests"
-    reports.mkdir(parents=True)
-    (reports / "asset.xml").write_text("stale report")
+    reports = _prepare_bucket_runner(tmp_path, monkeypatch, mode)
     result = subprocess.run(
         ["bash", HELPER], cwd=tmp_path, capture_output=True, text=True,
     )
@@ -184,9 +187,9 @@ def test_runs_buckets_serially_and_checks_reports(
     ("bucket", "mode"), [("deprecated", "hang-empty"), ("core", "hang-truncated")],
 )
 def test_bucket_timeout_removes_container_and_finishes_suite(
-    tmp_path, monkeypatch, fake_docker, bucket, mode,
+    tmp_path, monkeypatch, bucket, mode,
 ):
-    monkeypatch.setenv("MODE", mode)
+    reports = _prepare_bucket_runner(tmp_path, monkeypatch, mode)
     monkeypatch.setenv("MODE_BUCKET", bucket)
     monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
     start = time.monotonic()
@@ -206,7 +209,7 @@ def test_bucket_timeout_removes_container_and_finishes_suite(
     counts = {"asset": 17, "deprecated": 2, "core": 18, "sensors": 14}
     assert (tmp_path / "calls").read_text().splitlines() == list(counts)
     for name, count in counts.items():
-        suite = ET.parse(tmp_path / "artifacts" / "pythontests" / f"{name}.xml").getroot()
+        suite = ET.parse(reports / f"{name}.xml").getroot()
         assert suite.tag == "testsuite" and suite.get("name") == f"pythontests.{name}"
         if name == bucket:
             assert suite.get("tests") == suite.get("failures") == "1"
@@ -219,9 +222,26 @@ def test_bucket_timeout_removes_container_and_finishes_suite(
                 assert suite.find(f"testcase/{tag}") is None
 
 
-def test_bucket_timeout_warns_when_container_cleanup_fails(tmp_path, monkeypatch, fake_docker):
+def test_requested_bucket_times_out_and_removes_container(tmp_path, monkeypatch):
+    reports = _prepare_bucket_runner(tmp_path, monkeypatch, "hang-empty")
+    monkeypatch.setenv("MODE_BUCKET", "deprecated")
+    monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
+    result = subprocess.run(
+        ["bash", HELPER, "deprecated"], cwd=tmp_path, capture_output=True, text=True, timeout=15,
+    )
+
+    assert result.returncode != 0
+    assert "deprecated: timed out after 2s" in result.stderr
+    assert (tmp_path / "calls").read_text().splitlines() == ["deprecated"]
+    assert (tmp_path / "cleanup").read_text().splitlines() == ["rm -f cc-test-project-deprecated"]
+    assert not (tmp_path / "running-cc-test-project-deprecated").exists()
+    suite = ET.parse(reports / "deprecated.xml").getroot()
+    assert suite.find("testcase[@name='bucket_timeout']/failure") is not None
+
+
+def test_bucket_timeout_warns_when_container_cleanup_fails(tmp_path, monkeypatch):
     bucket = "deprecated"
-    monkeypatch.setenv("MODE", "hang-empty")
+    reports = _prepare_bucket_runner(tmp_path, monkeypatch, "hang-empty")
     monkeypatch.setenv("MODE_BUCKET", bucket)
     monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
     monkeypatch.setenv("RM_FAILS", "1")
@@ -231,7 +251,7 @@ def test_bucket_timeout_warns_when_container_cleanup_fails(tmp_path, monkeypatch
 
     assert result.returncode != 0, result.stdout + result.stderr
     assert f"{bucket}: timed out after 2s" in result.stderr
-    suite = ET.parse(tmp_path / "artifacts" / "pythontests" / f"{bucket}.xml").getroot()
+    suite = ET.parse(reports / f"{bucket}.xml").getroot()
     assert suite.find("testcase[@name='bucket_timeout']/failure") is not None
     container = f"cc-test-project-{bucket}"
     assert any(
@@ -240,8 +260,8 @@ def test_bucket_timeout_warns_when_container_cleanup_fails(tmp_path, monkeypatch
     ), result.stderr
 
 
-def test_bucket_timeout_appends_failure_to_valid_failing_report(tmp_path, monkeypatch, fake_docker):
-    monkeypatch.setenv("MODE", "hang-failure")
+def test_bucket_timeout_appends_failure_to_valid_failing_report(tmp_path, monkeypatch):
+    reports = _prepare_bucket_runner(tmp_path, monkeypatch, "hang-failure")
     monkeypatch.setenv("MODE_BUCKET", "deprecated")
     monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
     result = subprocess.run(
@@ -251,7 +271,7 @@ def test_bucket_timeout_appends_failure_to_valid_failing_report(tmp_path, monkey
     assert result.returncode != 0, output
     assert "deprecated: timed out after 2s" in output
 
-    suite = ET.parse(tmp_path / "artifacts" / "pythontests" / "deprecated.xml").getroot()
+    suite = ET.parse(reports / "deprecated.xml").getroot()
     assert suite.tag == "testsuite" and suite.get("name") == "pythontests.deprecated"
     assert suite.find("testcase[@name='test-0']/failure") is not None
     assert suite.find("testcase[@name='test-1']") is not None
@@ -260,8 +280,8 @@ def test_bucket_timeout_appends_failure_to_valid_failing_report(tmp_path, monkey
     assert int(suite.attrib["failures"]) == len(suite.findall("testcase/failure")) == 2
 
 
-def test_documented_bucket_timeouts_fit_step_budget():
-    expected = {"asset": 900, "deprecated": 300, "core": 2700, "sensors": 5400}
+def test_documented_bucket_timeouts_fit_step_budget(tmp_path):
+    expected = {"asset": 900, "deprecated": 300, "core": 2700, "sensors": 4500}
     declaration = re.search(r"^declare -A bucket_limits=\(([^)\n]*)\)", HELPER.read_text(), re.M)
     assert declaration, f"{HELPER.name} should declare bucket_limits"
     defaults = {
@@ -271,13 +291,24 @@ def test_documented_bucket_timeouts_fit_step_budget():
     assert defaults == expected
 
     for path in ("README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md"):
-        readme = (ROOT / path).read_text()
-        for bucket, seconds in defaults.items():
-            match = re.search(rf"\b{bucket}\b[`\s:|=(\-]*(\d+)(?:s|seconds?)?\b", readme, re.I)
-            assert match, f"{path} should give the default timeout in seconds for {bucket}"
-            assert int(match[1]) == seconds, f"{path} disagrees with {HELPER.name} for {bucket}"
+        lines = (ROOT / path).read_text().splitlines()
+        timeout_lines = [line for line in lines if "BUCKET_TIMEOUT_SECONDS" in line]
+        assert len(timeout_lines) == 1, path
+        limits = re.findall(r"`(\w+)`\s*(\d+)\s*(?:s\b|秒)", timeout_lines[0])
+        documented = sorted((bucket, int(seconds)) for bucket, seconds in limits)
+        assert documented == sorted(defaults.items()), path
 
-    workflow = yaml.safe_load((ROOT / ".github/workflows/main.yaml").read_text())
-    minutes = workflow["jobs"]["core-gpu"]["with"]["step-timeout-minutes"]
-    assert min(defaults.values()) > 0
-    assert sum(defaults.values()) < minutes * 60
+    jobs = yaml.safe_load((ROOT / ".github/workflows/main.yaml").read_text())["jobs"]
+    job_buckets = {
+        "core-gpu-pythontests-asset": ["asset", "deprecated"],
+        "core-gpu-pythontests-core": ["core"],
+        "core-gpu-pythontests-sensors": ["sensors"],
+    }
+    for job_id, buckets in job_buckets.items():
+        inputs = jobs[job_id]["with"]
+        part = job_id.removeprefix("core-gpu-")
+        assert inputs["script-env"] == f"ISAAC_GPU_PART={part}"
+        _, calls = _run_gpu_job(tmp_path / part, inputs["script-env"])
+        assert [call[1:] for call in calls if call[0] == HELPER.name] == [buckets]
+        bucket_seconds = sum(defaults[bucket] for bucket in buckets)
+        assert bucket_seconds + 600 <= inputs["step-timeout-minutes"] * 60, job_id
