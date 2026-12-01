@@ -239,6 +239,8 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 
 `isaac_devkit.output.setup_output` always delivers simulation data through Python callbacks without ROS. It does not read an environment variable to select the output path. Kinds: `rgb` (uint8 `(H, W, 3)`), `depth` (float32 `(H, W)`), `joint_state` (`names` / `positions` / `velocities` / `efforts`), `imu` (`lin_acc` / `ang_vel` / `orientation`, order `w, x, y, z`), `lidar_3d` (C-contiguous float32 `(N, 3)` XYZ points in meters), and `lidar_2d` (paired float32 `(N,)` vectors of `ranges` in meters and `angles` in radians). The GPU to CPU copy happens only for kinds that have a registered consumer. The `isaac_ros_io` plugin provides ROS output through `ISAAC_IO_PLUGIN` (ADR-0025 has been superseded).
 
+Depth is delivered as the official API returns it. Pixels with no object are `+inf` (use `np.isfinite`, not `== 0`).
+
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
 
@@ -317,7 +319,7 @@ Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headles
 
 The stream group’s `stream-visual-e2e` GPU job boots the stream stage and checks that Chromium receives advancing frames showing the red test cube.
 
-The `core-gpu` job runs the official Isaac Sim `asset` and `deprecated` Python test buckets in sequence. Both JUnit reports are included in the `official-tests` artifact.
+The `core-gpu-pythontests-asset` job runs the official Isaac Sim `asset` and `deprecated` Python test buckets in sequence. Both JUnit reports are included in the `official-tests-pythontests-asset` artifact.
 
 The scoped `core-official-nativepython` job runs NVIDIA’s standalone Python test bucket and the livestream and hello_world examples. Each bucket case has a 1500-second timeout by default. The run step has a 55-minute limit within the 60-minute job. See [TEST.md](doc/test/TEST.md#official-isaac-sim-standalone-tests-437) for local execution and artifacts.
 
@@ -344,7 +346,7 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest \
     test/integration/pytest/test_camera_headless.py
 ```
 
-The scoped `core-gpu` CI job also runs the official Isaac Sim `core` and `sensors` Python buckets. See the [test guide](doc/test/TEST.md#official-isaac-sim-python-buckets-438-440) for scheduling, artifacts, and known exceptions.
+The scoped `core-gpu-pythontests-core` and `core-gpu-pythontests-sensors` CI jobs run the official Isaac Sim `core` and `sensors` Python buckets in parallel. See the [test guide](doc/test/TEST.md#official-isaac-sim-python-buckets-438-440) for scheduling, artifacts, and known exceptions.
 
 Run pytest against `test/integration/` to include both the GPU integration tests and the [no-ROS checks](test/integration/no_ros/README.md).
 

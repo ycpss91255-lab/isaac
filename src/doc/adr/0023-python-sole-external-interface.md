@@ -8,9 +8,8 @@ Adds constraints on top of ADR-0017 (sections 3, 6, 8). Does **not** supersede
 ADR-0017.
 
 Related: [ADR-0025](0025-output-mode-ros-or-python.md) (Superseded, 2026-11-27)
-cancels the `rclpy` consumer layer for output and leaves open where the
-native `ros`-mode OmniGraph wiring lives (isaac or `isaac_ros2`); this ADR is
-not amended until that is settled.
+proposed a native ROS output mode. The devkit delivers Python callbacks,
+and `isaac_ros_io` provides ROS I/O through `ISAAC_IO_PLUGIN`.
 
 ## Context
 
@@ -102,3 +101,5 @@ belong to Module 2.
 - ADR-0017 sections 3, 6, 8 -- amended by annotations pointing here.
 - ADR-0018 -- Isaac Lab spawn backend (sensors/ros_io unchanged by spawn
   re-base; this ADR's module split is orthogonal).
+
+> Note (#567): Isaac reads materials from USD. Define them in URDF/sim_asset so asset_converter writes them into the asset. [Issue #567](https://github.com/ycpss91255-lab/isaac/issues/567)

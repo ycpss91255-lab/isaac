@@ -106,7 +106,7 @@
       <span class="source">來源　<a href="../../src/script/scene_builder.py">src/script/scene_builder.py</a> · <a href="../../framework/isaac_devkit/__init__.py">framework/isaac_devkit/__init__.py</a> · <a href="#adr-0017">ADR-0017</a></span>
     </figcaption>
   </figure>
-  <p><code>scene</code> 組合環境與模型，<code>materials</code> 讀取材質設定，<code>usd_model</code> 處理 USD 結構摘要與關節 drive。感測器由 <code>sensor_prim</code> 載入、驗證設定並提供 prim 工具，<code>sensors.setup_sensor()</code> 則依 camera、LiDAR、IMU 類型建立 prim。容器啟動與 viewer 的生命週期由頂層 <code>script/</code> 管理。</p>
+  <p><code>scene</code> 組合環境與模型，<code>usd_model</code> 處理 USD 結構摘要與關節 drive。感測器由 <code>sensor_prim</code> 載入、驗證設定並提供 prim 工具，<code>sensors.setup_sensor()</code> 則依 camera、LiDAR、IMU 類型建立 prim。容器啟動與 viewer 的生命週期由頂層 <code>script/</code> 管理。</p>
 </section>
 
 <section id="interface">
@@ -289,7 +289,7 @@
     </figcaption>
   </figure>
   <p>Hosted 的 <code>docs-unit</code> 每次執行；<code>core-unit</code> 與 <code>stream-unit</code> 依範圍執行。<code>core-build</code> 建置選定的 stage 並執行對應 Bats。<code>gui</code> 目前只有建置範圍，尚無專屬 runtime 測試。</p>
-  <p>來自同一儲存庫的 PR 可依範圍觸發 GPU 工作。<code>core-gpu</code> 驗證模擬整合與官方測試，<code>core-official-nativepython</code> 驗證 standalone Python；兩者都先等 <code>core-unit</code>。<code>stream-smoke</code> 與 <code>stream-visual-e2e</code> 在 <code>stream-unit</code> 後檢查連線與畫面；<code>headless-smoke</code> 確認容器能持續執行。</p>
+  <p>來自同一儲存庫的 PR 可依範圍觸發 GPU 工作。核心 GPU 驗證拆成五個可並行的工作（<code>core-gpu</code> 的 pytest 與 UID 矩陣、<code>core-gpu-startuptests</code>、<code>core-gpu-pythontests-asset</code>、<code>core-gpu-pythontests-core</code>、<code>core-gpu-pythontests-sensors</code>），各自依實測宣告 <code>vram-gb</code> 標籤；<code>core-official-nativepython</code> 驗證 standalone Python；這些都先等 <code>core-unit</code>。<code>stream-smoke</code> 與 <code>stream-visual-e2e</code> 在 <code>stream-unit</code> 後檢查連線與畫面；<code>headless-smoke</code> 確認容器能持續執行。</p>
 </section>
 
 <section id="decisions">
@@ -396,7 +396,7 @@
         <tr id="adr-0025">
           <td><a href="../../src/doc/adr/0025-output-mode-ros-or-python.md">ADR-0025</a></td>
           <td><a href="#interface">§2 輸出模式（已取代）</a></td>
-          <td>原訂的 ros／python 雙模式已撤回。現行輸出只接受 python，ROS I/O 透過 ISAAC_IO_PLUGIN 接入。</td>
+          <td>原訂的 ros／python 雙模式已撤回。現行輸出使用 Python 回呼，ROS I/O 透過 ISAAC_IO_PLUGIN 接入。</td>
         </tr>
         <tr id="adr-0026">
           <td><a href="../../src/doc/adr/0026-drop-isaac-lab-dependency.md">ADR-0026</a></td>

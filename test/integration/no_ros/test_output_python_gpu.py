@@ -28,7 +28,7 @@ requires_isaac = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def runner_output():
-    """Run one Python-mode scene and check Kit's completion markers."""
+    """Run the Python output path and check Kit's completion markers."""
     result = subprocess.run(
         [
             PYTHON_SH,

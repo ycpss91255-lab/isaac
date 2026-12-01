@@ -1,4 +1,4 @@
-"""Isaac-side readers for python output mode (isaac#365).
+"""Isaac-side readers for Python output callbacks (isaac#365).
 
 Every Isaac import is function-local (ADR-0017 section 8 / ADR-0023); the
 readers only run against a live stage and are covered by the GPU suite.

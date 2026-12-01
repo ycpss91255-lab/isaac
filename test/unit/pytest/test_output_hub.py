@@ -140,6 +140,18 @@ def test_depth_with_trailing_unit_axis_is_squeezed():
     assert got[0].data.shape == (_H, _W)
 
 
+def test_depth_callback_preserves_positive_infinity():
+    hub = OutputHub()
+    got = []
+    hub.register(got.append, kinds=["depth"])
+    depth = np.array([[np.inf, 2.5]], dtype=np.float64)
+    hub.emit(0.0, [("d", "depth", lambda: depth)])
+
+    (frame,) = got
+    assert frame.data.dtype == np.float32
+    np.testing.assert_array_equal(frame.data, [[np.inf, 2.5]])
+
+
 def test_reader_not_called_without_consumer():
     hub = OutputHub()
     sources = _all_sources()

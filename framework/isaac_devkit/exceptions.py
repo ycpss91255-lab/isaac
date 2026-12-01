@@ -50,4 +50,4 @@ class LinkNotFoundError(SensorConfigError):
 
 
 class OutputModeError(IsaacDevkitError):
-    """A call is invalid for the active ``ISAAC_OUTPUT_MODE``."""
+    """Legacy exception for output mode errors."""

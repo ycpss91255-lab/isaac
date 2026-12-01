@@ -165,7 +165,8 @@ def test_lidar_3d_setup_succeeds(write_yaml):
         sensor:
           category: lidar
           type: lidar_3d
-          profile: "OS1_REV7_128ch10hz1024res"
+          config: "OS1"
+          variant: "OS1_REV7_128ch10hz1024res"
         ros:
           topic_prefix: "/lidar_3d"
           frame_id_prefix: "lidar_3d"
@@ -185,7 +186,7 @@ def test_lidar_2d_setup_succeeds(write_yaml):
         sensor:
           category: lidar
           type: lidar_2d
-          profile: "Example_Rotary_2D"
+          config: "Example_Rotary_2D"
         ros:
           topic_prefix: "/scan"
           frame_id_prefix: "base_scan"

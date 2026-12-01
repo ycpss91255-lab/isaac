@@ -75,7 +75,7 @@ own?" (robot vs object). The schema (three files + catalog/placement + `link` + 
 
 **Catalog (tier 1)** — the full sensor spec, no mount information. It exposes **all**
 Isaac-adjustable parameters (camera: resolution / fps / fov / aperture / focal length /
-clipping / projection; lidar: profile or custom config; imu: rate / filter). Where SDF has a
+clipping / projection; lidar: built-in `config` with optional `variant`, or custom `usd_path`; imu: rate / filter). Where SDF has a
 corresponding name the SDF name is used; Isaac-only parameters keep their Isaac names.
 Per-stream overrides inside a catalog entry use the key `stream_overrides:` (renamed to avoid
 colliding with the placement-level `overrides:`).
@@ -482,3 +482,5 @@ line and segfaulted on driver 610; the self-hosted GPU runner had moved to 610. 
 runs on driver 610 (and keeps the published 580.95.05+ minimum). The migration was done
 specifically so the runner stays on 610 rather than being pinned back to 580.x. All 31 GPU
 integration tests are green on 6.0.1 / driver 610.
+
+> Note (#567): Isaac reads materials from USD. Define them in URDF/sim_asset so asset_converter writes them into the asset. [Issue #567](https://github.com/ycpss91255-lab/isaac/issues/567)

@@ -1,8 +1,8 @@
 """OutputHub GPU delivery test (isaac#365).
 
 Boots a headless Isaac scene inside the devel-test GPU container with the
-official Jetbot USD (``test/test_assets.py``), builds the python-mode
-output (RGB, depth, joint state, IMU and both lidars) through
+official Jetbot USD (``test/test_assets.py``), connects Python callbacks
+to sensor outputs (RGB, depth, joint state, IMU and both lidars) through
 ``setup_output``, steps the app and asserts every registered callback fired
 with the documented dtypes. Pass criterion is marker lines from
 ``_output_hub_runner.py`` (Kit's ``app.close`` swallows the exit code).
@@ -65,6 +65,22 @@ def test_depth_callback_delivers_float32_hw(runner_output):
                   runner_output)
     assert m and int(m.group(1)) >= 1, runner_output[-1500:]
     assert m.group(2) == "float32" and m.group(3) == "480x640"
+
+
+@requires_isaac
+def test_empty_depth_has_positive_infinity_without_zeros_or_nans(runner_output):
+    marker = re.search(
+        r"^\[HUB DEPTH_EMPTY\] count=(\d+) total=(\d+) finite=(\d+) "
+        r"inf=(\d+) zero=(\d+) nan=(\d+)$",
+        runner_output, re.MULTILINE,
+    )
+    assert marker, runner_output[-1500:]
+    count, total, finite, inf, zero, nan = map(int, marker.groups())
+    assert count > 0
+    assert inf > 0
+    assert zero == 0
+    assert nan == 0
+    assert inf + finite == total
 
 
 @requires_isaac

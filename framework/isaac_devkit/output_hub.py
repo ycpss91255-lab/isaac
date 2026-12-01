@@ -1,4 +1,4 @@
-"""Python-mode output hub (isaac#365).
+"""Output hub for Python callbacks (isaac#365).
 
 The hub fans simulation data out to registered callbacks. Each source is a
 ``(name, kind, reader)`` tuple; ``reader()`` performs the (GPU to CPU)
@@ -10,6 +10,8 @@ Payloads by kind:
 
 * ``rgb``: ``uint8`` ``(H, W, 3)`` C-contiguous, alpha dropped.
 * ``depth``: ``float32`` ``(H, W)`` C-contiguous.
+  Depth is delivered as the official API returns it. Pixels with no object
+  are ``+inf`` (use ``np.isfinite``, not ``== 0``).
 * ``joint_state``: ``{"names", "positions", "velocities", "efforts"}``.
 * ``imu``: ``{"lin_acc", "ang_vel", "orientation"}``, orientation order
   ``w, x, y, z``.
