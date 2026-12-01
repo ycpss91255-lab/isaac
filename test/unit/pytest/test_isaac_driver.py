@@ -228,7 +228,7 @@ def _install_simulation_app(monkeypatch, calls):
         def is_running(self):
             return False
 
-        def close(self, *, exit_code=0):
+        def close(self, *, exit_code):
             self.exit_code = exit_code
             calls.append("close")
 
@@ -425,7 +425,7 @@ class TestLifecycleOrderSpy:
         monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         stderr_at_close = []
 
-        def close(self, *, exit_code=0):
+        def close(self, *, exit_code):
             stderr_at_close.append(capsys.readouterr().err)
             calls.append("close")
 
@@ -458,7 +458,7 @@ class TestLifecycleOrderSpy:
             print("before failure")
             raise RuntimeError(message)
 
-        def close(self, *, exit_code=0):
+        def close(self, *, exit_code):
             # Inspect the underlying buffers before Kit could terminate the process.
             assert b"before failure" in stdout.getvalue()
             error = stderr.getvalue().decode()
@@ -481,6 +481,30 @@ class TestLifecycleOrderSpy:
         driver = _HostedDriver()
         driver.run()
         assert calls == ["simulation_app", "close"]
+        assert driver._app.exit_code == 0
+        assert "Traceback" not in capsys.readouterr().err
+
+    def test_sigterm_exits_loop_and_closes_with_code_0(self, monkeypatch, capsys):
+        calls = []
+        app = _install_simulation_app(monkeypatch, calls)
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        driver = _HostedDriver()
+        handlers = {}
+        monkeypatch.setattr(id_mod.signal, "signal", handlers.__setitem__)
+
+        def update(self):
+            handler = handlers[id_mod.signal.SIGTERM]
+            assert handler == driver._on_signal
+            assert calls == ["simulation_app"]
+            calls.append("update")
+            handler(id_mod.signal.SIGTERM, None)
+
+        monkeypatch.setattr(app, "is_running", lambda self: True)
+        monkeypatch.setattr(app, "update", update, raising=False)
+        driver.run()
+
+        assert driver._should_quit
+        assert calls == ["simulation_app", "update", "close"]
         assert driver._app.exit_code == 0
         assert "Traceback" not in capsys.readouterr().err
 

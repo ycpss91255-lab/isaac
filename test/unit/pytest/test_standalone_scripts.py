@@ -1,7 +1,6 @@
 """Hosted tests for the pure helpers in standalone_common.py."""
 
 import importlib.util
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -97,34 +96,6 @@ def test_run_and_exit_passes_main_return_code_through(returned, expected):
     helper = _load_helper()
     codes = []
     helper.run_and_exit(lambda: returned, exit_fn=codes.append)
-    assert codes == [expected]
-
-
-@pytest.mark.parametrize("outcome, expected", [
-    pytest.param(None, 0, id="success"),
-    pytest.param(3, 3, id="nonzero-return"),
-    pytest.param(RuntimeError("standalone failed"), 1, id="exception"),
-])
-def test_run_and_exit_passes_exit_code_to_app_close(monkeypatch, outcome, expected):
-    def unexpected_exit(code):
-        pytest.fail(f"os._exit({code}) called with a SimulationApp available")
-
-    # The helper binds its default exit_fn when imported. Keep pytest alive if
-    # a regression takes that path instead of closing the supplied app.
-    monkeypatch.setattr(os, "_exit", unexpected_exit)
-    helper = _load_helper()
-    codes = []
-
-    class SimulationApp:
-        def close(self, *, exit_code):
-            codes.append(exit_code)
-
-    def main():
-        if isinstance(outcome, Exception):
-            raise outcome
-        return outcome
-
-    helper.run_and_exit(main, app=SimulationApp())
     assert codes == [expected]
 
 

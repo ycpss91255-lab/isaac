@@ -6,8 +6,12 @@ Import-safe on a host without Isaac Sim (no ``omni`` / ``pxr`` /
 
 Why these exist:
 
-- ``run_and_exit`` reports exceptions from ``main`` before shutdown and
-  passes the exit code to the supplied SimulationApp or exit function.
+- ``run_and_exit``: ``SimulationApp.close()`` ends the process with
+  ``_exit(0)``, and an exception raised at module top (for example a
+  removed extension module) never reaches any handler. Both made a failed
+  script exit 0. Scripts now build their ``SimulationApp`` inside ``main()``
+  and hand ``main`` to ``run_and_exit``, which prints the traceback and
+  exits 1 on any exception, skipping Kit's own teardown.
 - ``kit_config``: the ``headless`` / ``stream`` Docker stages set
   ``ISAAC_LIVESTREAM`` (0 / 2); scripts follow it instead of hard-coding
   ``livestream: 2``.
@@ -82,15 +86,14 @@ class PeriodicTimer:
 def run_and_exit(
     main: Callable[[], Optional[int]],
     exit_fn: Callable[[int], Any] = os._exit,
-    *,
-    app: Optional[Any] = None,
 ) -> None:
     """Run ``main`` and end the process with its exit code.
 
     Args:
         main: returns ``None`` / ``0`` on success or a non-zero code.
-        exit_fn: process exit function used when no app is supplied.
-        app: optional SimulationApp to close with the exit code after flushing.
+        exit_fn: process exit; ``os._exit`` by default, because Kit's own
+            ``SimulationApp.close()`` would turn every outcome into 0 and
+            can hang or abort in a cold container (isaac#248).
     """
     try:
         rc = main()
@@ -105,7 +108,4 @@ def run_and_exit(
         code = 1
     sys.stdout.flush()
     sys.stderr.flush()
-    if app is None:
-        exit_fn(code)
-    else:
-        app.close(exit_code=code)
+    exit_fn(code)
