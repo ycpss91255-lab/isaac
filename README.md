@@ -322,6 +322,8 @@ The stream group’s `stream-visual-e2e` GPU job boots the stream stage and chec
 
 The `core-gpu-pythontests-asset` job runs the official Isaac Sim `asset` and `deprecated` Python test buckets in sequence. Both JUnit reports are included in the `official-tests-pythontests-asset` artifact.
 
+The default wall-clock limits per Python bucket are `asset` 900s, `deprecated` 300s, `core` 2700s, and `sensors` 4500s. Each job’s bucket limits plus 600 seconds for build and cleanup must fit within its step limit (30 minutes for asset and deprecated together, 80 for core, and 90 for sensors). Set `BUCKET_TIMEOUT_SECONDS` to apply the same limit in seconds to every bucket. On timeout, the job removes that bucket's container, records the failure, and continues with the remaining buckets.
+
 The scoped `core-official-nativepython` job runs NVIDIA’s standalone Python test bucket and the livestream and hello_world examples. Each bucket case has a 1500-second timeout by default. The run step has a 55-minute limit within the 60-minute job. See [TEST.md](doc/test/TEST.md#official-isaac-sim-standalone-tests-437) for local execution and artifacts.
 
 Workflow and job names follow [doc/workflow-naming.md](doc/workflow-naming.md); `script/ci/lint_workflow_names.py` checks them.
@@ -351,4 +353,4 @@ The scoped `core-gpu-pythontests-core` and `core-gpu-pythontests-sensors` CI job
 
 Run pytest against `test/integration/` to include both the GPU integration tests and the [no-ROS checks](test/integration/no_ros/README.md).
 
-Pass criterion is stdout marker lines (`[BOOT OK]` / `[CAMERA PRIM]` / `[EXIT CLEAN]`), not the return code — Kit's `app.close` calls `_exit(0)`. See [doc/test/TEST.md](doc/test/TEST.md).
+The headless camera test checks the stdout markers `[BOOT OK]`, `[CAMERA PRIM]` and `[EXIT CLEAN]`. The driver closes Kit with exit code 0 on success. On a lifecycle exception, it prints the traceback and flushes output before closing with exit code 1. See [doc/test/TEST.md](doc/test/TEST.md).

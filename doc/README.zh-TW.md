@@ -322,6 +322,8 @@ stream 組的 `stream-visual-e2e` GPU job 會啟動 stream stage，驗證 Chromi
 
 `core-gpu-pythontests-asset` 工作依序執行 Isaac Sim 官方 `asset` 與 `deprecated` Python 測試，並將兩份 JUnit 報告上傳至 `official-tests-pythontests-asset` 產物。
 
+各 Python 測試分組的預設執行時限為 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。各 job 的分組時限合計加上建置與清理所需的 600 秒，不得超過該步驟的時限（asset 與 deprecated 共用 30 分鐘，core 為 80 分鐘，sensors 為 90 分鐘）。設定 `BUCKET_TIMEOUT_SECONDS` 可讓所有分組採用相同的秒數。分組逾時時，工作會移除該分組的容器、記錄失敗，並繼續執行其餘分組。
+
 `core-official-nativepython` 工作依 core 變更範圍執行 NVIDIA 官方的 standalone Python 測試桶，以及 livestream 與 hello_world 範例。測試桶中的每個案例預設限時 1500 秒，執行步驟限時 55 分鐘，整個工作限時 60 分鐘。本機執行方式與產物請見 [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437)。
 
 Workflow 與 job 的命名規則見 [doc/workflow-naming.md](workflow-naming.md)，由 `script/ci/lint_workflow_names.py` 檢查。
@@ -351,4 +353,4 @@ CI 的 `core-gpu-pythontests-core` 與 `core-gpu-pythontests-sensors` 工作並�
 
 對 `test/integration/` 執行 pytest，即可一併執行 GPU 整合測試與 [無 ROS 驗證](../test/integration/no_ros/README.md)。
 
-判定標準是 stdout marker 行（`[BOOT OK]` / `[CAMERA PRIM]` / `[EXIT CLEAN]`），不是 return code — Kit 的 `app.close` 會呼叫 `_exit(0)`。詳見 [doc/test/TEST.md](test/TEST.md)。
+無頭相機測試會檢查 stdout 中的 `[BOOT OK]`、`[CAMERA PRIM]` 和 `[EXIT CLEAN]` 標記。Driver 成功時以結束碼 0 關閉 Kit。生命週期中若發生例外，會先印出 traceback 並寫出緩衝區中的輸出，再以結束碼 1 關閉 Kit。詳見 [doc/test/TEST.md](test/TEST.md)。
