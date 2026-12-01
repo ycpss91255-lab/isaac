@@ -21,18 +21,24 @@ host-importable (ADR-0017 section 8 / PRD A1).
 """
 
 from pathlib import Path
+from weakref import WeakKeyDictionary
 
 # -- Backward-compatible re-exports from sensor_prim (layer a) --
 from isaac_devkit.sensor_prim import (  # noqa: F401
     fov_to_aperture as _fov_to_aperture,
     get_category,
     load_config,
+    mm_to_camera_stage_units,
     role_to_helper_type as _role_to_helper_type,
     validate_camera,
 )
 
 _STEREOLABS_EXTENSION_NAME = "sl.sensor.camera"
 _STEREOLABS_EXTRA_PATH = "/isaac-sim/extra_exts/zed"
+
+# CameraSensor destroys its render product on collection. Keep it for the stage lifetime.
+# https://github.com/isaac-sim/IsaacSim/blob/release/6.2/source/extensions/isaacsim.sensors.experimental.rtx/python/impl/_sensor_base.py
+_camera_sensors = WeakKeyDictionary()
 
 
 def setup_sensor(cfg, stage):
@@ -77,25 +83,11 @@ def setup_sensors(stage, scene):
 
 
 def _enable_extensions(*names):
-    """Enable Kit extensions through the ``omni.kit.app`` extension manager.
+    """Enable missing Kit extensions and raise if any fails to load."""
+    from isaacsim.core.experimental.utils.app import enable_extension, is_extension_enabled
 
-    Deliberately NOT ``isaacsim.core.utils.extensions.enable_extension``:
-    that module is deprecated since Isaac Sim 6.0 (it lives in
-    ``extsDeprecated/``). Both the default and streaming experiences for
-    ``isaacsim.SimulationApp`` omit it, so importing it raises
-    ``ModuleNotFoundError`` (isaac#248). The extension manager supports
-    runtime enablement in both experiences.
-
-    Already-enabled extensions are skipped.  Raises ``RuntimeError`` when
-    Kit reports that an extension could not be enabled.
-    """
-    import omni.kit.app
-
-    mgr = omni.kit.app.get_app().get_extension_manager()
     for name in names:
-        if mgr.is_extension_enabled(name):
-            continue
-        if not mgr.set_extension_enabled_immediate(name, True):
+        if not is_extension_enabled(name) and not enable_extension(name):
             raise RuntimeError(f"failed to enable Kit extension {name!r}")
 
 
@@ -200,6 +192,24 @@ def setup_camera(cfg, stage):
     raise ValueError(f"unsupported sensor.type: {sensor_type}")
 
 
+def _set_camera_resolution(stage, camera, width, height):
+    from isaacsim.sensors.experimental.rtx import CameraSensor
+
+    # CameraSensor expects (height, width) and adjusts the vertical aperture.
+    # https://github.com/isaac-sim/IsaacSim/blob/release/6.2/source/extensions/isaacsim.sensors.experimental.rtx/python/impl/camera_sensor.py
+    runtimes = _camera_sensors.setdefault(stage, {})
+    runtimes[camera.paths[0]] = CameraSensor(camera, resolution=(height, width))
+
+
+def _set_camera_clipping(camera, range_m, stage):
+    from pxr import UsdGeom
+
+    if range_m and len(range_m) == 2:
+        meters_per_unit = UsdGeom.GetStageMetersPerUnit(stage)
+        near, far = range_m
+        camera.set_clipping_ranges(float(near) / meters_per_unit, float(far) / meters_per_unit)
+
+
 def _setup_realsense(cfg, stage):
     """Create the RealSense D455 mount and reference the camera asset.
 
@@ -211,7 +221,7 @@ def _setup_realsense(cfg, stage):
                          +-- Camera_OmniVision_OV9782_Left   (optional)
                          +-- Camera_OmniVision_OV9782_Right  (optional)
     """
-    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+    from pxr import Usd, UsdGeom, UsdPhysics
 
     from isaac_devkit.sensor_prim import resolve_asset_url, set_xform_pose
 
@@ -221,15 +231,15 @@ def _setup_realsense(cfg, stage):
 
     mount_name = "RealSenseMount"
     mount_path = f"{parent_path}/{mount_name}"
-    mount_prim = stage.DefinePrim(mount_path, "Xform")
-
-    set_xform_pose(mount_prim, cfg["mount"]["pose"])
+    _enable_extensions("isaacsim.sensors.experimental.rtx")
+    from isaacsim.sensors.experimental.rtx import RtxCamera
 
     asset_url = resolve_asset_url(cfg["sensor"]["asset_suffix"])
-    mount_prim.GetReferences().AddReference(asset_url)
+    RtxCamera.create(mount_path, usd_path=asset_url, reset_xform_op_properties=False)
+    mount_prim = stage.GetPrimAtPath(mount_path)
+    set_xform_pose(mount_prim, cfg["mount"]["pose"])
 
     rsd455_root = f"{mount_path}/RSD455"
-
     rsd_prim = stage.GetPrimAtPath(rsd455_root)
     if rsd_prim.IsValid():
         UsdGeom.Xformable(rsd_prim).SetResetXformStack(True)
@@ -238,11 +248,10 @@ def _setup_realsense(cfg, stage):
                 UsdPhysics.RigidBodyAPI(p).CreateRigidBodyEnabledAttr().Set(False)
 
     depth_range = cfg["sensor"].get("depth_range_m")
-    if depth_range and len(depth_range) == 2:
-        depth_cam = stage.GetPrimAtPath(f"{rsd455_root}/Camera_Pseudo_Depth")
-        if depth_cam.IsValid():
-            near, far = float(depth_range[0]), float(depth_range[1])
-            UsdGeom.Camera(depth_cam).CreateClippingRangeAttr(Gf.Vec2f(near, far))
+    depth_path = f"{rsd455_root}/Camera_Pseudo_Depth"
+    if depth_range and stage.GetPrimAtPath(depth_path).IsValid():
+        camera = RtxCamera(depth_path, reset_xform_op_properties=False)
+        _set_camera_clipping(camera.camera, depth_range, stage)
 
     return mount_path
 
@@ -256,11 +265,9 @@ def _setup_custom(cfg, stage):
                      +-- <sensors[1].name>          Camera with intrinsics
                      +-- ...
     """
-    from isaac_devkit.sensor_prim import (
-        role_to_helper_type,
-        set_camera_intrinsics,
-        set_xform_pose,
-    )
+    from pxr import UsdGeom
+
+    from isaac_devkit.sensor_prim import set_xform_pose
 
     parent_path = cfg["mount"]["parent_prim"]
     if not stage.GetPrimAtPath(parent_path).IsValid():
@@ -275,18 +282,26 @@ def _setup_custom(cfg, stage):
     mount_prim = stage.DefinePrim(mount_path, "Xform")
     set_xform_pose(mount_prim, cfg["mount"]["pose"])
 
+    _enable_extensions("isaacsim.sensors.experimental.rtx")
+    from isaacsim.sensors.experimental.rtx import RtxCamera
+
+    meters_per_unit = UsdGeom.GetStageMetersPerUnit(stage)
+    focal_mm = 18.0
     for entry in sensors:
-        name = entry["name"]
-        role_to_helper_type(entry["role"])  # validate (raises on bad role)
-        camera_path = f"{mount_path}/{name}"
-        cam_prim = stage.DefinePrim(camera_path, "Camera")
-        set_xform_pose(cam_prim, entry["pose"])
-        set_camera_intrinsics(
-            cam_prim,
-            hfov_deg=float(entry["hfov"]),
-            vfov_deg=float(entry["vfov"]),
-            range_m=entry.get("range_m"),
+        camera_path = f"{mount_path}/{entry['name']}"
+        camera = RtxCamera(camera_path, tick_rate=entry.get("fps"))
+        _set_camera_resolution(stage, camera, *entry["resolution"])
+        set_xform_pose(stage.GetPrimAtPath(camera_path), entry["pose"])
+        camera.camera.set_focal_lengths(mm_to_camera_stage_units(focal_mm, meters_per_unit))
+        camera.camera.set_apertures(
+            horizontal_apertures=mm_to_camera_stage_units(
+                _fov_to_aperture(focal_mm, float(entry["hfov"])), meters_per_unit
+            ),
+            vertical_apertures=mm_to_camera_stage_units(
+                _fov_to_aperture(focal_mm, float(entry["vfov"])), meters_per_unit
+            ),
         )
+        _set_camera_clipping(camera.camera, entry.get("range_m"), stage)
 
     return mount_path
 

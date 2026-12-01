@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# host_yaml.sh -- extract and validate host network and livestream settings.
+# host_yaml.sh -- extract and validate per-host launch settings.
 # Shared by the host and container launch scripts:
 #   - script/hooks/post/run.sh      (host side, sourced from repo_root)
 #   - script/ci/stream_smoke.sh     (host side, sourced from repo_root)
@@ -88,30 +88,29 @@ resolve_port() {
   printf '%s' "${val}"
 }
 
-# Resolve the direct livestream.ui child in the same block format as ports.
-# Missing and blank settings leave the choice to the launcher.
-resolve_stream_ui() {
-  local file="$1" value
+# Read a scalar at the root or directly under the given top-level block.
+_hy_block_scalar() {
+  local file="$1" key="$2" parent="${3:-}" value
   [ -f "${file}" ] || return 0
-  value="$(awk '
+  value="$(awk -v key="${key}" -v parent="${parent}" '
     /^[[:space:]]*(#|$)/ { next }
     {
       indent = match($0, /[^[:space:]]/) - 1
       if (!root_seen) { root_indent = indent; root_seen = 1 }
-      if (in_ui && indent <= child_indent) exit
+      if (found && indent <= key_indent) exit
     }
     indent == root_indent {
-      stream = ($0 ~ /^[[:space:]]*livestream:[[:space:]]*(#.*)?$/)
-      child_indent = 0
-      next
+      in_parent = (parent && $0 ~ ("^[[:space:]]*" parent ":[[:space:]]*(#.*)?$"))
+      key_indent = root_indent
+      if (parent) { key_indent = -1; next }
     }
-    stream {
-      if (!child_indent) child_indent = indent
-      if (indent == child_indent && $1 == "ui:") {
-        in_ui = 1
-        sub(/^[[:space:]]*ui:/, "")
+    !parent || in_parent {
+      if (key_indent == -1) key_indent = indent
+      if (indent == key_indent && $1 == key ":") {
+        found = 1
+        sub(/^[[:space:]]*[^:]*:/, "")
       }
-      if (in_ui) {
+      if (found) {
         sub(/[[:space:]]+#.*$/, "")
         gsub(/^[[:space:]]+|[[:space:]]+$/, "")
         if (length($0)) print
@@ -122,10 +121,28 @@ resolve_stream_ui() {
     \"*\") value="${value:1:-1}" ;;
     \'*\') value="${value:1:-1}" ;;
   esac
+  printf '%s' "${value}"
+}
+
+resolve_stream_ui() {
+  local file="$1" value
+  value="$(_hy_block_scalar "${file}" ui livestream)" || return 1
   case "${value}" in
     ''|scene|ui) printf '%s' "${value}" ;;
     *)
       printf '[host.yaml] ERROR: invalid livestream.ui %s in %s (expected scene, ui).\n' \
+        "'${value}'" "${file}" >&2
+      return 1 ;;
+  esac
+}
+
+resolve_physics_engine() {
+  local file="$1" value
+  value="$(_hy_block_scalar "${file}" physics_engine)" || return 1
+  case "${value}" in
+    ''|physx|newton) printf '%s' "${value}" ;;
+    *)
+      printf '[host.yaml] ERROR: invalid physics_engine %s in %s (expected physx, newton).\n' \
         "'${value}'" "${file}" >&2
       return 1 ;;
   esac

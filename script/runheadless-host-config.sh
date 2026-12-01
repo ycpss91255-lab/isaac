@@ -56,7 +56,7 @@ if [ -f "${ports_env_file}" ]; then
     line="${line%$'\r'}"
     key="${line%%=*}"
     case "${line}" in
-      ISAAC_STREAM_UI=*) [[ -v ISAAC_STREAM_UI ]] && continue ;;
+      ISAAC_STREAM_UI=*|ISAAC_PHYSICS_ENGINE=*) [[ -v ${key} ]] && continue ;;
       ISAAC_SIGNAL_PORT=*|ISAAC_MEDIA_PORT=*|ISAAC_API_PORT=*) [[ -n "${!key:-}" ]] && continue ;;
       *) continue ;;
     esac
@@ -70,6 +70,16 @@ kit_args=(
 )
 
 # runheadless.sh launches Kit directly, bypassing Python's SimulationApp config.
+physics_engine="${ISAAC_PHYSICS_ENGINE:-physx}"
+case "${physics_engine}" in
+  physx) ;;
+  newton) kit_args+=(--enable isaacsim.physics.newton) ;;
+  *)
+    printf 'ERROR: invalid ISAAC_PHYSICS_ENGINE %s (expected physx, newton).\n' "'${physics_engine}'" >&2
+    exit 1 ;;
+esac
+kit_args+=("--/exts/isaacsim.core.simulation_manager/default_engine=${physics_engine}")
+
 case "${ISAAC_STREAM_UI:-}" in
   ''|scene) kit_args+=(--/app/window/hideUi=true) ;;
   ui) kit_args+=(--/app/window/hideUi=false) ;;

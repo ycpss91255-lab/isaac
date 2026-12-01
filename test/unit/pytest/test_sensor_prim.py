@@ -85,7 +85,7 @@ def camera_cfg(tmp_path):
         "sensor": {
             "category": "camera",
             "type": "realsense",
-            "asset_suffix": "Isaac/Sensors/Intel/RealSense/rsd455.usd",
+            "asset_suffix": "Isaac/Sensors/RealSense/D455/rsd455.usd",
         },
         "ros": {
             "topic_prefix": "/camera",
@@ -151,7 +151,7 @@ def camera_no_ros_cfg(tmp_path):
         "sensor": {
             "category": "camera",
             "type": "realsense",
-            "asset_suffix": "Isaac/Sensors/Intel/RealSense/rsd455.usd",
+            "asset_suffix": "Isaac/Sensors/RealSense/D455/rsd455.usd",
         },
         "streams": {"color": True, "depth": True, "ir_left": False, "ir_right": False},
     }
@@ -338,6 +338,16 @@ class TestFovToAperture:
     def test_zero_fov(self):
         result = sensor_prim.fov_to_aperture(18.0, 0.0)
         assert abs(result) < 1e-6
+
+
+@pytest.mark.parametrize(
+    "length_mm, meters_per_unit, expected",
+    [(18.0, 1.0, 0.018), (36.0, 1.0, 0.036), (18.0, 0.01, 1.8)],
+)
+def test_mm_to_camera_stage_units(length_mm, meters_per_unit, expected):
+    # The experimental Camera setters take stage units and multiply by 10
+    # internally when writing USD focalLength and aperture attributes.
+    assert sensor_prim.mm_to_camera_stage_units(length_mm, meters_per_unit) == pytest.approx(expected)
 
 
 class TestRoleToHelperType:
