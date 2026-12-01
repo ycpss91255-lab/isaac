@@ -1,8 +1,10 @@
 """Hosted checks for sensor config compatibility and USD prim creation."""
 
+import math
 import sys
 from pathlib import Path
-from unittest.mock import Mock, call
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock
 
 import pytest
 import yaml
@@ -74,30 +76,142 @@ class TestLoadConfigRosOptionalViaBackcompat:
         assert loaded["ros"] is not None
 
 
-@pytest.mark.parametrize("with_ros", [False, True])
-def test_custom_camera_dispatch_returns_mount_and_creates_camera_prims(monkeypatch, with_ros):
-    config = Path(__file__).resolve().parents[3] / "src/config/camera/custom.yaml"
-    cfg = sensor_setup.load_config(config)
-    if not with_ros:
-        cfg["ros"] = None
+class RecordingOptics:
+    horizontal = None
 
+    def set_focal_lengths(self, focal_lengths):
+        self.focal = focal_lengths
+
+    def set_apertures(self, horizontal_apertures=None, vertical_apertures=None):
+        if horizontal_apertures is not None:
+            self.horizontal = horizontal_apertures
+        if vertical_apertures is not None:
+            self.vertical = vertical_apertures
+
+    def set_clipping_ranges(self, near_distances, far_distances):
+        self.clipping = (near_distances, far_distances)
+
+
+@pytest.fixture
+def camera_scene(monkeypatch, stub_module):
     stage = Mock()
     stage.GetPrimAtPath.return_value.IsValid.return_value = True
-    enabled = []
-    monkeypatch.setattr(sensor_setup, "_enable_extensions", lambda *names: enabled.extend(names))
+    pxr = MagicMock()
+    pxr.UsdGeom.GetStageMetersPerUnit.return_value = 1.0
+    monkeypatch.setitem(sys.modules, "pxr", pxr)
     monkeypatch.setattr(sensor_prim, "set_xform_pose", Mock())
-    monkeypatch.setattr(sensor_prim, "set_camera_intrinsics", Mock())
+    enable = Mock()
+    monkeypatch.setattr(sensor_setup, "_enable_extensions", enable)
     monkeypatch.setitem(sys.modules, "omni.graph.core", None)
     monkeypatch.setitem(sys.modules, "isaac_devkit.sensor_ros", None)
 
-    mount = sensor_setup.setup_sensor(cfg, stage)
-    assert mount.startswith(cfg["mount"]["parent_prim"] + "/")
-    assert stage.DefinePrim.call_args_list == [
-        call(mount, "Xform"),
-        call(f"{mount}/color", "Camera"),
-        call(f"{mount}/depth", "Camera"),
-    ]
-    assert "isaacsim.ros2.bridge" not in enabled
+    optics, rates, resolutions = {}, {}, {}
+    references = []
+
+    class RtxCamera:
+        def __init__(self, path, *, tick_rate=None, **kwargs):
+            assert "resolution" not in kwargs, "CameraSensor owns the render resolution"
+            self.paths = [path]
+            self.camera = optics.setdefault(path, RecordingOptics())
+            if tick_rate is not None:
+                rates[path] = tick_rate
+
+        @classmethod
+        def create(cls, path, *, usd_path=None, tick_rate=None, **kwargs):
+            if usd_path is not None:
+                references.append((path, usd_path))
+                # create() returns the first Camera descendant of the asset.
+                path = f"{path}/RSD455/Camera_OmniVision_OV9782_Color"
+            return cls(path, tick_rate=tick_rate, **kwargs)
+
+    def camera_sensor(path, *, resolution, **kwargs):
+        camera = RtxCamera(path) if isinstance(path, str) else path
+        height, width = resolution
+        resolutions[camera.paths[0]] = (height, width)
+        # CameraSensor enforces square pixels on construction. Preserve this
+        # side effect so it cannot silently overwrite the configured VFOV.
+        if camera.camera.horizontal is not None:
+            camera.camera.vertical = camera.camera.horizontal * height / width
+        return SimpleNamespace(camera=camera.camera, resolution=resolution)
+
+    rtx = stub_module("isaacsim.sensors.experimental.rtx")
+    rtx.RtxCamera = RtxCamera
+    rtx.CameraSensor = camera_sensor
+    return SimpleNamespace(
+        stage=stage, optics=optics, rates=rates, resolutions=resolutions,
+        references=references, enable=enable,
+    )
+
+
+_CAMERA_CONFIG = Path(__file__).resolve().parents[3] / "src/config/camera"
+
+
+@pytest.mark.parametrize("with_ros", [False, True])
+def test_custom_camera_dispatch_applies_per_camera_settings(camera_scene, with_ros):
+    cfg = sensor_setup.load_config(_CAMERA_CONFIG / "custom.yaml")
+    if not with_ros:
+        cfg["ros"] = None
+    # Distinguish streams from each other and from common runtime defaults.
+    color, depth = cfg["sensors"]
+    depth.update(resolution=[848, 480], fps=15, hfov=78.0, vfov=49.0)
+    prefix = cfg["ros"]["frame_id_prefix"] if with_ros else "custom"
+    mount = f"{cfg['mount']['parent_prim']}/{prefix}_mount"
+
+    assert sensor_setup.setup_sensor(cfg, camera_scene.stage) == mount
+    paths = {f"{mount}/{entry['name']}" for entry in (color, depth)}
+    assert camera_scene.optics.keys() == paths
+    for entry in (color, depth):
+        path = f"{mount}/{entry['name']}"
+        assert camera_scene.rates[path] == entry["fps"]
+        width, height = entry["resolution"]
+        assert camera_scene.resolutions[path] == (height, width)
+        optics = camera_scene.optics[path]
+        assert optics.focal == pytest.approx(0.018)
+        assert optics.horizontal == pytest.approx(0.036 * math.tan(math.radians(entry["hfov"]) / 2))
+        assert optics.vertical == pytest.approx(0.036 * math.tan(math.radians(entry["vfov"]) / 2))
+
+    assert camera_scene.optics[f"{mount}/{depth['name']}"].clipping == tuple(depth["range_m"])
+    assert all("isaacsim.ros2.bridge" not in args for args, _ in camera_scene.enable.call_args_list)
+
+
+def test_realsense_dispatch_creates_asset_and_configures_child_cameras(camera_scene, stub_module):
+    cfg = sensor_setup.load_config(_CAMERA_CONFIG / "realsense.yaml")
+    cfg["sensor"]["depth_range_m"] = [0.35, 8.0]
+    stub_module("isaacsim.storage.native").get_assets_root_path = lambda: "/test-assets"
+    mount = f"{cfg['mount']['parent_prim']}/RealSenseMount"
+
+    assert sensor_setup.setup_sensor(cfg, camera_scene.stage) == mount
+    assert camera_scene.references == [(mount, "/test-assets/Isaac/Sensors/RealSense/D455/rsd455.usd")]
+    depth = f"{mount}/RSD455/Camera_Pseudo_Depth"
+    assert camera_scene.resolutions == {}
+    assert camera_scene.optics[depth].clipping == (0.35, 8.0)
+
+
+def test_realsense_ignores_overrides_and_preserves_asset_render_products(camera_scene, stub_module):
+    from pxr import Usd, UsdRender
+
+    cfg = sensor_setup.load_config(_CAMERA_CONFIG / "realsense.yaml")
+    del cfg["sensor"]["depth_range_m"]
+    cfg["overrides"] = {
+        "color": {"width": 960, "height": 540, "fps": 30},
+        "depth": {"width": 848, "height": 480, "fps": 15},
+    }
+    stub_module("isaacsim.storage.native").get_assets_root_path = lambda: "/test-assets"
+    mount = f"{cfg['mount']['parent_prim']}/RealSenseMount"
+    depth = f"{mount}/RSD455/Camera_Pseudo_Depth"
+    product_prim = Mock()
+    product_prim.HasAPI.return_value = False
+    product_prim.IsA.side_effect = lambda schema: schema is UsdRender.Product
+    Usd.PrimRange.return_value = [product_prim]
+    product = UsdRender.Product.return_value
+    product.GetCameraRel.return_value.GetTargets.return_value = [depth]
+
+    sensor_setup.setup_sensor(cfg, camera_scene.stage)
+
+    assert camera_scene.resolutions == {}
+    assert camera_scene.rates == {}
+    assert depth not in camera_scene.optics
+    product.GetResolutionAttr.return_value.Set.assert_not_called()
 
 
 def test_imu_dispatch_creates_sensor_and_returns_authored_path(monkeypatch):

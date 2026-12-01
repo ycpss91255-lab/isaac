@@ -255,18 +255,14 @@ class IsaacDriver:
             self.main()
             self.shutdown()
         finally:
-            # SimulationApp.close() forces process
-            # _exit(0) on its way out and overrides any sys.exit(N)
-            # downstream, so an exception in flight here would never reach
-            # the caller. Print it first, or a setup()/main() failure exits
-            # rc 0 with no trace (isaac#248). Subclasses that want to signal
-            # failure must do so before calling super().run() or via stdout
-            # markers.
-            if sys.exc_info()[0] is not None:
+            # SimulationApp.close(exit_code=...) preserves the status and can
+            # terminate the process, so print and flush the traceback first.
+            failed = sys.exc_info()[0] is not None
+            if failed:
                 traceback.print_exc()
             sys.stdout.flush()
             sys.stderr.flush()
-            self._app.close()
+            self._app.close(exit_code=1 if failed else 0)
 
     # -- Subclass hooks ------------------------------------------------------
 
