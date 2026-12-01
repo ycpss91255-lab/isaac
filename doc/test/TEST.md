@@ -1,6 +1,6 @@
 # TEST.md
 
-**266 tests** total (bats). Hosted pytest collects **1165 tests**.
+**266 tests** total (bats). Hosted pytest collects **1169 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,9 +8,9 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 142 | 985 | 47 | 1174 |
+| core | 142 | 987 | 47 | 1176 |
 | gui | 0 | 0 | 0 | 0 |
-| stream | 111 | 55 | 0 | 166 |
+| stream | 111 | 57 | 0 | 168 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 119 | 0 | 119 |
 
@@ -539,7 +539,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_material_setup.py` | 29 | `isaac_devkit.materials`: material YAML load / validate, variant enumeration, prim-material mapping, plus `material_cfg_from_yaml` (ADR-0018 decision 7) -- color-only variant -> per-prim spawn cfg-param mapping (`{prim: {shader, diffuse_color (r,g,b), ...}}`), JSON-serializable / GPU-free, the seam `build_scene` uses to set Preview Surface diffuse color. |
 | `test_scene_builder.py` | 75 | Checks YAML loading and validation, model path resolution (including `MODEL_PATH` and `package://`), instance expansion and sensor config resolution. The pure `to_spawn_specs` adapter checks ordered ground, light, robot and prop specs, scalar-first orientation, mobility, variants, diffuse color, and JSON serialization. It also checks the override allowlist and rejects five physics keys across robot, prop, light and ground settings, with an error directing authors to sim_asset and asset_converter. |
 | `test_no_urdf_import.py` | 6 | Enforces the USD-only boundary and verifies that the USD helpers remain importable. |
-| `test_isaac_driver.py` | 60 | Checks the full streaming experience in both streaming modes, the default and explicit UI settings, and rejection of an invalid picture before Kit starts. Also covers livestream environment parsing, USD resolution, boot extension ordering, Kit-free construction, and the `SCENE` class attribute. A fake `SimulationApp` records headless mode, streaming experience, and the boot arguments followed by whitespace-split `ISAAC_KIT_EXTRA_ARGS` in `extra_args`. The tests check caller `sys.argv` during and after construction, invalid livestream rejection before startup, signal registration and lifecycle order, traceback output before close, and `ISAAC_IO_PLUGIN` invocation and error handling before timeline play. `TestPlayTimeline` checks warm start callback preference, package fallback, and the warning when neither callback is available. It verifies all three settings (fixed time stepping, rate limiting enabled, and a 60 Hz limit) and the call order from disabling looping through setting the end time, starting playback, and running 10 warmup updates. |
+| `test_isaac_driver.py` | 62 | Checks the full streaming experience in both streaming modes, the default and explicit UI settings, and rejection of an invalid picture before Kit starts. Also covers both livestream helpers, including a launch config without `disable_viewport_updates` (exactly `{"headless": True}` outside streaming, plus `hide_ui` in streaming), USD resolution, boot extension ordering, Kit-free construction, and the `SCENE` class attribute. A fake `SimulationApp` records headless mode, streaming experience, and the boot arguments followed by whitespace-split `ISAAC_KIT_EXTRA_ARGS` in `extra_args`. The tests check caller `sys.argv` during and after construction, invalid livestream rejection before startup, signal registration and lifecycle order, traceback output before close, and `ISAAC_IO_PLUGIN` invocation and error handling before timeline play. `TestPlayTimeline` checks implementation-first warm start, package fallback, and the warning when neither manager exposes `enable_default_callbacks`. It verifies the three 60 Hz pacing settings, timeline looping and end time, then `app_utils.play()` followed by one `app_utils.update_app(steps=10)` call. Direct `SimulationApp.update()` calls fail the test. |
 | `test_prim_summary.py` | 3 | Checks the `PrimSummary` fields, link and joint classification from USD prim records, and empty-stage handling. |
 | `test_example_sim_removed.py` | 1 | Guards against restoring the bundled simulation example or importing its driver. |
 | `test_dockerfile_no_ros.py` | 4 | Checks image inputs, build arguments and environment settings for obsolete ROS configuration. |
@@ -552,7 +552,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_stream_ui.py` | 15 | `stream`. Checks the default scene, both picture modes, caller precedence including an empty override, env-file fallback, and invalid-value diagnostics. Checks that the smoke script calls shared configuration code and passes the resolved `hide_ui` value to a hosted stand-in for `SimulationApp`. |
 | `test_stream_visual_job.py` | 11 | Per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
 | `test_stream_visual_scene.py` | 3 | Kit startup, known scene content and recovery after a stage replacement. |
-| `test_stream_visual_probe.py` | 2 | Browser frame sampling, fresh navigation on retry and diagnostic capture. |
+| `test_stream_visual_probe.py` | 11 | Browser frame sampling, Chromium flags, session and timeout limits, Tier B alignment, and failure diagnostics. |
 | `test_stream_visual_verdict.py` | 12 | Pixel statistics, known-colour thresholds and WebRTC requirements. |
 | `test_stream_visual_wiring.py` | 5 | 驗證 stream 組觸發條件、GPU 工作流程、失敗時的產物上傳、必要檢查，以及容器清理篩選器只命中同一次執行與嘗試的容器。 |
 | `test_main_workflow_scope.py` | 37 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and calls `gate_result.py` with `toJSON(needs)`; each scoped job needs `changes` and checks its own flag; `docs-unit` has no condition; all five core GPU jobs keep the fork guard and need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml`, needs `stream-unit` and has the same fork guard; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks, and the job conditions admit every job through `gate` while reserving `release` for tags (isaac#453). |
