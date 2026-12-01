@@ -182,3 +182,32 @@ teardown() {
   grep -qw scene <<< "${stderr}"
   grep -qw ui <<< "${stderr}"
 }
+
+@test "host_yaml: resolves both top-level physics engines" {
+  for engine in physx newton; do
+    printf 'livestream:\n  ui: scene\nphysics_engine: "%s"  # Kit backend\n' "${engine}" > "${YAML}"
+    run --separate-stderr resolve_physics_engine "${YAML}"
+    [ "$status" -eq 0 ]
+    [ "${output}" = "${engine}" ]
+  done
+}
+
+@test "host_yaml: missing or blank top-level physics engine resolves to empty" {
+  run --separate-stderr resolve_physics_engine "${BATS_TEST_TMPDIR}/missing.yaml"
+  [ "$status" -eq 0 ]
+  [ -z "${output}" ]
+  for config in 'livestream:\n  physics_engine: newton' 'physics_engine:  # default'; do
+    printf '%b\n' "${config}" > "${YAML}"
+    run --separate-stderr resolve_physics_engine "${YAML}"
+    [ "$status" -eq 0 ]
+    [ -z "${output}" ]
+  done
+}
+
+@test "host_yaml: invalid physics engine returns rc 1 and names both choices" {
+  printf 'physics_engine: bullet\n' > "${YAML}"
+  run --separate-stderr resolve_physics_engine "${YAML}"
+  [ "$status" -eq 1 ]
+  grep -qw physx <<< "${stderr}"
+  grep -qw newton <<< "${stderr}"
+}

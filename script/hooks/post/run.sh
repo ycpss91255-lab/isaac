@@ -90,7 +90,7 @@ _docker() {
   fi
 }
 
-# Shared host.yaml parser (public_ip and livestream settings). Sourced
+# Shared host.yaml parser for per-host launch settings. Sourced
 # unconditionally: the resolvers no-op (empty, rc 0) on an absent file, so
 # the omit path reproduces today's defaults (#231).
 # shellcheck source=/dev/null
@@ -103,6 +103,7 @@ _docker() {
 # 5173, api -> Kit default HTTP port.
 resolve_public_ip "${host_yaml}" >/dev/null || exit 1
 stream_ui="$(resolve_stream_ui "${host_yaml}")" || exit 1
+physics_engine="$(resolve_physics_engine "${host_yaml}")" || exit 1
 port_signal="$(resolve_port "${host_yaml}" signal)" || exit 1
 port_media="$(resolve_port "${host_yaml}" media)"   || exit 1
 port_serve="$(resolve_port "${host_yaml}" serve)"   || exit 1
@@ -115,6 +116,7 @@ if [ -f "${host_yaml}" ]; then
   hy_mount=(-v "${host_yaml}:/etc/host.yaml:ro")
 fi
 isaac_env=()
+if [ -n "${physics_engine}" ]; then isaac_env+=("ISAAC_PHYSICS_ENGINE=${physics_engine}"); fi
 if [ -n "${stream_ui}" ];   then isaac_env+=("ISAAC_STREAM_UI=${stream_ui}"); fi
 if [ -n "${port_signal}" ]; then isaac_env+=("ISAAC_SIGNAL_PORT=${port_signal}"); fi
 if [ -n "${port_media}" ];  then isaac_env+=("ISAAC_MEDIA_PORT=${port_media}"); fi
