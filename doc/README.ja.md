@@ -197,6 +197,15 @@ livestream:
 
 `ui` を省略するか `scene` を指定すると、シーンだけを配信します。配信用の起動スクリプト（`runheadless-host-config.sh`）は Kit を直接起動し、`scene` では `--/app/window/hideUi=true` を、`ui` では `--/app/window/hideUi=false` を渡します。Python の `SimulationApp` ドライバーは、設定キー `hide_ui` を `scene` では `True` に、`ui` では `False` に設定します。 [NVIDIA SimulationApp 設定リファレンス](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
 
+Newton を使うには、ストリームコンテナの起動前に `config/host.yaml` のトップレベルに `physics_engine` を設定します（`livestream:` の下に置くと無視されます）。
+
+```yaml
+physics_engine: newton
+```
+
+この設定を省略するか `physx` を指定すると、PhysX を使います。`newton` を指定すると、Kit 拡張機能 `isaacsim.physics.newton` も有効になります。
+ヘッドレスコンテナを使う場合やスクリプトを直接実行する場合は配信用の post-run フックが実行されないため、実行環境で環境変数 `ISAAC_PHYSICS_ENGINE` を `physx` または `newton` に設定してください。
+
 別のバージョンを使うには、`just docker run -t stream -d` の実行時に、環境変数または `.env` で `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` を設定する。
 
 要件：Chrome または Chromium（Firefox 非互換）。稼働中の Isaac Sim ごとに 1 つのインタラクティブ client のみ接続可能。
@@ -352,4 +361,4 @@ CI の `core-gpu-pythontests-core` と `core-gpu-pythontests-sensors` ジョブ�
 
 `test/integration/` を指定すると、GPU 統合テストと [ROS 非依存の検証](../test/integration/no_ros/README.md) の両方を実行できます。
 
-合否判定は stdout の marker 行（`[BOOT OK]` / `[CAMERA PRIM]` / `[EXIT CLEAN]`）であり、return code ではない — Kit の `app.close` は `_exit(0)` を呼ぶ。詳細は [doc/test/TEST.md](test/TEST.md) を参照。
+ヘッドレスカメラのテストでは、stdout の `[BOOT OK]`、`[CAMERA PRIM]`、`[EXIT CLEAN]` を確認する。ドライバーは正常終了時に終了コード 0 で Kit を閉じる。ライフサイクル中に例外が発生した場合は、トレースバックを表示し、出力をフラッシュしてから終了コード 1 で Kit を閉じる。詳細は [doc/test/TEST.md](test/TEST.md) を参照。

@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
+感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
+
 ### Added
+- **可在 `config/host.yaml` 選擇物理引擎（isaac#594）。** 頂層的 `physics_engine` 預設為 `physx`。設為 `newton` 時，Kit 會啟用 `isaacsim.physics.newton`。`IsaacDriver` 與 `standalone_livestream_smoke.py` 都會在 Kit 啟動後讀取實際啟用的引擎，與設定不符時會在載入場景前拋出 `RuntimeError`。使用無頭容器或直接執行腳本時會略過串流的 post-run hook，請將環境變數 `ISAAC_PHYSICS_ENGINE` 設為 `physx` 或 `newton`。
+- **新增 Driver 結束碼回歸測試（isaac#587）。** 既有案例驗證成功時呼叫 `close(exit_code=0)`。新增 3 個 core 案例，其中 2 個分別驗證 `setup()` 與 `main()` 拋出例外時，traceback 已在 `close(exit_code=1)` 前寫入 stderr。另 1 個驗證主迴圈收到 SIGTERM 後以結束碼 0 關閉，且 stderr 不含 traceback。
 - **新增從 USD 判斷感測器類型的純 pxr 分派表（isaac#610）。** `isaac_devkit.sensor_dispatch.classify_sensors` 讀取 stage，輸出每個感測器 prim 的類型與官方 API。 以 `usd-core` 在記憶體建立場景，驗證一般相機、深度相機、2D 與 3D 光達及 IMU 的分類與對應的官方 API。測試涵蓋機器人子樹外的 RenderProduct、相機的 `OmniSensorAPI` 標記、依發射器仰角區分光達，以及光達缺少必要 schema 或仰角時的錯誤訊息。新增 30 項 core 案例（測試檔 28 項，另有 2 項來自既有檔案對新模組的自動參數化），涵蓋深度相機在參照與 payload 下的分派；合併 main 後 hosted 基準由 1159 增至 1189，core 由 977 增至 1007。
 - **補上深度回呼的說明與測試（isaac#608）。** 深度值依官方 API 的回傳值原樣傳遞。Hosted 單元測試確認回呼收到的 float32 陣列保留有限值與 `+inf`。GPU 整合測試檢查朝向空無一物處的相機，要求深度影格含有 `+inf`，且沒有零或 NaN。
 - **新增 IsaacDriver 啟動與播放流程的回歸測試（isaac#586）。** 測試要求各直播模式的啟動設定不含 `disable_viewport_updates`（沿用預設值），非串流模式僅含 `{"headless": True}`，串流模式另含 `hide_ui`。暖啟動須優先從實作模組呼叫 `enable_default_callbacks(enable_warm_start=True)`，找不到時再查套件，兩處都沒有此方法時須印出警告並繼續播放。測試也驗證設定 60 Hz 限速、固定時間步進、關閉循環及設定結束時間後，依序呼叫 `app_utils.play()` 與一次 `app_utils.update_app(steps=10)`。依據 Isaac Sim 6.2.0.1 官方原始碼 `/isaac-sim/exts/isaacsim.core.simulation_manager/isaacsim/core/simulation_manager/impl/simulation_manager.py` 與 `/isaac-sim/exts/isaacsim.core.experimental.utils/isaacsim/core/experimental/utils/impl/app.py`。合併 main 後 hosted 測試基準由 1182 增至 1184，core 組由 1002 增至 1004。
@@ -37,7 +41,7 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
-- **移除從場景 YAML 建立感測器的設定、腳本與公開入口（isaac#612）。** 請在 sim_asset TOML 中定義感測器，由 asset_converter 寫入 USD。場景、機器人或物件若仍宣告 `sensors`，載入時會拋出 `ValueError`。GPU 整合測試從光達的預設 GMO 輸出驗證距離與仰角。新增一項 core 回歸測試，hosted 共 1106 項，其中 core 925 項。
+- **移除從場景 YAML 建立感測器的設定、腳本與公開入口（isaac#612）。** 先前透過 `RtxCamera` 建立自訂相機與 RealSense D455 的 YAML 流程（isaac#584）也已移除。請在 sim_asset TOML 中定義感測器，由 asset_converter 寫入 USD。場景、機器人或物件若仍宣告 `sensors`，載入時會拋出 `ValueError`。GPU 整合測試從光達的預設 GMO 輸出驗證距離與仰角。新增一項 core 回歸測試，確認缺少掃描完成旗標時仍可驗證有效距離。Hosted 測試共 1134 項（core 953 項），GPU 整合測試共 48 項。
 - **移除場景材質設定與生成物件時的材質綁定（isaac#567）。** 請在 URDF/sim_asset 中設定材質，由 asset_converter 寫入 USD。載入場景時，若場景頂層、`robot`、`environment`、`environment.light`、`objects` 的項目或生成時的覆寫設定含有材質欄位，就會回報錯誤。場景仍支援 USD 結構變體。
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 
@@ -49,12 +53,13 @@
 
 - **移除本 repo 的 ROS 2 冒煙腳本、檢視工具及跨容器測試配套（isaac#429）。** 移除退役腳本與操作文件的引用，將兩項 I/O 外掛反向測試集中於 `test/integration/no_ros/`，並保留 #276 的無頭相機 USD prim 測試。Hosted 共 921 項（core 778、gui 0、stream 54、headless 6、docs 83），較 main 增加 18 項 core。Bats 共 234 項（core 130、gui 0、stream 91、headless 13、docs 0），較 main 增加 4 項 GPU gate 檢查。GPU 收集下限為 35 項，均在 Isaac 測試容器內執行。
 - **移除隨附的模擬範例（isaac#327）。** 四種語言的 README 改指向 Isaac Sim 官方範例。Removed the bundled simulation driver, models, scene and sensor configuration. Replacing its 14 core tests with one removal guard lowers the hosted floor from 822 to 809 and the core floor from 681 to 668.
-- **移除 `isaac_devkit` 內建的 ROS 2 I/O（isaac#276）。** `IsaacDriver` 預設只啟用 `isaacsim.core.nodes`。ROS I/O 由 `ISAAC_IO_PLUGIN` 載入外部插件，所需的 Kit 擴充套件可透過 `ISAAC_KIT_EXTRA_ARGS` 啟用。感測器仍接受並驗證 YAML 的 `ros:` 欄位，建立後回傳 USD prim 或掛載路徑。
+- **移除 `isaac_devkit` 內建的 ROS 2 I/O（isaac#276）。** `IsaacDriver` 預設只啟用 `isaacsim.core.nodes`。ROS I/O 由 `ISAAC_IO_PLUGIN` 載入外部插件，所需的 Kit 擴充套件可透過 `ISAAC_KIT_EXTRA_ARGS` 啟用。當時保留的感測器 YAML 與 `ros:` 欄位已於 isaac#612 移除。
   - `isaac_ros_io` 移植時可從本次移除前的 `origin/main` 提取訂閱與感測器發布的 OmniGraph 實作。兩個檔案均保存在提交 `170de8c`。[ros_io.py](https://github.com/ycpss91255-lab/isaac/blob/170de8c/framework/isaac_devkit/ros_io.py) · [sensor_ros.py](https://github.com/ycpss91255-lab/isaac/blob/170de8c/framework/isaac_devkit/sensor_ros.py)
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
 
+- **保留 Driver 的結束碼（isaac#587）。** `IsaacDriver.run()` 正常結束時以結束碼 0 關閉 Kit。生命週期中若發生例外，會先印出 traceback 並寫出 stdout 與 stderr 緩衝區中的內容，再以結束碼 1 關閉 Kit。
 - **限制官方 Python 測試各分組的執行時間（isaac#611）。** 預設時限為 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。以 `official_pythontests.sh <bucket>` 執行單一分組時也適用相同的逾時處理。分組逾時時會強制移除容器，連同 Kit 子程序一併終止，再繼續執行其餘分組。清理容器失敗時會在 stderr 輸出警告。每次逾時都會在 JUnit 報告中新增 `bucket_timeout` 失敗案例；若報告為空或無效，則會重建報告。可用 `BUCKET_TIMEOUT_SECONDS` 覆寫各分組的預設時限。
 - **修正串流與無頭冒煙測試的容器清理範圍（isaac#577）。** 兩個工作流程依執行編號與嘗試次數比對 Compose 專案標籤，只清理該次嘗試的容器；通用測試也涵蓋 `SMOKE_PROJECT=`。Hosted 測試增至 1098 項，core 增至 927 項。
 - **stream smoke 把解析出的連接埠傳進容器（isaac#563）。** `stream_smoke.sh` 讀 `ISAAC_SIGNAL_PORT` / `ISAAC_MEDIA_PORT`（host.yaml 的訊號連接埠優先），但啟動 Kit 的 `docker exec -d` 沒帶入，Kit 仍綁預設 49100，與 client 連的連接埠不一致。現在 `docker exec -d` 以 `-e` 傳入同一組值。新增 3 個 Bats 案例（自訂值、預設值、host.yaml 優先）。
