@@ -1,5 +1,6 @@
 """Host-side tests for the IsaacDriver launch configuration and lifecycle."""
 
+import io
 import re
 import sys
 import types
@@ -227,7 +228,8 @@ def _install_simulation_app(monkeypatch, calls):
         def is_running(self):
             return False
 
-        def close(self):
+        def close(self, *, exit_code=0):
+            self.exit_code = exit_code
             calls.append("close")
 
     isaacsim = types.ModuleType("isaacsim")
@@ -423,7 +425,7 @@ class TestLifecycleOrderSpy:
         monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         stderr_at_close = []
 
-        def close(self):
+        def close(self, *, exit_code=0):
             stderr_at_close.append(capsys.readouterr().err)
             calls.append("close")
 
@@ -442,12 +444,44 @@ class TestLifecycleOrderSpy:
         assert "Traceback (most recent call last)" in err
         assert "fake_missing_mod" in err
 
+    @pytest.mark.parametrize("hook", ["setup", "main"])
+    def test_hook_failure_flushes_output_and_closes_with_code_1(self, monkeypatch, hook):
+        app = _install_simulation_app(monkeypatch, [])
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        driver = _HostedDriver()
+        message = f"{hook} failed"
+        stdout = io.BytesIO()
+        stderr = io.BytesIO()
+        codes = []
+
+        def fail(*args):
+            print("before failure")
+            raise RuntimeError(message)
+
+        def close(self, *, exit_code=0):
+            # Inspect the underlying buffers before Kit could terminate the process.
+            assert b"before failure" in stdout.getvalue()
+            error = stderr.getvalue().decode()
+            assert "Traceback (most recent call last)" in error
+            assert f"RuntimeError: {message}" in error
+            codes.append(exit_code)
+
+        monkeypatch.setattr(driver, hook, fail)
+        monkeypatch.setattr(app, "close", close)
+        monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(stdout, encoding="utf-8"))
+        monkeypatch.setattr(sys, "stderr", io.TextIOWrapper(stderr, encoding="utf-8"))
+        with pytest.raises(RuntimeError, match=message):
+            driver.run()
+        assert codes == [1]
+
     def test_clean_run_prints_no_traceback(self, monkeypatch, capsys):
         calls = []
         _install_simulation_app(monkeypatch, calls)
         monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
-        _HostedDriver().run()
+        driver = _HostedDriver()
+        driver.run()
         assert calls == ["simulation_app", "close"]
+        assert driver._app.exit_code == 0
         assert "Traceback" not in capsys.readouterr().err
 
 
