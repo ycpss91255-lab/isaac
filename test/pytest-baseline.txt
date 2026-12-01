@@ -340,7 +340,8 @@
 # isaac#173 adds two stream cases for owv Tier B alignment (merged with main: hosted 1184 -> 1186, stream 55 -> 57).
 # isaac#593 replaces 11 helper tests and 6 per-module checks with 4 removal checks (hosted 1186 -> 1173, core 1004 -> 991).
 # isaac#608 covers depth callback preservation of +inf (hosted 1173 -> 1174, core 991 -> 992).
-HOSTED_UNIT_BASELINE = 1174
+# isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1174 -> 1159，core 992 -> 977）。
+HOSTED_UNIT_BASELINE = 1159
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -348,7 +349,7 @@ HOSTED_UNIT_BASELINE = 1174
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1174。
+#   以下五組的測試數量下限合計為 1159。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -394,7 +395,7 @@ HOSTED_UNIT_BASELINE = 1174
 #   isaac#583 adds 12 core cases (929 -> 941).
 #   isaac#625 adds 12 core cases (941 -> 953).
 #   isaac#586 adds 2 core cases (1002 -> 1004).
-HOSTED_UNIT_BASELINE_CORE = 992
+HOSTED_UNIT_BASELINE_CORE = 977
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -424,7 +425,7 @@ HOSTED_UNIT_BASELINE_DOCS = 119
 #
 #   MR (#153, ADR-0018 decision 7): color is a spawn-time material cfg
 #   param, not a USD variant set. The variant-set GPU coverage
-#   (test_material_setup_integration.py: 2 in-container tests, plus the
+#   (2 in-container tests, plus the
 #   _apply_materials_runner.py helper) is REMOVED; spawn-time material
 #   application gets GPU coverage later in the spawn-adapter work
 #   (#152/#154). In-container GPU suite collects 25 - 2 = 23; aggregate
