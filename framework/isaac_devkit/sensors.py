@@ -58,10 +58,8 @@ def setup_sensors(stage, scene):
 
     ADR-0017 section 5: resolves each scene ``sensors[]`` entry through
     the three-tier catalog (user catalog -> base default catalog ->
-    NVIDIA Isaac builtin profiles), and places it on the named robot link. Contract error surface:
-    a catalog miss raises ``isaac_devkit.exceptions.SensorNotFoundError``;
-    a missing placement link raises
-    ``isaac_devkit.exceptions.LinkNotFoundError``.
+    NVIDIA Isaac builtin profiles), and places it on the named robot link.
+    Errors are reported with built-in exceptions.
 
     v1 (isaac#130) lands the shape only; the camera resolution path
     arrives with isaac#131.
