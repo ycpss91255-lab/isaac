@@ -27,6 +27,8 @@ NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；为何不�
 ```
 
 > cache 目录必须在容器 mount 之**前**就存在且 owner 是你。否则 docker daemon 会以 **root** 身份创建它们，Kit 就无法写入自己的 cache。`init_isaac_dirs.sh` 负责创建这些目录，pre-run hook 也会在每次 `just docker run` 之前再跑一次。如果目录已经是 root 所有，脚本会停下来并打印 `chown` 修复指令。
+>
+> 执行 `just docker run` 前，请先准备好 `setup.toml` 或 `setup.local.toml` 中额外指定的绑定挂载源。如果源路径是 `./models` 这样的目录，请在仓库根目录运行 `mkdir -p ./models`；如果挂载的是文件，请将文件放到源路径。
 
 接着**只选一条**路径。各 stage 相互独立：只 build 你要跑的那个 stage。走 headless 路径之前**不需要**先 build devel。
 
