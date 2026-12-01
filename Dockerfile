@@ -196,6 +196,8 @@ ARG CONFIG_SRC="config"
 COPY --chmod=0755 "./${ENTRYPOINT_FILE}" "/entrypoint.sh"
 # Copy the entire runtime directory so the base orchestrator ships with all its helpers.
 COPY --chmod=0755 .base/dist/script/docker/runtime/ /usr/local/lib/base/
+# COPY --chmod can leave scripts at 0664 on builders with ACLs.
+RUN chmod 0755 /usr/local/lib/base/*.sh
 # Layer 1: .base/dist/config/ defaults (subtree-managed, updates with
 # .base/upgrade.sh).
 COPY --chown="${USER}":"${GROUP}" --chmod=0755 .base/dist/config "${CONFIG_DIR}"
@@ -260,7 +262,7 @@ RUN mkdir -p "${HOME}/.cache" "${HOME}/.nv" && \
 # shell helpers that should run during `docker build` under
 # <repo>/script/docker/<name>.sh, then COPY them into a build-time
 # scratch location and RUN them. Cleanup keeps the final image lean.
-# The base entrypoint sources /entrypoint.sh for repo-specific setup at runtime.
+# Runtime helpers such as the entrypoint live under <repo>/script/.
 #
 # Example (uncomment and adapt):
 #COPY --chmod=0755 script/docker/build_helper.sh /tmp/build_helper.sh

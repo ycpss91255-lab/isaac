@@ -70,6 +70,22 @@ def test_devel_copies_runtime_before_entrypoint(instructions):
     assert ["--chmod=0755", ".base/dist/script/docker/runtime/", "/usr/local/lib/base/"] in copies
 
 
+def test_devel_chmods_runtime_scripts_after_copy_before_entrypoint(instructions):
+    devel = [(directive, args) for stage, directive, args in instructions if stage == "devel"]
+    runtime_paths = [".base/dist/script/docker/runtime/", "/usr/local/lib/base/"]
+    copy_index = next(
+        i
+        for i, (directive, args) in enumerate(devel)
+        if directive == "COPY" and shlex.split(args)[-2:] == runtime_paths
+    )
+    entrypoint_index = next(i for i, (op, _) in enumerate(devel) if op == "ENTRYPOINT")
+    chmod = re.compile(r"(?:^|&&|;)\s*chmod\s+0?755\s+/usr/local/lib/base/\*\.sh(?=\s|[;&]|$)")
+    assert any(
+        directive == "RUN" and chmod.search(args)
+        for directive, args in devel[copy_index + 1 : entrypoint_index]
+    ), "Expected RUN chmod 0755 /usr/local/lib/base/*.sh between the runtime COPY and ENTRYPOINT"
+
+
 def test_devel_still_installs_repo_bringup(instructions):
     destinations = [
         shlex.split(args)[-1]
