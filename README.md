@@ -188,7 +188,8 @@ tail -f "$(ls -t isaac-sim/kit/logs/Kit/*/*/kit_*.log | head -1)"
 just docker stop
 ```
 
-`config/host.yaml` is gitignored and per-machine. Its `network.public_ip` is mounted into both the Isaac container (read by `runheadless-host-config.sh` for the Kit `publicEndpointAddress` arg) and the web-viewer container (read by entrypoint for `SIGNALING_SERVER`).
+`config/host.yaml` is a gitignored, per-host file mounted in both containers. The web-viewer entrypoint uses `network.public_ip` for `SIGNALING_SERVER`. On the Isaac side, `runheadless-host-config.sh` passes the address to Kit as `--/app/livestream/publicEndpointAddress`. The Python `IsaacDriver` also sets this argument when `ISAAC_LIVESTREAM` is `1` or `2`. For the driver, `PUBLIC_IP` overrides the file value, and an explicit endpoint in `ISAAC_KIT_EXTRA_ARGS` takes precedence over both.
+When the driver uses `PUBLIC_IP`, it raises `ValueError` if the value contains characters outside `[A-Za-z0-9.-]`.
 
 To include the Isaac Sim menus, panels, and Stage tree in the stream, set `livestream.ui` in `config/host.yaml` before starting the stream container.
 
@@ -198,6 +199,15 @@ livestream:
 ```
 
 Omit `ui` or set it to `scene` to stream only the scene. The stream wrapper (`runheadless-host-config.sh`) launches Kit directly and passes `--/app/window/hideUi=true` for `scene` or `--/app/window/hideUi=false` for `ui`. The Python `SimulationApp` driver sets the `hide_ui` config key to `True` for `scene` or `False` for `ui`. [NVIDIA SimulationApp configuration](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
+
+To use Newton, set the top-level `physics_engine` key in `config/host.yaml` before starting the stream container (the stream ignores this key under `livestream:`).
+
+```yaml
+physics_engine: newton
+```
+
+Omit the key or set it to `physx` to use PhysX. Selecting `newton` also enables the `isaacsim.physics.newton` Kit extension.
+Headless containers and scripts run directly skip the stream post-run hook, so set the `ISAAC_PHYSICS_ENGINE` environment variable to `physx` or `newton` in those environments.
 
 To use a different viewer version, set `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` in the environment or the `.env` overlay when running `just docker run -t stream -d`.
 
@@ -323,6 +333,8 @@ The stream group’s `stream-visual-e2e` GPU job boots the stream stage and chec
 
 The `core-gpu-pythontests-asset` job runs the official Isaac Sim `asset` and `deprecated` Python test buckets in sequence. Both JUnit reports are included in the `official-tests-pythontests-asset` artifact.
 
+The default wall-clock limits per Python bucket are `asset` 900s, `deprecated` 300s, `core` 2700s, and `sensors` 4500s. Each job’s bucket limits plus 600 seconds for build and cleanup must fit within its step limit (30 minutes for asset and deprecated together, 80 for core, and 90 for sensors). Set `BUCKET_TIMEOUT_SECONDS` to apply the same limit in seconds to every bucket. On timeout, the job removes that bucket's container, records the failure, and continues with the remaining buckets.
+
 The scoped `core-official-nativepython` job runs NVIDIA’s standalone Python test bucket and the livestream and hello_world examples. Each bucket case has a 1500-second timeout by default. The run step has a 55-minute limit within the 60-minute job. See [TEST.md](doc/test/TEST.md#official-isaac-sim-standalone-tests-437) for local execution and artifacts.
 
 Workflow and job names follow [doc/workflow-naming.md](doc/workflow-naming.md); `script/ci/lint_workflow_names.py` checks them.
@@ -352,4 +364,4 @@ The scoped `core-gpu-pythontests-core` and `core-gpu-pythontests-sensors` CI job
 
 Run pytest against `test/integration/` to include both the GPU integration tests and the [no-ROS checks](test/integration/no_ros/README.md).
 
-Pass criterion is stdout marker lines (`[BOOT OK]` / `[CAMERA PRIM]` / `[EXIT CLEAN]`), not the return code — Kit's `app.close` calls `_exit(0)`. See [doc/test/TEST.md](doc/test/TEST.md).
+The headless camera test checks the stdout markers `[BOOT OK]`, `[CAMERA PRIM]` and `[EXIT CLEAN]`. The driver closes Kit with exit code 0 on success. On a lifecycle exception, it prints the traceback and flushes output before closing with exit code 1. See [doc/test/TEST.md](doc/test/TEST.md).

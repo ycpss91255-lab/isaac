@@ -157,7 +157,7 @@ run():
 - **解析切面（誠實標）**：**pure** = 讀 yaml/驗 schema/deep-merge/依命名規則**算出預期 prim path 字串**（可測）；**Isaac** = 驗 link prim 真的存在 + 掛接（需 live stage）。
 - **three-tier 解析（最高優先在上）**：user catalog(`src/isaac/sim/config/sensor/`) → **base repo 預設 catalog**（isaac_devkit 隨 mount 提供的 default catalog 層，這個 repo 自帶）→ NV Isaac 內建 profile。三層 deep-merge：base 預設覆蓋 NV，user 覆蓋 base 預設。沒給 topic override 時自動以 entity name 當 topic namespace 前綴（v1 stub 可後補）。
   - base 預設 catalog 的家：`framework/isaac_devkit/`（隨框架 mount，bump submodule 即更新），消費端可不寫任何 catalog 就拿到合理預設；要改才在 `src/isaac/sim/config/sensor/` 覆蓋。
-- **錯誤契約**：link 不存在 → raise `LinkNotFoundError`；catalog 三層全 miss → `SensorNotFoundError`；deep-merge list 欄位 = replace（非 append）。未實作路徑 raise `NotImplementedError`。
+- **錯誤契約**依 #593 owner 決定，link 不存在或三層 catalog 都找不到項目時，一律使用 Python 內建例外。未實作路徑拋出 `NotImplementedError`。deep-merge 時，list 欄位整體取代。
 
 ### A5. 資料夾架構
 **base repo**（root = 消費端 `src/docker`）：`Dockerfile/compose/.base/apps/web_viewer` + `config/`(env 級 instances) + `script/`(wrapper+hooks+`new-workspace.sh`) + `framework/`(pyproject+`isaac_devkit/{__init__,driver,usd_model,materials,sensors,ros_io,scene}.py` + `isaac_devkit/` 內附 **base 預設 sensor catalog** 資料，three-tier 的中間層、隨 mount 提供) + `example/`(README i18n + `sim/`{model,config/sensor,scene,example_driver.py} + `ros2/src/`{ament_python,ament_cmake 各一}) + `doc/`(adr+changelog+test+readme) + `test/`(smoke/bats, unit/pytest+import-safety, integration/pytest example 端到端) + README。現有 root `src/` 整個移除。
@@ -188,7 +188,7 @@ run():
 - `PrimSummary` 記錄 USD 的 prim 數、joint 數、link 路徑、root prim 與檔案路徑。
 - **variant / 材質（round-6/ADR-0018 修訂）**：顏色變體（鐵/綠/藍擋板）＝**材質 cfg 參數**（`sim_utils.PreviewSurfaceCfg(diffuse_color=...)` 走 `spawn_overrides` 直通，DR 隨機此參數），**不用 variant set**。USD variant set 僅留**結構性變體**（不同 mesh/topology/貼圖檔）；forklift 變體屬色或結構於 #7b/#136 對 asset 確認（現有跡象＝色）。原「variant single owner = `materials`」/「3b」僅對結構性變體仍適用；色變體無 owner 問題。`build_scene` 改用 Isaac Lab cfg spawn（A7 簽名不變，body 改）。
 - `build_scene` body：YAML→Isaac Lab `sim_utils` cfg（`UsdFileCfg`/`GroundPlaneCfg`/…）→ `cfg.func()` spawn。
-- 例外階層：`IsaacDevkitError` ← `SceneError` / `SensorConfigError`(`SensorNotFoundError`/`LinkNotFoundError`) / …；stub 路徑 `NotImplementedError`。
+- USD 感測器分派無法判定光達類型時拋出 `SensorTypeError`，呼叫端可用 `IsaacDevkitError` 或 `ValueError` 捕捉（#615）。stub 路徑拋出 `NotImplementedError`。
 
 ## Testing & Acceptance Criteria
 

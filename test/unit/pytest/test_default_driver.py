@@ -55,8 +55,8 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
             self.ticks += 1
             calls.append("update")
 
-        def close(self):
-            calls.append("close")
+        def close(self, *, exit_code):
+            calls.append(("close", exit_code))
 
     def open_stage(path):
         calls.append(("open", path))
@@ -72,9 +72,16 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "omni.usd", omni_usd)
     isaacsim = types.SimpleNamespace(SimulationApp=SimulationApp)
     monkeypatch.setitem(sys.modules, "isaacsim", isaacsim)
+    manager = types.SimpleNamespace(
+        SimulationManager=types.SimpleNamespace(get_active_physics_engine=lambda: "physx"),
+    )
+    monkeypatch.setitem(sys.modules, "isaacsim.core", types.SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "isaacsim.core.simulation_manager", manager)
     monkeypatch.setattr(id_mod.signal, "signal", lambda *_: None)
     monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
     monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+    monkeypatch.delenv("ISAAC_PHYSICS_ENGINE", raising=False)
+    monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(tmp_path / "absent.env"))
     driver = DefaultSceneDriver(usd)
     monkeypatch.setattr(driver, "_ensure_scene_defaults",
                         lambda stage: calls.append(("defaults", stage)))
@@ -83,7 +90,7 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
     driver.run()
     assert calls == [
         "boot", ("open", str(usd)), ("defaults", stage), "play",
-        "update", "update", "update", "close",
+        "update", "update", "update", ("close", 0),
     ]
 
 

@@ -341,9 +341,17 @@
 # isaac#593 replaces 11 helper tests and 6 per-module checks with 4 removal checks (hosted 1186 -> 1173, core 1004 -> 991).
 # isaac#608 covers depth callback preservation of +inf (hosted 1173 -> 1174, core 991 -> 992).
 # isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1174 -> 1159，core 992 -> 977）。
+# isaac#584 的相機設定測試淨增 3 個 hosted core 案例（1202 → 1205）。
+# isaac#587 新增 3 個 core 案例，涵蓋 Driver 的 setup()、main() 例外與 SIGTERM 正常結束。
+# isaac#249 為 orchestrator 入口新增 7 項 core pytest（hosted 1189 → 1196，core 1007 → 1014）與 1 項 bats core 案例（142 → 143）。
 # isaac#610 adds 30 core cases for USD sensor dispatch: 28 in test_sensor_dispatch.py plus 2 auto-parametrized checks in existing files (merged with main: hosted 1159 -> 1189, core 977 -> 1007).
-# isaac#603 (merged with main 2026-12-01): +8 core cases for bind-mount source checks (hosted 1189 -> 1197, core 1007 -> 1015).
-HOSTED_UNIT_BASELINE = 1197
+# isaac#611 adds 6 core cases for bucket timeouts, cleanup and per-job budgets (merged with main: hosted 1196 -> 1202, core 1014 -> 1020).
+# isaac#594 adds 25 core cases for physics engine selection and read-back (1208 -> 1233).
+# isaac#593 removes 17 sim_version tests and three per-module checks, and adds three removal guards (hosted 1233 -> 1216, core 1051 -> 1034).
+# isaac#80 adds 16 core livestream endpoint cases (hosted 1216 -> 1232, core 1034 -> 1050).
+# isaac#593 adds 7 core exception tests and removes 1 obsolete output test (hosted 1232 -> 1238, core 1050 -> 1056).
+# isaac#603 adds 8 core cases for bind-mount source checks (hosted 1238 -> 1246, core 1056 -> 1064).
+HOSTED_UNIT_BASELINE = 1246
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -351,7 +359,7 @@ HOSTED_UNIT_BASELINE = 1197
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1189。
+#   以下五組的測試數量下限合計為 1232。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -397,9 +405,11 @@ HOSTED_UNIT_BASELINE = 1197
 #   isaac#583 adds 12 core cases (929 -> 941).
 #   isaac#625 adds 12 core cases (941 -> 953).
 #   isaac#586 adds 2 core cases (1002 -> 1004).
+#   isaac#584 的相機設定測試使 core 案例從 1020 增至 1023。
 #   isaac#610 adds 30 core cases (977 -> 1007).
-#   isaac#603 adds 8 core cases (1007 -> 1015).
-HOSTED_UNIT_BASELINE_CORE = 1015
+#   isaac#594 adds 25 core cases (1026 -> 1051).
+#   isaac#603 adds 8 core cases (1056 -> 1064).
+HOSTED_UNIT_BASELINE_CORE = 1064
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -494,7 +504,8 @@ HOSTED_UNIT_BASELINE_DOCS = 119
 # isaac#88: check delivery from both RTX lidar profiles (GPU 40 -> 42).
 # isaac#583: read RTX returns from a custom OmniLidar USD and a mapped picoScan100 variant (GPU 45 -> 47).
 # isaac#608 checks depth from a camera facing empty space (GPU 47 -> 48).
-GPU_INTEGRATION_BASELINE = 48
+# isaac#584: inspect the shipped custom and D455 camera setups on a live stage (GPU 48 -> 50).
+GPU_INTEGRATION_BASELINE = 50
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
@@ -522,8 +533,8 @@ AGGREGATE_TARGET = 126
 # isaac#480 replaces two package pin checks with one standalone Python smoke.
 # isaac#284 adds three stream post-run cases for the pinned viewer pull (stream 91 -> 94).
 # isaac#260 revision 1 adds 12 cache lifecycle cases (core 129 -> 141).
-BATS_BASELINE_CORE = 142
+BATS_BASELINE_CORE = 143
 BATS_BASELINE_GUI = 0
-BATS_BASELINE_STREAM = 111
+BATS_BASELINE_STREAM = 120
 BATS_BASELINE_HEADLESS = 13
 BATS_BASELINE_DOCS = 0

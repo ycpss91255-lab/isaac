@@ -13,11 +13,9 @@ mount:
 sensor:
   category: camera
   type: realsense
+  # D455 解析度由資產決定，此處無法覆寫。Isaac Sim 6.2.0.1 實測深度影像預設為 2048×1080。
   # Appended to Isaac Sim assets root (resolved via get_assets_root_path()).
-  # Default Isaac Sim 6.0 root: https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.0
-  # (illustrative -- the real root is resolved at runtime by get_assets_root_path() for the
-  #  installed Isaac Sim version; asset_suffix below is version-independent.)
-  asset_suffix: "Isaac/Sensors/Intel/RealSense/rsd455.usd"
+  asset_suffix: "Isaac/Sensors/RealSense/D455/rsd455.usd"
   # D455 depth valid range (metres). Clips the pseudo-depth camera so values
   # nearer than min / beyond max are not reported as real. Out-of-range and
   # no-surface pixels remain inf (no-data); downstream mask x depth -> 3D
@@ -32,12 +30,6 @@ streams:
   ir_left: false
   ir_right: false
   imu: false
-
-# Optional resolution override per stream. Omit a block to keep the asset
-# default render resolution (1280x800 for color, 1280x720 for depth).
-overrides:
-  color: {width: 1280, height: 800}
-  depth: {width: 1280, height: 720}
 
 # ROS 2 output:
 #   <topic_prefix>/color/image_raw
