@@ -69,13 +69,12 @@ class TestParseLivestreamSimulationApp:
     def test_launch_config_and_experience(self, value):
         config, experience = id_mod.parse_livestream_simulation_app(value)
         assert config["headless"] is True
-        assert "livestream" not in config
-        assert config["disable_viewport_updates"] is False
+        assert "disable_viewport_updates" not in config
         assert experience == (STREAM_EXPERIENCE if value in ("1", "2") else None)
         if experience is None:
-            assert "hide_ui" not in config
+            assert config == {"headless": True}
         else:
-            assert config["hide_ui"] is True
+            assert config == {"headless": True, "hide_ui": True}
 
     @pytest.mark.parametrize("mode", ["1", "2"])
     def test_ui_includes_panels_in_stream(self, monkeypatch, mode):
@@ -264,7 +263,10 @@ class _HostedDriver(id_mod.IsaacDriver):
 
 
 class TestPlayTimeline:
-    def _play(self, monkeypatch, *, impl_missing=False, callbacks_available=True):
+    def _play(
+        self, monkeypatch, *, impl_missing=False,
+        callback_sources=("impl", "package"), legacy_callback=False,
+    ):
         events = []
 
         def module(name, parent=None):
@@ -283,20 +285,29 @@ class TestPlayTimeline:
         timeline = types.SimpleNamespace(
             set_looping=lambda flag: events.append(("set_looping", flag)),
             set_end_time=lambda end: events.append(("set_end_time", end)),
-            play=lambda: events.append(("play",)),
+            play=lambda: events.append(("timeline.play",)),
         )
         module("timeline", module("omni")).get_timeline_interface = lambda: timeline
 
         def manager(source):
             class SimulationManager:
-                if callbacks_available:
-                    @staticmethod
-                    def enable_warm_start_callback(flag):
-                        events.append(("warm_start", source, flag))
+                if source in callback_sources:
+                    @classmethod
+                    def enable_default_callbacks(cls, *, enable_warm_start):
+                        events.append(("warm_start", source, enable_warm_start))
+
+                if legacy_callback:
+                    @classmethod
+                    def enable_warm_start_callback(cls, flag):
+                        pytest.fail("Called deprecated enable_warm_start_callback")
 
             return SimulationManager
 
         core = module("core", module("isaacsim"))
+        utils = module("utils", module("experimental", core))
+        app_utils = module("app", utils)
+        app_utils.play = lambda: events.append(("play",))
+        app_utils.update_app = lambda *, steps: events.append(("update_app", steps))
         package = module("simulation_manager", core)
         package.SimulationManager = manager("package")
         impl = module("impl", package)
@@ -309,12 +320,14 @@ class TestPlayTimeline:
             pass
 
         driver = TimelineDriver()
-        driver._app = types.SimpleNamespace(update=lambda: events.append(("update",)))
+        driver._app = types.SimpleNamespace(
+            update=lambda: events.append(("app.update",)),
+        )
         driver._play_timeline()
         return events
 
     def test_prefers_impl_warm_start(self, monkeypatch):
-        events = self._play(monkeypatch)
+        events = self._play(monkeypatch, legacy_callback=True)
         assert [e for e in events if e[0] == "warm_start"] == [
             ("warm_start", "impl", True),
         ]
@@ -323,11 +336,19 @@ class TestPlayTimeline:
         events = self._play(monkeypatch, impl_missing=True)
         assert ("warm_start", "package", True) in events
 
+    def test_skips_deprecated_impl_callback(self, monkeypatch):
+        events = self._play(
+            monkeypatch, callback_sources=("package",), legacy_callback=True,
+        )
+        assert [e for e in events if e[0] == "warm_start"] == [
+            ("warm_start", "package", True),
+        ]
+
     def test_warns_and_plays_when_callbacks_unavailable(self, monkeypatch, capsys):
-        events = self._play(monkeypatch, callbacks_available=False)
+        events = self._play(monkeypatch, callback_sources=(), legacy_callback=True)
         output = capsys.readouterr().out
         assert "[isaac_driver] Warning: warm-start callback unavailable" in output
-        assert ("play",) in events
+        assert events[-2:] == [("play",), ("update_app", 10)]
 
     def test_sets_fixed_time_stepping_and_rate_limit(self, monkeypatch):
         events = self._play(monkeypatch)
@@ -342,10 +363,15 @@ class TestPlayTimeline:
         assert ("set_end_time", 1e10) in events
         assert [e[0] for e in events] == [
             "warm_start", "set", "set", "set", "set_looping", "set_end_time", "play",
-        ] + ["update"] * 10
+            "update_app",
+        ]
 
-    def test_updates_app_ten_times(self, monkeypatch):
-        assert self._play(monkeypatch).count(("update",)) == 10
+    def test_updates_app_once_with_ten_steps(self, monkeypatch):
+        events = self._play(monkeypatch)
+        assert [e for e in events if e[0] == "update_app"] == [("update_app", 10)]
+
+    def test_never_updates_simulation_app_directly(self, monkeypatch):
+        assert ("app.update",) not in self._play(monkeypatch)
 
 
 class TestLifecycleOrderSpy:

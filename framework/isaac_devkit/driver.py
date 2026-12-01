@@ -182,10 +182,7 @@ def parse_livestream_simulation_app(
             f"unsupported ISAAC_LIVESTREAM value {env_value!r}; "
             "expected one of '', '0', '1', '2'"
         )
-    config = {
-        "headless": True,
-        "disable_viewport_updates": False,
-    }
+    config = {"headless": True}
     if env_value in ("1", "2"):
         config["hide_ui"] = resolve_stream_hide_ui()
         return config, "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
@@ -398,12 +395,13 @@ class IsaacDriver:
         UsdLux.DistantLight.Define(stage, "/World/SunLight")
 
     def _play_timeline(self) -> None:
-        """Enable physics warm start and pace the timeline at 60 Hz (#447)."""
+        """Enable warm start, start playback at 60 Hz, and warm up ten steps (#447)."""
         import carb.settings
         import omni.timeline
+        from isaacsim.core.experimental.utils.app import play, update_app
 
         # A physics backend can replace the package-level SimulationManager.
-        # Prefer the original manager that owns the warm-start callback.
+        # /isaac-sim/exts/isaacsim.core.simulation_manager/isaacsim/core/simulation_manager/impl/simulation_manager.py
         package = "isaacsim.core.simulation_manager"
         for module_name in (f"{package}.impl.simulation_manager", package):
             try:
@@ -411,8 +409,8 @@ class IsaacDriver:
             except ImportError:
                 continue
             manager = getattr(module, "SimulationManager", None)
-            if hasattr(manager, "enable_warm_start_callback"):
-                manager.enable_warm_start_callback(True)
+            if hasattr(manager, "enable_default_callbacks"):
+                manager.enable_default_callbacks(enable_warm_start=True)
                 break
         else:
             print("[isaac_driver] Warning: warm-start callback unavailable", flush=True)
@@ -426,8 +424,6 @@ class IsaacDriver:
         timeline.set_looping(False)
         # 1e10 seconds is effectively infinite for any drive scenario.
         timeline.set_end_time(1e10)
-        timeline.play()
-        # A handful of warmup ticks lets physx settle so subclass.setup()
-        # sees a stable stage.
-        for _ in range(10):
-            self._app.update()
+        # /isaac-sim/exts/isaacsim.core.experimental.utils/isaacsim/core/experimental/utils/impl/app.py
+        play()
+        update_app(steps=10)
