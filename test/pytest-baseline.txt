@@ -343,7 +343,8 @@
 # isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1174 -> 1159，core 992 -> 977）。
 # isaac#249 為 orchestrator 入口新增 7 項 core pytest（hosted 1189 → 1196，core 1007 → 1014）與 1 項 bats core 案例（142 → 143）。
 # isaac#610 adds 30 core cases for USD sensor dispatch: 28 in test_sensor_dispatch.py plus 2 auto-parametrized checks in existing files (merged with main: hosted 1159 -> 1189, core 977 -> 1007).
-HOSTED_UNIT_BASELINE = 1196
+# isaac#611 adds 6 core cases for bucket timeouts, cleanup and per-job budgets (merged with main: hosted 1196 -> 1202, core 1014 -> 1020).
+HOSTED_UNIT_BASELINE = 1202
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -398,7 +399,7 @@ HOSTED_UNIT_BASELINE = 1196
 #   isaac#625 adds 12 core cases (941 -> 953).
 #   isaac#586 adds 2 core cases (1002 -> 1004).
 #   isaac#610 adds 30 core cases (977 -> 1007).
-HOSTED_UNIT_BASELINE_CORE = 1014
+HOSTED_UNIT_BASELINE_CORE = 1020
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
