@@ -198,6 +198,15 @@ livestream:
 
 省略 `ui` 或将其设为 `scene` 时，只串流场景。串流启动脚本（`runheadless-host-config.sh`）直接启动 Kit，在 `scene` 模式下传入 `--/app/window/hideUi=true`，在 `ui` 模式下传入 `--/app/window/hideUi=false`。Python 的 `SimulationApp` 驱动程序在 `scene` 模式下将 `hide_ui` 设为 `True`，在 `ui` 模式下设为 `False`。 [NVIDIA SimulationApp 配置说明](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
 
+要使用 Newton，请在启动串流容器前，在 `config/host.yaml` 中设置顶层的 `physics_engine`（放在 `livestream:` 下的设置会被忽略）。
+
+```yaml
+physics_engine: newton
+```
+
+省略此设置或将其设为 `physx` 即使用 PhysX。选择 `newton` 也会启用 Kit 扩展 `isaacsim.physics.newton`。
+使用无头容器或直接运行脚本时会跳过串流的 post-run hook，请在运行环境中将环境变量 `ISAAC_PHYSICS_ENGINE` 设为 `physx` 或 `newton`。
+
 如需切换 viewer 版本，请在运行 `just docker run -t stream -d` 时，在环境变量或 `.env` 中设置 `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>`。
 
 要求：Chrome 或 Chromium（Firefox 不兼容）。每个运行中的 Isaac Sim 只能有一个交互式 client。

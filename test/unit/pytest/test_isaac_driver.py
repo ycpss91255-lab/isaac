@@ -7,6 +7,7 @@ import sys
 import types
 from copy import deepcopy
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -286,13 +287,23 @@ class TestSceneAttrShape:
         assert id_mod.IsaacDriver.SCENE == ""
 
 
-def _install_simulation_app(monkeypatch, calls):
+def _install_simulation_app(monkeypatch, calls, *, active_engine="physx"):
     class SimulationApp:
         def __init__(self, launch_config, experience=None):
             calls.append("simulation_app")
             self.config = deepcopy(launch_config)
             self.experience = experience
             self.argv_at_init = list(sys.argv)
+            # Kit exposes the manager only after SimulationApp boots.
+            manager = types.ModuleType("isaacsim.core.simulation_manager")
+            manager.SimulationManager = types.SimpleNamespace(
+                get_active_physics_engine=Mock(return_value=active_engine),
+            )
+            core = types.ModuleType("isaacsim.core")
+            core.simulation_manager = manager
+            isaacsim.core = core
+            monkeypatch.setitem(sys.modules, core.__name__, core)
+            monkeypatch.setitem(sys.modules, manager.__name__, manager)
 
         def is_running(self):
             return False
@@ -306,6 +317,8 @@ def _install_simulation_app(monkeypatch, calls):
     monkeypatch.setitem(sys.modules, "isaacsim", isaacsim)
     monkeypatch.setattr(id_mod.signal, "signal", lambda *_: None)
     monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
+    monkeypatch.delenv("ISAAC_PHYSICS_ENGINE", raising=False)
+    monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", "/no/such/livestream-ports.env")
     return SimulationApp
 
 
@@ -595,6 +608,45 @@ class TestSimulationAppLaunch:
             f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8",
         ]
 
+    def test_newton_from_handoff_reaches_kit(self, monkeypatch, tmp_path):
+        _install_simulation_app(monkeypatch, [], active_engine="newton")
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        monkeypatch.delenv("ISAAC_KIT_EXTRA_ARGS", raising=False)
+        handoff = tmp_path / "livestream-ports.env"
+        handoff.write_text("ISAAC_PHYSICS_ENGINE=newton\n")
+        monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(handoff))
+        driver = _HostedDriver()
+        driver.run()
+        args = driver._app.config["extra_args"]
+        setting = "--/exts/isaacsim.core.simulation_manager/default_engine="
+        assert [arg for arg in args if arg.startswith(setting)] == [setting + "newton"]
+        assert ("--enable", "isaacsim.physics.newton") in zip(args, args[1:])
+
+    def test_driver_rejects_kit_fallback_before_opening_stage(self, monkeypatch):
+        calls = []
+        _install_simulation_app(monkeypatch, calls, active_engine="physx")
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        monkeypatch.setenv("ISAAC_PHYSICS_ENGINE", "newton")
+        driver = _HostedDriver()
+        monkeypatch.setattr(
+            driver, "_open_stage", lambda: pytest.fail("opened stage with the wrong engine")
+        )
+        with pytest.raises(RuntimeError, match="newton.*physx"):
+            driver.run()
+        assert calls == ["simulation_app", "close"]
+        assert driver._app.exit_code == 1
+        manager = sys.modules["isaacsim.core.simulation_manager"].SimulationManager
+        manager.get_active_physics_engine.assert_called_with()
+
+    def test_invalid_physics_engine_fails_before_kit_starts(self, monkeypatch):
+        calls = []
+        _install_simulation_app(monkeypatch, calls)
+        monkeypatch.setenv("ISAAC_PHYSICS_ENGINE", "bullet")
+        with pytest.raises(ValueError) as error:
+            _HostedDriver().run()
+        assert {"physx", "newton"} <= set(re.findall(r"\w+", str(error.value)))
+        assert calls == []
+
     @pytest.mark.parametrize("value, tokens", [
         (None, []),
         ("", []),
@@ -617,7 +669,9 @@ class TestSimulationAppLaunch:
         driver.BOOT_EXTENSIONS = ("test.first", "test.second")
         driver.run()
 
-        assert driver._app.config["extra_args"] == [
+        args = list(driver._app.config["extra_args"])
+        args.remove("--/exts/isaacsim.core.simulation_manager/default_engine=physx")
+        assert args == [
             "--enable", "test.first", "--enable", "test.second", *tokens,
         ]
         assert driver._app.argv_at_init == ["driver.py", "--caller-option"]
@@ -643,6 +697,7 @@ class TestSimulationAppLaunch:
             assert driver._app.config["hide_ui"] is False
         assert driver._app.config["extra_args"] == [
             *id_mod.boot_extension_kit_args(driver.BOOT_EXTENSIONS),
+            "--/exts/isaacsim.core.simulation_manager/default_engine=physx",
             f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8",
         ]
 
