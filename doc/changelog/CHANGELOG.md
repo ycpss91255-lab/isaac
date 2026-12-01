@@ -36,7 +36,7 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
-- **移除從場景 YAML 建立感測器的設定、腳本與公開入口（isaac#612）。** 請在 sim_asset TOML 中定義感測器，由 asset_converter 寫入 USD。場景、機器人或物件若仍宣告 `sensors`，載入時會拋出 `ValueError`。
+- **移除從場景 YAML 建立感測器的設定、腳本與公開入口（isaac#612）。** 請在 sim_asset TOML 中定義感測器，由 asset_converter 寫入 USD。場景、機器人或物件若仍宣告 `sensors`，載入時會拋出 `ValueError`。GPU 整合測試從光達的預設 GMO 輸出驗證距離與仰角。新增一項 core 回歸測試，hosted 共 1093 項，其中 core 912 項。
 - **移除場景材質設定與生成物件時的材質綁定（isaac#567）。** 請在 URDF/sim_asset 中設定材質，由 asset_converter 寫入 USD。載入場景時，若場景頂層、`robot`、`environment`、`environment.light`、`objects` 的項目或生成時的覆寫設定含有材質欄位，就會回報錯誤。場景仍支援 USD 結構變體。
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 

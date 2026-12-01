@@ -44,7 +44,9 @@ def read_sample(kind, sensor):
         if data is None or not data.size:
             return None
         scan = parse_generic_model_output_data(data)
-        if not scan.scanComplete or not scan.numElements:
+        # scanComplete needs BASIC auxiliary output. Hit ranges and elevations
+        # are available in the default GMO buffer without auxiliary data.
+        if not scan.numElements:
             return None
         # The authored rotary profile emits spherical (azimuth, elevation, range) data.
         assert "SPHERICAL" in str(scan.elementsCoordsType).upper(), scan.elementsCoordsType

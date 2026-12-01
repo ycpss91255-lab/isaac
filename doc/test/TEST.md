@@ -1,6 +1,6 @@
 # TEST.md
 
-**266 tests** total (bats). Hosted pytest collects **1092 tests**.
+**266 tests** total (bats). Hosted pytest collects **1093 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 142 | 911 | 48 | 1101 |
+| core | 142 | 912 | 48 | 1102 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 111 | 57 | 0 | 168 |
 | headless | 13 | 6 | 0 | 19 |
@@ -532,6 +532,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_run_scene_just.py` | 3 | Checks recipe registration and captures the arguments sent to the exec wrapper for USD and driver paths containing spaces. |
 | `test_run_scene.py` | 10 | Checks custom driver discovery, USD precedence, CLI dispatch and the Python script entry point. |
 | `test_sensor_removal.py` | 9 | Checks the scene YAML migration error and the removal of sensor creation modules, shims, configurations and active references (#612). |
+| `test_usd_sensor_runner.py` | 1 | Checks that the USD integration probe accepts finite positive lidar ranges when the default GMO buffer supplies no scan-completion flag (#612). |
 | `test_material_removal.py` | 5 | Checks that the material module, shim, obsolete tests and references are gone and that scene spawning does not construct or bind visual materials (#567). |
 | `test_scene_builder.py` | 89 | Checks YAML loading and validation, model path resolution (including `MODEL_PATH` and `package://`), instance expansion, and rejection of sensor settings in scene, robot and object entries. The pure `to_spawn_specs` adapter checks ordered ground, light, robot and prop specs, scalar-first orientation, mobility, structural variants, and JSON serialization. Before resolving models, scene loading rejects material fields at the top level, in `robot`, `environment`, and `environment.light`, in object entries, and in spawn overrides (#567). It also checks the override allowlist and rejects five physics keys across robot, prop, light and ground settings, with an error directing authors to sim_asset and asset_converter. |
 | `test_sensor_dispatch.py` | 31 | `core` (isaac#610). In-memory USD stages exercise all five sensor types and their official APIs, depth RenderProduct targets across the stage, authored schema list operations, lidar emitter elevations, and errors for indeterminate lidars. Three cases cover depth cameras in referenced robots and in loaded and unloaded payloads. Also checks RTX extension enablement, host import safety, source citations, and both hosted installs of `usd-core`. |
