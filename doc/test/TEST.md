@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 143 | 1021 | 48 | 1212 |
+| core | 143 | 1021 | 49 | 1213 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 111 | 57 | 0 | 168 |
 | headless | 13 | 6 | 0 | 19 |
