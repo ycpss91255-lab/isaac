@@ -1,6 +1,5 @@
-"""Guard the removal of the devkit's custom exception hierarchy (isaac#593)."""
+"""Guard the removal of unused devkit exceptions (isaac#593)."""
 
-import importlib
 import re
 import sys
 from pathlib import Path
@@ -13,37 +12,33 @@ _FRAMEWORK_DIR = _ROOT / "framework"
 sys.path.insert(0, str(_FRAMEWORK_DIR))
 
 import isaac_devkit  # noqa: E402
+from isaac_devkit.exceptions import SensorTypeError  # noqa: E402
 
 pytestmark = pytest.mark.core
 
-_EXCEPTION_NAMES = tuple(
+_REMOVED_NAMES = tuple(
     stem + "Error"
     for stem in (
-        "IsaacDevkit", "Scene", "SensorConfig", "SensorNotFound",
+        "Scene", "SensorConfig", "SensorNotFound",
         "LinkNotFound", "OutputMode",
     )
 )
 _SOURCE_SUFFIXES = {".bats", ".json", ".md", ".py", ".sh", ".toml", ".txt", ".yaml", ".yml"}
 
 
-def test_exceptions_file_is_absent():
-    assert not (_FRAMEWORK_DIR / "isaac_devkit" / "exceptions.py").exists()
+def test_package_exports_sensor_error_base():
+    assert "IsaacDevkitError" in isaac_devkit.__all__
+    assert issubclass(SensorTypeError, isaac_devkit.IsaacDevkitError)
 
 
-def test_exceptions_module_is_absent():
-    with pytest.raises(ModuleNotFoundError) as exc_info:
-        importlib.import_module("isaac_devkit.exceptions")
-    assert exc_info.value.name == "isaac_devkit.exceptions"
-
-
-@pytest.mark.parametrize("name", _EXCEPTION_NAMES)
-def test_package_does_not_export_custom_exception(name):
+@pytest.mark.parametrize("name", _REMOVED_NAMES)
+def test_package_does_not_export_removed_exception(name):
     assert not hasattr(isaac_devkit, name)
     assert name not in isaac_devkit.__all__
 
 
-def test_sources_do_not_reference_custom_exceptions():
-    pattern = re.compile(r"\b(?:" + "|".join(_EXCEPTION_NAMES) + r")\b")
+def test_sources_do_not_reference_removed_exceptions():
+    pattern = re.compile(r"\b(?:" + "|".join(_REMOVED_NAMES) + r")\b")
     references = []
     for directory in (_FRAMEWORK_DIR, _ROOT / "test"):
         for path in sorted(directory.rglob("*")):

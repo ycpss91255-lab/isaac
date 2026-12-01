@@ -188,7 +188,7 @@ run():
 - `PrimSummary` 記錄 USD 的 prim 數、joint 數、link 路徑、root prim 與檔案路徑。
 - **variant / 材質（round-6/ADR-0018 修訂）**：顏色變體（鐵/綠/藍擋板）＝**材質 cfg 參數**（`sim_utils.PreviewSurfaceCfg(diffuse_color=...)` 走 `spawn_overrides` 直通，DR 隨機此參數），**不用 variant set**。USD variant set 僅留**結構性變體**（不同 mesh/topology/貼圖檔）；forklift 變體屬色或結構於 #7b/#136 對 asset 確認（現有跡象＝色）。原「variant single owner = `materials`」/「3b」僅對結構性變體仍適用；色變體無 owner 問題。`build_scene` 改用 Isaac Lab cfg spawn（A7 簽名不變，body 改）。
 - `build_scene` body：YAML→Isaac Lab `sim_utils` cfg（`UsdFileCfg`/`GroundPlaneCfg`/…）→ `cfg.func()` spawn。
-- 錯誤一律使用 Python 內建例外（見 #593 owner 決定）。stub 路徑拋出 `NotImplementedError`。
+- USD 感測器分派無法判定光達類型時拋出 `SensorTypeError`，呼叫端可用 `IsaacDevkitError` 或 `ValueError` 捕捉（#615）。stub 路徑拋出 `NotImplementedError`。
 
 ## Testing & Acceptance Criteria
 

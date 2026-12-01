@@ -10,8 +10,8 @@ container. The companion static guard is the ruff TID253 rule in
 ``framework/pyproject.toml``.
 
 Red state note (isaac#130 scaffold): the six module cases fail with
-``ModuleNotFoundError`` until each module lands; the package case
-passes from the scaffold commit onward.
+``ModuleNotFoundError`` until each module lands; the package and
+``exceptions`` cases pass from the scaffold commit onward.
 """
 
 import importlib
@@ -33,6 +33,7 @@ _ISAAC_TOP_LEVEL = ("omni", "pxr", "isaacsim")
 # __init__ re-export surface must also stay pure).
 _DEVKIT_MODULES = (
     "isaac_devkit",
+    "isaac_devkit.exceptions",
     "isaac_devkit.usd_model",
     "isaac_devkit.sensors",
     "isaac_devkit.sensor_prim",
