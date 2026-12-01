@@ -17,6 +17,14 @@ setup() {
   assert [ -x /entrypoint.sh ]
 }
 
+@test "base entrypoint, logging, and watchdog scripts are installed and executable" {
+  local path
+  for path in /usr/local/lib/base/{entrypoint,logging,watchdog}.sh; do
+    assert_file_exists "$path"
+    assert [ -x "$path" ]
+  done
+}
+
 @test "bash is available on PATH" {
   assert_cmd_installed bash
 }
