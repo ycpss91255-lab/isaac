@@ -1,6 +1,6 @@
 # TEST.md
 
-**266 tests** total (bats). Hosted pytest collects **1189 tests**.
+**267 tests** total (bats). Hosted pytest collects **1196 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 142 | 1007 | 48 | 1197 |
+| core | 143 | 1014 | 48 | 1205 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 111 | 57 | 0 | 168 |
 | headless | 13 | 6 | 0 | 19 |
@@ -247,11 +247,12 @@ Pass/fail decision logic of the Tier A stream smoke (`script/ci/stream_smoke_lib
 | `log_tail: prints the last N lines between markers` | Failure reporting emits a framed, bounded kit log tail. |
 | `log_tail: missing log -> rc 0 and says so (teardown stays safe)` | The failure reporter never itself fails, so teardown still runs. |
 
-## test/bats/smoke/docker_env.bats (4)
+## test/bats/smoke/docker_env.bats (5)
 
 | Test | Description |
 |------|-------------|
 | `entrypoint.sh is installed and executable` | Entrypoint check |
+| `base entrypoint, logging, and watchdog scripts are installed and executable` | The base orchestrator and its helpers are present and executable under `/usr/local/lib/base/` (isaac#249). |
 | `bash is available on PATH` | Shell sanity |
 | `NVIDIA's full streaming Kit experience is present and readable` | Checks that the image user can read the bundled `/isaac-sim/apps/isaacsim.exp.full.streaming.kit`. |
 | `devel stage drops the NGC Kit healthcheck (idle containers are not 'unhealthy')` | The NGC base image's HEALTHCHECK greps a Kit log for `App is loaded`. devel / headless / stream / test idle with no Kit by design, so the devel stage (inherited by the others) resets it with `HEALTHCHECK NONE`. |
@@ -542,6 +543,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_isaac_driver.py` | 62 | Checks the full streaming experience in both streaming modes, the default and explicit UI settings, and rejection of an invalid picture before Kit starts. Also covers both livestream helpers, including a launch config without `disable_viewport_updates` (exactly `{"headless": True}` outside streaming, plus `hide_ui` in streaming), USD resolution, boot extension ordering, Kit-free construction, and the `SCENE` class attribute. A fake `SimulationApp` records headless mode, streaming experience, and the boot arguments followed by whitespace-split `ISAAC_KIT_EXTRA_ARGS` in `extra_args`. The tests check caller `sys.argv` during and after construction, invalid livestream rejection before startup, signal registration and lifecycle order, traceback output before close, and `ISAAC_IO_PLUGIN` invocation and error handling before timeline play. `TestPlayTimeline` checks implementation-first warm start, package fallback, and the warning when neither manager exposes `enable_default_callbacks`. It verifies the three 60 Hz pacing settings, timeline looping and end time, then `app_utils.play()` followed by one `app_utils.update_app(steps=10)` call. Direct `SimulationApp.update()` calls fail the test. |
 | `test_prim_summary.py` | 3 | Checks the `PrimSummary` fields, link and joint classification from USD prim records, and empty-stage handling. |
 | `test_example_sim_removed.py` | 1 | Guards against restoring the bundled simulation example or importing its driver. |
+| `test_dockerfile_entrypoint_orchestrator.py` | 7 | The bringup `script/entrypoint.sh` has no `exec` or base plumbing and keeps the orchestrator header. The devel stage copies the base runtime directory to `/usr/local/lib/base/` and runs `chmod 0755 /usr/local/lib/base/*.sh` before its single `ENTRYPOINT`, which is the orchestrator (isaac#249). |
 | `test_dockerfile_no_ros.py` | 4 | Checks image inputs, build arguments and environment settings for obsolete ROS configuration. |
 | `test_stage_structure.py` | 4 | Parses the Dockerfile `FROM ... AS` lines and `setup.toml` (isaac#427): `devel` is `FROM devel-base`; `gui` / `stream` / `headless` are each `FROM devel`; the header `# Stages:` block lists every active stage; top-level `[gui] mode = "off"` with only `["stage:gui"] "gui.mode" = "force"` (stream / headless / devel-test stay `off`). No docker/GPU. |
 | `test_dockerfile_uid_agnostic.py` | 13 | Dockerfile host-user setup (isaac#474): no literal official uid or `isaac-sim` group name, official ids probed from the base USER, sudoers by `#UID`, group joined by numeric gid, POSIX sh MJCF loop, MJCF group write inherited by both targets, creation of group-writable `kit/data`, `kit/cache`, and `_testoutput` directories, recursive ownership guard, and hosted CPU and self-hosted GPU matrix wiring. |

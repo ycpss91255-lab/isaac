@@ -23,6 +23,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- **容器入口改由 base 的 orchestrator 接手（isaac#249）。** `script/entrypoint.sh` 改為不含 `exec` 與 base plumbing 的 bringup，由 `/usr/local/lib/base/entrypoint.sh` 載入；devel stage 整個目錄複製 base 的 runtime helper，接著執行 `chmod 0755 /usr/local/lib/base/*.sh`，確保使用 ACL 的建置環境也能執行這些腳本，並將 `ENTRYPOINT` 指向 orchestrator。新增 7 項 core 靜態測試與 1 項 bats 案例，hosted 基準由 1184 增至 1191（core 1004 → 1011），bats core 由 142 增至 143。
 - **串流畫面驗證（isaac#173）** 每次取樣採單階段完整判定，亮像素比例須達 0.1，紅色比例等條件也須通過。owv Tier B 的 `test.setTimeout` 涵蓋暖機、連線與畫面輪詢，isaac 的 `probe.mjs` 則以 420 秒為預設總預算上限（deadline），實際耗時上限也受最多 6 個 session 限制。Chromium 啟動時加入 `--disable-features=WebRtcHideLocalIpsWithMdns`。
 - **五個 GPU CI 作業依顯存需求選擇 runner（isaac#625）。** 各作業將 RTX 5090 實測顯存峰值乘以 1.25，再選擇足以容納該需求的最小標籤。兩項 core 作業各需 16 GiB，兩項串流作業各需 8 GiB，headless 啟動檢查採用最低的 1 GiB。顯存足夠時，多個作業可共用同一張 GPU。
 - **LiDAR YAML 格式有破壞性變更（isaac#583）。** 內建型號改用 `sensor.config`，可用 `variant` 指定變體名稱或變體集與名稱的對照表。例如 Ouster OS1 使用 `config: OS1` 和 `variant: OS1_REV7_128ch10hz1024res`。原先使用 `profile: custom` 與 JSON `config_path` 的設定須改以 `sensor.usd_path` 指向 OmniLidar USD 資產。新增 12 個 core 測試，hosted 基準由 1109 提高至 1121（core 929 → 941）。另新增兩項 GPU 整合測試，分別從自訂 USD 與以對照表選取的 SICK picoScan100 變體讀取光達回波，GPU 基準由 45 提高至 47。
