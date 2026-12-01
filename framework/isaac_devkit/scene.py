@@ -1,6 +1,6 @@
 """Declarative scene composition from YAML config.
 
-Reads a Scene YAML that lists robot + objects + sensors, resolves relative model
+Reads a Scene YAML that lists a robot and objects, resolves relative model
 paths under the MODEL_PATH roots, and assembles the scene via Isaac Sim Core
 Experimental. The pure ``to_spawn_specs`` adapter returns JSON-serializable
 records. Runtime imports stay inside the stage authoring functions.
@@ -54,7 +54,17 @@ def load_scene(path, repo_root):
     return scene
 
 
+def _reject_sensor_configs(scene):
+    if (
+        "sensors" in scene
+        or "sensors" in scene.get("robot", {})
+        or any("sensors" in obj for obj in scene.get("objects", []))
+    ):
+        raise ValueError("sensors must come from USD; sim_asset TOML -> asset_converter -> USD")
+
+
 def _validate_scene(scene, source):
+    _reject_sensor_configs(scene)
     for key in scene:
         _reject_material_key(key)
     if "robot" not in scene:
@@ -204,23 +214,6 @@ def generate_instances(entry):
                 inst[key] = entry[key]
         instances.append(inst)
     return instances
-
-
-def resolve_sensor_configs(scene, repo_root):
-    """Resolve sensor config paths relative to repo root.
-
-    Returns a list of absolute Path objects for each sensor YAML.
-    """
-    sensor_refs = scene.get("sensors", [])
-    resolved = []
-    for ref in sensor_refs:
-        p = Path(repo_root) / ref
-        if not p.exists():
-            raise FileNotFoundError(
-                f"sensor config not found: {p} (from ref='{ref}')"
-            )
-        resolved.append(p)
-    return resolved
 
 
 def rpy_to_quat(rpy_deg):
@@ -387,7 +380,8 @@ def _spawn_options(options, kind):
 
 
 def build_scene(scene, stage, repo_root):
-    """Assemble a scene and its sensors on the supplied or current USD stage."""
+    """Assemble a scene on the supplied or current USD stage."""
+    _reject_sensor_configs(scene)
     specs = to_spawn_specs(scene, repo_root)
 
     from isaacsim.core.experimental.utils import backend, stage as stage_utils
@@ -397,13 +391,6 @@ def build_scene(scene, stage, repo_root):
     with stage_utils.use_stage(stage), backend.use_backend("usd"):
         for spec in specs:
             _spawn(spec)
-
-    sensor_paths = resolve_sensor_configs(scene, repo_root)
-    if sensor_paths:
-        from isaac_devkit.sensors import load_config, setup_sensor
-
-        for path in sensor_paths:
-            setup_sensor(load_config(path), stage)
 
 
 def _spawn(spec):

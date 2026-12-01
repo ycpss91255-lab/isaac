@@ -95,7 +95,7 @@
         <path class="edge" d="M232 107 H259 V86 H287"/>
         <rect class="svc" x="290" y="38" width="240" height="72"/>
         <text x="410" y="70">isaac_devkit</text>
-        <text class="note" x="410" y="93">scene · sensors · driver · output</text>
+        <text class="note" x="410" y="93">scene · sensor_dispatch · driver · output</text>
         <path class="edge" d="M530 74 H592"/>
         <rect class="infra" x="596" y="38" width="204" height="72"/>
         <text x="698" y="70">Isaac Sim / Kit</text>
@@ -106,7 +106,7 @@
       <span class="source">來源　<a href="../../src/script/scene_builder.py">src/script/scene_builder.py</a> · <a href="../../framework/isaac_devkit/__init__.py">framework/isaac_devkit/__init__.py</a> · <a href="#adr-0017">ADR-0017</a></span>
     </figcaption>
   </figure>
-  <p><code>scene</code> 組合環境與模型，<code>usd_model</code> 處理 USD 結構摘要與關節 drive。感測器由 <code>sensor_prim</code> 載入、驗證設定並提供 prim 工具，<code>sensors.setup_sensor()</code> 則依 camera、LiDAR、IMU 類型建立 prim。容器啟動與 viewer 的生命週期由頂層 <code>script/</code> 管理。</p>
+  <p><code>scene</code> 組合環境與模型，<code>usd_model</code> 處理 USD 結構摘要與關節 drive。<code>sensor_dispatch.classify_sensors()</code> 辨識 USD 中的相機、深度相機、IMU 與二維或三維 LiDAR，並列出對應的 Isaac Sim API。容器啟動與 viewer 的生命週期由頂層 <code>script/</code> 管理。</p>
 </section>
 
 <section id="interface">
@@ -167,7 +167,7 @@
     </figcaption>
   </figure>
   <p><code>load_scene()</code> 讀取一份 YAML，檢查機器人與物件的模型、姿態和覆寫欄位。相對模型路徑依序在 <code>MODEL_PATH</code> 以冒號分隔的掛載目錄下查找；未設定或為空字串時會拋出 <code>ValueError</code>。轉接器將角度制 RPY 換成 <code>(w, x, y, z)</code> 四元數，並依 <code>count</code> 與 <code>spacing</code> 展開物件實例。</p>
-  <p>執行時使用 Isaac Sim Core Experimental 的 USD backend，依序建立選用的 <code>/World/ground</code>、光源 <code>/World/light</code>、機器人 <code>/World/Robot</code> 及 <code>/World/Objects/</code> 下的實例。模型以 <code>add_reference_to_stage()</code> 引用；<code>spawn_overrides</code> 可指定 <code>visible</code>、<code>labels</code>、<code>taxonomy</code> 等允許欄位。模型就位後，<code>build_scene()</code> 才逐一讀取感測器 YAML 並呼叫 <code>setup_sensor()</code>。</p>
+  <p>執行時使用 Isaac Sim Core Experimental 的 USD backend，依序建立選用的 <code>/World/ground</code>、光源 <code>/World/light</code>、機器人 <code>/World/Robot</code> 及 <code>/World/Objects/</code> 下的實例。模型以 <code>add_reference_to_stage()</code> 引用；<code>spawn_overrides</code> 可指定 <code>visible</code>、<code>labels</code>、<code>taxonomy</code> 等允許欄位。感測器定義在 sim_asset TOML，由 asset_converter 寫入模型 USD。場景 YAML 含有 <code>sensors</code> 設定時會拋出 <code>ValueError</code>。</p>
 </section>
 
 <section id="driver">
@@ -306,7 +306,7 @@
         <tr id="adr-0006">
           <td><a href="../../src/doc/adr/0006-per-sensor-yaml-camera-config.md">ADR-0006</a></td>
           <td><a href="#modules">§1 感測器設定</a></td>
-          <td>原決策移至 isaac_physics_test，通用契約見 ADR-0017。場景可逐一引用感測器 YAML。</td>
+          <td>原決策移至 isaac_physics_test，通用契約見 ADR-0017。現行場景從模型 USD 載入感測器。</td>
         </tr>
         <tr id="adr-0007">
           <td><a href="../../src/doc/adr/0007-custom-streaming-experience-for-simulationapp.md">ADR-0007</a></td>
@@ -391,7 +391,7 @@
         <tr id="adr-0024">
           <td><a href="../../src/doc/adr/0024-sensor-three-layer-split.md">ADR-0024</a></td>
           <td><a href="#modules">§1 感測器分工</a></td>
-          <td>將設定與 prim 工具、建立感測器的分派邏輯及 ROS 發布拆開。現行框架保留前兩者，ROS I/O 交由下游。</td>
+          <td>將設定與 prim 工具、建立感測器的分派邏輯及 ROS 發布拆開。現行框架辨識 USD 已定義的感測器，ROS I/O 交由下游。</td>
         </tr>
         <tr id="adr-0025">
           <td><a href="../../src/doc/adr/0025-output-mode-ros-or-python.md">ADR-0025</a></td>

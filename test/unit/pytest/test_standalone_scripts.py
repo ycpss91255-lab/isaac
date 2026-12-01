@@ -104,20 +104,6 @@ def test_standalone_smoke_has_no_hard_coded_workspace():
     assert "/home/" not in source
 
 
-@pytest.mark.parametrize("script, entry", [
-    ("camera_setup", "setup_camera"),
-    ("sensor_setup", "setup_sensor"),
-])
-def test_standalone_sensor_shims_expose_devkit_prim_setup(script, entry, monkeypatch):
-    monkeypatch.syspath_prepend(str(_REPO_ROOT / "framework"))
-    from isaac_devkit import sensors
-
-    spec = importlib.util.spec_from_file_location(script, _SCRIPT_DIR / f"{script}.py")
-    shim = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(shim)
-    assert getattr(shim, entry) is getattr(sensors, entry)
-
-
 def test_usd_inspector_is_retired():
     assert not (_SCRIPT_DIR / "inspect_usd.py").exists()
 

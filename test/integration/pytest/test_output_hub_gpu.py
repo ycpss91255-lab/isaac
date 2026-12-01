@@ -39,10 +39,11 @@ requires_isaac = pytest.mark.skipif(
 
 
 @pytest.fixture(scope="module")
-def runner_output():
+def runner_output(tmp_path_factory):
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER), "--repo-root", str(REPO_ROOT),
-         "--robot-usd", str(fetch_test_asset("jetbot"))],
+         "--robot-usd", str(fetch_test_asset("jetbot")),
+         "--scene-usd", str(tmp_path_factory.mktemp("hub") / "scene.usda")],
         capture_output=True, text=True, timeout=SUBPROC_TIMEOUT_SEC,
     )
     out = result.stdout

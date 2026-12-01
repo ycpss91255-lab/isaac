@@ -147,7 +147,7 @@
 #   pre-creates /isaac-sim/extsUser, so Kit stops scanning ~/work for
 #   extensions. Live count was then 389.
 #   isaac#248 root cause (runtime extension enable under AppLauncher):
-#   adds 8. test_sensor_setup.py (6): isaac_devkit.sensors enables Kit
+#   adds 8. six sensor setup cases: the framework enables Kit
 #   extensions through the omni.kit.app extension manager with
 #   isaacsim.core.utils unimportable (enable / skip-if-enabled / ordering /
 #   the setup_camera bridge entry / failure raises) plus a static scan that
@@ -165,17 +165,7 @@
 #   script. Live count is now 399.
 #
 #   Three-layer sensor module split (ADR-0024): adds 41 hosted unit tests.
-#   test_sensor_prim.py (23): config loading, shared/per-category
-#   validation, ros: section optional (loads without ros:, validates ros:
-#   when present), host-pure helpers (fov_to_aperture, role_to_helper_type),
-#   get_category.
-#   test_sensor_ros.py (7 cases, removed in isaac#276) covered
-#   build_graph_topology (host-pure graph-spec
-#   builder with mocked pxr.Sdf), single/multi stream, overrides, topic and
-#   frame_id naming, module interface (setup_sensor_publish).
-#   test_sensors_dispatch.py (11): backward-compatible re-exports
-#   (load_config, get_category, validate_camera), setup_sensors stub, ros:
-#   optional via backcompat, _enable_extensions unchanged.
+#   Covered sensor configuration, ROS graph wiring and dispatcher compatibility.
 #   Live count is now 440 -- the enforced floor.
 #
 #   Physics-experiment extraction (isaac#309): test_render_settings.py
@@ -342,7 +332,8 @@
 # isaac#608 covers depth callback preservation of +inf (hosted 1173 -> 1174, core 991 -> 992).
 # isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1174 -> 1159，core 992 -> 977）。
 # isaac#610 adds 30 core cases for USD sensor dispatch: 28 in test_sensor_dispatch.py plus 2 auto-parametrized checks in existing files (merged with main: hosted 1159 -> 1189, core 977 -> 1007).
-HOSTED_UNIT_BASELINE = 1189
+# isaac#612 removes YAML sensor creation and covers USD-only scene validation.
+HOSTED_UNIT_BASELINE = 1092
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -397,7 +388,7 @@ HOSTED_UNIT_BASELINE = 1189
 #   isaac#625 adds 12 core cases (941 -> 953).
 #   isaac#586 adds 2 core cases (1002 -> 1004).
 #   isaac#610 adds 30 core cases (977 -> 1007).
-HOSTED_UNIT_BASELINE_CORE = 1007
+HOSTED_UNIT_BASELINE_CORE = 911
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -407,7 +398,7 @@ HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#274 adds 8 docs cases (docs 83 -> 91).
 #   isaac#549 adds four docs README cases (docs 91 -> 95).
 #   isaac#284 adds 8 docs cases for the published viewer image (docs 95 -> 103).
-HOSTED_UNIT_BASELINE_DOCS = 119
+HOSTED_UNIT_BASELINE_DOCS = 118
 
 # GPU_INTEGRATION_BASELINE -- the self-hosted GPU integration suite
 #   (test/integration/). NOT enforced at M1 (a skipped GPU job is

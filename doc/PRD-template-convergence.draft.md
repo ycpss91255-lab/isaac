@@ -4,6 +4,7 @@
 > **Note (isaac#361): moved or moving content.** `CONTEXT.md` and the forklift ADRs mentioned below (0001, 0002, 0003, 0004, 0006, 0008, 0010, plus 0021 and the push-back scene) have moved, or are moving, to `ycpss91255-lab/isaac_physics_test` (isaac#342; ADR 0003/0004/0008/0021 moved in isaac#309, `CONTEXT.md` and ADR 0001/0002/0006/0010 move in isaac#343, still open at the time of writing). References to them in this draft are historical planning text and are left unchanged; do not follow them as current paths.
 > 執行 gate（publish 後仍有效）：(1) demo checkpoint（M0：camera→ROS2 topic headless smoke）通過後才執行 M1+。**(2) 原 #4-int 外部 gate 已解**：base v0.41.0 已 release（2026-06-10），isaac `.base` 已 bump v0.41.0（PR #124 已 merge 2026-06-10）；#4-int 外部相依已清、僅 blocked-by #4，M2a/M2b 收斂為單一 M2。消費機制（submodule）、兩層 versioning、ADR/CONTEXT.md split、base#493 現況已查證收斂（見 A6 / Implementation Decisions / Pre-Publish 7-8）。
 > **round-6 修訂（2026-06-15，第六輪 grill，見 ADR-0018）**：M2（#146）已 merge 後發現 raw-`pxr` 的 scene spawn 與 NVIDIA **Isaac Lab `sim_utils`** spawner 重疊。決議**在 `v1.0.0` tag 前**把 `isaac_devkit` 的「擺東西」那半 re-base 到 Isaac Lab：`build_scene` 改寫成 YAML→Isaac Lab cfg 的 adapter（curated 欄位 + `spawn_overrides:` 直通）；`materials` 顏色改走材質 cfg 參數（variant-set 僅留結構性變體）；`driver` 改 `AppLauncher`+`SimulationContext`。**ROS2 出口（`sensors`/`ros_io` 的 OmniGraph bridge）不動**——它是官方推薦路、與 spawn 解耦，仍是本 base repo 差異化。Isaac Lab 當 **base tool baked**（pin 2.3，Isaac Sim 5.1 + Py3.11），`isaac_devkit` 仍 mount。採 spawner 層（「A」），cfg 物件設計成未來可整包升 `InteractiveScene`（「C」，需要平行 env / RL DR 時才上）。影響章節：Implementation Decisions、A2、A3、A6、A7、Compatibility Matrix、Milestone 規劃、Risks。
+> 感測器更新（isaac#612）：本文的 YAML catalog 與 placement 為原始規劃。現行感測器由 sim_asset TOML 定義，經 asset_converter 寫入 USD。
 > Triage label（送出時）：`ready-for-agent`。送 GitHub 前依雙語規約翻英文 + `--body-file`。
 
 ## Problem Statement
@@ -138,7 +139,6 @@ run():
   scene = load_scene(SCENE, ROOT)    # pure：讀 YAML + 驗 schema，回 validated dict
   stage = get_stage()                # 取 stage（非 load_scene 產生）
   build_scene(scene, stage, ROOT)    # Isaac：YAML→Isaac Lab cfg → cfg.func() spawn，mutate stage
-  setup_sensors(stage, scene)        # L3: OmniGraph → ROS2 publish（不動）
   setup_ros2_io(stage, scene)        # ROS2 輸入：OmniGraph Subscribe node（非 rclpy executor，不動）
   ensure_scene_defaults(stage)       # SunLight
   sim.reset() / play timeline
@@ -146,7 +146,7 @@ run():
   main()                             # 子類 loop：self.io.latest("/cmd_vel") → controller → 驅動（sim.step）
   shutdown(); app.close()
 ```
-**round-6（ADR-0018）**：driver 改用 Isaac Lab `AppLauncher`（取代裸 `SimulationApp`）+ `SimulationContext`（`sim.step()`），`ISAAC_LIVESTREAM`(0/1/2) 直接映射 AppLauncher 的 `HEADLESS`/`LIVESTREAM={1,2}` env（CLI 參數可覆蓋），headless 下要 `enable_cameras=True`（注意 issue #3250）。`IsaacDriver` 的 setup/main/shutdown lifecycle hooks 保留當薄殼——pattern 不變（ADR-0009 amend），只是底座從 SimulationApp 換成 Isaac Lab primitives，使未來升 `InteractiveScene`（C）成本極低。`build_scene` body 改成建/spawn Isaac Lab cfg 物件（簽名不變）。`ros_io` 用 **OmniGraph ROS2 Subscribe node 寫進 graph attribute**（不開 rclpy executor）→ 規避 rclpy/Kit signal init 順序衝突；`latest(topic)` 讀 attr，**無訊息回 None、不阻塞**。lifecycle 順序（load_scene→setup_sensors→setup_ros2_io→setup→main）可用 pure-side spy 驗呼叫序（hosted 免 GPU）。
+**round-6（ADR-0018）**：driver 改用 Isaac Lab `AppLauncher`（取代裸 `SimulationApp`）+ `SimulationContext`（`sim.step()`），`ISAAC_LIVESTREAM`(0/1/2) 直接映射 AppLauncher 的 `HEADLESS`/`LIVESTREAM={1,2}` env（CLI 參數可覆蓋），headless 下要 `enable_cameras=True`（注意 issue #3250）。`IsaacDriver` 的 setup/main/shutdown lifecycle hooks 保留當薄殼——pattern 不變（ADR-0009 amend），只是底座從 SimulationApp 換成 Isaac Lab primitives，使未來升 `InteractiveScene`（C）成本極低。`build_scene` body 改成建/spawn Isaac Lab cfg 物件（簽名不變）。`ros_io` 用 **OmniGraph ROS2 Subscribe node 寫進 graph attribute**（不開 rclpy executor）→ 規避 rclpy/Kit signal init 順序衝突；`latest(topic)` 讀 attr，**無訊息回 None、不阻塞**。lifecycle 順序（load_scene→build_scene→setup_ros2_io→setup→main）可用 pure-side spy 驗呼叫序（hosted 免 GPU）。
 
 ### A3. 三檔 scene
 `scene.yaml`（環境 + import 另兩檔）/ `robot.yaml`（可自主移動，巢狀 sensors）/ `object.yaml`（被動，每筆 `mobility: dynamic|static`）。各檔自帶 xyzrpy placement。**YAML schema 不變**（仍是使用者友善合約）；round-6 起 `build_scene` 後面接 **Isaac Lab `sim_utils` cfg adapter**（環境/燈 → `GroundPlaneCfg`/`DistantLightCfg`；robot/object USD → `UsdFileCfg`；`mobility` → 物理屬性 cfg），curated 欄位翻譯 + `spawn_overrides:` 直通帶任意 Isaac Lab cfg 參數（見 Implementation Decisions / ADR-0018）。
@@ -183,7 +183,6 @@ run():
 - `class IsaacDriver`: `SCENE: str`（class attr）；hooks `setup(stage)->None` / `main()->None` / `shutdown()->None`；helper `init_rclpy()->None`；entry `run()->None`。
 - `load_scene(path: str, repo_root: str) -> dict`（pure：讀 YAML + 驗 schema，回 validated scene dict；**採現有 `scene_builder.load_scene` 簽名**，非 PRD 前版誤寫的 `-> Stage`）
 - `build_scene(scene: dict, stage, repo_root: str) -> None`（Isaac：add_reference + pose + variant，mutate 傳入 stage；採現有 `scene_builder.build_scene`。`pxr` 僅 function-local import / `TYPE_CHECKING` 字串 annotation，不破 A1 import-safety）
-- `setup_sensors(stage, scene: dict) -> None`（建 OmniGraph + ROS2 publish）
 - `setup_ros2_io(stage, scene: dict) -> RosIo`；`RosIo.latest(topic: str) -> Msg | None`（非阻塞、無訊息 None、同 msg 不重複新鮮標記、讀 OmniGraph attr 非 rclpy）
 - `PrimSummary` 記錄 USD 的 prim 數、joint 數、link 路徑、root prim 與檔案路徑。
 - **variant / 材質（round-6/ADR-0018 修訂）**：顏色變體（鐵/綠/藍擋板）＝**材質 cfg 參數**（`sim_utils.PreviewSurfaceCfg(diffuse_color=...)` 走 `spawn_overrides` 直通，DR 隨機此參數），**不用 variant set**。USD variant set 僅留**結構性變體**（不同 mesh/topology/貼圖檔）；forklift 變體屬色或結構於 #7b/#136 對 asset 確認（現有跡象＝色）。原「variant single owner = `materials`」/「3b」僅對結構性變體仍適用；色變體無 owner 問題。`build_scene` 改用 Isaac Lab cfg spawn（A7 簽名不變，body 改）。
