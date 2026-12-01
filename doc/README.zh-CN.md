@@ -186,7 +186,8 @@ tail -f "$(ls -t isaac-sim/kit/logs/Kit/*/*/kit_*.log | head -1)"
 just docker stop
 ```
 
-`config/host.yaml` 是 gitignored、per-machine。它的 `network.public_ip` 会 mount 进两个 container：Isaac 端由 `runheadless-host-config.sh` 读取并转成 Kit `publicEndpointAddress` 参数；web-viewer 端由 entrypoint 读取设成 `SIGNALING_SERVER`。
+`config/host.yaml` 是每台主机独立的配置文件，由 Git 忽略，并挂载到两个容器。web-viewer 的入口脚本使用 `network.public_ip` 设置 `SIGNALING_SERVER`。Isaac 端的 `runheadless-host-config.sh` 通过 Kit 参数 `--/app/livestream/publicEndpointAddress` 传入该地址。当 `ISAAC_LIVESTREAM` 为 `1` 或 `2` 时，Python 的 `IsaacDriver` 也会设置此参数。对于驱动程序，`PUBLIC_IP` 可覆盖文件中的值，而在 `ISAAC_KIT_EXTRA_ARGS` 中手动指定的地址优先于两者。
+驱动程序使用 `PUBLIC_IP` 时，如果值含有 `[A-Za-z0-9.-]` 以外的字符，就会抛出 `ValueError`。
 
 要在串流画面中显示 Isaac Sim 的菜单、面板和 Stage 树，请在启动串流容器前，在 `config/host.yaml` 中设置 `livestream.ui`。
 
@@ -196,6 +197,15 @@ livestream:
 ```
 
 省略 `ui` 或将其设为 `scene` 时，只串流场景。串流启动脚本（`runheadless-host-config.sh`）直接启动 Kit，在 `scene` 模式下传入 `--/app/window/hideUi=true`，在 `ui` 模式下传入 `--/app/window/hideUi=false`。Python 的 `SimulationApp` 驱动程序在 `scene` 模式下将 `hide_ui` 设为 `True`，在 `ui` 模式下设为 `False`。 [NVIDIA SimulationApp 配置说明](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
+
+要使用 Newton，请在启动串流容器前，在 `config/host.yaml` 中设置顶层的 `physics_engine`（放在 `livestream:` 下的设置会被忽略）。
+
+```yaml
+physics_engine: newton
+```
+
+省略此设置或将其设为 `physx` 即使用 PhysX。选择 `newton` 也会启用 Kit 扩展 `isaacsim.physics.newton`。
+使用无头容器或直接运行脚本时会跳过串流的 post-run hook，请在运行环境中将环境变量 `ISAAC_PHYSICS_ENGINE` 设为 `physx` 或 `newton`。
 
 如需切换 viewer 版本，请在运行 `just docker run -t stream -d` 时，在环境变量或 `.env` 中设置 `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>`。
 
@@ -238,6 +248,8 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 ### Python 输出 API（isaac#365）
 
 `isaac_devkit.output.setup_output` 不经 ROS，直接把仿真数据交给 Python callback。类型：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`，顺序 `w, x, y, z`）、`lidar_3d`（C 连续的 float32 `(N, 3)` 数组，每行是一组以米为单位的 XYZ 坐标）、`lidar_2d`（`ranges` 为距离，单位为米，`angles` 为角度，单位为弧度，两者均为长度为 N 的 float32 向量）。只有已注册 consumer 的类型才会做 GPU 到 CPU 复制。`ISAAC_OUTPUT_MODE` 仅支持默认值 `python`。其他值（包括 `ros`）都会引发 `ValueError`。`isaac_ros_io` 通过 `ISAAC_IO_PLUGIN` 提供 ROS 输出（ADR-0025 已被取代）。
+
+深度值按官方 API 的返回值原样传递。没有物体的像素值为 `+inf`（请用 `np.isfinite` 判断有效深度，不要用 `== 0`）。
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
@@ -319,6 +331,8 @@ stream 组的 `stream-visual-e2e` GPU job 会启动 stream stage，验证 Chromi
 
 `core-gpu-pythontests-asset` 作业依次运行 Isaac Sim 官方 `asset` 和 `deprecated` Python 测试，并将两份 JUnit 报告上传至 `official-tests-pythontests-asset` 制品。
 
+各 Python 测试分组的默认运行时限为 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。各作业的分组时限之和加上用于构建和清理的 600 秒，不得超过该步骤的时限（asset 与 deprecated 共用 30 分钟，core 为 80 分钟，sensors 为 90 分钟）。设置 `BUCKET_TIMEOUT_SECONDS` 可为所有分组指定相同的秒数。分组超时时，作业会移除该分组的容器、记录失败，并继续运行其余分组。
+
 `core-official-nativepython` 作业按 core 变更范围运行 NVIDIA 官方的 standalone Python 测试桶，以及 livestream 和 hello_world 示例。测试桶中每个用例的默认超时时间为 1500 秒，执行步骤限时 55 分钟，整个作业限时 60 分钟。本机运行方式和产物请见 [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437)。
 
 Workflow 与 job 的命名规则见 [doc/workflow-naming.md](workflow-naming.md)，由 `script/ci/lint_workflow_names.py` 检查。
@@ -348,4 +362,4 @@ CI 的 `core-gpu-pythontests-core` 与 `core-gpu-pythontests-sensors` 作业并�
 
 对 `test/integration/` 运行 pytest，即可执行 GPU 集成测试与 [无 ROS 验证](../test/integration/no_ros/README.md)。
 
-判定标准是 stdout marker 行（`[BOOT OK]` / `[CAMERA PRIM]` / `[EXIT CLEAN]`），不是 return code — Kit 的 `app.close` 会调用 `_exit(0)`。详见 [doc/test/TEST.md](test/TEST.md)。
+无头相机测试会检查 stdout 中的 `[BOOT OK]`、`[CAMERA PRIM]` 和 `[EXIT CLEAN]` 标记。Driver 成功时以退出码 0 关闭 Kit。生命周期中若发生异常，会先打印 traceback 并刷新输出缓冲区，再以退出码 1 关闭 Kit。详见 [doc/test/TEST.md](test/TEST.md)。

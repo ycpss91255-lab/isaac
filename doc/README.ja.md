@@ -186,7 +186,8 @@ tail -f "$(ls -t isaac-sim/kit/logs/Kit/*/*/kit_*.log | head -1)"
 just docker stop
 ```
 
-`config/host.yaml` は gitignored・per-machine。`network.public_ip` が両方の container にマウントされ、Isaac 側は `runheadless-host-config.sh` が読んで Kit `publicEndpointAddress` 引数に注入、web-viewer 側は entrypoint が読んで `SIGNALING_SERVER` に設定する。
+`config/host.yaml` は Git の管理対象外のホスト別設定ファイルで、両方のコンテナにマウントされる。web-viewer のエントリーポイントは `network.public_ip` を `SIGNALING_SERVER` に設定する。Isaac 側では `runheadless-host-config.sh` が Kit 引数 `--/app/livestream/publicEndpointAddress` にこのアドレスを渡す。`ISAAC_LIVESTREAM` が `1` または `2` の場合、Python の `IsaacDriver` もこの引数を設定する。ドライバーでは `PUBLIC_IP` がファイルの値より優先され、`ISAAC_KIT_EXTRA_ARGS` で明示したアドレスが最優先となる。
+ドライバーが `PUBLIC_IP` を使用する場合、値に `[A-Za-z0-9.-]` 以外の文字が含まれていると `ValueError` が発生する。
 
 Isaac Sim のメニュー、パネル、Stage ツリーを配信するには、ストリームコンテナを起動する前に `config/host.yaml` の `livestream.ui` を設定します。
 
@@ -196,6 +197,15 @@ livestream:
 ```
 
 `ui` を省略するか `scene` を指定すると、シーンだけを配信します。配信用の起動スクリプト（`runheadless-host-config.sh`）は Kit を直接起動し、`scene` では `--/app/window/hideUi=true` を、`ui` では `--/app/window/hideUi=false` を渡します。Python の `SimulationApp` ドライバーは、設定キー `hide_ui` を `scene` では `True` に、`ui` では `False` に設定します。 [NVIDIA SimulationApp 設定リファレンス](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
+
+Newton を使うには、ストリームコンテナの起動前に `config/host.yaml` のトップレベルに `physics_engine` を設定します（`livestream:` の下に置くと無視されます）。
+
+```yaml
+physics_engine: newton
+```
+
+この設定を省略するか `physx` を指定すると、PhysX を使います。`newton` を指定すると、Kit 拡張機能 `isaacsim.physics.newton` も有効になります。
+ヘッドレスコンテナを使う場合やスクリプトを直接実行する場合は配信用の post-run フックが実行されないため、実行環境で環境変数 `ISAAC_PHYSICS_ENGINE` を `physx` または `newton` に設定してください。
 
 別のバージョンを使うには、`just docker run -t stream -d` の実行時に、環境変数または `.env` で `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` を設定する。
 
@@ -238,6 +248,8 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 ### Python 出力 API（isaac#365）
 
 `isaac_devkit.output.setup_output` は ROS を介さずにシミュレーションデータを Python コールバックへ渡します。種別：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`、順序 `w, x, y, z`）、`lidar_3d`（C 連続の float32 `(N, 3)` 配列。各行はメートル単位の XYZ 座標）、`lidar_2d`（`ranges` は距離［メートル］、`angles` は角度［ラジアン］。どちらも長さ N の float32 ベクトル）。コンシューマが登録された種別だけ GPU から CPU へコピーします。`ISAAC_OUTPUT_MODE` がサポートする値は既定値の `python` のみです。`ros` を含む他の値を指定すると `ValueError` が発生します。ROS 出力は `isaac_ros_io` が `ISAAC_IO_PLUGIN` を通じて提供します（ADR-0025 は新しい決定に置き換えられました）。
+
+深度値は公式 API が返す値のまま渡されます。物体がない画素の値は `+inf` です（有効な深度の判定には `== 0` ではなく `np.isfinite` を使用してください）。
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
@@ -319,6 +331,8 @@ stream グループの GPU ジョブ `stream-visual-e2e` は stream ステージ
 
 `core-gpu-pythontests-asset` ジョブは Isaac Sim 公式の `asset` と `deprecated` の Python テストを順に実行し、両方の JUnit レポートを `official-tests-pythontests-asset` アーティファクトに保存します。
 
+Python テストのグループごとの実行時間の上限は、既定で `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒です。各ジョブでは、グループごとの上限の合計にビルドとクリーンアップ用の 600 秒を加えた時間が、ステップの制限時間（asset と deprecated は合わせて 30 分、core は 80 分、sensors は 90 分）に収まる必要があります。`BUCKET_TIMEOUT_SECONDS` を設定すると、すべてのグループに同じ秒数を指定できます。タイムアウトすると、ジョブは該当するコンテナを削除し、失敗を記録してから残りのグループを実行します。
+
 core の変更範囲に応じて起動する `core-official-nativepython` ジョブは、NVIDIA 公式の standalone Python テスト一式と livestream、hello_world のサンプルを実行します。テスト一式の各ケースは既定で 1500 秒、実行ステップは 55 分、ジョブ全体は 60 分でタイムアウトします。ローカル実行手順と成果物は [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437) を参照してください。
 
 Workflow と job の命名規則は [doc/workflow-naming.md](workflow-naming.md) を参照。`script/ci/lint_workflow_names.py` が検査します。
@@ -348,4 +362,4 @@ CI の `core-gpu-pythontests-core` と `core-gpu-pythontests-sensors` ジョブ�
 
 `test/integration/` を指定すると、GPU 統合テストと [ROS 非依存の検証](../test/integration/no_ros/README.md) の両方を実行できます。
 
-合否判定は stdout の marker 行（`[BOOT OK]` / `[CAMERA PRIM]` / `[EXIT CLEAN]`）であり、return code ではない — Kit の `app.close` は `_exit(0)` を呼ぶ。詳細は [doc/test/TEST.md](test/TEST.md) を参照。
+ヘッドレスカメラのテストでは、stdout の `[BOOT OK]`、`[CAMERA PRIM]`、`[EXIT CLEAN]` を確認する。ドライバーは正常終了時に終了コード 0 で Kit を閉じる。ライフサイクル中に例外が発生した場合は、トレースバックを表示し、出力をフラッシュしてから終了コード 1 で Kit を閉じる。詳細は [doc/test/TEST.md](test/TEST.md) を参照。

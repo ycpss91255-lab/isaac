@@ -34,7 +34,9 @@ from __future__ import annotations
 
 import importlib
 import os
+import re
 import signal
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -107,26 +109,30 @@ def parse_livestream_env(env_value: Optional[str]) -> Dict[str, Any]:
     )
 
 
+def _host_setting(name: str) -> Optional[str]:
+    """Read a launch setting from the caller, then from the host handoff."""
+    if name in os.environ:
+        return os.environ[name]
+    path = (
+        os.environ.get("ISAAC_PORTS_ENV_FILE") or "/etc/isaac/livestream-ports.env"
+    )
+    try:
+        with open(path, encoding="utf-8") as settings:
+            for line in settings:
+                if line.startswith(f"{name}="):
+                    return line.rstrip("\n").partition("=")[2]
+    except FileNotFoundError:
+        pass
+    return None
+
+
 def resolve_stream_hide_ui() -> bool:
     """Resolve SimulationApp's hide_ui from the caller or the host handoff.
 
     Raises:
         ValueError: If the selected stream picture is unknown.
     """
-    value = os.environ.get("ISAAC_STREAM_UI")
-    if value is None:
-        path = (
-            os.environ.get("ISAAC_PORTS_ENV_FILE")
-            or "/etc/isaac/livestream-ports.env"
-        )
-        try:
-            with open(path, encoding="utf-8") as settings:
-                for line in settings:
-                    if line.startswith("ISAAC_STREAM_UI="):
-                        value = line.rstrip("\n").partition("=")[2]
-                        break
-        except FileNotFoundError:
-            pass
+    value = _host_setting("ISAAC_STREAM_UI")
     if value in (None, "", "scene"):
         return True
     if value == "ui":
@@ -134,27 +140,95 @@ def resolve_stream_hide_ui() -> bool:
     raise ValueError(f"invalid ISAAC_STREAM_UI {value!r} (expected scene, ui)")
 
 
+def _validate_physics_engine(engine: str) -> str:
+    if engine not in ("physx", "newton"):
+        raise ValueError(
+            f"invalid ISAAC_PHYSICS_ENGINE {engine!r} (expected physx, newton)"
+        )
+    return engine
+
+
+def resolve_physics_engine() -> str:
+    """Resolve the configured physics engine, defaulting to PhysX."""
+    engine = _host_setting("ISAAC_PHYSICS_ENGINE") or "physx"
+    return _validate_physics_engine(engine)
+
+
+def physics_engine_kit_args(engine: str) -> list[str]:
+    """Build the Kit arguments that select the engine at startup."""
+    _validate_physics_engine(engine)
+    args = [f"--/exts/isaacsim.core.simulation_manager/default_engine={engine}"]
+    if engine == "newton":
+        args.extend(["--enable", "isaacsim.physics.newton"])
+    return args
+
+
+def verify_active_physics_engine(configured: str, active: str) -> None:
+    """Raise RuntimeError if Kit started with a different physics engine."""
+    if active != configured:
+        raise RuntimeError(
+            f"Configured physics engine {configured!r}, but Kit started {active!r}"
+        )
+
+
 def parse_livestream_simulation_app(
-    env_value: Optional[str],
+    env_value: Optional[str], *, extra_args: Optional[list[str]] = None,
 ) -> tuple[Dict[str, Any], Optional[str]]:
     """Return the headless launch config and optional streaming Kit experience.
 
-    The experience file controls streaming in Isaac Sim 6.2. Modes 1 and 2
-    both select the same WebRTC experience. Mode 1 formerly used native streaming.
+    Modes 1 and 2 both select NVIDIA's bundled WebRTC experience,
+    ``isaacsim.exp.full.streaming.kit``. Mode 1 formerly used native streaming.
+    An endpoint in extra_args takes precedence over PUBLIC_IP and host.yaml.
     """
     if env_value not in (None, "", "0", "1", "2"):
         raise ValueError(
             f"unsupported ISAAC_LIVESTREAM value {env_value!r}; "
             "expected one of '', '0', '1', '2'"
         )
-    config = {
-        "headless": True,
-        "disable_viewport_updates": False,
-    }
+    config: Dict[str, Any] = {"headless": True}
     if env_value in ("1", "2"):
         config["hide_ui"] = resolve_stream_hide_ui()
+        args = extra_args or []
+        config["extra_args"] = args + livestream_public_endpoint_args(
+            env_value, user_args=args
+        )
         return config, "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
+    if extra_args is not None:
+        config["extra_args"] = extra_args
     return config, None
+
+
+def livestream_public_endpoint_args(
+    env_value: Optional[str], environ=None, host_yaml_file=None, user_args=()
+) -> list[str]:
+    """Resolve a streaming endpoint from PUBLIC_IP or the shared host.yaml resolver."""
+    endpoint = "--/app/livestream/publicEndpointAddress"
+    if env_value not in ("1", "2") or any(
+        arg.partition("=")[0] == endpoint for arg in user_args
+    ):
+        return []
+
+    env = os.environ if environ is None else environ
+    public_ip = env.get("PUBLIC_IP")
+    if not public_ip:
+        path = Path(host_yaml_file or env.get("HOST_YAML_FILE") or "/etc/host.yaml")
+        if not path.is_file():
+            return []
+        library = env.get("HOST_YAML_LIB") or "/usr/local/lib/host_yaml.sh"
+        result = subprocess.run(
+            ["bash", "-c", '. "$1" && resolve_public_ip "$2"', "bash", library, path],
+            env=env,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        if result.returncode:
+            raise ValueError(
+                f"Could not resolve public_ip from {path} (exit {result.returncode})"
+            )
+        public_ip = result.stdout.strip()
+    elif not re.fullmatch(r"[A-Za-z0-9.-]+", public_ip):
+        raise ValueError(f"Invalid PUBLIC_IP value {public_ip!r} (expected A-Za-z0-9.-)")
+    return [f"{endpoint}={public_ip}"] if public_ip else []
 
 
 def boot_extension_kit_args(extensions) -> list:
@@ -229,12 +303,16 @@ class IsaacDriver:
         Construct SimulationApp before importing stage APIs. Kit installs
         signal handlers during startup, so register ours after construction.
         """
+        livestream = os.environ.get("ISAAC_LIVESTREAM")
+        user_args = os.environ.get("ISAAC_KIT_EXTRA_ARGS", "").split()
+        engine = resolve_physics_engine()
         config, experience = parse_livestream_simulation_app(
-            os.environ.get("ISAAC_LIVESTREAM")
-        )
-        config["extra_args"] = (
-            boot_extension_kit_args(self.BOOT_EXTENSIONS)
-            + os.environ.get("ISAAC_KIT_EXTRA_ARGS", "").split()
+            livestream,
+            extra_args=(
+                boot_extension_kit_args(self.BOOT_EXTENSIONS)
+                + physics_engine_kit_args(engine)
+                + user_args
+            ),
         )
 
         from isaacsim import SimulationApp
@@ -244,12 +322,15 @@ class IsaacDriver:
         else:
             self._app = SimulationApp(config, experience)
 
-        # Override Kit's SIGINT (which swallows Ctrl+C) so the loop can
-        # observe ``_should_quit`` and break out cleanly.
-        signal.signal(signal.SIGINT, self._on_signal)
-        signal.signal(signal.SIGTERM, self._on_signal)
-
         try:
+            from isaacsim.core.simulation_manager import SimulationManager
+
+            verify_active_physics_engine(
+                engine, SimulationManager.get_active_physics_engine()
+            )
+            # Kit installs its own handlers during startup.
+            signal.signal(signal.SIGINT, self._on_signal)
+            signal.signal(signal.SIGTERM, self._on_signal)
             stage = self._open_stage()
             self._ensure_scene_defaults(stage)
             self._run_io_plugin(stage)
@@ -258,18 +339,14 @@ class IsaacDriver:
             self.main()
             self.shutdown()
         finally:
-            # SimulationApp.close() forces process
-            # _exit(0) on its way out and overrides any sys.exit(N)
-            # downstream, so an exception in flight here would never reach
-            # the caller. Print it first, or a setup()/main() failure exits
-            # rc 0 with no trace (isaac#248). Subclasses that want to signal
-            # failure must do so before calling super().run() or via stdout
-            # markers.
-            if sys.exc_info()[0] is not None:
+            # SimulationApp.close(exit_code=...) preserves the status and can
+            # terminate the process, so print and flush the traceback first.
+            failed = sys.exc_info()[0] is not None
+            if failed:
                 traceback.print_exc()
             sys.stdout.flush()
             sys.stderr.flush()
-            self._app.close()
+            self._app.close(exit_code=1 if failed else 0)
 
     # -- Subclass hooks ------------------------------------------------------
 
@@ -356,12 +433,13 @@ class IsaacDriver:
         UsdLux.DistantLight.Define(stage, "/World/SunLight")
 
     def _play_timeline(self) -> None:
-        """Enable physics warm start and pace the timeline at 60 Hz (#447)."""
+        """Enable warm start, start playback at 60 Hz, and warm up ten steps (#447)."""
         import carb.settings
         import omni.timeline
+        from isaacsim.core.experimental.utils.app import play, update_app
 
         # A physics backend can replace the package-level SimulationManager.
-        # Prefer the original manager that owns the warm-start callback.
+        # /isaac-sim/exts/isaacsim.core.simulation_manager/isaacsim/core/simulation_manager/impl/simulation_manager.py
         package = "isaacsim.core.simulation_manager"
         for module_name in (f"{package}.impl.simulation_manager", package):
             try:
@@ -369,8 +447,8 @@ class IsaacDriver:
             except ImportError:
                 continue
             manager = getattr(module, "SimulationManager", None)
-            if hasattr(manager, "enable_warm_start_callback"):
-                manager.enable_warm_start_callback(True)
+            if hasattr(manager, "enable_default_callbacks"):
+                manager.enable_default_callbacks(enable_warm_start=True)
                 break
         else:
             print("[isaac_driver] Warning: warm-start callback unavailable", flush=True)
@@ -384,8 +462,6 @@ class IsaacDriver:
         timeline.set_looping(False)
         # 1e10 seconds is effectively infinite for any drive scenario.
         timeline.set_end_time(1e10)
-        timeline.play()
-        # A handful of warmup ticks lets physx settle so subclass.setup()
-        # sees a stable stage.
-        for _ in range(10):
-            self._app.update()
+        # /isaac-sim/exts/isaacsim.core.experimental.utils/isaacsim/core/experimental/utils/impl/app.py
+        play()
+        update_app(steps=10)

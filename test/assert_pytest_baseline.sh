@@ -262,7 +262,7 @@ docker run --rm --user "${RUN_AS}" -e HOME=/tmp -e FORBIDDEN_NAMES -e GROUP="${G
   '# git_common_mount.sh lets the FORBIDDEN_NAMES scan read a linked worktree.
   set -eu
   just_version="$(/w/.base/dist/script/base/just-version.sh)"
-  pip install --quiet --user pyyaml pytest pytest-cov numpy "rust-just==${just_version}"
+  pip install --quiet --user pyyaml pytest pytest-cov numpy usd-core "rust-just==${just_version}"
   export PATH="$HOME/.local/bin:$PATH"
   cd framework
   if [ "${GROUP}" = core ]; then
@@ -296,7 +296,7 @@ counts="$(
     "${git_mount_args[@]}" -v "${REPO_ROOT}":/w -w /w "${PY_IMAGE}" sh -c \
     '# git_common_mount.sh supplies the same Git metadata during collection.
     set -eu
-    pip install --quiet --user pyyaml pytest numpy >/dev/null
+    pip install --quiet --user pyyaml pytest numpy usd-core >/dev/null
     total="$(python -m pytest test/unit/pytest/ --collect-only -q -p no:cacheprovider \
       2>/dev/null | grep -c "::" || true)"
     echo "total ${total}"
