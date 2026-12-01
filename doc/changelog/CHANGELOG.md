@@ -5,6 +5,8 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- **新增啟動前檢查綁定掛載來源的回歸測試（isaac#603）。** 測試要求快取初始化後，若仍有掛載來源不存在，啟動流程須中止，列出所有缺少的路徑與 `mkdir -p` 提示，並保留原狀。案例涵蓋本機設定的相對路徑、既有檔案與目錄、具名卷，以及 TOML 解析失敗時發出警告後繼續執行的行為。另驗證 `~/` 會展開為家目錄，來源路徑含有未定義變數時會略過該掛載。合併 main 後 hosted 基準由 1238 增至 1246，core 由 1056 增至 1064。
+- **Python 驅動程式自動設定串流公開位址（isaac#80）。** `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，`IsaacDriver` 透過共用的 shell 函式讀取 `host.yaml` 的 `network.public_ip`，並將 `publicEndpointAddress` 傳給 Kit。`PUBLIC_IP` 可覆寫檔案設定，並採用相同的字元檢查。手動指定的 Kit 參數優先。新增 16 項 core 測試，hosted 由 1233 增至 1249，core 由 1051 增至 1067。
 - **可在 `config/host.yaml` 選擇物理引擎（isaac#594）。** 頂層的 `physics_engine` 預設為 `physx`。設為 `newton` 時，Kit 會啟用 `isaacsim.physics.newton`。`IsaacDriver` 與 `standalone_livestream_smoke.py` 都會在 Kit 啟動後讀取實際啟用的引擎，與設定不符時會在載入場景前拋出 `RuntimeError`。使用無頭容器或直接執行腳本時會略過串流的 post-run hook，請將環境變數 `ISAAC_PHYSICS_ENGINE` 設為 `physx` 或 `newton`。
 - **新增 Driver 結束碼回歸測試（isaac#587）。** 既有案例驗證成功時呼叫 `close(exit_code=0)`。新增 3 個 core 案例，其中 2 個分別驗證 `setup()` 與 `main()` 拋出例外時，traceback 已在 `close(exit_code=1)` 前寫入 stderr。另 1 個驗證主迴圈收到 SIGTERM 後以結束碼 0 關閉，且 stderr 不含 traceback。
 - **新增從 USD 判斷感測器類型的純 pxr 分派表（isaac#610）。** `isaac_devkit.sensor_dispatch.classify_sensors` 讀取 stage，輸出每個感測器 prim 的類型與官方 API。 以 `usd-core` 在記憶體建立場景，驗證一般相機、深度相機、2D 與 3D 光達及 IMU 的分類與對應的官方 API。測試涵蓋機器人子樹外的 RenderProduct、相機的 `OmniSensorAPI` 標記、依發射器仰角區分光達，以及光達缺少必要 schema 或仰角時的錯誤訊息。新增 30 項 core 案例（測試檔 28 項，另有 2 項來自既有檔案對新模組的自動參數化），涵蓋深度相機在參照與 payload 下的分派；合併 main 後 hosted 基準由 1159 增至 1189，core 由 977 增至 1007。
@@ -42,6 +44,7 @@
 
 ### Removed
 - **移除從場景 YAML 建立感測器的設定、腳本與公開入口（isaac#612）。** 先前透過 `RtxCamera` 建立自訂相機與 RealSense D455 的 YAML 流程（isaac#584）也已移除。請在 sim_asset TOML 中定義感測器，由 asset_converter 寫入 USD。場景、機器人或物件若仍宣告 `sensors`，載入時會拋出 `ValueError`。GPU 整合測試從光達的預設 GMO 輸出驗證距離與仰角。新增一項 core 回歸測試，確認缺少掃描完成旗標時仍可驗證有效距離。Hosted 測試共 1134 項（core 953 項），GPU 整合測試共 48 項。
+- **移除未使用的自訂例外類別（isaac#593）。** 移除 `SceneError`、`SensorConfigError`、`SensorNotFoundError`、`LinkNotFoundError` 與 `OutputModeError`。USD 感測器分派無法判定光達類型時仍會拋出 `SensorTypeError`，呼叫端可透過其基底 `IsaacDevkitError` 或 `ValueError` 捕捉（isaac#615）。新增 7 項 core 回歸測試並移除 1 項舊測試，hosted 基準由 1216 增至 1222（core 1034 → 1040）。
 - **移除場景材質設定與生成物件時的材質綁定（isaac#567）。** 請在 URDF/sim_asset 中設定材質，由 asset_converter 寫入 USD。載入場景時，若場景頂層、`robot`、`environment`、`environment.light`、`objects` 的項目或生成時的覆寫設定含有材質欄位，就會回報錯誤。場景仍支援 USD 結構變體。
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 

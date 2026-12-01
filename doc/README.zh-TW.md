@@ -27,6 +27,8 @@ NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；為何不�
 ```
 
 > cache 目錄必須在 container mount 之**前**就存在，且 owner 是你。否則 docker daemon 會以 **root** 身份建立它們，Kit 就無法寫入自己的 cache。`init_isaac_dirs.sh` 會建立這些目錄，pre-run hook 也會在每次 `just docker run` 之前再跑一次。如果目錄已經是 root 所有，腳本會停下並印出 `chown` 修正指令。
+>
+> 執行 `just docker run` 前，請先備妥 `setup.toml` 或 `setup.local.toml` 中額外指定的綁定掛載來源。若來源是 `./models` 這類目錄，請在專案根目錄執行 `mkdir -p ./models`；若掛載的是檔案，請將檔案放到來源路徑。
 
 接著**只選一條**路徑。各 stage 互相獨立：只 build 你要跑的那個 stage。走 headless 路徑之前**不需要**先 build devel。
 
@@ -186,7 +188,8 @@ tail -f "$(ls -t isaac-sim/kit/logs/Kit/*/*/kit_*.log | head -1)"
 just docker stop
 ```
 
-`config/host.yaml` 是 gitignored、per-machine。它的 `network.public_ip` 會 mount 進兩個 container：Isaac 端由 `runheadless-host-config.sh` 讀取轉成 Kit `publicEndpointAddress` 參數；web-viewer 端由 entrypoint 讀取設成 `SIGNALING_SERVER`。
+`config/host.yaml` 是各主機獨立的設定檔，由 Git 忽略，並掛載到兩個容器。web-viewer 的進入點使用 `network.public_ip` 設定 `SIGNALING_SERVER`。Isaac 端的 `runheadless-host-config.sh` 透過 Kit 參數 `--/app/livestream/publicEndpointAddress` 傳入該位址。當 `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，Python 的 `IsaacDriver` 也會設定此參數。對驅動程式而言，`PUBLIC_IP` 可覆寫檔案中的值，而在 `ISAAC_KIT_EXTRA_ARGS` 中手動指定的位址優先於兩者。
+驅動程式採用 `PUBLIC_IP` 時，若值含有 `[A-Za-z0-9.-]` 以外的字元，就會拋出 `ValueError`。
 
 若要在串流畫面顯示 Isaac Sim 的選單、面板與 Stage 樹，請在啟動串流容器前，於 `config/host.yaml` 設定 `livestream.ui`。
 

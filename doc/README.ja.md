@@ -27,6 +27,8 @@ clone した直後の repo で、まず repo root から次の 2 つの初回手
 ```
 
 > cache ディレクトリは、container が mount する **前に** 存在し、自分の所有になっている必要がある。そうでないと docker daemon がそれらを **root** で作成し、Kit が cache を書き込めない。`init_isaac_dirs.sh` がこれらを作成し、pre-run hook が毎回の `just docker run` の前に再実行する。すでに root 所有になっている場合、スクリプトは停止して `chown` による修正方法を表示する。
+>
+> `just docker run` の前に、`setup.toml` または `setup.local.toml` で追加したバインドマウントのマウント元を用意する。`./models` のようなディレクトリなら、リポジトリのルートで `mkdir -p ./models` を実行する。ファイルをマウントする場合は、指定したパスにファイルを配置する。
 
 次に経路を**1 つだけ**選ぶ。各 stage は互いに独立しており、実行する stage だけを build すればよい。headless の経路の前に devel を build する必要は**ない**。
 
@@ -186,7 +188,8 @@ tail -f "$(ls -t isaac-sim/kit/logs/Kit/*/*/kit_*.log | head -1)"
 just docker stop
 ```
 
-`config/host.yaml` は gitignored・per-machine。`network.public_ip` が両方の container にマウントされ、Isaac 側は `runheadless-host-config.sh` が読んで Kit `publicEndpointAddress` 引数に注入、web-viewer 側は entrypoint が読んで `SIGNALING_SERVER` に設定する。
+`config/host.yaml` は Git の管理対象外のホスト別設定ファイルで、両方のコンテナにマウントされる。web-viewer のエントリーポイントは `network.public_ip` を `SIGNALING_SERVER` に設定する。Isaac 側では `runheadless-host-config.sh` が Kit 引数 `--/app/livestream/publicEndpointAddress` にこのアドレスを渡す。`ISAAC_LIVESTREAM` が `1` または `2` の場合、Python の `IsaacDriver` もこの引数を設定する。ドライバーでは `PUBLIC_IP` がファイルの値より優先され、`ISAAC_KIT_EXTRA_ARGS` で明示したアドレスが最優先となる。
+ドライバーが `PUBLIC_IP` を使用する場合、値に `[A-Za-z0-9.-]` 以外の文字が含まれていると `ValueError` が発生する。
 
 Isaac Sim のメニュー、パネル、Stage ツリーを配信するには、ストリームコンテナを起動する前に `config/host.yaml` の `livestream.ui` を設定します。
 
