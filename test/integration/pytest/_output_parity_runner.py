@@ -306,9 +306,16 @@ def _capture(args):
         from pxr import Gf, UsdGeom
 
         stage = _build_stage(args.robot_usd)
-        # A camera inside the chassis renders nearly black, making RGB parity vacuous.
+        # The shared depth test points HubCam at the sky. For parity, point it
+        # back down at the lit ground from 3 m above the stage origin.
         camera = UsdGeom.Xformable(stage.GetPrimAtPath(_CAMERA))
-        camera.GetOrderedXformOps()[0].Set(Gf.Vec3d(0.0, 0.0, 3.0))
+        ops = {op.GetOpType(): op for op in camera.GetOrderedXformOps()}
+        if UsdGeom.XformOp.TypeTranslate not in ops:
+            raise RuntimeError(f"{_CAMERA} is missing the expected translate xform op")
+        if UsdGeom.XformOp.TypeRotateX not in ops:
+            raise RuntimeError(f"{_CAMERA} is missing the expected rotateX xform op")
+        ops[UsdGeom.XformOp.TypeTranslate].Set(Gf.Vec3d(0.0, 0.0, 3.0))
+        ops[UsdGeom.XformOp.TypeRotateX].Set(0.0)
         for _ in range(10):
             app.update()
         IMU.create(_IMU)
