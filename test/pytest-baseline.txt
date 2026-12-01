@@ -344,7 +344,8 @@
 
 # isaac#590 adds 10 hosted core reader cases, including camera sensor sharing and stale IMU frame suppression, plus 8 hosted core RGB noise-floor cases and 1 GPU parity case.
 # isaac#590 adds 7 RGB warm-up cases, 2 parity pre-roll cases and 5 parity AA mode cases (hosted 1159 -> 1191, core 977 -> 1009).
-HOSTED_UNIT_BASELINE = 1191
+# isaac#590 removes 7 hosted core cases (2 parity pre-roll and 5 AA mode): hosted 1191 -> 1184, core 1009 -> 1002.
+HOSTED_UNIT_BASELINE = 1184
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -352,7 +353,7 @@ HOSTED_UNIT_BASELINE = 1191
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1191。
+#   以下五組的測試數量下限合計為 1184。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -398,7 +399,7 @@ HOSTED_UNIT_BASELINE = 1191
 #   isaac#583 adds 12 core cases (929 -> 941).
 #   isaac#625 adds 12 core cases (941 -> 953).
 #   isaac#586 adds 2 core cases (1002 -> 1004).
-HOSTED_UNIT_BASELINE_CORE = 1009
+HOSTED_UNIT_BASELINE_CORE = 1002
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6

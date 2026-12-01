@@ -3,10 +3,6 @@
 Run legacy and new with Isaac's python.sh. Run compare with any Python
 that has NumPy. CameraSensor can change the authored camera aperture,
 so each capture builds its own stage and uses one set of sources.
-
-Set PARITY_AA_MODE to none (default), args, runtime or both to select
-when to apply the anti-aliasing override. Each capture logs the settings
-before building the stage and reads the AA operator again after capture.
 """
 
 import argparse
@@ -19,23 +15,10 @@ from pathlib import Path
 
 from _output_hub_runner import (
     _CAMERA, _CHASSIS, _HEIGHT, _IMU, _STEPS, _WIDTH, _array_shape, _build_stage,
-    _warm_up_rgb,
 )
 
 _IMAGE_KINDS = ("rgb", "depth")
 _AA_OP = "/rtx/post/aa/op"
-_DLSS_EXEC = "/rtx/post/dlss/execMode"
-
-
-def _aa_options(mode):
-    """Return Kit launch arguments and integer setting overrides for a capture."""
-    if mode not in ("none", "args", "runtime", "both"):
-        raise ValueError(
-            f"Unknown PARITY_AA_MODE {mode!r}. Expected none, args, runtime or both."
-        )
-    extra_args = [f"--{_AA_OP}=0"] if mode in ("args", "both") else []
-    settings = {_AA_OP: 0, _DLSS_EXEC: 0} if mode in ("runtime", "both") else {}
-    return extra_args, settings
 
 
 def _legacy_sources(cameras, joint, imu):
@@ -140,30 +123,6 @@ def _measure_raw_camera():
     return measurements
 
 
-def _preroll_rgb(app, sources, clock=time.monotonic):
-    from isaac_devkit.output_hub import OutputHub
-
-    hub = OutputHub()
-    got_rgb = False
-
-    def on_rgb(_frame):
-        nonlocal got_rgb
-        got_rgb = True
-
-    # OutputHub only polls subscribed kinds. Leave all physics readers untouched until play().
-    hub.register(on_rgb, kinds=["rgb"])
-
-    def step():
-        app.update()
-        hub.emit(clock(), sources)
-
-    wait_sec = float(os.environ.get("PARITY_RGB_WAIT_SEC", "300"))
-    start = clock()
-    ticks, first_tick = _warm_up_rgb(step, lambda: got_rgb, 0, wait_sec, clock)
-    print(f"[PARITY PREROLL] ticks={ticks} seconds={clock() - start:.3f} "
-          f"rgb={int(first_tick >= 0)}", flush=True)
-
-
 def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_after, raw_camera):
     import carb.settings
     import numpy as np
@@ -177,9 +136,8 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
     hub = OutputHub()
     hub.register(lambda frame: frames.update({frame.kind: frame.data}))
 
-    _preroll_rgb(app, sources)
     omni.timeline.get_timeline_interface().play()
-    for tick in range(_STEPS * 2):
+    for tick in range(_STEPS * 2):  # RTX warm-up takes ~190 ticks on a cold run
         app.update()
         frames.clear()
         hub.emit(time.monotonic(), sources)
@@ -342,21 +300,11 @@ def _capture(args):
         ]
         if args.mode == "new":
             extra_args.extend(["--enable", "isaacsim.sensors.experimental.rtx"])
-        aa_mode = os.environ.get("PARITY_AA_MODE", "none")
-        aa_args, aa_settings = _aa_options(aa_mode)
-        extra_args.extend(aa_args)
         with time_kit_boot() as SimulationApp:
             app = SimulationApp({"headless": True, "anti_aliasing": 0, "extra_args": extra_args})
-        import carb.settings
         from isaacsim.sensors.experimental.physics import IMU
         from pxr import Gf, UsdGeom
 
-        settings = carb.settings.get_settings()
-        for key, value in aa_settings.items():
-            if key != _DLSS_EXEC or settings.get(key) is not None:
-                settings.set_int(key, value)
-        print(f"[PARITY AAMODE] mode={aa_mode} op={settings.get(_AA_OP)} "
-              f"dlss_exec={settings.get(_DLSS_EXEC)}", flush=True)
         stage = _build_stage(args.robot_usd)
         # A camera inside the chassis renders nearly black, making RGB parity vacuous.
         camera = UsdGeom.Xformable(stage.GetPrimAtPath(_CAMERA))
