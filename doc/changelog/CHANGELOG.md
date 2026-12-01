@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Python 驅動程式自動設定串流公開位址（isaac#80）。** `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，`IsaacDriver` 透過共用的 shell 函式讀取 `host.yaml` 的 `network.public_ip`，並將 `publicEndpointAddress` 傳給 Kit。`PUBLIC_IP` 可覆寫檔案設定，並採用相同的字元檢查。手動指定的 Kit 參數優先。新增 16 項 core 測試，hosted 由 1233 增至 1249，core 由 1051 增至 1067。
 - **可在 `config/host.yaml` 選擇物理引擎（isaac#594）。** 頂層的 `physics_engine` 預設為 `physx`。設為 `newton` 時，Kit 會啟用 `isaacsim.physics.newton`。`IsaacDriver` 與 `standalone_livestream_smoke.py` 都會在 Kit 啟動後讀取實際啟用的引擎，與設定不符時會在載入場景前拋出 `RuntimeError`。使用無頭容器或直接執行腳本時會略過串流的 post-run hook，請將環境變數 `ISAAC_PHYSICS_ENGINE` 設為 `physx` 或 `newton`。
 - **新增 Driver 結束碼回歸測試（isaac#587）。** 既有案例驗證成功時呼叫 `close(exit_code=0)`。新增 3 個 core 案例，其中 2 個分別驗證 `setup()` 與 `main()` 拋出例外時，traceback 已在 `close(exit_code=1)` 前寫入 stderr。另 1 個驗證主迴圈收到 SIGTERM 後以結束碼 0 關閉，且 stderr 不含 traceback。
 - **新增從 USD 判斷感測器類型的純 pxr 分派表（isaac#610）。** `isaac_devkit.sensor_dispatch.classify_sensors` 讀取 stage，輸出每個感測器 prim 的類型與官方 API。 以 `usd-core` 在記憶體建立場景，驗證一般相機、深度相機、2D 與 3D 光達及 IMU 的分類與對應的官方 API。測試涵蓋機器人子樹外的 RenderProduct、相機的 `OmniSensorAPI` 標記、依發射器仰角區分光達，以及光達缺少必要 schema 或仰角時的錯誤訊息。新增 30 項 core 案例（測試檔 28 項，另有 2 項來自既有檔案對新模組的自動參數化），涵蓋深度相機在參照與 payload 下的分派；合併 main 後 hosted 基準由 1159 增至 1189，core 由 977 增至 1007。
@@ -25,7 +26,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
-- **Python 回呼的 3D 光達點雲改用 OmniLidar 官方的 `CARTESIAN` 輸出（isaac#591）。** 每個 XYZ 點均以感測器本地座標系（`SENSOR`）表示，已移除 Python 端的球座標換算。3D 回呼會濾除距離為零的點。新增 6 個 core 測試，hosted 基準 1233 -> 1239（core 1051 -> 1057）。新增 GPU 逐點幾何斷言，檢查感測器本地距離與世界座標中的地面高度誤差，GPU 基準 50 -> 51。
+- **Python 回呼的 3D 光達點雲改用 OmniLidar 官方的 `CARTESIAN` 輸出（isaac#591）。** 每個 XYZ 點均以感測器本地座標系（`SENSOR`）表示，已移除 Python 端的球座標換算。3D 回呼會濾除距離為零的點。新增 6 個 core 測試，hosted 基準 1232 -> 1238（core 1050 -> 1056）。新增 GPU 逐點幾何斷言，檢查感測器本地距離與世界座標中的地面高度誤差，GPU 基準 50 -> 51。
 - **自訂相機與 RealSense D455 改用 Isaac Sim 6.2 的 `RtxCamera`（isaac#584）。** 自訂相機依 YAML 的 `fps`、解析度及水平與垂直視野設定每個鏡頭，焦距與孔徑依 stage 單位換算。D455 從 `Isaac/Sensors/RealSense/D455/rsd455.usd` 載入，保留資產原有的渲染產品、影像尺寸（深度為 2048×1080）與視野，僅依 `sensor.depth_range_m` 設定深度相機的裁切範圍。感測器透過官方 `enable_extension` 啟用缺少的擴充套件，啟用失敗時拋出 `RuntimeError`。
 - **容器入口改由 base 的 orchestrator 接手（isaac#249）。** `script/entrypoint.sh` 改為不含 `exec` 與 base plumbing 的 bringup，由 `/usr/local/lib/base/entrypoint.sh` 載入；devel stage 整個目錄複製 base 的 runtime helper，接著執行 `chmod 0755 /usr/local/lib/base/*.sh`，確保使用 ACL 的建置環境也能執行這些腳本，並將 `ENTRYPOINT` 指向 orchestrator。新增 7 項 core 靜態測試與 1 項 bats 案例，hosted 基準由 1184 增至 1191（core 1004 → 1011），bats core 由 142 增至 143。
 - **串流畫面驗證（isaac#173）** 每次取樣採單階段完整判定，亮像素比例須達 0.1，紅色比例等條件也須通過。owv Tier B 的 `test.setTimeout` 涵蓋暖機、連線與畫面輪詢，isaac 的 `probe.mjs` 則以 420 秒為預設總預算上限（deadline），實際耗時上限也受最多 6 個 session 限制。Chromium 啟動時加入 `--disable-features=WebRtcHideLocalIpsWithMdns`。
@@ -43,6 +44,8 @@
 ### Removed
 - **移除場景材質設定與生成物件時的材質綁定（isaac#567）。** 請在 URDF/sim_asset 中設定材質，由 asset_converter 寫入 USD。載入場景時，若場景頂層、`robot`、`environment`、`environment.light`、`objects` 的項目或生成時的覆寫設定含有材質欄位，就會回報錯誤。場景仍支援 USD 結構變體。
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
+
+- **移除公開 API `isaac_devkit.sim_version.isaac_sim_version`（isaac#593）。** `isaac_physics_test` 已改用本地版本讀取函式（isaac_physics_test#27、#28）。同時移除隨模組存在的 `isaac_variant` 寫死掃描守衛（`test_no_driver_hardcodes_the_isaac_variant`），repo 內已無 `isaac_variant` 使用處。原先呼叫此 API 的外部使用者須自行讀取 `/isaac-sim/VERSION`。新增 3 項 core 回歸測試，確認模組無法匯入、原始檔已移除，且框架與測試程式均未引用舊 API。Hosted 測試由 1233 項降至 1216 項，core 由 1051 項降至 1034 項。
 
 - **移除 ROS 2 時間戳記與位元組緩衝區輔助模組（isaac#593）。** 移除 `isaac_devkit.stamp` 與 `isaac_devkit.buffers`。新增四項回歸測試，確認兩個模組的原始檔均已移除，Python 也無法找到這些模組。Hosted 測試由 1182 項降至 1169 項，core 由 1002 項降至 989 項。
 
