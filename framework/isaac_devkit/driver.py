@@ -292,22 +292,33 @@ class IsaacDriver:
 
     def _open_stage(self) -> Any:
         """Open the USD stage and wait for its sublayers to load."""
+        import omni.usd
         from isaacsim.core.experimental.utils.stage import is_stage_loading, open_stage
 
         abs_path = resolve_repo_relative_usd(self.USD, module_file=__file__)
-        opened, stage = open_stage(str(abs_path))
+        open_error = (
+            f"open_stage failed for {abs_path}; check the path "
+            "is reachable from inside the container"
+        )
+        try:
+            opened, stage = open_stage(str(abs_path))
+        except ValueError as exc:
+            raise RuntimeError(open_error) from exc
         if not opened or stage is None:
-            raise RuntimeError(
-                f"open_stage failed for {abs_path}; check the path "
-                "is reachable from inside the container"
-            )
-        updates = 0
-        while is_stage_loading():
-            if updates == 600:
-                raise RuntimeError(f"stage at {abs_path} still loading after 600 updates")
+            raise RuntimeError(open_error)
+
+        # open_stage doesn't wait, and is_stage_loading only counts pending files.
+        ctx = omni.usd.get_context()
+        update_limit = 600
+        for updates in range(update_limit + 1):
+            loading = is_stage_loading()
+            if not loading and ctx.get_stage_state() == omni.usd.StageState.OPENED:
+                return stage
+            if updates == update_limit:
+                break
             self._app.update()
-            updates += 1
-        return stage
+        reason = "still loading" if loading else "never reached OPENED"
+        raise RuntimeError(f"stage at {abs_path} {reason} after {update_limit} updates")
 
     def _run_io_plugin(self, stage: Any) -> None:
         """Call the ``ISAAC_IO_PLUGIN`` hook once, before the timeline plays.

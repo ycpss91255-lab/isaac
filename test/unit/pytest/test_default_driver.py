@@ -73,6 +73,16 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
         package = child
     package.open_stage = open_stage
     package.is_stage_loading = lambda: False
+
+    omni = types.ModuleType("omni")
+    omni.__path__ = []
+    omni.usd = types.ModuleType("omni.usd")
+    omni.usd.StageState = types.SimpleNamespace(OPENED="opened")
+    context = types.SimpleNamespace(get_stage_state=lambda: omni.usd.StageState.OPENED)
+    omni.usd.get_context = lambda: context
+    monkeypatch.setitem(sys.modules, "omni", omni)
+    monkeypatch.setitem(sys.modules, "omni.usd", omni.usd)
+
     monkeypatch.setattr(id_mod.signal, "signal", lambda *_: None)
     monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
     monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)

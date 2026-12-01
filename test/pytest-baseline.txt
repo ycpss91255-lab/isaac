@@ -342,7 +342,8 @@
 # isaac#608 covers depth callback preservation of +inf (hosted 1173 -> 1174, core 991 -> 992).
 # isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1174 -> 1159，core 992 -> 977）。
 # isaac#588 adds four core cases for opening stages and waiting for sublayers (hosted 1159 -> 1163, core 977 -> 981).
-HOSTED_UNIT_BASELINE = 1163
+# isaac#588 adds three cases for OPENED timing and unsupported extensions (hosted 1163 -> 1166, core 981 -> 984).
+HOSTED_UNIT_BASELINE = 1166
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -396,7 +397,7 @@ HOSTED_UNIT_BASELINE = 1163
 #   isaac#583 adds 12 core cases (929 -> 941).
 #   isaac#625 adds 12 core cases (941 -> 953).
 #   isaac#586 adds 2 core cases (1002 -> 1004).
-HOSTED_UNIT_BASELINE_CORE = 981
+HOSTED_UNIT_BASELINE_CORE = 984
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -491,7 +492,8 @@ HOSTED_UNIT_BASELINE_DOCS = 119
 # isaac#88: check delivery from both RTX lidar profiles (GPU 40 -> 42).
 # isaac#583: read RTX returns from a custom OmniLidar USD and a mapped picoScan100 variant (GPU 45 -> 47).
 # isaac#608 checks depth from a camera facing empty space (GPU 47 -> 48).
-GPU_INTEGRATION_BASELINE = 48
+# isaac#588 opens a three-layer USD and rejects a text file in one Kit session (GPU 48 -> 49).
+GPU_INTEGRATION_BASELINE = 49
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
