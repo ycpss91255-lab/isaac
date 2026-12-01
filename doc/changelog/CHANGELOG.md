@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **可在 `config/host.yaml` 選擇物理引擎（isaac#594）。** 頂層的 `physics_engine` 預設為 `physx`。設為 `newton` 時，Kit 會啟用 `isaacsim.physics.newton`。`IsaacDriver` 與 `standalone_livestream_smoke.py` 都會在 Kit 啟動後讀取實際啟用的引擎，與設定不符時會在載入場景前拋出 `RuntimeError`。使用無頭容器或直接執行腳本時會略過串流的 post-run hook，請將環境變數 `ISAAC_PHYSICS_ENGINE` 設為 `physx` 或 `newton`。
 - **新增 Driver 結束碼回歸測試（isaac#587）。** 既有案例驗證成功時呼叫 `close(exit_code=0)`。新增 3 個 core 案例，其中 2 個分別驗證 `setup()` 與 `main()` 拋出例外時，traceback 已在 `close(exit_code=1)` 前寫入 stderr。另 1 個驗證主迴圈收到 SIGTERM 後以結束碼 0 關閉，且 stderr 不含 traceback。
 - **新增從 USD 判斷感測器類型的純 pxr 分派表（isaac#610）。** `isaac_devkit.sensor_dispatch.classify_sensors` 讀取 stage，輸出每個感測器 prim 的類型與官方 API。 以 `usd-core` 在記憶體建立場景，驗證一般相機、深度相機、2D 與 3D 光達及 IMU 的分類與對應的官方 API。測試涵蓋機器人子樹外的 RenderProduct、相機的 `OmniSensorAPI` 標記、依發射器仰角區分光達，以及光達缺少必要 schema 或仰角時的錯誤訊息。新增 30 項 core 案例（測試檔 28 項，另有 2 項來自既有檔案對新模組的自動參數化），涵蓋深度相機在參照與 payload 下的分派；合併 main 後 hosted 基準由 1159 增至 1189，core 由 977 增至 1007。
 - **補上深度回呼的說明與測試（isaac#608）。** 深度值依官方 API 的回傳值原樣傳遞。Hosted 單元測試確認回呼收到的 float32 陣列保留有限值與 `+inf`。GPU 整合測試檢查朝向空無一物處的相機，要求深度影格含有 `+inf`，且沒有零或 NaN。
@@ -41,6 +42,8 @@
 ### Removed
 - **移除場景材質設定與生成物件時的材質綁定（isaac#567）。** 請在 URDF/sim_asset 中設定材質，由 asset_converter 寫入 USD。載入場景時，若場景頂層、`robot`、`environment`、`environment.light`、`objects` 的項目或生成時的覆寫設定含有材質欄位，就會回報錯誤。場景仍支援 USD 結構變體。
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
+
+- **移除公開 API `isaac_devkit.sim_version.isaac_sim_version`（isaac#593）。** `isaac_physics_test` 已改用本地版本讀取函式（isaac_physics_test#27、#28）。同時移除隨模組存在的 `isaac_variant` 寫死掃描守衛（`test_no_driver_hardcodes_the_isaac_variant`），repo 內已無 `isaac_variant` 使用處。原先呼叫此 API 的外部使用者須自行讀取 `/isaac-sim/VERSION`。新增 3 項 core 回歸測試，確認模組無法匯入、原始檔已移除，且框架與測試程式均未引用舊 API。Hosted 測試由 1233 項降至 1216 項，core 由 1051 項降至 1034 項。
 
 - **移除 ROS 2 時間戳記與位元組緩衝區輔助模組（isaac#593）。** 移除 `isaac_devkit.stamp` 與 `isaac_devkit.buffers`。新增四項回歸測試，確認兩個模組的原始檔均已移除，Python 也無法找到這些模組。Hosted 測試由 1182 項降至 1169 項，core 由 1002 項降至 989 項。
 

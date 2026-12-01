@@ -30,6 +30,8 @@ def driver_run(request):
             "ISAAC_LIVESTREAM": "0",
             "ISAAC_IO_PLUGIN": "",
             "ISAAC_KIT_EXTRA_ARGS": "",
+            # The driver turns this into the Kit arguments and verifies the engine (#594).
+            "ISAAC_PHYSICS_ENGINE": engine,
         },
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900,
     )
