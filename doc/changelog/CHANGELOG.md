@@ -51,6 +51,7 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- **修正 sensors 測試的排除範圍（isaac#637）。** 只有 `isaacsim.sensors.experimental.rtx` 會在索引 2 排除 `TestTiledCameraSensor.test_tiled_data`，並保留官方索引 0、1 的排除項目。新增一項 hosted core 回歸測試，逐一檢查 14 個 sensors 啟動腳本的參數。
 
 - **修正串流與無頭冒煙測試的容器清理範圍（isaac#577）。** 兩個工作流程依執行編號與嘗試次數比對 Compose 專案標籤，只清理該次嘗試的容器；通用測試也涵蓋 `SMOKE_PROJECT=`。Hosted 測試增至 1098 項，core 增至 927 項。
 - **stream smoke 把解析出的連接埠傳進容器（isaac#563）。** `stream_smoke.sh` 讀 `ISAAC_SIGNAL_PORT` / `ISAAC_MEDIA_PORT`（host.yaml 的訊號連接埠優先），但啟動 Kit 的 `docker exec -d` 沒帶入，Kit 仍綁預設 49100，與 client 連的連接埠不一致。現在 `docker exec -d` 以 `-e` 傳入同一組值。新增 3 個 Bats 案例（自訂值、預設值、host.yaml 優先）。
