@@ -212,9 +212,7 @@
 #   Planar-script extraction merged with main (isaac#342): main's 462 minus the 10
 #   removed planar guards = 452 (confirmed against the real hosted count).
 #
-#   The output-API helpers (#365 part 1) add 36: test_stamp.py (4, the
-#   nanosec-carry regression), test_buffers.py (7, the float32 depth byte
-#   regression + the C-contiguous contract), test_no_ros_import_in_devkit.py
+#   The output-API helpers (#365 part 1) add 36: 11 helper tests, test_no_ros_import_in_devkit.py
 #   (21, AST guard for rclpy / rosidl_* / builtin_interfaces / isaacsim.ros2
 #   at module top, plus detector self-tests), and +2 each in
 #   test_import_safety.py and test_no_module_top_isaac_import.py for the two
@@ -339,8 +337,11 @@
 # isaac#583 adds 12 core cases for the experimental lidar schema (merged with main: hosted 1109 -> 1121, core 929 -> 941).
 # isaac#625 adds 12 hosted cases for GPU runner labels and run-scoped cleanup (1121 -> 1133).
 # isaac#586 adds two core cases for legacy callback fallback and direct SimulationApp updates (merged with main: hosted 1182 -> 1184, core 1002 -> 1004).
-# isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1184 -> 1169，core 1004 -> 989）。
-HOSTED_UNIT_BASELINE = 1169
+# isaac#173 adds two stream cases for owv Tier B alignment (merged with main: hosted 1184 -> 1186, stream 55 -> 57).
+# isaac#593 replaces 11 helper tests and 6 per-module checks with 4 removal checks (hosted 1186 -> 1173, core 1004 -> 991).
+# isaac#608 covers depth callback preservation of +inf (hosted 1173 -> 1174, core 991 -> 992).
+# isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1174 -> 1159，core 992 -> 977）。
+HOSTED_UNIT_BASELINE = 1159
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -348,7 +349,7 @@ HOSTED_UNIT_BASELINE = 1169
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1169。
+#   以下五組的測試數量下限合計為 1159。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -394,9 +395,9 @@ HOSTED_UNIT_BASELINE = 1169
 #   isaac#583 adds 12 core cases (929 -> 941).
 #   isaac#625 adds 12 core cases (941 -> 953).
 #   isaac#586 adds 2 core cases (1002 -> 1004).
-HOSTED_UNIT_BASELINE_CORE = 989
+HOSTED_UNIT_BASELINE_CORE = 977
 HOSTED_UNIT_BASELINE_GUI = 0
-HOSTED_UNIT_BASELINE_STREAM = 55
+HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#289 adds 24 docs cases (docs 44 -> 68).
 #   isaac#363 adds 11 docs cases (docs 68 -> 79).
@@ -488,7 +489,8 @@ HOSTED_UNIT_BASELINE_DOCS = 119
 # isaac#363: build_scene resolves relative model paths under MODEL_PATH (three GPU cases, GPU 42 -> 45).
 # isaac#88: check delivery from both RTX lidar profiles (GPU 40 -> 42).
 # isaac#583: read RTX returns from a custom OmniLidar USD and a mapped picoScan100 variant (GPU 45 -> 47).
-GPU_INTEGRATION_BASELINE = 47
+# isaac#608 checks depth from a camera facing empty space (GPU 47 -> 48).
+GPU_INTEGRATION_BASELINE = 48
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.

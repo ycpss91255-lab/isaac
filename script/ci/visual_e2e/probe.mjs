@@ -2,10 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
+const MAX_SESSION_ATTEMPTS = 6;
 const MAX_RECORDED_ATTEMPTS = 20;
 const RETRY_BACKOFF_MS = 1000;
 const out = process.env.OUT_DIR ?? '/out';
-const budgetMs = Number(process.env.VISUAL_E2E_TOTAL_TIMEOUT_S ?? 600) * 1000;
+const budgetMs = Number(process.env.VISUAL_E2E_TOTAL_TIMEOUT_S ?? 420) * 1000;
 const start = Date.now();
 const deadline = start + budgetMs;
 const result = { pass: false, attemptCount: 0, attempts: [] };
@@ -59,12 +60,12 @@ let browser, context, page;
 let lastFrameVerdict = 'no frame';
 try {
   browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required',
-    '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+    '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
   context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await context.tracing.start({ screenshots: true, snapshots: true });
   await context.addInitScript(observePeer);
   page = await context.newPage();
-  while (Date.now() < deadline && !result.pass) {
+  while (Date.now() < deadline && result.attemptCount < MAX_SESSION_ATTEMPTS && !result.pass) {
     result.attemptCount++;
     const samples = [];
     let attemptError;
@@ -99,7 +100,7 @@ try {
       result.attempts.push(attempt);
       console.log(`Attempt ${result.attemptCount}: ${JSON.stringify(attempt)}`);
     }
-    if (!result.pass && Date.now() < deadline) {
+    if (!result.pass && result.attemptCount < MAX_SESSION_ATTEMPTS && Date.now() < deadline) {
       await page.waitForTimeout(Math.min(RETRY_BACKOFF_MS, deadline - Date.now()));
     }
   }
