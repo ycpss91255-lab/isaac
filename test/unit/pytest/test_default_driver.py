@@ -60,18 +60,19 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
 
     def open_stage(path):
         calls.append(("open", path))
-        return True
+        return True, stage
 
-    context = types.SimpleNamespace(
-        open_stage=open_stage, get_stage_state=lambda: "opened", get_stage=lambda: stage,
-    )
-    omni_usd = types.SimpleNamespace(
-        get_context=lambda: context, StageState=types.SimpleNamespace(OPENED="opened"),
-    )
-    monkeypatch.setitem(sys.modules, "omni", types.SimpleNamespace(usd=omni_usd))
-    monkeypatch.setitem(sys.modules, "omni.usd", omni_usd)
-    isaacsim = types.SimpleNamespace(SimulationApp=SimulationApp)
-    monkeypatch.setitem(sys.modules, "isaacsim", isaacsim)
+    package = types.ModuleType("isaacsim")
+    package.SimulationApp = SimulationApp
+    monkeypatch.setitem(sys.modules, package.__name__, package)
+    for name in ("core", "experimental", "utils", "stage"):
+        package.__path__ = []
+        child = types.ModuleType(f"{package.__name__}.{name}")
+        setattr(package, name, child)
+        monkeypatch.setitem(sys.modules, child.__name__, child)
+        package = child
+    package.open_stage = open_stage
+    package.is_stage_loading = lambda: False
     monkeypatch.setattr(id_mod.signal, "signal", lambda *_: None)
     monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
     monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)

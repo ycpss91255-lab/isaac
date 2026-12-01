@@ -291,24 +291,23 @@ class IsaacDriver:
         self._should_quit = True
 
     def _open_stage(self) -> Any:
-        import omni.usd
+        """Open the USD stage and wait for its sublayers to load."""
+        from isaacsim.core.experimental.utils.stage import is_stage_loading, open_stage
 
         abs_path = resolve_repo_relative_usd(self.USD, module_file=__file__)
-        ctx = omni.usd.get_context()
-        if not ctx.open_stage(str(abs_path)):
+        opened, stage = open_stage(str(abs_path))
+        if not opened or stage is None:
             raise RuntimeError(
-                f"open_stage returned False for {abs_path}; check the path "
+                f"open_stage failed for {abs_path}; check the path "
                 "is reachable from inside the container"
             )
-        # Wait for the open to settle. 600 ticks ~= 10 s at 60 Hz which
-        # covers Asset Structure 3.0 imports with sublayer chains.
-        for _ in range(600):
-            if ctx.get_stage_state() == omni.usd.StageState.OPENED:
-                break
+        updates = 0
+        while is_stage_loading():
+            if updates == 600:
+                raise RuntimeError(f"stage at {abs_path} still loading after 600 updates")
             self._app.update()
-        else:
-            raise RuntimeError(f"stage at {abs_path} never reached OPENED")
-        return ctx.get_stage()
+            updates += 1
+        return stage
 
     def _run_io_plugin(self, stage: Any) -> None:
         """Call the ``ISAAC_IO_PLUGIN`` hook once, before the timeline plays.
