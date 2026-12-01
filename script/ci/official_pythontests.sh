@@ -35,6 +35,9 @@ for bucket in "$@"; do
   elif [[ "${bucket}" == sensors ]]; then
     # run_tests.py shares script_args across the bucket. Append the override
     # only to the RTX launcher, after its two upstream excludes.
+    # This wrapper relies on the official /isaac-sim/run_tests.py launching each
+    # bucket launcher via subprocess.run([script] + DEFAULT_SCRIPT_ARGS + shlex.split(script_args))
+    # and on each tests-*.sh forwarding "$@". Re-verify both when upgrading Isaac Sim.
     kit='--/exts/omni.kit.test'
     tiled_case='isaacsim.sensors.experimental.rtx.tests.test_tiled_camera_sensor.TestTiledCameraSensor.test_tiled_data'
     runner=(-c '
