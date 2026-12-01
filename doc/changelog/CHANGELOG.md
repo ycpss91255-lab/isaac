@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **補上深度回呼的說明與測試（isaac#608）。** 深度值依官方 API 的回傳值原樣傳遞。Hosted 單元測試確認回呼收到的 float32 陣列保留有限值與 `+inf`。GPU 整合測試檢查朝向空無一物處的相機，要求深度影格含有 `+inf`，且沒有零或 NaN。
 - **新增 IsaacDriver 啟動與播放流程的回歸測試（isaac#586）。** 測試要求各直播模式的啟動設定不含 `disable_viewport_updates`（沿用預設值），非串流模式僅含 `{"headless": True}`，串流模式另含 `hide_ui`。暖啟動須優先從實作模組呼叫 `enable_default_callbacks(enable_warm_start=True)`，找不到時再查套件，兩處都沒有此方法時須印出警告並繼續播放。測試也驗證設定 60 Hz 限速、固定時間步進、關閉循環及設定結束時間後，依序呼叫 `app_utils.play()` 與一次 `app_utils.update_app(steps=10)`。依據 Isaac Sim 6.2.0.1 官方原始碼 `/isaac-sim/exts/isaacsim.core.simulation_manager/isaacsim/core/simulation_manager/impl/simulation_manager.py` 與 `/isaac-sim/exts/isaacsim.core.experimental.utils/isaacsim/core/experimental/utils/impl/app.py`。合併 main 後 hosted 測試基準由 1182 增至 1184，core 組由 1002 增至 1004。
 - **`core-gpu` 拆成五個 GitHub job，可分散到多台 runner（isaac#626）。** `core-gpu`（GPU pytest 與 UID 矩陣）、`core-gpu-startuptests`、`core-gpu-pythontests-asset`（`asset` 與只需 11 秒的 `deprecated`）、`core-gpu-pythontests-core`、`core-gpu-pythontests-sensors` 各自宣告 `vram-gb-<N>` 標籤、逾時、產物（`official-tests-<part>`）與以 `ISAAC_GPU_PART` 區分的 Compose project 和清理篩選器；`gate` 依賴全部五個 job，失敗時只需重跑失敗的那一個。`gpu_integration_job.sh` 依 `ISAAC_GPU_PART` 選擇要跑的部分（未設定或 `all` 維持原本依序全跑），快取執行目錄加上部分名稱後綴，同一次 run 的兄弟 job 不會互相等鎖或刪除對方的目錄；`official_pythontests.sh` 可用參數指定要跑的 bucket。每個 job 在自己的主機上以 runner 的 Docker 層快取建置 test image，不經 artifact 或 registry 傳送 31 GB 的映像。新增 49 項 core 測試與 1 項 bats，hosted 基準由 1133 增至 1182（core 953 -> 1002），bats core 141 -> 142。
 - **可在 `config/host.yaml` 選擇串流畫面（isaac#280）。** `livestream.ui` 預設為 `scene`，只顯示場景。設為 `ui` 會一併顯示 Isaac Sim 的選單、面板與 Stage 樹。串流驅動程式使用官方的 `isaacsim.exp.full.streaming.kit`，無效設定會在啟動時列出兩個可用值。串流啟動腳本現在一律明確傳入 `--/app/window/hideUi`：預設的 `scene` 模式使用 `hideUi=true`，而官方 `isaacsim.exp.full.streaming.kit` 的預設值為 `hideUi=false`。先前使用此腳本的使用者升級後只會看到場景，如需繼續顯示介面，請設定 `livestream.ui: ui`。兩個 Bats 測試案例分別驗證省略、留空或設為 `scene` 時傳入 `hideUi=true`，以及設為 `ui` 時傳入 `hideUi=false`。
@@ -34,9 +35,12 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
+- **移除場景材質設定與生成物件時的材質綁定（isaac#567）。** 請在 URDF/sim_asset 中設定材質，由 asset_converter 寫入 USD。載入場景時，若場景頂層、`robot`、`environment`、`environment.light`、`objects` 的項目或生成時的覆寫設定含有材質欄位，就會回報錯誤。場景仍支援 USD 結構變體。
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 
-- **移除公開 API `isaac_devkit.sim_version.isaac_sim_version`（isaac#593）。** Isaac Sim 版本讀取功能預計由 `isaac_physics_test` 提供（isaac_physics_test#27 完成前不合併）。同時移除隨模組存在的 `isaac_variant` 寫死掃描守衛（`test_no_driver_hardcodes_the_isaac_variant`），repo 內已無 `isaac_variant` 使用處。原先呼叫此 API 的外部使用者須自行讀取 `/isaac-sim/VERSION`。
+- **移除公開 API `isaac_devkit.sim_version.isaac_sim_version`（isaac#593）。** Isaac Sim 版本讀取功能預計由 `isaac_physics_test` 提供（isaac_physics_test#27 完成前不合併）。同時移除隨模組存在的 `isaac_variant` 寫死掃描守衛（`test_no_driver_hardcodes_the_isaac_variant`），repo 內已無 `isaac_variant` 使用處。原先呼叫此 API 的外部使用者須自行讀取 `/isaac-sim/VERSION`。新增 3 項 core 回歸測試，確認模組無法匯入、原始檔已移除，且框架與測試程式均未引用舊 API。Hosted 測試由 1159 項降至 1142 項，core 由 977 項降至 960 項。
+
+- **移除 ROS 2 時間戳記與位元組緩衝區輔助模組（isaac#593）。** 移除 `isaac_devkit.stamp` 與 `isaac_devkit.buffers`。新增四項回歸測試，確認兩個模組的原始檔均已移除，Python 也無法找到這些模組。Hosted 測試由 1182 項降至 1169 項，core 由 1002 項降至 989 項。
 
 - **精簡 Isaac Sim 執行映像（isaac#480）。** 移除額外安裝的 Isaac Lab、CUDA 13 PyTorch、建置工具與 NumPy 還原步驟。沿用 NVIDIA 隨附的套件及 Newton 元件。新增 standalone Python 冒煙檢查，確認 Isaac Lab、torch 和 xacro 均未安裝。Hosted 基準為 944（core 800），Bats 基準為 233（core 129）。
 
