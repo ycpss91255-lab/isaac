@@ -278,17 +278,15 @@ class IsaacDriver:
         else:
             self._app = SimulationApp(config, experience)
 
-        # Verify startup before entering the lifecycle: Kit's close() exits 0.
-        from isaacsim.core.simulation_manager import SimulationManager
-
-        verify_active_physics_engine(engine, SimulationManager.get_active_physics_engine())
-
-        # Override Kit's SIGINT (which swallows Ctrl+C) so the loop can
-        # observe ``_should_quit`` and break out cleanly.
-        signal.signal(signal.SIGINT, self._on_signal)
-        signal.signal(signal.SIGTERM, self._on_signal)
-
         try:
+            from isaacsim.core.simulation_manager import SimulationManager
+
+            verify_active_physics_engine(
+                engine, SimulationManager.get_active_physics_engine()
+            )
+            # Kit installs its own handlers during startup.
+            signal.signal(signal.SIGINT, self._on_signal)
+            signal.signal(signal.SIGTERM, self._on_signal)
             stage = self._open_stage()
             self._ensure_scene_defaults(stage)
             self._run_io_plugin(stage)
@@ -297,18 +295,14 @@ class IsaacDriver:
             self.main()
             self.shutdown()
         finally:
-            # SimulationApp.close() forces process
-            # _exit(0) on its way out and overrides any sys.exit(N)
-            # downstream, so an exception in flight here would never reach
-            # the caller. Print it first, or a setup()/main() failure exits
-            # rc 0 with no trace (isaac#248). Subclasses that want to signal
-            # failure must do so before calling super().run() or via stdout
-            # markers.
-            if sys.exc_info()[0] is not None:
+            # SimulationApp.close(exit_code=...) preserves the status and can
+            # terminate the process, so print and flush the traceback first.
+            failed = sys.exc_info()[0] is not None
+            if failed:
                 traceback.print_exc()
             sys.stdout.flush()
             sys.stderr.flush()
-            self._app.close()
+            self._app.close(exit_code=1 if failed else 0)
 
     # -- Subclass hooks ------------------------------------------------------
 

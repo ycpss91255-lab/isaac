@@ -1,5 +1,6 @@
 """Host-side tests for the IsaacDriver launch configuration and lifecycle."""
 
+import io
 import re
 import sys
 import types
@@ -238,7 +239,8 @@ def _install_simulation_app(monkeypatch, calls, *, active_engine="physx"):
         def is_running(self):
             return False
 
-        def close(self):
+        def close(self, *, exit_code):
+            self.exit_code = exit_code
             calls.append("close")
 
     isaacsim = types.ModuleType("isaacsim")
@@ -436,7 +438,7 @@ class TestLifecycleOrderSpy:
         monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         stderr_at_close = []
 
-        def close(self):
+        def close(self, *, exit_code):
             stderr_at_close.append(capsys.readouterr().err)
             calls.append("close")
 
@@ -455,12 +457,68 @@ class TestLifecycleOrderSpy:
         assert "Traceback (most recent call last)" in err
         assert "fake_missing_mod" in err
 
+    @pytest.mark.parametrize("hook", ["setup", "main"])
+    def test_hook_failure_flushes_output_and_closes_with_code_1(self, monkeypatch, hook):
+        app = _install_simulation_app(monkeypatch, [])
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        driver = _HostedDriver()
+        message = f"{hook} failed"
+        stdout = io.BytesIO()
+        stderr = io.BytesIO()
+        codes = []
+
+        def fail(*args):
+            print("before failure")
+            raise RuntimeError(message)
+
+        def close(self, *, exit_code):
+            # Inspect the underlying buffers before Kit could terminate the process.
+            assert b"before failure" in stdout.getvalue()
+            error = stderr.getvalue().decode()
+            assert "Traceback (most recent call last)" in error
+            assert f"RuntimeError: {message}" in error
+            codes.append(exit_code)
+
+        monkeypatch.setattr(driver, hook, fail)
+        monkeypatch.setattr(app, "close", close)
+        monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(stdout, encoding="utf-8"))
+        monkeypatch.setattr(sys, "stderr", io.TextIOWrapper(stderr, encoding="utf-8"))
+        with pytest.raises(RuntimeError, match=message):
+            driver.run()
+        assert codes == [1]
+
     def test_clean_run_prints_no_traceback(self, monkeypatch, capsys):
         calls = []
         _install_simulation_app(monkeypatch, calls)
         monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
-        _HostedDriver().run()
+        driver = _HostedDriver()
+        driver.run()
         assert calls == ["simulation_app", "close"]
+        assert driver._app.exit_code == 0
+        assert "Traceback" not in capsys.readouterr().err
+
+    def test_sigterm_exits_loop_and_closes_with_code_0(self, monkeypatch, capsys):
+        calls = []
+        app = _install_simulation_app(monkeypatch, calls)
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        driver = _HostedDriver()
+        handlers = {}
+        monkeypatch.setattr(id_mod.signal, "signal", handlers.__setitem__)
+
+        def update(self):
+            handler = handlers[id_mod.signal.SIGTERM]
+            assert handler == driver._on_signal
+            assert calls == ["simulation_app"]
+            calls.append("update")
+            handler(id_mod.signal.SIGTERM, None)
+
+        monkeypatch.setattr(app, "is_running", lambda self: True)
+        monkeypatch.setattr(app, "update", update, raising=False)
+        driver.run()
+
+        assert driver._should_quit
+        assert calls == ["simulation_app", "update", "close"]
+        assert driver._app.exit_code == 0
         assert "Traceback" not in capsys.readouterr().err
 
 
@@ -479,16 +537,19 @@ class TestSimulationAppLaunch:
         assert [arg for arg in args if arg.startswith(setting)] == [setting + "newton"]
         assert ("--enable", "isaacsim.physics.newton") in zip(args, args[1:])
 
-    def test_driver_rejects_kit_fallback_before_main(self, monkeypatch):
+    def test_driver_rejects_kit_fallback_before_opening_stage(self, monkeypatch):
         calls = []
         _install_simulation_app(monkeypatch, calls, active_engine="physx")
         monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         monkeypatch.setenv("ISAAC_PHYSICS_ENGINE", "newton")
         driver = _HostedDriver()
-        monkeypatch.setattr(driver, "main", lambda: pytest.fail("ran with the wrong engine"))
-        with pytest.raises(RuntimeError):
+        monkeypatch.setattr(
+            driver, "_open_stage", lambda: pytest.fail("opened stage with the wrong engine")
+        )
+        with pytest.raises(RuntimeError, match="newton.*physx"):
             driver.run()
-        assert "simulation_app" in calls
+        assert calls == ["simulation_app", "close"]
+        assert driver._app.exit_code == 1
         manager = sys.modules["isaacsim.core.simulation_manager"].SimulationManager
         manager.get_active_physics_engine.assert_called_with()
 

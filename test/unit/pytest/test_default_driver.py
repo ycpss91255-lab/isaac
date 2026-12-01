@@ -55,8 +55,8 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
             self.ticks += 1
             calls.append("update")
 
-        def close(self):
-            calls.append("close")
+        def close(self, *, exit_code):
+            calls.append(("close", exit_code))
 
     def open_stage(path):
         calls.append(("open", path))
@@ -90,7 +90,7 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
     driver.run()
     assert calls == [
         "boot", ("open", str(usd)), ("defaults", stage), "play",
-        "update", "update", "update", "close",
+        "update", "update", "update", ("close", 0),
     ]
 
 
