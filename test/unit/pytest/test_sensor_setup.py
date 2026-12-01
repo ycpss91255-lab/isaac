@@ -130,7 +130,7 @@ def camera_cfg(tmp_path):
         "sensor": {
             "category": "camera",
             "type": "realsense",
-            "asset_suffix": "Isaac/Sensors/Intel/RealSense/rsd455.usd",
+            "asset_suffix": "Isaac/Sensors/RealSense/D455/rsd455.usd",
         },
         "ros": {
             "topic_prefix": "/camera",
@@ -273,59 +273,21 @@ class TestGetCategory:
         assert sensor_setup.get_category(cfg) == "camera"
 
 
-# ---------- extension enable without isaacsim.core.utils (isaac#248) ----------
-
-
-class _FakeExtManager:
-    """Records Kit extension-manager calls; ``enabled`` seeds the state."""
-
-    def __init__(self, enabled=()):
-        self.enabled = set(enabled)
-        self.immediate_calls = []
-
-    def is_extension_enabled(self, name):
-        return name in self.enabled
-
-    def set_extension_enabled_immediate(self, name, value):
-        self.immediate_calls.append((name, value))
-        if value:
-            self.enabled.add(name)
-        return True
-
-
 @pytest.fixture
-def fake_kit(monkeypatch):
-    """Install a fake ``omni.kit.app`` and make ``isaacsim.core.utils``
-    unimportable, as it is under the default and streaming experiences for
-    ``isaacsim.SimulationApp``. Both omit the extension in extsDeprecated,
-    so importing its modules raises ``ModuleNotFoundError``."""
-    import types
+def extension_app(stub_module):
+    app = stub_module("isaacsim.core.experimental.utils.app")
+    app.is_extension_enabled = Mock(return_value=False)
+    app.enable_extension = Mock(return_value=True)
 
-    mgr = _FakeExtManager()
-    omni_pkg = types.ModuleType("omni")
-    omni_pkg.__path__ = []
-    kit_pkg = types.ModuleType("omni.kit")
-    kit_pkg.__path__ = []
-    app_mod = types.ModuleType("omni.kit.app")
-
-    class _App:
-        def get_extension_manager(self):
-            return mgr
-
-    app_mod.get_app = lambda: _App()
-    omni_pkg.kit = kit_pkg
-    kit_pkg.app = app_mod
-    monkeypatch.setitem(sys.modules, "omni", omni_pkg)
-    monkeypatch.setitem(sys.modules, "omni.kit", kit_pkg)
-    monkeypatch.setitem(sys.modules, "omni.kit.app", app_mod)
-    # A None entry makes the import raise ImportError (ModuleNotFoundError
-    # subclass semantics are close enough: any attempt fails loudly).
-    for name in (
-        "isaacsim.core.utils",
-        "isaacsim.core.utils.extensions",
-    ):
-        monkeypatch.setitem(sys.modules, name, None)
-    return mgr
+    # Let the old Kit code run so bypassing the official helper fails an
+    # assertion on host, even when Kit itself would have reported success.
+    kit = stub_module("omni.kit.app")
+    manager = Mock()
+    manager.is_extension_enabled = app.is_extension_enabled
+    manager.set_extension_enabled_immediate.return_value = True
+    kit.get_app = Mock()
+    kit.get_app.return_value.get_extension_manager.return_value = manager
+    return app
 
 
 @pytest.mark.parametrize("fields", [
@@ -334,7 +296,7 @@ def fake_kit(monkeypatch):
     {"config": "OS1"},
     {"usd_path": "/assets/custom_lidar.usda"},
 ], ids=["variant", "variant-mapping", "default-variant", "custom-usd"])
-def test_setup_lidar_creates_sensor_at_mount(fake_kit, monkeypatch, fields):
+def test_setup_lidar_creates_sensor_at_mount(extension_app, monkeypatch, fields):
     extension = "isaacsim.sensors.experimental.rtx"
     rtx = ModuleType(extension)
     calls = []
@@ -346,14 +308,13 @@ def test_setup_lidar_creates_sensor_at_mount(fake_kit, monkeypatch, fields):
             return SimpleNamespace(paths=[path])
 
     rtx.Lidar = Lidar
-    enable = fake_kit.set_extension_enabled_immediate
 
-    def enable_lidar(name, value):
+    def enable_lidar(name):
         assert name == extension
         monkeypatch.setitem(sys.modules, extension, rtx)
-        return enable(name, value)
+        return True
 
-    monkeypatch.setattr(fake_kit, "set_extension_enabled_immediate", enable_lidar)
+    extension_app.enable_extension.side_effect = enable_lidar
     monkeypatch.setitem(sys.modules, "isaacsim.sensors.rtx", None)
     monkeypatch.setattr("isaac_devkit.sensor_prim.set_xform_pose", Mock())
     stage = Mock()
@@ -378,7 +339,7 @@ def test_setup_lidar_creates_sensor_at_mount(fake_kit, monkeypatch, fields):
     assert calls == [
         (expected_path, fields.get("config"), fields.get("variant"), fields.get("usd_path"))
     ]
-    assert fake_kit.immediate_calls == [(extension, True)]
+    extension_app.enable_extension.assert_called_once_with(extension)
 
 
 def test_no_deprecated_lidar_api_in_framework_or_config():
@@ -393,37 +354,27 @@ def test_no_deprecated_lidar_api_in_framework_or_config():
 
 
 class TestEnableExtensions:
-    """``sensors`` enables Kit extensions through the ``omni.kit.app``
-    extension manager, never through the deprecated
-    ``isaacsim.core.utils.extensions`` (isaac#248)."""
+    def test_enables_missing_extensions_in_order_and_skips_enabled(self, extension_app):
+        physics = "isaacsim.sensors.experimental.physics"
+        rtx = "isaacsim.sensors.experimental.rtx"
+        active = {"isaacsim.core.nodes"}
+        requested = []
 
-    def test_enables_missing_extension_via_ext_manager(self, fake_kit):
-        sensor_setup._enable_extensions("isaacsim.sensors.physics")
-        assert fake_kit.immediate_calls == [("isaacsim.sensors.physics", True)]
+        def enable_extension(name, *, enabled=True):
+            assert enabled
+            requested.append(name)
+            active.add(name)
+            return True
 
-    def test_skips_already_enabled_extension(self, fake_kit):
-        fake_kit.enabled.add("isaacsim.sensors.physics")
-        sensor_setup._enable_extensions("isaacsim.sensors.physics")
-        assert fake_kit.immediate_calls == []
+        extension_app.is_extension_enabled.side_effect = active.__contains__
+        extension_app.enable_extension.side_effect = enable_extension
+        sensor_setup._enable_extensions(physics, "isaacsim.core.nodes", rtx, physics)
+        assert requested == [physics, rtx]
 
-    def test_enables_several_in_order(self, fake_kit):
-        fake_kit.enabled.add("isaacsim.sensors.physics")
-        sensor_setup._enable_extensions(
-            "isaacsim.core.nodes", "isaacsim.sensors.physics", "isaacsim.sensors.rtx"
-        )
-        assert fake_kit.immediate_calls == [
-            ("isaacsim.core.nodes", True),
-            ("isaacsim.sensors.rtx", True),
-        ]
-
-    def test_failed_enable_raises(self, fake_kit, monkeypatch):
-        # set_extension_enabled_immediate reports failure by return value;
-        # surface it instead of building graphs on missing node types.
-        monkeypatch.setattr(
-            fake_kit, "set_extension_enabled_immediate", lambda *_a: False
-        )
-        with pytest.raises(RuntimeError, match="isaacsim.sensors.physics"):
-            sensor_setup._enable_extensions("isaacsim.sensors.physics")
+    def test_failed_enable_raises(self, extension_app):
+        extension_app.enable_extension.return_value = False
+        with pytest.raises(RuntimeError, match=r"isaacsim\.sensors\.experimental\.physics"):
+            sensor_setup._enable_extensions("isaacsim.sensors.experimental.physics")
 
     def test_no_deprecated_core_utils_import_in_framework(self):
         # Static guard over the whole package: the lidar / IMU setup paths

@@ -24,6 +24,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- **自訂相機與 RealSense D455 改用 Isaac Sim 6.2 的 `RtxCamera`（isaac#584）。** 自訂相機依 YAML 的 `fps`、解析度及水平與垂直視野設定每個鏡頭，焦距與孔徑依 stage 單位換算。D455 從 `Isaac/Sensors/RealSense/D455/rsd455.usd` 載入，保留資產原有的渲染產品、影像尺寸（深度為 2048×1080）與視野，僅依 `sensor.depth_range_m` 設定深度相機的裁切範圍。感測器透過官方 `enable_extension` 啟用缺少的擴充套件，啟用失敗時拋出 `RuntimeError`。
 - **容器入口改由 base 的 orchestrator 接手（isaac#249）。** `script/entrypoint.sh` 改為不含 `exec` 與 base plumbing 的 bringup，由 `/usr/local/lib/base/entrypoint.sh` 載入；devel stage 整個目錄複製 base 的 runtime helper，接著執行 `chmod 0755 /usr/local/lib/base/*.sh`，確保使用 ACL 的建置環境也能執行這些腳本，並將 `ENTRYPOINT` 指向 orchestrator。新增 7 項 core 靜態測試與 1 項 bats 案例，hosted 基準由 1184 增至 1191（core 1004 → 1011），bats core 由 142 增至 143。
 - **串流畫面驗證（isaac#173）** 每次取樣採單階段完整判定，亮像素比例須達 0.1，紅色比例等條件也須通過。owv Tier B 的 `test.setTimeout` 涵蓋暖機、連線與畫面輪詢，isaac 的 `probe.mjs` 則以 420 秒為預設總預算上限（deadline），實際耗時上限也受最多 6 個 session 限制。Chromium 啟動時加入 `--disable-features=WebRtcHideLocalIpsWithMdns`。
 - **五個 GPU CI 作業依顯存需求選擇 runner（isaac#625）。** 各作業將 RTX 5090 實測顯存峰值乘以 1.25，再選擇足以容納該需求的最小標籤。兩項 core 作業各需 16 GiB，兩項串流作業各需 8 GiB，headless 啟動檢查採用最低的 1 GiB。顯存足夠時，多個作業可共用同一張 GPU。
