@@ -342,7 +342,9 @@
 # isaac#608 covers depth callback preservation of +inf (hosted 1173 -> 1174, core 991 -> 992).
 # isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1174 -> 1159，core 992 -> 977）。
 # isaac#637 新增一項 core 回歸測試，確認 RTX 排除條件只傳給指定的啟動腳本。
-HOSTED_UNIT_BASELINE = 1160
+# isaac#249 為 orchestrator 入口新增 7 項 core pytest（hosted 1189 → 1196，core 1007 → 1014）與 1 項 bats core 案例（142 → 143）。
+# isaac#610 adds 30 core cases for USD sensor dispatch: 28 in test_sensor_dispatch.py plus 2 auto-parametrized checks in existing files (merged with main: hosted 1159 -> 1189, core 977 -> 1007).
+HOSTED_UNIT_BASELINE = 1197
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -350,7 +352,7 @@ HOSTED_UNIT_BASELINE = 1160
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1160。
+#   以下五組的測試數量下限合計為 1197。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -396,7 +398,8 @@ HOSTED_UNIT_BASELINE = 1160
 #   isaac#583 adds 12 core cases (929 -> 941).
 #   isaac#625 adds 12 core cases (941 -> 953).
 #   isaac#586 adds 2 core cases (1002 -> 1004).
-HOSTED_UNIT_BASELINE_CORE = 978
+#   isaac#610 adds 30 core cases (977 -> 1007).
+HOSTED_UNIT_BASELINE_CORE = 1015
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -519,7 +522,7 @@ AGGREGATE_TARGET = 126
 # isaac#480 replaces two package pin checks with one standalone Python smoke.
 # isaac#284 adds three stream post-run cases for the pinned viewer pull (stream 91 -> 94).
 # isaac#260 revision 1 adds 12 cache lifecycle cases (core 129 -> 141).
-BATS_BASELINE_CORE = 142
+BATS_BASELINE_CORE = 143
 BATS_BASELINE_GUI = 0
 BATS_BASELINE_STREAM = 111
 BATS_BASELINE_HEADLESS = 13
