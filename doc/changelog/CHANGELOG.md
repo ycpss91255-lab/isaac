@@ -36,6 +36,8 @@
 ### Removed
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 
+- **移除 ROS 2 時間戳記與位元組緩衝區輔助模組（isaac#593）。** 移除 `isaac_devkit.stamp` 與 `isaac_devkit.buffers`。新增四項回歸測試，確認兩個模組的原始檔均已移除，Python 也無法找到這些模組。Hosted 測試由 1182 項降至 1169 項，core 由 1002 項降至 989 項。
+
 - **精簡 Isaac Sim 執行映像（isaac#480）。** 移除額外安裝的 Isaac Lab、CUDA 13 PyTorch、建置工具與 NumPy 還原步驟。沿用 NVIDIA 隨附的套件及 Newton 元件。新增 standalone Python 冒煙檢查，確認 Isaac Lab、torch 和 xacro 均未安裝。Hosted 基準為 944（core 800），Bats 基準為 233（core 129）。
 
 - **移除自訂 USD 檢視腳本（isaac#536）。** Isaac Sim 6.2.0.1 已移除腳本依賴的擴充。若要驗證 USD 資產，請使用官方 [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html)。加入兩項回歸檢查，防止腳本或 Python 引用重新加入。Hosted 共 923 項（core 780）。
