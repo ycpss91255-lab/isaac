@@ -350,8 +350,8 @@ HOSTED_UNIT_BASELINE = 1164
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1159。
 #   collects each group with `-m <group>` and checks it against its own floor.
+#   以下五組的測試數量下限合計為 1164。
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
 #   stream   -- test_stream_visual_*.py
@@ -491,7 +491,8 @@ HOSTED_UNIT_BASELINE_DOCS = 119
 # isaac#88: check delivery from both RTX lidar profiles (GPU 40 -> 42).
 # isaac#583: read RTX returns from a custom OmniLidar USD and a mapped picoScan100 variant (GPU 45 -> 47).
 # isaac#608 checks depth from a camera facing empty space (GPU 47 -> 48).
-GPU_INTEGRATION_BASELINE = 48
+# isaac#591 checks 3D lidar ground returns and local ranges (GPU 48 -> 49).
+GPU_INTEGRATION_BASELINE = 49
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.

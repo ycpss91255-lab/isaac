@@ -33,6 +33,14 @@ RUNNER = Path(__file__).parent / "_output_hub_runner.py"
 PYTHON_SH = "/isaac-sim/python.sh"
 SUBPROC_TIMEOUT_SEC = 900
 
+# Provisional geometry thresholds for the Ouster OS1 in the Jetbot scene.
+MIN_CLOUD_POINTS = 1000
+MIN_GROUND_POINTS = 200
+MAX_GROUND_Z_ABS_M = 0.02
+MAX_GROUND_Z_RMS_M = 0.01
+MIN_RANGE_M = 0.1
+MAX_RANGE_M = 100.0
+
 requires_isaac = pytest.mark.skipif(
     not Path(PYTHON_SH).exists(), reason="needs the Isaac container"
 )
@@ -105,6 +113,27 @@ def test_lidar_3d_callback_delivers_float32_points(runner_output):
     assert marker, runner_output[-1500:]
     count, points = map(int, marker.groups())
     assert count >= 1 and points >= 1
+
+
+@requires_isaac
+def test_lidar_3d_points_match_ground_plane(runner_output):
+    tail = runner_output[-2000:]
+    marker = re.search(
+        r"^\[HUB LIDAR3D_GEOM\] points=(\d+) finite=(\d+) ground=(\d+) "
+        r"ground_z_mean_abs=\S+ ground_z_max_abs=(\S+) ground_z_rms=(\S+) "
+        r"range_min=(\S+) range_max=(\S+)$",
+        runner_output, re.MULTILINE,
+    )
+    assert marker, tail
+    points, finite, ground = map(int, marker.group(1, 2, 3))
+    max_abs, rms, range_min, range_max = map(float, marker.group(4, 5, 6, 7))
+    assert finite == points, tail
+    assert points >= MIN_CLOUD_POINTS, tail
+    assert ground >= MIN_GROUND_POINTS, tail
+    assert max_abs < MAX_GROUND_Z_ABS_M, tail
+    assert rms < MAX_GROUND_Z_RMS_M, tail
+    assert MIN_RANGE_M < range_min, tail
+    assert range_max < MAX_RANGE_M, tail
 
 
 @requires_isaac
