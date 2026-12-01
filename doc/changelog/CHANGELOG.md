@@ -23,6 +23,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- **容器入口改由 base 的 orchestrator 接手（isaac#249）。** `script/entrypoint.sh` 改為不含 `exec` 與 base plumbing 的 bringup，由 `/usr/local/lib/base/entrypoint.sh` 載入；devel stage 整個目錄複製 base 的 runtime helper，接著執行 `chmod 0755 /usr/local/lib/base/*.sh`，確保使用 ACL 的建置環境也能執行這些腳本，並將 `ENTRYPOINT` 指向 orchestrator。新增 7 項 core 靜態測試與 1 項 bats 案例，hosted 基準由 1184 增至 1191（core 1004 → 1011），bats core 由 142 增至 143。
 - **串流畫面驗證（isaac#173）** 每次取樣採單階段完整判定，亮像素比例須達 0.1，紅色比例等條件也須通過。owv Tier B 的 `test.setTimeout` 涵蓋暖機、連線與畫面輪詢，isaac 的 `probe.mjs` 則以 420 秒為預設總預算上限（deadline），實際耗時上限也受最多 6 個 session 限制。Chromium 啟動時加入 `--disable-features=WebRtcHideLocalIpsWithMdns`。
 - **五個 GPU CI 作業依顯存需求選擇 runner（isaac#625）。** 各作業將 RTX 5090 實測顯存峰值乘以 1.25，再選擇足以容納該需求的最小標籤。兩項 core 作業各需 16 GiB，兩項串流作業各需 8 GiB，headless 啟動檢查採用最低的 1 GiB。顯存足夠時，多個作業可共用同一張 GPU。
 - **LiDAR YAML 格式有破壞性變更（isaac#583）。** 內建型號改用 `sensor.config`，可用 `variant` 指定變體名稱或變體集與名稱的對照表。例如 Ouster OS1 使用 `config: OS1` 和 `variant: OS1_REV7_128ch10hz1024res`。原先使用 `profile: custom` 與 JSON `config_path` 的設定須改以 `sensor.usd_path` 指向 OmniLidar USD 資產。新增 12 個 core 測試，hosted 基準由 1109 提高至 1121（core 929 → 941）。另新增兩項 GPU 整合測試，分別從自訂 USD 與以對照表選取的 SICK picoScan100 變體讀取光達回波，GPU 基準由 45 提高至 47。
@@ -36,7 +37,7 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
-- **移除從場景 YAML 建立感測器的設定、腳本與公開入口（isaac#612）。** 請在 sim_asset TOML 中定義感測器，由 asset_converter 寫入 USD。場景、機器人或物件若仍宣告 `sensors`，載入時會拋出 `ValueError`。GPU 整合測試從光達的預設 GMO 輸出驗證距離與仰角。新增一項 core 回歸測試，hosted 共 1093 項，其中 core 912 項。
+- **移除從場景 YAML 建立感測器的設定、腳本與公開入口（isaac#612）。** 請在 sim_asset TOML 中定義感測器，由 asset_converter 寫入 USD。場景、機器人或物件若仍宣告 `sensors`，載入時會拋出 `ValueError`。GPU 整合測試從光達的預設 GMO 輸出驗證距離與仰角。新增一項 core 回歸測試，hosted 共 1106 項，其中 core 925 項。
 - **移除場景材質設定與生成物件時的材質綁定（isaac#567）。** 請在 URDF/sim_asset 中設定材質，由 asset_converter 寫入 USD。載入場景時，若場景頂層、`robot`、`environment`、`environment.light`、`objects` 的項目或生成時的覆寫設定含有材質欄位，就會回報錯誤。場景仍支援 USD 結構變體。
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 
@@ -54,6 +55,7 @@
 
 ### Fixed
 
+- **限制官方 Python 測試各分組的執行時間（isaac#611）。** 預設時限為 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。以 `official_pythontests.sh <bucket>` 執行單一分組時也適用相同的逾時處理。分組逾時時會強制移除容器，連同 Kit 子程序一併終止，再繼續執行其餘分組。清理容器失敗時會在 stderr 輸出警告。每次逾時都會在 JUnit 報告中新增 `bucket_timeout` 失敗案例；若報告為空或無效，則會重建報告。可用 `BUCKET_TIMEOUT_SECONDS` 覆寫各分組的預設時限。
 - **修正串流與無頭冒煙測試的容器清理範圍（isaac#577）。** 兩個工作流程依執行編號與嘗試次數比對 Compose 專案標籤，只清理該次嘗試的容器；通用測試也涵蓋 `SMOKE_PROJECT=`。Hosted 測試增至 1098 項，core 增至 927 項。
 - **stream smoke 把解析出的連接埠傳進容器（isaac#563）。** `stream_smoke.sh` 讀 `ISAAC_SIGNAL_PORT` / `ISAAC_MEDIA_PORT`（host.yaml 的訊號連接埠優先），但啟動 Kit 的 `docker exec -d` 沒帶入，Kit 仍綁預設 49100，與 client 連的連接埠不一致。現在 `docker exec -d` 以 `-e` 傳入同一組值。新增 3 個 Bats 案例（自訂值、預設值、host.yaml 優先）。
 - **支援設定串流畫面驗證的重試時間（isaac#556）。** 驗證腳本會將 `VISUAL_E2E_TOTAL_TIMEOUT_S` 傳入 Playwright 探測容器，設定總等待秒數。每次重試都重新載入檢視器，最多等候畫面 30 秒。驗證失敗時，主控台與 `result.json` 會記錄實際等待秒數及最後一幀的判定結果；若未取得畫面，則記為 `no frame`。失敗重試之間會退避 1 秒，避免連線被拒時空轉。新增 7 項 hosted 測試，總數由 989 增至 996，stream 由 55 增至 62。
