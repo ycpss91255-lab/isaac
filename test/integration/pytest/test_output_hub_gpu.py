@@ -51,9 +51,11 @@ def runner_output():
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER), "--repo-root", str(REPO_ROOT),
          "--robot-usd", str(fetch_test_asset("jetbot"))],
-        capture_output=True, text=True, timeout=SUBPROC_TIMEOUT_SEC,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, timeout=SUBPROC_TIMEOUT_SEC,
     )
     out = result.stdout
+    print(out, end="")  # Preserve Kit output in pytest's capture and with -s.
     assert "[HUB RAISED]" not in out, out[-2000:]
     assert "[HUB EXIT CLEAN]" in out, out[-2000:]
     return out
@@ -117,23 +119,23 @@ def test_lidar_3d_callback_delivers_float32_points(runner_output):
 
 @requires_isaac
 def test_lidar_3d_points_match_ground_plane(runner_output):
-    tail = runner_output[-2000:]
     marker = re.search(
         r"^\[HUB LIDAR3D_GEOM\] points=(\d+) finite=(\d+) ground=(\d+) "
         r"ground_z_mean_abs=\S+ ground_z_max_abs=(\S+) ground_z_rms=(\S+) "
         r"range_min=(\S+) range_max=(\S+)$",
         runner_output, re.MULTILINE,
     )
-    assert marker, tail
+    assert marker, runner_output[-2000:]
+    geometry = marker.group(0)
     points, finite, ground = map(int, marker.group(1, 2, 3))
     max_abs, rms, range_min, range_max = map(float, marker.group(4, 5, 6, 7))
-    assert finite == points, tail
-    assert points >= MIN_CLOUD_POINTS, tail
-    assert ground >= MIN_GROUND_POINTS, tail
-    assert max_abs < MAX_GROUND_Z_ABS_M, tail
-    assert rms < MAX_GROUND_Z_RMS_M, tail
-    assert MIN_RANGE_M < range_min, tail
-    assert range_max < MAX_RANGE_M, tail
+    assert finite == points, geometry
+    assert points >= MIN_CLOUD_POINTS, geometry
+    assert ground >= MIN_GROUND_POINTS, geometry
+    assert max_abs < MAX_GROUND_Z_ABS_M, geometry
+    assert rms < MAX_GROUND_Z_RMS_M, geometry
+    assert MIN_RANGE_M < range_min, geometry
+    assert range_max < MAX_RANGE_M, geometry
 
 
 @requires_isaac

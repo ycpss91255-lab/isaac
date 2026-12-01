@@ -59,6 +59,15 @@ def test_lidar_3d_without_data_returns_none(rtx):
     assert output_python._lidar_reader(_sensor(None), "lidar_3d")() is None
 
 
+def test_lidar_3d_omits_zero_range_returns(rtx):
+    xyz = np.array([[0, 0, 0], [0, -2, 0], [0, 0, 0], [0, 0, 3]], dtype=np.float32)
+    gmo = SimpleNamespace(x=xyz[:, 0], y=xyz[:, 1], z=xyz[:, 2])
+
+    points = output_python._lidar_reader(_sensor(gmo), "lidar_3d")()
+
+    np.testing.assert_array_equal(points, [[0, -2, 0], [0, 0, 3]])
+
+
 def test_lidar_2d_returns_ranges_and_angles_in_radians(rtx):
     gmo = SimpleNamespace(x=[-90, 0, 45], y=[1, 2, 3], z=[4.5, 2.0, 8.0])
     scan = output_python._lidar_reader(_sensor(gmo), "lidar_2d")()

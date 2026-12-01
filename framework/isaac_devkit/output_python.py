@@ -121,6 +121,8 @@ def _lidar_reader(sensor, kind):
         if kind == "lidar_2d":
             azimuth = np.deg2rad(gmo.x, dtype=np.float32)
             return {"ranges": np.array(gmo.z, dtype=np.float32), "angles": azimuth}
-        return np.column_stack((gmo.x, gmo.y, gmo.z)).astype(np.float32, copy=False)
+        points = np.column_stack((gmo.x, gmo.y, gmo.z)).astype(np.float32, copy=False)
+        # RTX can flag a zero-range row as valid even with invalid-point dropping enabled.
+        return points[points.any(axis=1)]
 
     return read

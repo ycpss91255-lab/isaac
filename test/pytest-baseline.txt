@@ -341,8 +341,8 @@
 # isaac#593 replaces 11 helper tests and 6 per-module checks with 4 removal checks (hosted 1186 -> 1173, core 1004 -> 991).
 # isaac#608 covers depth callback preservation of +inf (hosted 1173 -> 1174, core 991 -> 992).
 # isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1174 -> 1159，core 992 -> 977）。
-# isaac#591 adds five core cases for Python lidar readers and USD token setup.
-HOSTED_UNIT_BASELINE = 1164
+# isaac#591 adds six core cases for Python lidar readers and USD token setup.
+HOSTED_UNIT_BASELINE = 1165
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -351,7 +351,7 @@ HOSTED_UNIT_BASELINE = 1164
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
 #   collects each group with `-m <group>` and checks it against its own floor.
-#   以下五組的測試數量下限合計為 1164。
+#   以下五組的測試數量下限合計為 1165。
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
 #   stream   -- test_stream_visual_*.py
@@ -396,7 +396,7 @@ HOSTED_UNIT_BASELINE = 1164
 #   isaac#583 adds 12 core cases (929 -> 941).
 #   isaac#625 adds 12 core cases (941 -> 953).
 #   isaac#586 adds 2 core cases (1002 -> 1004).
-HOSTED_UNIT_BASELINE_CORE = 982
+HOSTED_UNIT_BASELINE_CORE = 983
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
