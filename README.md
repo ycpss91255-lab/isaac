@@ -186,7 +186,7 @@ tail -f "$(ls -t isaac-sim/kit/logs/Kit/*/*/kit_*.log | head -1)"
 just docker stop
 ```
 
-`config/host.yaml` is a gitignored, per-host file mounted in both containers. The web-viewer entrypoint uses `network.public_ip` for `SIGNALING_SERVER`. On the Isaac side, `runheadless-host-config.sh` passes the address to Kit as `--/app/livestream/publicEndpointAddress`. The Python `IsaacDriver` also sets this argument when `ISAAC_LIVESTREAM` is `1` or `2`. For the driver, `PUBLIC_IP` overrides the file value, and an explicit endpoint in `ISAAC_KIT_EXTRA_ARGS` takes precedence over both.
+`config/host.yaml` is a gitignored, per-host file mounted in both containers. The web-viewer entrypoint uses `network.public_ip` for `SIGNALING_SERVER`. On the Isaac side, `runheadless-host-config.sh` passes the address to Kit as `--/exts/omni.kit.livestream.app/primaryStream/publicIp`. The Python `IsaacDriver` also sets this argument when `ISAAC_LIVESTREAM` is `1` or `2`. For the driver, `PUBLIC_IP` overrides the file value, and an explicit endpoint in `ISAAC_KIT_EXTRA_ARGS` takes precedence over both.
 When the driver uses `PUBLIC_IP`, it raises `ValueError` if the value contains characters outside `[A-Za-z0-9.-]`.
 
 To include the Isaac Sim menus, panels, and Stage tree in the stream, set `livestream.ui` in `config/host.yaml` before starting the stream container.

@@ -349,7 +349,8 @@
 # isaac#594 adds 25 core cases for physics engine selection and read-back (1208 -> 1233).
 # isaac#593 removes 17 sim_version tests and three per-module checks, and adds three removal guards (hosted 1233 -> 1216, core 1051 -> 1034).
 # isaac#80 adds 16 core livestream endpoint cases (hosted 1216 -> 1232, core 1034 -> 1050).
-HOSTED_UNIT_BASELINE = 1232
+# isaac#605 adds 6 core cases for the livestream endpoint (hosted 1232 -> 1238).
+HOSTED_UNIT_BASELINE = 1238
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -406,7 +407,7 @@ HOSTED_UNIT_BASELINE = 1232
 #   isaac#584 的相機設定測試使 core 案例從 1020 增至 1023。
 #   isaac#610 adds 30 core cases (977 -> 1007).
 #   isaac#594 adds 25 core cases (1026 -> 1051).
-HOSTED_UNIT_BASELINE_CORE = 1050
+HOSTED_UNIT_BASELINE_CORE = 1056
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -532,6 +533,6 @@ AGGREGATE_TARGET = 126
 # isaac#260 revision 1 adds 12 cache lifecycle cases (core 129 -> 141).
 BATS_BASELINE_CORE = 143
 BATS_BASELINE_GUI = 0
-BATS_BASELINE_STREAM = 120
+BATS_BASELINE_STREAM = 121
 BATS_BASELINE_HEADLESS = 13
 BATS_BASELINE_DOCS = 0

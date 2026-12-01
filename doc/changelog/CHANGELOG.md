@@ -60,6 +60,7 @@
 
 ### Fixed
 
+- **修正串流公開位址的 Kit 參數（isaac#605）。** `IsaacDriver` 與 `runheadless-host-config.sh` 改用 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 傳入公開位址。在 `ISAAC_KIT_EXTRA_ARGS` 中以新名稱或舊名稱明確指定位址時，驅動程式會沿用該參數。
 - **保留 Driver 的結束碼（isaac#587）。** `IsaacDriver.run()` 正常結束時以結束碼 0 關閉 Kit。生命週期中若發生例外，會先印出 traceback 並寫出 stdout 與 stderr 緩衝區中的內容，再以結束碼 1 關閉 Kit。
 - **限制官方 Python 測試各分組的執行時間（isaac#611）。** 預設時限為 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。以 `official_pythontests.sh <bucket>` 執行單一分組時也適用相同的逾時處理。分組逾時時會強制移除容器，連同 Kit 子程序一併終止，再繼續執行其餘分組。清理容器失敗時會在 stderr 輸出警告。每次逾時都會在 JUnit 報告中新增 `bucket_timeout` 失敗案例；若報告為空或無效，則會重建報告。可用 `BUCKET_TIMEOUT_SECONDS` 覆寫各分組的預設時限。
 - **修正串流與無頭冒煙測試的容器清理範圍（isaac#577）。** 兩個工作流程依執行編號與嘗試次數比對 Compose 專案標籤，只清理該次嘗試的容器；通用測試也涵蓋 `SMOKE_PROJECT=`。Hosted 測試增至 1098 項，core 增至 927 項。

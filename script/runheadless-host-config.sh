@@ -27,7 +27,7 @@
 #   stream picture ISAAC_STREAM_UI from env or the same file selects whether
 #                  the Kit window shows the scene alone or the full interface.
 #   public address network.public_ip from /etc/host.yaml (mounted by the
-#                  post-run hook). Absent/empty -> no publicEndpointAddress
+#                  post-run hook). Absent/empty -> no publicIp
 #                  arg; Isaac advertises its container IP, which is fine
 #                  for localhost-only WebRTC sessions.
 #
@@ -98,7 +98,7 @@ if [ -n "${ISAAC_API_PORT:-}" ]; then
   kit_args+=("--/exts/omni.services.transport.server.http/port=${ISAAC_API_PORT}")
 fi
 if [ -n "${PUBLIC_IP}" ]; then
-  kit_args+=("--/app/livestream/publicEndpointAddress=${PUBLIC_IP}")
+  kit_args+=("--/exts/omni.kit.livestream.app/primaryStream/publicIp=${PUBLIC_IP}")
 fi
 
 if [ "${RUNHEADLESS_DRYRUN:-0}" = "1" ]; then

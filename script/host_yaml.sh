@@ -6,7 +6,7 @@
 #   - script/runheadless-host-config.sh (container side, sourced from
 #                                        /usr/local/lib/host_yaml.sh)
 #
-# The parsed value flows into Kit's --/app/livestream/publicEndpointAddress
+# The parsed value flows into Kit's --/exts/omni.kit.livestream.app/primaryStream/publicIp
 # and the web-viewer SIGNALING_SERVER, so it must be clean: a trailing
 # inline `# comment`, surrounding quotes, and stray whitespace are
 # stripped, and the result is charset-validated before use. A present-but-
