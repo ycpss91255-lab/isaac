@@ -346,8 +346,9 @@
 # isaac#249 為 orchestrator 入口新增 7 項 core pytest（hosted 1189 → 1196，core 1007 → 1014）與 1 項 bats core 案例（142 → 143）。
 # isaac#610 adds 30 core cases for USD sensor dispatch: 28 in test_sensor_dispatch.py plus 2 auto-parametrized checks in existing files (merged with main: hosted 1159 -> 1189, core 977 -> 1007).
 # isaac#611 adds 6 core cases for bucket timeouts, cleanup and per-job budgets (merged with main: hosted 1196 -> 1202, core 1014 -> 1020).
-# isaac#591 adds six core cases for Python lidar readers and USD token setup (merged with main: hosted 1208 -> 1214, core 1026 -> 1032).
-HOSTED_UNIT_BASELINE = 1214
+# isaac#594 adds 25 core cases for physics engine selection and read-back (1208 -> 1233).
+# isaac#591 adds six core cases for Python lidar readers and USD token setup (merged with main: hosted 1233 -> 1239, core 1051 -> 1057).
+HOSTED_UNIT_BASELINE = 1239
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -355,7 +356,7 @@ HOSTED_UNIT_BASELINE = 1214
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1214。
+#   以下五組的測試數量下限合計為 1239。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -403,7 +404,8 @@ HOSTED_UNIT_BASELINE = 1214
 #   isaac#586 adds 2 core cases (1002 -> 1004).
 #   isaac#584 的相機設定測試使 core 案例從 1020 增至 1023。
 #   isaac#610 adds 30 core cases (977 -> 1007).
-HOSTED_UNIT_BASELINE_CORE = 1032
+#   isaac#594 adds 25 core cases (1026 -> 1051).
+HOSTED_UNIT_BASELINE_CORE = 1057
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -530,6 +532,6 @@ AGGREGATE_TARGET = 126
 # isaac#260 revision 1 adds 12 cache lifecycle cases (core 129 -> 141).
 BATS_BASELINE_CORE = 143
 BATS_BASELINE_GUI = 0
-BATS_BASELINE_STREAM = 111
+BATS_BASELINE_STREAM = 120
 BATS_BASELINE_HEADLESS = 13
 BATS_BASELINE_DOCS = 0
