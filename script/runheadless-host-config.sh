@@ -27,9 +27,12 @@
 #   stream picture ISAAC_STREAM_UI from env or the same file selects whether
 #                  the Kit window shows the scene alone or the full interface.
 #   public address network.public_ip from /etc/host.yaml (mounted by the
-#                  post-run hook). Absent/empty -> no publicIp
-#                  arg; Isaac advertises its container IP, which is fine
-#                  for localhost-only WebRTC sessions.
+#                  post-run hook) sets this Kit argument when nonempty:
+#                  --/exts/omni.kit.livestream.app/primaryStream/publicIp=<ip>
+#                  This replaces /app/livestream/publicEndpointAddress.
+#                  If network.public_ip is absent or empty, the launcher omits
+#                  the argument and Isaac advertises its container IP for
+#                  localhost-only WebRTC sessions.
 #
 # Lives in /usr/local/bin/ (COPY'd by the Dockerfile devel stage).
 #
