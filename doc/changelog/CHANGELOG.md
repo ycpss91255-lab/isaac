@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Python 驅動程式自動設定串流公開位址（isaac#80）。** `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，`IsaacDriver` 透過共用的 shell 函式讀取 `host.yaml` 的 `network.public_ip`，並將 `publicEndpointAddress` 傳給 Kit。`PUBLIC_IP` 可覆寫檔案設定，並採用相同的字元檢查。手動指定的 Kit 參數優先。新增 16 項 core 測試，hosted 由 1233 增至 1249，core 由 1051 增至 1067。
 - **可在 `config/host.yaml` 選擇物理引擎（isaac#594）。** 頂層的 `physics_engine` 預設為 `physx`。設為 `newton` 時，Kit 會啟用 `isaacsim.physics.newton`。`IsaacDriver` 與 `standalone_livestream_smoke.py` 都會在 Kit 啟動後讀取實際啟用的引擎，與設定不符時會在載入場景前拋出 `RuntimeError`。使用無頭容器或直接執行腳本時會略過串流的 post-run hook，請將環境變數 `ISAAC_PHYSICS_ENGINE` 設為 `physx` 或 `newton`。
 - **新增 Driver 結束碼回歸測試（isaac#587）。** 既有案例驗證成功時呼叫 `close(exit_code=0)`。新增 3 個 core 案例，其中 2 個分別驗證 `setup()` 與 `main()` 拋出例外時，traceback 已在 `close(exit_code=1)` 前寫入 stderr。另 1 個驗證主迴圈收到 SIGTERM 後以結束碼 0 關閉，且 stderr 不含 traceback。
 - **新增從 USD 判斷感測器類型的純 pxr 分派表（isaac#610）。** `isaac_devkit.sensor_dispatch.classify_sensors` 讀取 stage，輸出每個感測器 prim 的類型與官方 API。 以 `usd-core` 在記憶體建立場景，驗證一般相機、深度相機、2D 與 3D 光達及 IMU 的分類與對應的官方 API。測試涵蓋機器人子樹外的 RenderProduct、相機的 `OmniSensorAPI` 標記、依發射器仰角區分光達，以及光達缺少必要 schema 或仰角時的錯誤訊息。新增 30 項 core 案例（測試檔 28 項，另有 2 項來自既有檔案對新模組的自動參數化），涵蓋深度相機在參照與 payload 下的分派；合併 main 後 hosted 基準由 1159 增至 1189，core 由 977 增至 1007。
