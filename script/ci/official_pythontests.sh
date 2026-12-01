@@ -21,7 +21,14 @@ done
 artifacts="${PWD}/artifacts/pythontests"
 mkdir -p "${artifacts}"
 status=0
+# Observed runtimes reached ~764s for asset and ~14s for deprecated (#440),
+# ~1720s for core (#438), and ~3600s for sensors under high load (#611).
+# main.yaml gives asset + deprecated a 30-minute step, core 80 minutes, and sensors 90.
+# Each job's bucket limits plus 600s for build and cleanup must fit within its step.
+declare -A bucket_limits=([asset]=900 [deprecated]=300 [core]=2700 [sensors]=4500)
 for bucket in "$@"; do
+  seconds=${BUCKET_TIMEOUT_SECONDS:-${bucket_limits[${bucket}]}}
+  container="cc-${BASELINE_PROJECT:?}-${bucket}"
   report="${artifacts}/${bucket}.xml"
   container_report="/artifacts/${bucket}.xml"
   kit_output="$(mktemp -d "${artifacts}/${bucket}.XXXXXX")"
@@ -43,7 +50,8 @@ for bucket in "$@"; do
 
   # The asset scripts write relative to their working directory.
   docker_status=0
-  docker run --rm --name "cc-${BASELINE_PROJECT:?}-${bucket}" --gpus all \
+  started=${SECONDS}
+  timeout --foreground --signal=KILL "${seconds}s" docker run --rm --name "${container}" --gpus all \
     --label "com.docker.compose.project=${BASELINE_PROJECT:?}" \
     -e ACCEPT_EULA=Y -e PRIVACY_CONSENT=Y \
     --workdir /tmp \
@@ -53,7 +61,15 @@ for bucket in "$@"; do
     --entrypoint python3 "${DOCKER_HUB_USER:?}/${IMAGE_NAME:?}:test" \
     /isaac-sim/run_tests.py --suite pythontests --bucket "${bucket}" \
     --output "${container_report}" --script-args="${script_args}" || docker_status=$?
-  if (( docker_status != 0 )); then
+  timeout_message=""
+  # timeout exits 124, or 137 when older coreutils report the KILL signal.
+  if (( (docker_status == 124 || docker_status == 137) && SECONDS - started >= seconds )); then
+    # The watchdog killed the Docker client. Remove the container and its Kit children.
+    docker rm -f "${container}" || echo "${bucket}: failed to remove container ${container}" >&2
+    timeout_message="${bucket}: timed out after ${seconds}s"
+    echo "${timeout_message}" >&2
+    status=1
+  elif (( docker_status != 0 )); then
     echo "${bucket}: Docker exited with status ${docker_status}" >&2
     status=1
   fi
@@ -61,7 +77,7 @@ for bucket in "$@"; do
   # The upstream runner can exit zero for a failure. Always check the report
   # and continue through the remaining buckets so both results are available.
   python3 "${BASH_SOURCE[0]%/*}/check_official_pythontests.py" \
-    "${bucket}" "${report}" "${kit_output}" || status=1
+    "${bucket}" "${report}" "${kit_output}" "${timeout_message}" || status=1
 done
 
 exit "${status}"

@@ -34,7 +34,7 @@ def _realsense_cfg(**override):
         "sensor": {
             "category": "camera",
             "type": "realsense",
-            "asset_suffix": "Isaac/Sensors/Intel/RealSense/rsd455.usd",
+            "asset_suffix": "Isaac/Sensors/RealSense/D455/rsd455.usd",
         },
         "ros": {"topic_prefix": "/cam", "frame_id_prefix": "cam"},
         "streams": {"color": True, "depth": True, "ir_left": False, "ir_right": False},
@@ -185,6 +185,7 @@ class TestLoadConfig:
         cfg = camera_setup.load_config(_REPO_CAMERA_CONFIG / "realsense.yaml")
         assert cfg["sensor"]["category"] == "camera"
         assert cfg["sensor"]["type"] == "realsense"
+        assert cfg["sensor"]["asset_suffix"] == "Isaac/Sensors/RealSense/D455/rsd455.usd"
 
     def test_loads_custom_repo_config(self):
         cfg = camera_setup.load_config(_REPO_CAMERA_CONFIG / "custom.yaml")

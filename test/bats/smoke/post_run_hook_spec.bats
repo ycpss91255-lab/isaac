@@ -29,7 +29,7 @@ setup() {
   REPO="$(mktemp -d)"
   export FILE_PATH="${REPO}"
   export POST_RUN_DRYRUN=1
-  unset OWV_IMAGE
+  unset OWV_IMAGE ISAAC_PHYSICS_ENGINE
   PINNED_IMAGE="ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0"
   export HOST_YAML_LIB="${BATS_TEST_DIRNAME}/host_yaml.sh"
   # The default-project case must be byte-identical to today's names. Clear
@@ -291,6 +291,23 @@ STUB
   run_with_docker_stub 0
   grep -Fxq 'ISAAC_STREAM_UI=scene' "${REPO}/livestream-ports.env"
   grep -Fxq 'ISAAC_SIGNAL_PORT=49200' "${REPO}/livestream-ports.env"
+}
+
+@test "post-run: physics_engine alone is handed off to Isaac" {
+  for engine in physx newton; do
+    printf 'physics_engine: %s\n' "${engine}" > "${REPO}/config/host.yaml"
+    run_with_docker_stub 0
+    grep -Fxq "ISAAC_PHYSICS_ENGINE=${engine}" "${REPO}/livestream-ports.env"
+  done
+}
+
+@test "post-run: invalid physics engine aborts before copying host config" {
+  printf 'physics_engine: bullet\n' > "${REPO}/config/host.yaml"
+  run --separate-stderr "${HOOK}" -t stream -d
+  [ "$status" -ne 0 ]
+  grep -qw physx <<< "${stderr}"
+  grep -qw newton <<< "${stderr}"
+  [[ "${output}" != *"docker cp"* ]]
 }
 
 assert_viewer_calls() {
