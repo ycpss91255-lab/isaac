@@ -21,6 +21,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- **串流畫面驗證（isaac#173）** 每次取樣採單階段完整判定，亮像素比例須達 0.1，紅色比例等條件也須通過。owv Tier B 的 `test.setTimeout` 涵蓋暖機、連線與畫面輪詢，isaac 的 `probe.mjs` 則以 420 秒為預設總預算上限（deadline），實際耗時上限也受最多 6 個 session 限制。Chromium 啟動時加入 `--disable-features=WebRtcHideLocalIpsWithMdns`。
 - **五個 GPU CI 作業依顯存需求選擇 runner（isaac#625）。** 各作業將 RTX 5090 實測顯存峰值乘以 1.25，再選擇足以容納該需求的最小標籤。兩項 core 作業各需 16 GiB，兩項串流作業各需 8 GiB，headless 啟動檢查採用最低的 1 GiB。顯存足夠時，多個作業可共用同一張 GPU。
 - **LiDAR YAML 格式有破壞性變更（isaac#583）。** 內建型號改用 `sensor.config`，可用 `variant` 指定變體名稱或變體集與名稱的對照表。例如 Ouster OS1 使用 `config: OS1` 和 `variant: OS1_REV7_128ch10hz1024res`。原先使用 `profile: custom` 與 JSON `config_path` 的設定須改以 `sensor.usd_path` 指向 OmniLidar USD 資產。新增 12 個 core 測試，hosted 基準由 1109 提高至 1121（core 929 → 941）。另新增兩項 GPU 整合測試，分別從自訂 USD 與以對照表選取的 SICK picoScan100 變體讀取光達回波，GPU 基準由 45 提高至 47。
 - **場景模型從掛載目錄載入（isaac#363）。** 相對模型路徑與 `package://` URI 依序搜尋 `MODEL_PATH` 中以冒號分隔的目錄。未設定或為空字串時會拋出 `ValueError`。相對路徑保留完整前綴，絕對路徑可直接使用。Hosted 測試增至 1097 項，core 增至 926 項。
@@ -51,7 +52,7 @@
 
 - **修正串流與無頭冒煙測試的容器清理範圍（isaac#577）。** 兩個工作流程依執行編號與嘗試次數比對 Compose 專案標籤，只清理該次嘗試的容器；通用測試也涵蓋 `SMOKE_PROJECT=`。Hosted 測試增至 1098 項，core 增至 927 項。
 - **stream smoke 把解析出的連接埠傳進容器（isaac#563）。** `stream_smoke.sh` 讀 `ISAAC_SIGNAL_PORT` / `ISAAC_MEDIA_PORT`（host.yaml 的訊號連接埠優先），但啟動 Kit 的 `docker exec -d` 沒帶入，Kit 仍綁預設 49100，與 client 連的連接埠不一致。現在 `docker exec -d` 以 `-e` 傳入同一組值。新增 3 個 Bats 案例（自訂值、預設值、host.yaml 優先）。
-- **延長串流畫面驗證的重試時間（isaac#556）。** 驗證腳本會將 `VISUAL_E2E_TOTAL_TIMEOUT_S` 傳入 Playwright 探測容器，設定總等待秒數，預設為 600 秒。每次重試都重新載入檢視器，最多等候畫面 30 秒。驗證失敗時，主控台與 `result.json` 會記錄實際等待秒數及最後一幀的判定結果；若未取得畫面，則記為 `no frame`。失敗重試之間會退避 1 秒，且只記錄前 20 次嘗試（`attemptCount` 記總次數），避免連線被拒時空轉。新增 7 項 hosted 測試，總數由 989 增至 996，stream 由 55 增至 62。
+- **支援設定串流畫面驗證的重試時間（isaac#556）。** 驗證腳本會將 `VISUAL_E2E_TOTAL_TIMEOUT_S` 傳入 Playwright 探測容器，設定總等待秒數。每次重試都重新載入檢視器，最多等候畫面 30 秒。驗證失敗時，主控台與 `result.json` 會記錄實際等待秒數及最後一幀的判定結果；若未取得畫面，則記為 `no frame`。失敗重試之間會退避 1 秒，避免連線被拒時空轉。新增 7 項 hosted 測試，總數由 989 增至 996，stream 由 55 增至 62。
 - **限制官方 standalone Python 測試的執行時間（isaac#558）。** 每個案例預設最多執行 1500 秒，可用 `CASE_TIMEOUT_SECONDS` 調整。暖機後且無資源競爭時，單一案例實測最長為 331 秒；#437 記錄的 Carter 相機案例在高負載下耗時 712 秒，預設上限約為其兩倍。逾時時會終止該案例的程序群組，讓 runner 能記錄 JUnit 失敗並繼續下一個案例。工作上限為 60 分鐘，執行步驟上限為 55 分鐘，以預留清理與上傳產物的時間。Hosted pytest 基準由 1000 增至 1008（core 856 → 864）。
 - **校正測試數量（isaac#416）。** 修正 `just cleanup-merged` 條目的 Bats 數量。TEST.md 的 hosted 總數集中在檔首，新增 2 個 core 測試防止舊數字與重複摘要再度出現。Hosted 基準由 986 提高至 988（core 842 → 844）。
 - **standalone smoke 使用可覆寫的 checkout 與容器腳本路徑（isaac#399）。** 預設使用腳本所在的 checkout，並在現行 `stream` 服務中從掛載的 checkout 讀取腳本。可用 `ISAAC_SMOKE_REPO_DIR` 與 `ISAAC_SMOKE_SCRIPT_DIR` 覆寫路徑。空矩陣會正常退出。Docker ShellCheck 納入此腳本，hosted 共 955 項（core 811）。

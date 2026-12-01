@@ -26,7 +26,7 @@ def pixel_stats(rgba):
 def frame_passes(stats, *, connected, tracks, video_width):
     return (connected and tracks > 0 and video_width > 0
             and stats["meanLuma"] >= 8 and stats["maxLuma"] >= 32
-            and stats["brightFraction"] >= 0.05 and stats["redFraction"] >= 0.01)
+            and stats["brightFraction"] >= 0.1 and stats["redFraction"] >= 0.01)
 
 
 if __name__ == "__main__":
