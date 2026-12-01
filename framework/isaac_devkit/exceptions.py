@@ -5,6 +5,7 @@ parallel module extractions can all raise from one hierarchy::
 
     IsaacDevkitError
     |-- SceneError
+    |-- SensorTypeError (also ValueError)
     `-- SensorConfigError
         |-- SensorNotFoundError
         `-- LinkNotFoundError
@@ -30,6 +31,10 @@ class IsaacDevkitError(Exception):
 
 class SceneError(IsaacDevkitError):
     """Scene YAML load / validation / stage-build failure."""
+
+
+class SensorTypeError(IsaacDevkitError, ValueError):
+    """An authored USD sensor lacks the information needed to classify it."""
 
 
 class SensorConfigError(IsaacDevkitError):
