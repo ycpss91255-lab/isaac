@@ -10,7 +10,7 @@ from pathlib import Path
 _PYTEST_DIR = Path(__file__).resolve().parents[1] / "pytest"
 sys.path.insert(0, str(_PYTEST_DIR))
 
-from _output_hub_runner import _build_stage, _CAMERA, _HEIGHT, _WIDTH  # noqa: E402
+from _output_hub_runner import _build_stage, _CAMERA, _HEIGHT, _warm_up_rgb, _WIDTH  # noqa: E402
 
 _WARMUP = 30
 _STEPS = 300
@@ -45,15 +45,18 @@ def _main():
 
     out.register(count_rgb, kinds=["rgb"])
     omni.timeline.get_timeline_interface().play()
-    for _ in range(_WARMUP):
+
+    def step():
         app.update()
         out.step(time.monotonic())
 
+    warmup_steps, first_rgb_tick = _warm_up_rgb(
+        step, lambda: rgb_count, _WARMUP, float(os.environ.get("MODE_RGB_WAIT_SEC", "300")),
+    )
     durations_ms = []
     for _ in range(_STEPS):
         start = time.perf_counter()
-        app.update()
-        out.step(time.monotonic())
+        step()
         durations_ms.append((time.perf_counter() - start) * 1000)
 
     mean_ms = sum(durations_ms) / _STEPS
@@ -63,9 +66,11 @@ def _main():
         for graph in (og.get_all_graphs_and_subgraphs() or ())
         for node in graph.get_nodes()
     )
-    print(f"[MODE RGB] count={rgb_count}", flush=True)
+    # A first frame during latency measurement cannot rescue a timed-out warm-up.
+    print(f"[MODE RGB] count={rgb_count if first_rgb_tick >= 0 else 0}", flush=True)
+    print(f"[MODE RGB_FIRST] tick={first_rgb_tick}", flush=True)
     print(f"[MODE ROS2_NODES] count={ros2_nodes}", flush=True)
-    print(f"[MODE STEP] warmup={_WARMUP} steps={_STEPS} "
+    print(f"[MODE STEP] warmup={warmup_steps} steps={_STEPS} "
           f"mean_ms={mean_ms} p95_ms={p95_ms}", flush=True)
     print("[MODE EXIT CLEAN]", flush=True)
     app.close()
