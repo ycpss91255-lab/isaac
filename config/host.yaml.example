@@ -5,6 +5,9 @@
 # The stream post-run hook copies this file into Isaac and mounts it in the viewer.
 # If the file is missing, the launchers use their defaults.
 
+# Physics engine selected at startup: physx (default) or newton.
+# physics_engine: physx
+
 network:
   # Host LAN IP for WebRTC ICE candidates. 127.0.0.1 = localhost-only browser
   # access. Change to this machine's LAN IP (e.g. "192.168.50.1") for remote
