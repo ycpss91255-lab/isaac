@@ -334,8 +334,6 @@
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
-# isaac#280 covers stream picture selection in the core driver and stream launcher.
-# isaac#432 移除 22 項串流來源測試、6 項版本表測試及 1 項 CI 路徑案例，新增 22 項移除檢查（hosted 1098 → 1091）；合併 isaac#280 後 1109。
 # isaac#583 adds 12 core cases for the experimental lidar schema (merged with main: hosted 1109 -> 1121, core 929 -> 941).
 # isaac#625 adds 12 hosted cases for GPU runner labels and run-scoped cleanup (1121 -> 1133).
 # isaac#586 adds two core cases for legacy callback fallback and direct SimulationApp updates (merged with main: hosted 1182 -> 1184, core 1002 -> 1004).
@@ -343,8 +341,9 @@
 # isaac#593 replaces 11 helper tests and 6 per-module checks with 4 removal checks (hosted 1186 -> 1173, core 1004 -> 991).
 # isaac#608 covers depth callback preservation of +inf (hosted 1173 -> 1174, core 991 -> 992).
 # isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1174 -> 1159，core 992 -> 977）。
-# isaac#603 (merged with main 2026-12-01): +8 core cases for bind-mount source checks (hosted 1159 -> 1167, core 977 -> 985).
-HOSTED_UNIT_BASELINE = 1167
+# isaac#610 adds 30 core cases for USD sensor dispatch: 28 in test_sensor_dispatch.py plus 2 auto-parametrized checks in existing files (merged with main: hosted 1159 -> 1189, core 977 -> 1007).
+# isaac#603 (merged with main 2026-12-01): +8 core cases for bind-mount source checks (hosted 1189 -> 1197, core 1007 -> 1015).
+HOSTED_UNIT_BASELINE = 1197
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -352,7 +351,7 @@ HOSTED_UNIT_BASELINE = 1167
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1159。
+#   以下五組的測試數量下限合計為 1189。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -398,8 +397,9 @@ HOSTED_UNIT_BASELINE = 1167
 #   isaac#583 adds 12 core cases (929 -> 941).
 #   isaac#625 adds 12 core cases (941 -> 953).
 #   isaac#586 adds 2 core cases (1002 -> 1004).
-#   isaac#603 adds 8 core cases (977 -> 985).
-HOSTED_UNIT_BASELINE_CORE = 985
+#   isaac#610 adds 30 core cases (977 -> 1007).
+#   isaac#603 adds 8 core cases (1007 -> 1015).
+HOSTED_UNIT_BASELINE_CORE = 1015
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
