@@ -39,11 +39,17 @@ def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
         _enable_extensions("isaacsim.sensors.experimental.rtx")
         from isaacsim.core.experimental.utils import stage as stage_utils
         from isaacsim.sensors.experimental.rtx import LidarSensor
+        from pxr import Sdf
 
         stage = stage_utils.get_current_stage(backend="usd")
         for kind, lidars in (("lidar_3d", lidars_3d), ("lidar_2d", lidars_2d)):
             for lidar in lidars:
                 path = _resolve_lidar_path(stage, lidar.prim)
+                if kind == "lidar_3d":
+                    prim = stage.GetPrimAtPath(path)
+                    token = Sdf.ValueTypeNames.Token
+                    prim.CreateAttribute("omni:sensor:Core:elementsCoordsType", token).Set("CARTESIAN")
+                    prim.CreateAttribute("omni:sensor:Core:outputFrameOfReference", token).Set("SENSOR")
                 sensor = LidarSensor(path, annotators=["generic-model-output"])
                 sources.append((lidar.name, kind, _lidar_reader(sensor, kind)))
     return sources
@@ -112,17 +118,9 @@ def _lidar_reader(sensor, kind):
         if data is None:
             return None
         gmo = parse_generic_model_output_data(data)
-        azimuth = np.deg2rad(gmo.x, dtype=np.float32)
         if kind == "lidar_2d":
+            azimuth = np.deg2rad(gmo.x, dtype=np.float32)
             return {"ranges": np.array(gmo.z, dtype=np.float32), "angles": azimuth}
-
-        elevation = np.deg2rad(gmo.y, dtype=np.float32)
-        ranges = np.asarray(gmo.z, dtype=np.float32)
-        horizontal = ranges * np.cos(elevation)
-        return np.column_stack((
-            horizontal * np.cos(azimuth),
-            horizontal * np.sin(azimuth),
-            ranges * np.sin(elevation),
-        ))
+        return np.column_stack((gmo.x, gmo.y, gmo.z)).astype(np.float32, copy=False)
 
     return read
