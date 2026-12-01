@@ -1,6 +1,6 @@
 # TEST.md
 
-**267 tests** total (bats). Hosted pytest collects **1166 tests**.
+**267 tests** total (bats). Hosted pytest collects **1196 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 143 | 984 | 48 | 1175 |
+| core | 143 | 1014 | 48 | 1205 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 111 | 57 | 0 | 168 |
 | headless | 13 | 6 | 0 | 19 |
@@ -522,13 +522,13 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_arch_overview.py` | 8 | `docs` (isaac#274). Checks the [architecture overview](../arch/overview.html), ADR rows and links, numbered sections, SVG labels and captions, dark mode, and restrictions on scripts, disclosures and external images. |
 | `test_check_stale_naming.py` | 14 | `core`. Checks retired-name boundaries, path exclusions, and one allowed occurrence per phrase per line. Covers working-tree edits, file and line diagnostics, missing Git or checkout, and the move from Bats to a `core-unit` step after checkout (isaac#458). |
 | `test_check_forbidden_names.py` | 14 | `core`. Checks case-insensitive matches, redaction in filenames and matched lines, tracked-file scope, the skip reason when the secret is unavailable, Git errors, and the current checkout. Verifies that CI passes the secret to the standalone scan and hosted core tests, and checks the core runner’s image, skip gate, and per-test reporting (isaac#487). |
-| `test_import_safety.py` | 12 | Hosted import of each `isaac_devkit.*` module (incl. `__init__`) leaves `sys.modules` free of `omni` / `pxr` / `isaacsim` (ADR-0017 section 8 / PRD A1). |
-| `test_no_module_top_isaac_import.py` | 14 | AST static guard: no module-top `import omni\|pxr\|isaacsim` in any package source (catches try/except-disguised module-top imports; mirrors the ruff TID253 config). |
+| `test_import_safety.py` | 13 | Hosted import of each `isaac_devkit.*` module (incl. `__init__`) leaves `sys.modules` free of `omni` / `pxr` / `isaacsim` (ADR-0017 section 8 / PRD A1). |
+| `test_no_module_top_isaac_import.py` | 15 | AST static guard: no module-top `import omni\|pxr\|isaacsim` in any package source (catches try/except-disguised module-top imports; mirrors the ruff TID253 config). |
 | `test_output_mode.py` | 12 | `isaac_devkit.output_mode.resolve_output_mode` (isaac#366, #514): unset -> `python`; only `python` passes through; `ros`, `ROS`, `Python`, empty, `both`, leading / trailing space raise `ValueError` naming the offending value, `ISAAC_OUTPUT_MODE` and the allowed set; unrelated variables ignored; defaults to `os.environ`; constants. |
 | `test_output_hub.py` | 30 | Fake sources exercise callback delivery for RGB, depth, joint state, IMU and both lidars (isaac#365, isaac#88). The float32 depth frame preserves both `+inf` and a finite input value (isaac#608). Lidar callbacks receive C-contiguous float32 `(N,3)` points or paired float32 `(N,)` ranges and angles. Tests cover filtered registration, idle readers, unregistering, a shared copy for multiple consumers, skipped `None` readings, and `ValueError` for unknown kinds or malformed data, including non-finite lidar values. |
 | `test_output.py` | 8 | `isaac_devkit.output.setup_output` (isaac#365 / #366): spec defaults, python mode builds readers (monkeypatched), unset -> python, invalid mode raises, `step` / `unregister`, `ros` raises `ValueError`, `OutputModeError` hierarchy. |
 | `test_removed_modules.py` | 4 | Checks that both retired devkit helpers have no source file and cannot be found by Python’s import machinery (isaac#593). |
-| `test_no_ros_import_in_devkit.py` | 29 | 逐檔檢查原始碼（含註解與 docstring）沒有 `rclpy` 或 `isaacsim.ros2`。在新的 Python 程序中匯入整個套件及所有子模組，逐次確認未載入 ROS 模組。另檢查預設 Kit 擴充套件、已移除的兩個模組及三個公開名稱。 |
+| `test_no_ros_import_in_devkit.py` | 30 | 逐檔檢查原始碼（含註解與 docstring）沒有 `rclpy` 或 `isaacsim.ros2`。在新的 Python 程序中匯入整個套件及所有子模組，逐次確認未載入 ROS 模組。另檢查預設 Kit 擴充套件、已移除的兩個模組及三個公開名稱。 |
 | `test_default_driver.py` | 7 | Checks the required USD path, relative path resolution, inherited stage and lifecycle hooks, playback with a fake Kit, and Kit-free imports of the driver and launcher. |
 | `test_run_scene_just.py` | 3 | Checks recipe registration and captures the arguments sent to the exec wrapper for USD and driver paths containing spaces. |
 | `test_run_scene.py` | 10 | Checks custom driver discovery, USD precedence, CLI dispatch and the Python script entry point. |
@@ -538,6 +538,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_sensors_dispatch.py` | 10 | 驗證相容入口與感測器設定。自訂相機在有、無 `ros:` 的情況下均建立 color、depth 兩個 Camera prim，並回傳掛載路徑。 |
 | `test_material_removal.py` | 5 | Checks that the material module, shim, obsolete tests and references are gone and that scene spawning does not construct or bind visual materials (#567). |
 | `test_scene_builder.py` | 86 | Checks YAML loading and validation, model path resolution (including `MODEL_PATH` and `package://`), instance expansion and sensor config resolution. The pure `to_spawn_specs` adapter checks ordered ground, light, robot and prop specs, scalar-first orientation, mobility, structural variants, and JSON serialization. Before resolving models, scene loading rejects material fields at the top level, in `robot`, `environment`, and `environment.light`, in object entries, and in spawn overrides (#567). It also checks the override allowlist and rejects five physics keys across robot, prop, light and ground settings, with an error directing authors to sim_asset and asset_converter. |
+| `test_sensor_dispatch.py` | 28 | `core` (isaac#610). In-memory USD stages exercise all five sensor types and their official APIs, depth RenderProduct targets across the stage, authored schema list operations, lidar emitter elevations, and errors for indeterminate lidars. Three cases cover depth cameras in referenced robots and in loaded and unloaded payloads. Also checks host import safety, source citations, and both hosted installs of `usd-core`. Two additional cases come from `test_no_module_top_isaac_import.py` and `test_no_ros_import_in_devkit.py`, each auto-parametrized over the new module. |
 | `test_no_urdf_import.py` | 6 | Enforces the USD-only boundary and verifies that the USD helpers remain importable. |
 | `test_isaac_driver.py` | 62 | Checks the full streaming experience in both streaming modes, the default and explicit UI settings, and rejection of an invalid picture before Kit starts. Also covers both livestream helpers, including a launch config without `disable_viewport_updates` (exactly `{"headless": True}` outside streaming, plus `hide_ui` in streaming), USD resolution, boot extension ordering, Kit-free construction, and the `SCENE` class attribute. A fake `SimulationApp` records headless mode, streaming experience, and the boot arguments followed by whitespace-split `ISAAC_KIT_EXTRA_ARGS` in `extra_args`. The tests check caller `sys.argv` during and after construction, invalid livestream rejection before startup, signal registration and lifecycle order, traceback output before close, and `ISAAC_IO_PLUGIN` invocation and error handling before timeline play. `TestPlayTimeline` checks implementation-first warm start, package fallback, and the warning when neither manager exposes `enable_default_callbacks`. It verifies the three 60 Hz pacing settings, timeline looping and end time, then `app_utils.play()` followed by one `app_utils.update_app(steps=10)` call. Direct `SimulationApp.update()` calls fail the test. |
 | `test_prim_summary.py` | 3 | Checks the `PrimSummary` fields, link and joint classification from USD prim records, and empty-stage handling. |
