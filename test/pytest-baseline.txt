@@ -347,7 +347,8 @@
 # isaac#610 adds 30 core cases for USD sensor dispatch: 28 in test_sensor_dispatch.py plus 2 auto-parametrized checks in existing files (merged with main: hosted 1159 -> 1189, core 977 -> 1007).
 # isaac#611 adds 6 core cases for bucket timeouts, cleanup and per-job budgets (merged with main: hosted 1196 -> 1202, core 1014 -> 1020).
 # isaac#594 adds 25 core cases for physics engine selection and read-back (1208 -> 1233).
-HOSTED_UNIT_BASELINE = 1233
+# isaac#593 removes 17 sim_version tests and three per-module checks, and adds three removal guards (hosted 1233 -> 1216, core 1051 -> 1034).
+HOSTED_UNIT_BASELINE = 1216
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -355,7 +356,7 @@ HOSTED_UNIT_BASELINE = 1233
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1233。
+#   以下五組的測試數量下限合計為 1216。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -404,7 +405,7 @@ HOSTED_UNIT_BASELINE = 1233
 #   isaac#584 的相機設定測試使 core 案例從 1020 增至 1023。
 #   isaac#610 adds 30 core cases (977 -> 1007).
 #   isaac#594 adds 25 core cases (1026 -> 1051).
-HOSTED_UNIT_BASELINE_CORE = 1051
+HOSTED_UNIT_BASELINE_CORE = 1034
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
