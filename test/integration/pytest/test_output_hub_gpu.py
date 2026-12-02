@@ -33,6 +33,14 @@ RUNNER = Path(__file__).parent / "_output_hub_runner.py"
 PYTHON_SH = "/isaac-sim/python.sh"
 SUBPROC_TIMEOUT_SEC = 900
 
+# Geometry thresholds for the USD-authored 3D lidar in the Jetbot scene.
+MIN_CLOUD_POINTS = 1000
+MIN_GROUND_POINTS = 200
+MAX_GROUND_Z_ABS_M = 0.02
+MAX_GROUND_Z_RMS_M = 0.01
+MIN_RANGE_M = 0.1
+MAX_RANGE_M = 100.0
+
 requires_isaac = pytest.mark.skipif(
     not Path(PYTHON_SH).exists(), reason="needs the Isaac container"
 )
@@ -44,9 +52,11 @@ def runner_output(tmp_path_factory):
         [PYTHON_SH, str(RUNNER), "--repo-root", str(REPO_ROOT),
          "--robot-usd", str(fetch_test_asset("jetbot")),
          "--scene-usd", str(tmp_path_factory.mktemp("hub") / "scene.usda")],
-        capture_output=True, text=True, timeout=SUBPROC_TIMEOUT_SEC,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, timeout=SUBPROC_TIMEOUT_SEC,
     )
     out = result.stdout
+    print(out, end="")  # Preserve Kit output in pytest's capture and with -s.
     assert "[HUB RAISED]" not in out, out[-2000:]
     assert "[HUB EXIT CLEAN]" in out, out[-2000:]
     return out
@@ -106,6 +116,27 @@ def test_lidar_3d_callback_delivers_float32_points(runner_output):
     assert marker, runner_output[-1500:]
     count, points = map(int, marker.groups())
     assert count >= 1 and points >= 1
+
+
+@requires_isaac
+def test_lidar_3d_points_match_ground_plane(runner_output):
+    marker = re.search(
+        r"^\[HUB LIDAR3D_GEOM\] points=(\d+) finite=(\d+) ground=(\d+) "
+        r"ground_z_mean_abs=\S+ ground_z_max_abs=(\S+) ground_z_rms=(\S+) "
+        r"range_min=(\S+) range_max=(\S+)$",
+        runner_output, re.MULTILINE,
+    )
+    assert marker, runner_output[-2000:]
+    geometry = marker.group(0)
+    points, finite, ground = map(int, marker.group(1, 2, 3))
+    max_abs, rms, range_min, range_max = map(float, marker.group(4, 5, 6, 7))
+    assert finite == points, geometry
+    assert points >= MIN_CLOUD_POINTS, geometry
+    assert ground >= MIN_GROUND_POINTS, geometry
+    assert max_abs < MAX_GROUND_Z_ABS_M, geometry
+    assert rms < MAX_GROUND_Z_RMS_M, geometry
+    assert MIN_RANGE_M < range_min, geometry
+    assert range_max < MAX_RANGE_M, geometry
 
 
 @requires_isaac

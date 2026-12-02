@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1187 tests**.
+**275 tests** total (bats). Hosted pytest collects **1193 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 997 | 49 | 1187 |
+| core | 141 | 1003 | 50 | 1194 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
@@ -538,6 +538,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_output_hub.py` | 30 | Fake sources exercise callback delivery for RGB, depth, joint state, IMU and both lidars (isaac#365, isaac#88). The float32 depth frame preserves both `+inf` and a finite input value (isaac#608). Lidar callbacks receive C-contiguous float32 `(N,3)` points or paired float32 `(N,)` ranges and angles. Tests cover filtered registration, idle readers, unregistering, a shared copy for multiple consumers, skipped `None` readings, and `ValueError` for unknown kinds or malformed data, including non-finite lidar values. |
 | `test_output_parity_rgb.py` | 8 | `core`. The RGB comparison cases cover the exact-match rule, the inclusive 3× noise and 0.10 limits for each metric, and rejection of differences that passed the former fixed limits (isaac#590). |
 | `test_output_python_readers.py` | 10 | Mock sensors check RGB and depth resolution order `(H, W)`, sensor sharing at matching prims and resolutions, separate sensors for different resolutions, contiguous pixel buffers, joint and IMU field mapping, and suppression of warm-up readings and stale IMU frames. Three AST guard cases check for legacy reader APIs (isaac#590). |
+| `test_output_python_lidar.py` | 6 | Checks sensor-local Cartesian XYZ output, empty and zero-range returns, 2D ranges and angles, and the two USD tokens set before 3D sensor creation. Guards against reintroducing spherical conversion (isaac#591). |
 | `test_output.py` | 7 | `isaac_devkit.output.setup_output` (isaac#365 / #366): spec defaults, python mode builds readers (monkeypatched), unset -> python, invalid mode raises, `step` / `unregister`, `ros` raises `ValueError`. |
 | `test_no_custom_exceptions.py` | 7 | Checks the public sensor error base, removal of five unused exports, and references to the removed classes in framework and test sources (isaac#593). |
 | `test_removed_modules.py` | 4 | Checks that both retired devkit helpers have no source file and cannot be found by Python’s import machinery (isaac#593). |
@@ -604,7 +605,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 
 ### test/integration/pytest/
 
-The GPU suite collects **49 tests**, all run inside the Isaac test container. `test/assert_pytest_baseline.sh --gpu` requires at least one pass, enforces the collection floor and checks the cross-runner aggregate. Both directories under `test/integration/` are collected.
+The GPU suite collects **50 tests**, all run inside the Isaac test container. `test/assert_pytest_baseline.sh --gpu` requires at least one pass, enforces the collection floor and checks the cross-runner aggregate. Both directories under `test/integration/` are collected.
 
 For `test/integration/pytest/`, the terminal summary prints a `[FILE-TIMING]` row per file and a `TOTAL` row. Each row splits elapsed time, including fixture setup and teardown, into Kit construction (`kit_boot_sec`) and the remaining time (`test_body_sec`). Set `KIT_TIMING_JSON` to a file path to save the same measurements.
 
@@ -614,7 +615,7 @@ For `test/integration/pytest/`, the terminal summary prints a `[FILE-TIMING]` ro
 | `test_example_gpu_integration.py` (6) | 檢查 Jetbot 場景啟動與結束、CUDA 與 Vulkan 初始化、底盤剛體、連桿與關節數量、底盤下的 Camera prim，以及 SIGINT 關閉流程。 |
 | `test_usd_sensor_integration.py` (7) | Reads all five sensor types from a generated USD rig. Checks RGB pixels, floor depth and the authored render product, IMU orientation, and positive lidar returns on the authored scan planes. |
 | `test_joint_drive_integration.py` (1) | Creates a revolute USD joint, applies a runtime drive and reads the angular stiffness and damping back from its DriveAPI. |
-| `test_output_hub_gpu.py` (7) | The runner steps the official Jetbot scene for 300 ticks. Callback markers report RGB uint8 `480x640x3`, depth float32 `480x640`, joint names and IMU orientation length 4 (isaac#365, isaac#384). The sky-facing camera must report at least one `+inf` depth pixel, with no zeros or NaNs (isaac#608). The USD-authored 3D and 2D lidars must each deliver a populated frame. The lidar markers check float32 `(N,3)` points and equal-length float32 `(N,)` ranges and angles (isaac#88). |
+| `test_output_hub_gpu.py` (8) | The runner steps the official Jetbot scene for 300 ticks. Callback markers report RGB uint8 `480x640x3`, depth float32 `480x640`, joint names and IMU orientation length 4 (isaac#365, isaac#384). The sky-facing camera must report at least one `+inf` depth pixel, with no zeros or NaNs (isaac#608). The USD-authored 3D and 2D lidars must each deliver a populated frame. The lidar markers check float32 `(N,3)` points and equal-length float32 `(N,)` ranges and angles (isaac#88). The final nonempty 3D lidar frame must contain finite points within the sensor-local range bounds and enough ground returns with low world-space Z error (isaac#591). |
 | `test_output_parity_gpu.py` (1) | Captures output in three fresh Kit boots (`legacy`, `legacy2`, and `new`) of the same Jetbot scene, with HubCam set to a height of 3 m and pointed down at the lit ground. The legacy captures use the authored camera aperture. Each capture starts timeline playback, then polls the camera, joint and IMU sources for 600 ticks and saves images from the final 50 ticks for comparison. At every saved tick both the global AA settings and all render products targeting HubCam must read back as disabled (global op 0, product token `none`, limited ops false). The noise comparison (`legacy` vs `legacy2`) measures RGB variation across independent AA-off boots. The candidate comparison (`legacy` vs `new`) requires bit-exact RGB when the legacy captures match. When the legacy captures differ, the candidate mean absolute difference and fraction of differing values must each be at most the greater of 0.10 and three times the corresponding legacy measurement from that run. Both comparisons report RGB differences and camera parameters before and after source creation. The candidate requires exact depth equality and identical tick sets and values for joint and IMU readings. It checks OutputHub image shapes and C-contiguity and reports raw experimental camera array shapes, dtypes, and C-contiguity. The raw camera checks require 480×640 spatial dimensions, accept depth shapes `480x640` and `480x640x1`, and accept either raw contiguity value. The first compared experimental frames must contain nonzero RGB values, an RGB mean above 10, and more than one distinct finite depth value (isaac#590). |
 | `test_kit_extra_args_integration.py` (2) | `ISAAC_KIT_EXTRA_ARGS` (isaac#422): `_kit_extra_args_runner.py` boots a minimal `IsaacDriver` and reads `/app/isaac_test/marker` back through carb settings. With `ISAAC_KIT_EXTRA_ARGS=--/app/isaac_test/marker=1` the value is `1`; without the variable the setting is absent (control). First proof is the CI GPU job. |
 | `test_build_scene_adapter.py` (8) | The runner builds an in-memory scene from the official Jetbot and NVIDIA cube USDs fetched via `test/test_assets.py` (#325). Checks clean exit, ground and light creation, the robot and its `/World/Robot/chassis` prim, a dynamic cube with `RigidBodyAPI`, the existing ground and prop collision schemas, optional variant sets, and identity orientation for zero roll, pitch and yaw. |
