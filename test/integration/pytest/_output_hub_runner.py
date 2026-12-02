@@ -22,7 +22,6 @@ per kind, steps the app and prints marker lines (Kit's ``app.close`` calls
 """
 
 import argparse
-import math
 import os
 import sys
 import time
@@ -36,21 +35,6 @@ _CAMERA = "/World/HubCam"
 _IMU = f"{_CHASSIS}/HubImu"
 _WIDTH, _HEIGHT = 640, 480
 _STEPS = 300
-
-
-def _warm_up_rgb(step, has_rgb, warmup_ticks, wait_sec, clock=time.monotonic):
-    """Return (ticks taken, zero-based first RGB tick or -1). Always finish the minimum warm-up."""
-    if not math.isfinite(wait_sec) or wait_sec < 0:
-        raise ValueError("RGB wait must be a finite, nonnegative number of seconds")
-    deadline = clock() + wait_sec
-    ticks = 0
-    first_tick = -1
-    while ticks < warmup_ticks or (first_tick == -1 and clock() < deadline):
-        step()
-        if first_tick == -1 and has_rgb() and clock() <= deadline:
-            first_tick = ticks
-        ticks += 1
-    return ticks, first_tick
 
 
 def _build_stage(robot_usd):
