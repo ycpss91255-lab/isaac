@@ -225,6 +225,8 @@ Notes:
 
 The base `IsaacDriver` enables only `isaacsim.core.nodes` at boot. To use ROS 2 with this driver, set `ISAAC_IO_PLUGIN` to the external plugin’s `module:function` and pass any Kit extensions it requires through `ISAAC_KIT_EXTRA_ARGS`. Define sensors in sim_asset TOML. asset_converter writes them into the robot or object USD that the scene loads.
 
+When a driver builds a scene from YAML with `build_scene`, use `variant` under `robot` or an `objects` entry to map USD variant set names to selections. For the Robotiq 2F-85 gripper, `variant: {Physics: Physx_Loop}` selects `Physx_Loop` when the asset is referenced. If the asset does not define the set or selection, `build_scene` raises `ValueError` with the prim path, YAML key and available choices.
+
 ### Extra Kit arguments (`ISAAC_KIT_EXTRA_ARGS`)
 
 `IsaacDriver.run` reads `ISAAC_KIT_EXTRA_ARGS`, splits it on whitespace, and appends the tokens to the Kit arguments it boots with (after the built-in boot arguments). Unset, empty or whitespace-only leaves behaviour unchanged. Only `IsaacDriver` reads this variable; the scripts under `src/script/` do not support it.
