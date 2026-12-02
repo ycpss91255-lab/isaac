@@ -211,18 +211,27 @@ teardown() {
   grep -qw ui <<< "${stderr}"
 }
 
-@test "runheadless: host.yaml public_ip -> publicEndpointAddress" {
+@test "runheadless: host.yaml public_ip -> primaryStream/publicIp" {
   printf 'network:\n  public_ip: "127.0.0.1"\n' > "${YAML}"
   export HOST_YAML_FILE="${YAML}"
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
-  echo "${output}" | grep -qx -- '--/app/livestream/publicEndpointAddress=127.0.0.1'
+  grep -Fxq -- '--/exts/omni.kit.livestream.app/primaryStream/publicIp=127.0.0.1' <<< "${output}"
 }
 
-@test "runheadless: no host.yaml -> no publicEndpointAddress" {
+@test "runheadless: host.yaml public_ip never emits the legacy endpoint setting" {
+  printf 'network:\n  public_ip: "127.0.0.1"\n' > "${YAML}"
+  export HOST_YAML_FILE="${YAML}"
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
-  ! echo "${output}" | grep -q -- 'publicEndpointAddress'
+  [[ "${output}" != *'/app/livestream/publicEndpointAddress'* ]]
+}
+
+@test "runheadless: no host.yaml -> no public endpoint setting" {
+  run --separate-stderr "${WRAP}"
+  [ "$status" -eq 0 ]
+  [[ "${output}" != *'/exts/omni.kit.livestream.app/primaryStream/publicIp'* ]]
+  [[ "${output}" != *'/app/livestream/publicEndpointAddress'* ]]
 }
 
 @test "runheadless: invalid public_ip -> rc 1 (shared parser rejects)" {

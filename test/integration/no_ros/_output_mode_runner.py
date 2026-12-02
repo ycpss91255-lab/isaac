@@ -16,6 +16,21 @@ _WARMUP = 30
 _STEPS = 300
 
 
+def _warm_up_rgb(step, has_rgb, warmup_ticks, wait_sec, clock=time.monotonic):
+    """Return the warm-up length and first on-time RGB tick (-1 on timeout)."""
+    if not math.isfinite(wait_sec) or wait_sec < 0:
+        raise ValueError("RGB wait must be a finite, nonnegative number of seconds")
+    deadline = clock() + wait_sec
+    ticks = 0
+    first_tick = -1
+    while ticks < warmup_ticks or (first_tick == -1 and clock() < deadline):
+        step()
+        if first_tick == -1 and has_rgb() and clock() <= deadline:
+            first_tick = ticks
+        ticks += 1
+    return ticks, first_tick
+
+
 def _main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", required=True)
@@ -45,15 +60,18 @@ def _main():
 
     out.register(count_rgb, kinds=["rgb"])
     omni.timeline.get_timeline_interface().play()
-    for _ in range(_WARMUP):
+
+    def step():
         app.update()
         out.step(time.monotonic())
 
+    warmup_steps, first_rgb_tick = _warm_up_rgb(
+        step, lambda: rgb_count, _WARMUP, float(os.environ.get("MODE_RGB_WAIT_SEC", "300")),
+    )
     durations_ms = []
     for _ in range(_STEPS):
         start = time.perf_counter()
-        app.update()
-        out.step(time.monotonic())
+        step()
         durations_ms.append((time.perf_counter() - start) * 1000)
 
     mean_ms = sum(durations_ms) / _STEPS
@@ -64,8 +82,9 @@ def _main():
         for node in graph.get_nodes()
     )
     print(f"[MODE RGB] count={rgb_count}", flush=True)
+    print(f"[MODE RGB_FIRST] tick={first_rgb_tick}", flush=True)
     print(f"[MODE ROS2_NODES] count={ros2_nodes}", flush=True)
-    print(f"[MODE STEP] warmup={_WARMUP} steps={_STEPS} "
+    print(f"[MODE STEP] warmup={warmup_steps} steps={_STEPS} "
           f"mean_ms={mean_ms} p95_ms={p95_ms}", flush=True)
     print("[MODE EXIT CLEAN]", flush=True)
     app.close()
