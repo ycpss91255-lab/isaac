@@ -352,9 +352,10 @@
 # isaac#588 adds seven core cases for opening stages, readiness, timeouts and errors.
 # isaac#612 removes YAML sensor creation and the two docs cases for its retired ZED guide.
 # isaac#591 adds six core cases for Python lidar readers and USD token setup on top of the USD migration.
+# isaac#648 adds eight core cases for camera test readiness, teardown, patch application and removal instructions.
 # isaac#578: five hosted cases cover lidar registration, delivery and path errors.
 # isaac#631 adds five core cases for stage-specific bind mounts at startup.
-HOSTED_UNIT_BASELINE = 1210
+HOSTED_UNIT_BASELINE = 1218
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -415,7 +416,7 @@ HOSTED_UNIT_BASELINE = 1210
 #   isaac#576 removes the retired guide test (core 1090 -> 1089).
 #   isaac#605 adds 6 core cases (1064 -> 1070).
 #   isaac#612 replaces hosted tests for YAML sensor creation with USD migration checks.
-HOSTED_UNIT_BASELINE_CORE = 1020
+HOSTED_UNIT_BASELINE_CORE = 1028
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -525,7 +526,7 @@ GPU_INTEGRATION_BASELINE = 54
 #   isaac#173 的兩組下限原合計 836（802 hosted-unit + 35 GPU-integration），
 #   加入容器清理範圍測試後為 837（803 hosted-unit + 35 GPU-integration）；isaac#327 移除範例後為 844（809 + 35）。
 #   isaac#625 raises the sum of the hosted and GPU floors from 1168 to 1180 (1133 + 47).
-#   The merged hosted and GPU floors sum to 1264 (1210 + 54).
+#   The merged hosted and GPU floors sum to 1272 (1218 + 54).
 AGGREGATE_TARGET = 126
 
 # BATS_BASELINE_<GROUP> -- floors for the devel-test bats specs, per group

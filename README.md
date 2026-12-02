@@ -360,7 +360,7 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest \
     test/integration/pytest/test_camera_headless.py
 ```
 
-The scoped `core-gpu-pythontests-core` and `core-gpu-pythontests-sensors` CI jobs run the official Isaac Sim `core` and `sensors` Python buckets in parallel. See the [test guide](doc/test/TEST.md#official-isaac-sim-python-buckets-438-440) for scheduling, artifacts, and known exceptions.
+The scoped `core-gpu-pythontests-core` and `core-gpu-pythontests-sensors` CI jobs run the official Isaac Sim `core` and `sensors` Python buckets in parallel. On Isaac Sim 6.2.0.1, the sensors job patches the camera tests to wait for valid data and release camera resources before closing the stage. See the [test guide](doc/test/TEST.md#official-isaac-sim-python-buckets-438-440) for the affected tests and when to remove the patch.
 
 Run pytest against `test/integration/` to include both the GPU integration tests and the [no-ROS checks](test/integration/no_ros/README.md).
 
