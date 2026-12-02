@@ -18,6 +18,7 @@ from isaac_devkit import driver as id_mod  # noqa: E402  (path injection before 
 pytestmark = pytest.mark.core
 
 OMWR_MODEL = "usd/robot/custom/omwr/omwr.usd"
+STAGE_UPDATE_LIMIT = 600
 HOST_YAML_LIB = Path(__file__).resolve().parents[3] / "script" / "host_yaml.sh"
 PUBLIC_ENDPOINT_ARG = "--/exts/omni.kit.livestream.app/primaryStream/publicIp"
 LEGACY_PUBLIC_ENDPOINT_ARG = "--/app/livestream/publicEndpointAddress"
@@ -341,6 +342,136 @@ class _HostedDriver(id_mod.IsaacDriver):
         pass
 
 
+def _module_factory(monkeypatch):
+    def module(name, parent=None):
+        full_name = f"{parent.__name__}.{name}" if parent else name
+        fake = types.ModuleType(full_name)
+        fake.__path__ = []
+        monkeypatch.setitem(sys.modules, full_name, fake)
+        if parent:
+            setattr(parent, name, fake)
+        return fake
+
+    return module
+
+
+class TestOpenStage:
+    @pytest.fixture
+    def stage_env(self, monkeypatch):
+        module = _module_factory(monkeypatch)
+        core = module("core", module("isaacsim"))
+        utils = module("utils", module("experimental", core))
+        stage_utils = module("stage", utils)
+        stage = object()
+        stage_utils.open_stage = Mock(
+            spec=lambda usd_path: None, return_value=(True, stage),
+        )
+        stage_utils.is_stage_loading = Mock(return_value=False)
+
+        usd = module("usd", module("omni"))
+        usd.StageState = types.SimpleNamespace(OPENING="opening", OPENED="opened")
+        ctx = types.SimpleNamespace(
+            open_stage=Mock(return_value=True),
+            get_stage_state=Mock(return_value=usd.StageState.OPENED),
+            get_stage=lambda: stage,
+        )
+        usd.get_context = lambda: ctx
+        driver = id_mod.IsaacDriver()
+        driver.USD = OMWR_MODEL
+        driver._app = types.SimpleNamespace(update=Mock())
+        return driver, stage_utils, stage, usd
+
+    def test_opens_absolute_usd_with_stage_utils(self, stage_env):
+        driver, stage_utils, stage, usd = stage_env
+        ctx = usd.get_context()
+        expected_path = Path(__file__).resolve().parents[3] / "src" / OMWR_MODEL
+        assert driver._open_stage() is stage
+        stage_utils.open_stage.assert_called_once_with(str(expected_path))
+        ctx.open_stage.assert_not_called()
+        stage_utils.is_stage_loading.assert_called()
+
+    def test_waits_for_stage_state_opened(self, stage_env):
+        driver, _, stage, usd = stage_env
+        ctx = usd.get_context()
+
+        def state_after_updates():
+            assert ctx.get_stage_state.call_count <= STAGE_UPDATE_LIMIT + 1, "polled without progress"
+            if driver._app.update.call_count < 3:
+                return usd.StageState.OPENING
+            return usd.StageState.OPENED
+
+        ctx.get_stage_state.side_effect = state_after_updates
+        assert driver._open_stage() is stage
+        assert ctx.get_stage_state() == usd.StageState.OPENED
+        assert driver._app.update.call_count >= 3
+
+    def test_waits_for_sublayers_after_root_is_opened(self, stage_env):
+        driver, stage_utils, stage, usd = stage_env
+        usd.get_context().get_stage_state.return_value = usd.StageState.OPENED
+        observed = []
+
+        def is_stage_loading():
+            stage_utils.open_stage.assert_called_once()
+            # Each app update loads one more sublayer of the open root.
+            loading = driver._app.update.call_count < 3
+            observed.append(loading)
+            assert len(observed) <= STAGE_UPDATE_LIMIT + 1, "polled without advancing the app"
+            return loading
+
+        stage_utils.is_stage_loading.side_effect = is_stage_loading
+        assert driver._open_stage() is stage
+        assert True in observed
+        assert observed[-1] is False
+
+    def test_failed_official_open_raises(self, stage_env):
+        driver, stage_utils, _, _ = stage_env
+        stage_utils.open_stage.return_value = (False, None)
+        with pytest.raises(RuntimeError):
+            driver._open_stage()
+        stage_utils.open_stage.assert_called_once()
+
+    def test_permanent_loading_times_out(self, stage_env):
+        driver, stage_utils, _, usd = stage_env
+        usd.get_context().get_stage_state.return_value = usd.StageState.OPENED
+
+        def always_loading():
+            # Fail an unbounded polling loop even if it omits app.update().
+            polls = stage_utils.is_stage_loading.call_count
+            assert polls <= STAGE_UPDATE_LIMIT + 1, "loading never timed out"
+            return True
+
+        stage_utils.is_stage_loading.side_effect = always_loading
+        with pytest.raises(RuntimeError):
+            driver._open_stage()
+        stage_utils.open_stage.assert_called_once()
+        assert stage_utils.is_stage_loading.call_count > 1
+        assert 1 < driver._app.update.call_count <= STAGE_UPDATE_LIMIT
+
+    def test_state_never_opened_times_out(self, stage_env):
+        driver, _, _, usd = stage_env
+        ctx = usd.get_context()
+
+        def always_opening():
+            assert ctx.get_stage_state.call_count <= STAGE_UPDATE_LIMIT + 1, "state never timed out"
+            return usd.StageState.OPENING
+
+        ctx.get_stage_state.side_effect = always_opening
+        with pytest.raises(RuntimeError):
+            driver._open_stage()
+        assert 0 < driver._app.update.call_count <= STAGE_UPDATE_LIMIT
+
+    def test_unsupported_extension_raises_runtime_error(self, stage_env, tmp_path):
+        driver, stage_utils, _, _ = stage_env
+        driver.USD = str(tmp_path / "unsupported.txt")
+        error = ValueError("not USD open-able")
+        stage_utils.open_stage.side_effect = error
+        with pytest.raises(RuntimeError) as raised:
+            driver._open_stage()
+        assert driver.USD in str(raised.value)
+        assert "check the path is reachable" in str(raised.value)
+        assert raised.value.__cause__ is error
+
+
 class TestPlayTimeline:
     def _play(
         self, monkeypatch, *, impl_missing=False,
@@ -348,14 +479,7 @@ class TestPlayTimeline:
     ):
         events = []
 
-        def module(name, parent=None):
-            full_name = f"{parent.__name__}.{name}" if parent else name
-            fake = types.ModuleType(full_name)
-            fake.__path__ = []
-            monkeypatch.setitem(sys.modules, full_name, fake)
-            if parent:
-                setattr(parent, name, fake)
-            return fake
+        module = _module_factory(monkeypatch)
 
         settings = types.SimpleNamespace(
             set=lambda key, value: events.append(("set", key, value)),

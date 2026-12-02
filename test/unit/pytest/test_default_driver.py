@@ -60,22 +60,32 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
 
     def open_stage(path):
         calls.append(("open", path))
-        return True
+        return True, stage
 
-    context = types.SimpleNamespace(
-        open_stage=open_stage, get_stage_state=lambda: "opened", get_stage=lambda: stage,
-    )
-    omni_usd = types.SimpleNamespace(
-        get_context=lambda: context, StageState=types.SimpleNamespace(OPENED="opened"),
-    )
-    monkeypatch.setitem(sys.modules, "omni", types.SimpleNamespace(usd=omni_usd))
-    monkeypatch.setitem(sys.modules, "omni.usd", omni_usd)
-    isaacsim = types.SimpleNamespace(SimulationApp=SimulationApp)
-    monkeypatch.setitem(sys.modules, "isaacsim", isaacsim)
+    package = types.ModuleType("isaacsim")
+    package.SimulationApp = SimulationApp
+    monkeypatch.setitem(sys.modules, package.__name__, package)
+    for name in ("core", "experimental", "utils", "stage"):
+        package.__path__ = []
+        child = types.ModuleType(f"{package.__name__}.{name}")
+        setattr(package, name, child)
+        monkeypatch.setitem(sys.modules, child.__name__, child)
+        package = child
+    package.open_stage = open_stage
+    package.is_stage_loading = lambda: False
+
+    omni = types.ModuleType("omni")
+    omni.__path__ = []
+    omni.usd = types.ModuleType("omni.usd")
+    omni.usd.StageState = types.SimpleNamespace(OPENED="opened")
+    context = types.SimpleNamespace(get_stage_state=lambda: omni.usd.StageState.OPENED)
+    omni.usd.get_context = lambda: context
+    monkeypatch.setitem(sys.modules, "omni", omni)
+    monkeypatch.setitem(sys.modules, "omni.usd", omni.usd)
+
     manager = types.SimpleNamespace(
         SimulationManager=types.SimpleNamespace(get_active_physics_engine=lambda: "physx"),
     )
-    monkeypatch.setitem(sys.modules, "isaacsim.core", types.SimpleNamespace())
     monkeypatch.setitem(sys.modules, "isaacsim.core.simulation_manager", manager)
     monkeypatch.setattr(id_mod.signal, "signal", lambda *_: None)
     monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
