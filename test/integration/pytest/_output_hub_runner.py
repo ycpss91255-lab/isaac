@@ -210,14 +210,12 @@ def _main():
         for kind in kinds:
             out.register(partial(record, kind), kinds=[kind])
         omni.timeline.get_timeline_interface().play()
-        for _ in range(_STEPS):
-            app.update()
-            out.step(time.monotonic())
         # Shader compilation on a cold GPU can outlast the initial 300 ticks.
-        deadline = time.monotonic() + 120
-        while not all(counts[kind] for kind in kinds) and time.monotonic() < deadline:
+        for tick in range(1, 3 * _STEPS + 1):
             app.update()
             out.step(time.monotonic())
+            if tick >= _STEPS and all(counts[kind] for kind in kinds):
+                break
 
         for tag, kind in (
             ("RGB", "rgb"), ("DEPTH", "depth"), ("LIDAR3D", "lidar_3d"),
