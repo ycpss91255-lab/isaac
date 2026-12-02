@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- **`IsaacDriver._open_stage` 會等到 stage 進入 `OPENED` 且待載入檔案數歸零才回傳（isaac#588）。** 不支援的副檔名原本會拋出 `ValueError`，現在會拋出 `RuntimeError`，原本的 `ValueError` 保留在 `__cause__`。`TestOpenStage` 的 7 個 hosted core mock 案例涵蓋以絕對路徑呼叫官方 `open_stage`、等待 sublayer 載入、等待 `OPENED`、狀態逾時、載入逾時、開啟失敗及不支援的副檔名。另有 1 個 GPU 整合測試，在同一次 Kit 啟動中檢查本機 sublayer 鏈與不支援副檔名的錯誤，並確認 driver 回傳時 HTTP payload 已完成組合。測試基準為 hosted 1166 項（含 core 984 項）、GPU 49 項。
+- **`IsaacDriver._open_stage` 會等到 stage 進入 `OPENED` 且待載入檔案數歸零才回傳（isaac#588）。** 不支援的副檔名原本會拋出 `ValueError`，現在會拋出 `RuntimeError`，原本的 `ValueError` 保留在 `__cause__`。`TestOpenStage` 的 7 個 hosted core mock 案例涵蓋以絕對路徑呼叫官方 `open_stage`、等待 sublayer 載入、等待 `OPENED`、狀態逾時、載入逾時、開啟失敗及不支援的副檔名。另有 1 個 GPU 整合測試，在同一次 Kit 啟動中檢查本機 sublayer 鏈與不支援副檔名的錯誤，並確認 driver 回傳時 HTTP payload 已完成組合。
 - **新增啟動前檢查綁定掛載來源的回歸測試（isaac#603）。** 測試要求快取初始化後，若仍有掛載來源不存在，啟動流程須中止，列出所有缺少的路徑與 `mkdir -p` 提示，並保留原狀。案例涵蓋本機設定的相對路徑、既有檔案與目錄、具名卷，以及 TOML 解析失敗時發出警告後繼續執行的行為。另驗證 `~/` 會展開為家目錄，來源路徑含有未定義變數時會略過該掛載。合併 main 後 hosted 基準由 1238 增至 1246，core 由 1056 增至 1064。
 - **Python 驅動程式自動設定串流公開位址（isaac#80）。** `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，`IsaacDriver` 透過共用的 shell 函式讀取 `host.yaml` 的 `network.public_ip`，並將 `publicEndpointAddress` 傳給 Kit。`PUBLIC_IP` 可覆寫檔案設定，並採用相同的字元檢查。手動指定的 Kit 參數優先。新增 16 項 core 測試，hosted 由 1233 增至 1249，core 由 1051 增至 1067。
 - **可在 `config/host.yaml` 選擇物理引擎（isaac#594）。** 頂層的 `physics_engine` 預設為 `physx`。設為 `newton` 時，Kit 會啟用 `isaacsim.physics.newton`。`IsaacDriver` 與 `standalone_livestream_smoke.py` 都會在 Kit 啟動後讀取實際啟用的引擎，與設定不符時會在載入場景前拋出 `RuntimeError`。使用無頭容器或直接執行腳本時會略過串流的 post-run hook，請將環境變數 `ISAAC_PHYSICS_ENGINE` 設為 `physx` 或 `newton`。
