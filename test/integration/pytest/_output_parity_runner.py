@@ -123,10 +123,31 @@ def _measure_raw_camera():
     return measurements
 
 
+def _check_capture_aa(stage, settings):
+    """Read the effective AA configuration for every product rendering HubCam."""
+    from pxr import UsdRender
+
+    products = {
+        str(prim.GetPath()): (
+            prim.GetAttribute("omni:rtx:post:aa:op").Get(),
+            prim.GetAttribute("omni:rtx:post:aa:limitedOps").Get(),
+        )
+        for prim in stage.TraverseAll()
+        if prim.IsA(UsdRender.Product)
+        and _CAMERA in map(str, UsdRender.Product(prim).GetCameraRel().GetTargets())
+    }
+    op = settings.get(_AA_OP)
+    limited = settings.get("/rtx-transient/post/aa/limitedOps")
+    if (op, limited) != (0, False) or set(products.values()) != {("none", False)}:
+        raise RuntimeError(f"AA readback op={op} limitedOps={limited} products={products}")
+    return products
+
+
 def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_after, raw_camera):
     import carb.settings
     import numpy as np
     import omni.timeline
+    import omni.usd
     from isaac_devkit.output_hub import OutputHub
 
     images = {kind: {} for kind in _IMAGE_KINDS}
@@ -136,9 +157,14 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
     hub = OutputHub()
     hub.register(lambda frame: frames.update({frame.kind: frame.data}))
 
+    settings = carb.settings.get_settings()
+    stage = omni.usd.get_context().get_stage()
+    products = {}
     omni.timeline.get_timeline_interface().play()
     for tick in range(_STEPS * 2):  # RTX warm-up takes ~190 ticks on a cold run
         app.update()
+        if tick >= compare_from:
+            products = _check_capture_aa(stage, settings)
         frames.clear()
         hub.emit(time.monotonic(), sources)
         for kind, data in frames.items():
@@ -158,7 +184,7 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
                     field: np.asarray(values).tolist() for field, values in data.items()
                 }
 
-    aa_op = carb.settings.get_settings().get(_AA_OP)
+    aa_op = settings.get(_AA_OP)
     print(f"[PARITY AA] op={aa_op}", flush=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     np.savez(out_dir / "frames.npz", **saved_frames)
@@ -168,6 +194,7 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
         "camera_before": camera_before,
         "camera_after": camera_after,
         "aa_op": aa_op,
+        "product_aa": products,
         "raw_camera": raw_camera,
     }
     (out_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
@@ -295,6 +322,10 @@ def _capture(args):
         from isaac_devkit.output import CameraOutput, ImuOutput, JointOutput
 
         extra_args = [
+            # Match the AA settings in omni.syntheticdata's sensors test suite.
+            "--/rtx-transient/post/aa/limitedOps=false",
+            "--/rtx-defaults/post/aa/op=0",
+            "--/rtx/post/aa/op=0",
             "--enable", "isaacsim.core.nodes",
             "--enable", "isaacsim.sensors.experimental.physics",
         ]

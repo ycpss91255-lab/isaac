@@ -19,9 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 RUNNER = Path(__file__).with_name("_output_parity_runner.py")
 PYTHON_SH = "/isaac-sim/python.sh"
 
-# Across legacy DLSS boots (/rtx/post/aa/op reads back 3), mean absolute
-# differences reached 0.048 and differing fractions reached 0.046. Scale each
-# limit with the measured noise and allow for runs with unusually low noise.
+# Scale each metric independently against the AA-off legacy control from the same run.
 RGB_NOISE_MULTIPLIER = 3.0
 RGB_MIN_MEAN_LIMIT = 0.10
 RGB_MIN_FRAC_LIMIT = 0.10
