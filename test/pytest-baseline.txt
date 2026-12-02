@@ -361,7 +361,8 @@
 # isaac#576 adds ten docs guards and removes one core guide test (hosted 1272 -> 1281).
 # isaac#588 adds seven core cases for opening stages, readiness, timeouts and errors.
 # isaac#591 adds six core cases for Python lidar readers and USD token setup (hosted 1287 -> 1293, core 1095 -> 1101).
-HOSTED_UNIT_BASELINE = 1300
+# isaac#592 adds five core cases for requiring a ground USD in scene YAML.
+HOSTED_UNIT_BASELINE = 1305
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -370,7 +371,7 @@ HOSTED_UNIT_BASELINE = 1300
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
 #   collects each group with `-m <group>` and checks it against its own floor.
-#   以下五組的測試數量下限合計為 1300。
+#   以下五組的測試數量下限合計為 1305。
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
 #   stream   -- test_stream_ui.py, test_stream_visual_*.py
@@ -421,7 +422,7 @@ HOSTED_UNIT_BASELINE = 1300
 #   isaac#603 adds 8 core cases (1056 -> 1064).
 #   isaac#576 removes the retired guide test (core 1090 -> 1089).
 #   isaac#605 adds 6 core cases (1064 -> 1070).
-HOSTED_UNIT_BASELINE_CORE = 1108
+HOSTED_UNIT_BASELINE_CORE = 1113
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -528,7 +529,7 @@ GPU_INTEGRATION_BASELINE = 53
 #   isaac#173 的兩組下限原合計 836（802 hosted-unit + 35 GPU-integration），
 #   加入容器清理範圍測試後為 837（803 hosted-unit + 35 GPU-integration）；isaac#327 移除範例後為 844（809 + 35）。
 #   isaac#625 raises the sum of the hosted and GPU floors from 1168 to 1180 (1133 + 47).
-#   The merged hosted and GPU floors sum to 1353 (1300 + 53).
+#   The hosted and GPU floors sum to 1358 (1305 + 53).
 AGGREGATE_TARGET = 126
 
 # BATS_BASELINE_<GROUP> -- floors for the devel-test bats specs, per group

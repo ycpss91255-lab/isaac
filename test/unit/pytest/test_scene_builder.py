@@ -18,6 +18,10 @@ pytestmark = pytest.mark.core
 
 OPENBASE_MODEL = "usd/robot/guiritter/openbase/openbase.usda"
 PREFIXED_OBJECT_MODEL = Path("model") / "usd" / "object/pallet/pallet.usd"
+GROUND_ENVIRONMENT = {
+    "ground_plane": True,
+    "ground_overrides": {"usd_path": "ground.usd"},
+}
 
 
 @pytest.fixture
@@ -436,6 +440,28 @@ def _scene_dict(robot=None, objects=None, environment=None):
 class TestToSpawnSpecs:
     """Pure YAML -> SpawnSpec mapping; asserted without a live stage."""
 
+    @pytest.mark.parametrize("overrides", [
+        {},
+        {"size": [50, 50, 0.1]},
+        {"usd_path": "  "},
+        {"usd_path": None},
+    ])
+    def test_ground_requires_usd(self, repo_root, overrides):
+        scene = _scene_dict(environment={
+            "ground_plane": True,
+            "ground_overrides": overrides,
+        })
+        message = r"ground_overrides\.usd_path.*USD.*sim_asset"
+        with pytest.raises(ValueError, match=message):
+            scene_builder.to_spawn_specs(scene, repo_root)
+
+    def test_load_scene_rejects_ground_without_usd(self, tmp_path):
+        scene = _scene_dict(environment={"ground_plane": True})
+        path = tmp_path / "scene.yaml"
+        path.write_text(yaml.safe_dump(scene))
+        with pytest.raises(ValueError, match=r"ground_overrides\.usd_path.*USD.*sim_asset"):
+            scene_builder.load_scene(path, tmp_path)
+
     def test_default_environment_emits_light_only(self, repo_root):
         # No environment block -> no ground, but a default light is emitted.
         specs = scene_builder.to_spawn_specs(_scene_dict(), repo_root)
@@ -445,16 +471,15 @@ class TestToSpawnSpecs:
 
     def test_ground_plane_spec(self, repo_root):
         specs = scene_builder.to_spawn_specs(
-            _scene_dict(environment={"ground_plane": True}), repo_root
+            _scene_dict(environment=GROUND_ENVIRONMENT), repo_root
         )
         ground = next(s for s in specs if s.kind == "ground_plane")
         assert ground.prim_path == "/World/ground"
+        assert ground.kwargs["usd_path"] == "ground.usd"
         assert ground.mobility is None
 
     def test_default_light_when_absent(self, repo_root):
-        specs = scene_builder.to_spawn_specs(
-            _scene_dict(environment={"ground_plane": True}), repo_root
-        )
+        specs = scene_builder.to_spawn_specs(_scene_dict(), repo_root)
         light = next(s for s in specs if s.kind == "distant_light")
         assert light.prim_path == "/World/light"
         assert light.kwargs.get("intensity") == 3000.0
@@ -480,7 +505,7 @@ class TestToSpawnSpecs:
     def test_emits_specs_in_order(self, repo_root):
         specs = scene_builder.to_spawn_specs(
             _scene_dict(
-                environment={"ground_plane": True},
+                environment=GROUND_ENVIRONMENT,
                 objects=[
                     {
                         "model": "object/pallet/pallet.usd",
@@ -628,7 +653,7 @@ class TestToSpawnSpecs:
         import json
 
         specs = scene_builder.to_spawn_specs(
-            _scene_dict(environment={"ground_plane": True}), repo_root
+            _scene_dict(environment=GROUND_ENVIRONMENT), repo_root
         )
         # NamedTuple -> list of fields; every field is plain data.
         json.dumps([list(s) for s in specs])
@@ -653,7 +678,9 @@ def test_spawn_overrides_reject_asset_physics(repo_root, key, entry):
     elif entry == "light":
         scene["environment"]["light"] = {"spawn_overrides": overrides}
     else:
-        scene["environment"].update(ground_plane=True, ground_overrides=overrides)
+        scene["environment"].update(
+            ground_plane=True, ground_overrides={"usd_path": "ground.usd", **overrides}
+        )
 
     with pytest.raises(ValueError, match=rf"{key}.*sim_asset.*asset_converter"):
         scene_builder.to_spawn_specs(scene, repo_root)
@@ -732,7 +759,10 @@ def test_load_scene_rejects_material_overrides_before_resolving_models(tmp_path,
     elif section == "light":
         scene["environment"] = {"light": {"spawn_overrides": overrides}}
     else:
-        scene["environment"] = {"ground_plane": True, "ground_overrides": overrides}
+        scene["environment"] = {
+            "ground_plane": True,
+            "ground_overrides": {"usd_path": "ground.usd", **overrides},
+        }
 
     path = tmp_path / "scene.yaml"
     path.write_text(yaml.safe_dump(scene))

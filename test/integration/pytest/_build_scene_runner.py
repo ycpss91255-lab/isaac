@@ -80,12 +80,14 @@ def _main() -> None:
     exit_code = 1
     try:
         import omni.usd
+        from isaacsim.storage.native import get_assets_root_path
         from pxr import UsdPhysics
 
         from isaac_devkit.scene import build_scene
 
+        grid = get_assets_root_path() + "/Isaac/Environments/Grid/default_environment.usd"
         scene = {
-            "environment": {"ground_plane": True},
+            "environment": {"ground_plane": True, "ground_overrides": {"usd_path": grid}},
             "robot": {
                 "name": "jetbot",
                 "model": robot_usd,
@@ -158,8 +160,8 @@ def _main() -> None:
                 flush=True,
             )
 
-        ground_mesh = stage.GetPrimAtPath("/World/ground/geometry/mesh")
-        for prim in [ground_mesh, *obj_children]:
+        ground_collider = stage.GetPrimAtPath("/World/ground/GroundPlane/CollisionPlane")
+        for prim in [ground_collider, *obj_children]:
             print(
                 f"[ADAPTER COLLIDER] path={prim.GetPath()} schemas={','.join(prim.GetAppliedSchemas())}",
                 flush=True,

@@ -11,16 +11,20 @@ import sys
 from pathlib import Path
 
 _ROBOT_PRIM = "/World/Robot"
+_ROBOT_NAME = "jetbot"
 # The Jetbot's articulation body; it has no ``base_link``.
 _CHASSIS_PRIM = f"{_ROBOT_PRIM}/chassis"
 
 
 def _build_scene_dict(robot_usd: str) -> dict:
     """In-memory scene: ground and the Jetbot."""
+    from isaacsim.storage.native import get_assets_root_path
+
+    grid = get_assets_root_path() + "/Isaac/Environments/Grid/default_environment.usd"
     return {
-        "environment": {"ground_plane": True},
+        "environment": {"ground_plane": True, "ground_overrides": {"usd_path": grid}},
         "robot": {
-            "name": "jetbot",
+            "name": _ROBOT_NAME,
             "model": robot_usd,  # absolute path bypasses MODEL_PATH search
             "pose": {"xyz": [0.0, 0.0, 0.0], "rpy": [0.0, 0.0, 0.0]},
         },
@@ -177,8 +181,7 @@ def _main() -> None:
                         continue
                     records.append((path, prim.GetTypeName()))
 
-                robot_name = _build_scene_dict(robot_usd)["robot"]["name"]
-                expected_root = f"/{robot_name}"
+                expected_root = f"/{_ROBOT_NAME}"
                 prefix_len = len(self._robot_prim_path)
                 rerooted = [
                     (expected_root + path[prefix_len:], type_name)
