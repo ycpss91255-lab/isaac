@@ -34,7 +34,9 @@ from __future__ import annotations
 
 import importlib
 import os
+import re
 import signal
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -170,23 +172,63 @@ def verify_active_physics_engine(configured: str, active: str) -> None:
 
 
 def parse_livestream_simulation_app(
-    env_value: Optional[str],
+    env_value: Optional[str], *, extra_args: Optional[list[str]] = None,
 ) -> tuple[Dict[str, Any], Optional[str]]:
     """Return the headless launch config and optional streaming Kit experience.
 
-    The experience file controls streaming in Isaac Sim 6.2. Modes 1 and 2
-    both select the same WebRTC experience. Mode 1 formerly used native streaming.
+    Modes 1 and 2 both select NVIDIA's bundled WebRTC experience,
+    ``isaacsim.exp.full.streaming.kit``. Mode 1 formerly used native streaming.
+    An endpoint in extra_args takes precedence over PUBLIC_IP and host.yaml.
     """
     if env_value not in (None, "", "0", "1", "2"):
         raise ValueError(
             f"unsupported ISAAC_LIVESTREAM value {env_value!r}; "
             "expected one of '', '0', '1', '2'"
         )
-    config = {"headless": True}
+    config: Dict[str, Any] = {"headless": True}
     if env_value in ("1", "2"):
         config["hide_ui"] = resolve_stream_hide_ui()
+        args = extra_args or []
+        config["extra_args"] = args + livestream_public_endpoint_args(
+            env_value, user_args=args
+        )
         return config, "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
+    if extra_args is not None:
+        config["extra_args"] = extra_args
     return config, None
+
+
+def livestream_public_endpoint_args(
+    env_value: Optional[str], environ=None, host_yaml_file=None, user_args=()
+) -> list[str]:
+    """Resolve a streaming endpoint from PUBLIC_IP or the shared host.yaml resolver."""
+    endpoint = "--/app/livestream/publicEndpointAddress"
+    if env_value not in ("1", "2") or any(
+        arg.partition("=")[0] == endpoint for arg in user_args
+    ):
+        return []
+
+    env = os.environ if environ is None else environ
+    public_ip = env.get("PUBLIC_IP")
+    if not public_ip:
+        path = Path(host_yaml_file or env.get("HOST_YAML_FILE") or "/etc/host.yaml")
+        if not path.is_file():
+            return []
+        library = env.get("HOST_YAML_LIB") or "/usr/local/lib/host_yaml.sh"
+        result = subprocess.run(
+            ["bash", "-c", '. "$1" && resolve_public_ip "$2"', "bash", library, path],
+            env=env,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        if result.returncode:
+            raise ValueError(
+                f"Could not resolve public_ip from {path} (exit {result.returncode})"
+            )
+        public_ip = result.stdout.strip()
+    elif not re.fullmatch(r"[A-Za-z0-9.-]+", public_ip):
+        raise ValueError(f"Invalid PUBLIC_IP value {public_ip!r} (expected A-Za-z0-9.-)")
+    return [f"{endpoint}={public_ip}"] if public_ip else []
 
 
 def boot_extension_kit_args(extensions) -> list:
@@ -261,14 +303,16 @@ class IsaacDriver:
         Construct SimulationApp before importing stage APIs. Kit installs
         signal handlers during startup, so register ours after construction.
         """
-        config, experience = parse_livestream_simulation_app(
-            os.environ.get("ISAAC_LIVESTREAM")
-        )
+        livestream = os.environ.get("ISAAC_LIVESTREAM")
+        user_args = os.environ.get("ISAAC_KIT_EXTRA_ARGS", "").split()
         engine = resolve_physics_engine()
-        config["extra_args"] = (
-            boot_extension_kit_args(self.BOOT_EXTENSIONS)
-            + physics_engine_kit_args(engine)
-            + os.environ.get("ISAAC_KIT_EXTRA_ARGS", "").split()
+        config, experience = parse_livestream_simulation_app(
+            livestream,
+            extra_args=(
+                boot_extension_kit_args(self.BOOT_EXTENSIONS)
+                + physics_engine_kit_args(engine)
+                + user_args
+            ),
         )
 
         from isaacsim import SimulationApp

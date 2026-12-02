@@ -347,8 +347,12 @@
 # isaac#610 adds 30 core cases for USD sensor dispatch: 28 in test_sensor_dispatch.py plus 2 auto-parametrized checks in existing files (merged with main: hosted 1159 -> 1189, core 977 -> 1007).
 # isaac#611 adds 6 core cases for bucket timeouts, cleanup and per-job budgets (merged with main: hosted 1196 -> 1202, core 1014 -> 1020).
 # isaac#594 adds 25 core cases for physics engine selection and read-back (1208 -> 1233).
-# isaac#590 adds 25 core cases: 10 reader cases, 15 RGB parity and warm-up cases (merged with main: hosted 1233 -> 1258, core 1051 -> 1076).
-HOSTED_UNIT_BASELINE = 1258
+# isaac#593 removes 17 sim_version tests and three per-module checks, and adds three removal guards (hosted 1233 -> 1216, core 1051 -> 1034).
+# isaac#80 adds 16 core livestream endpoint cases (hosted 1216 -> 1232, core 1034 -> 1050).
+# isaac#593 adds 7 core exception tests and removes 1 obsolete output test (hosted 1232 -> 1238, core 1050 -> 1056).
+# isaac#603 adds 8 core cases for bind-mount source checks (hosted 1238 -> 1246, core 1056 -> 1064).
+# isaac#590 adds 10 reader cases, 8 parity cases and 7 warm-up cases.
+HOSTED_UNIT_BASELINE = 1271
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -356,7 +360,7 @@ HOSTED_UNIT_BASELINE = 1258
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1258。
+#   以下五組的測試數量下限合計為 1271。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -405,8 +409,8 @@ HOSTED_UNIT_BASELINE = 1258
 #   isaac#584 的相機設定測試使 core 案例從 1020 增至 1023。
 #   isaac#610 adds 30 core cases (977 -> 1007).
 #   isaac#594 adds 25 core cases (1026 -> 1051).
-#   isaac#590 adds 25 core cases (1051 -> 1076).
-HOSTED_UNIT_BASELINE_CORE = 1076
+#   isaac#603 adds 8 core cases (1056 -> 1064).
+HOSTED_UNIT_BASELINE_CORE = 1089
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -502,7 +506,7 @@ HOSTED_UNIT_BASELINE_DOCS = 119
 # isaac#583: read RTX returns from a custom OmniLidar USD and a mapped picoScan100 variant (GPU 45 -> 47).
 # isaac#608 checks depth from a camera facing empty space (GPU 47 -> 48).
 # isaac#584: inspect the shipped custom and D455 camera setups on a live stage (GPU 48 -> 50).
-# isaac#590 adds 1 GPU output parity case (GPU 50 -> 51).
+# isaac#590 adds 1 GPU output parity case.
 GPU_INTEGRATION_BASELINE = 51
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
