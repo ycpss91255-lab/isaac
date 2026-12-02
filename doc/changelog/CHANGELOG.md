@@ -27,6 +27,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- **Python 輸出模式的相機、IMU 與關節讀取器改用官方 `isaacsim.sensors.experimental` API（isaac#590）。** 相機使用 `CameraSensor`，解析度依 `(H, W)` 傳入。同一相機與解析度的 RGB 和 depth 共用一個 sensor，與舊路徑共用一個 render product 的行為一致。三種讀取器皆透過 `get_data()` 取得資料。IMU 略過 `physics_step == 0` 的暖機讀值及 `physics_step` 未變的重複讀值，因官方 `get_data()` 在讀值無效時會回傳上一筆。在 Isaac Sim 6.2.0.1 的 Jetbot 場景以 640×480 實測 600 個 tick，比對最後 50 幀。`CameraSensor` 建構時的 `enforce_square_pixels` 將垂直光圈由 15.2908 調為 15.7162（水平光圈維持 20.955，焦距維持 50），兩種光圈的 depth 渲染結果逐位元相同。`wp.array.numpy()` 回傳的 RGB（uint8，480×640×3）與 depth（float32，480×640×1）皆為 C-contiguous，讀取器仍保留 `np.ascontiguousarray` 作為防護。新舊路徑各自獨立啟動 Kit，depth（50 幀）、關節與 IMU（600 個 tick，tick 集合相同）皆逐位元相同。依映像內 `omni.syntheticdata` 的 sensors 測試解除 `limitedOps` 並將 AA 與其預設值設為 0。擷取的每個 tick 都驗證全域 op=0，且 HubCam 的 render product 回讀 `none`。在同一張 GPU 上獨立啟動相同舊路徑，RGB 仍會有差異。舊路徑兩次啟動的 RGB 有差異時，這兩項指標各以同次測試中舊路徑對應指標的 3 倍與 0.10 的較大值為上限。合併 main 後 hosted 測試基準為 1264（core 1082），GPU 整合測試基準為 51（含本次新增的 `test_output_parity_gpu.py` 1 項）。
 - **自訂相機與 RealSense D455 改用 Isaac Sim 6.2 的 `RtxCamera`（isaac#584）。** 自訂相機依 YAML 的 `fps`、解析度及水平與垂直視野設定每個鏡頭，焦距與孔徑依 stage 單位換算。D455 從 `Isaac/Sensors/RealSense/D455/rsd455.usd` 載入，保留資產原有的渲染產品、影像尺寸（深度為 2048×1080）與視野，僅依 `sensor.depth_range_m` 設定深度相機的裁切範圍。感測器透過官方 `enable_extension` 啟用缺少的擴充套件，啟用失敗時拋出 `RuntimeError`。
 - **容器入口改由 base 的 orchestrator 接手（isaac#249）。** `script/entrypoint.sh` 改為不含 `exec` 與 base plumbing 的 bringup，由 `/usr/local/lib/base/entrypoint.sh` 載入；devel stage 整個目錄複製 base 的 runtime helper，接著執行 `chmod 0755 /usr/local/lib/base/*.sh`，確保使用 ACL 的建置環境也能執行這些腳本，並將 `ENTRYPOINT` 指向 orchestrator。新增 7 項 core 靜態測試與 1 項 bats 案例，hosted 基準由 1184 增至 1191（core 1004 → 1011），bats core 由 142 增至 143。
 - **串流畫面驗證（isaac#173）** 每次取樣採單階段完整判定，亮像素比例須達 0.1，紅色比例等條件也須通過。owv Tier B 的 `test.setTimeout` 涵蓋暖機、連線與畫面輪詢，isaac 的 `probe.mjs` 則以 420 秒為預設總預算上限（deadline），實際耗時上限也受最多 6 個 session 限制。Chromium 啟動時加入 `--disable-features=WebRtcHideLocalIpsWithMdns`。
@@ -61,6 +62,8 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- **修正 sensors 測試的排除範圍（isaac#637）。** 只有 `isaacsim.sensors.experimental.rtx` 會在索引 2 排除 `TestTiledCameraSensor.test_tiled_data`，並保留官方索引 0、1 的排除項目。新增一項 hosted core 回歸測試，逐一檢查 14 個 sensors 啟動腳本的參數。
+- **Python 輸出模式的 GPU 測試在暖機期間等待首張 RGB（isaac#636）。** 至少執行 30 步，以 `MODE_RGB_WAIT_SEC` 指定首幀時限（預設 300 秒），並回報首幀的步數。另增 7 個 hosted core 案例驗證時限及最少暖機步數。
 
 - **修正串流公開位址的 Kit 參數（isaac#605）。** `IsaacDriver` 與 `runheadless-host-config.sh` 改用 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 傳入公開位址。在 `ISAAC_KIT_EXTRA_ARGS` 中以新名稱或舊名稱明確指定位址時，驅動程式會沿用該參數。
 - **保留 Driver 的結束碼（isaac#587）。** `IsaacDriver.run()` 正常結束時以結束碼 0 關閉 Kit。生命週期中若發生例外，會先印出 traceback 並寫出 stdout 與 stderr 緩衝區中的內容，再以結束碼 1 關閉 Kit。
