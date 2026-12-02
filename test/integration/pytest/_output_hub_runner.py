@@ -93,13 +93,16 @@ def _array_shape(array):
 
 
 def _wait_for_sources(app, out, counts, kinds, *, deadline):
-    """Render and poll until every source has delivered a sample."""
-    for tick in range(1, 3 * _STEPS + 1):
+    """Stop at the first complete set of samples, or report what is missing."""
+    renders = 0
+    while renders < 3 * _STEPS and time.monotonic() < deadline:
         app.update()
         out.step(time.monotonic())
-        if tick >= _STEPS and all(counts[kind] for kind in kinds):
-            break
-    return tick
+        renders += 1
+        if all(counts[kind] for kind in kinds):
+            return renders
+    missing = ", ".join(kind for kind in kinds if not counts[kind])
+    raise TimeoutError(f"Warm-up ended after {renders} renders, waiting for {missing}")
 
 
 def _check_render_pause(app, out, rendered_counts):
@@ -163,6 +166,8 @@ def _main():
     parser.add_argument("--repo-root", required=True)
     parser.add_argument("--robot-usd", required=True)
     parser.add_argument("--scene-usd", required=True)
+    parser.add_argument("--warmup-deadline", type=float, default=float("inf"),
+                        help="absolute monotonic deadline for the fixture's warm-up")
     args = parser.parse_args()
 
     os.environ["ISAAC_LIVESTREAM"] = "0"
@@ -241,8 +246,10 @@ def _main():
         for kind in kinds:
             out.register(partial(record, kind), kinds=[kind])
         omni.timeline.get_timeline_interface().play()
-        # Shader compilation on a cold GPU can outlast the initial 300 ticks.
-        _wait_for_sources(app, out, counts, kinds, deadline=None)
+        start = time.monotonic()
+        renders = _wait_for_sources(app, out, counts, kinds, deadline=args.warmup_deadline)
+        print(f"[HUB WARMUP] renders={renders} seconds={time.monotonic() - start:.3f}",
+              flush=True)
 
         for tag, kind in (
             ("RGB", "rgb"), ("DEPTH", "depth"), ("LIDAR3D", "lidar_3d"),
