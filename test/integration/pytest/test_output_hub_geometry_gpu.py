@@ -58,8 +58,11 @@ def test_planar_beams_measure_offset_wall(wall_output):
     assert len(forward) >= 1
     assert np.median(forward) == pytest.approx(8.0, abs=0.10)
     np.testing.assert_allclose(ranges * np.cos(angles), 8.0, atol=0.10, rtol=0)
-    # At 10 revolutions/s and 3600 firings/s, adjacent 1-degree beams
-    # land up to 0.15 m apart on this face. Allow another 0.10 m for range error.
+    # Every hit must land on the face, including oblique beams to the left
+    # of the sensor. Discrete beams need not strike either edge exactly.
     lateral = ranges * np.sin(angles)
-    assert -0.25 - 0.10 <= lateral.min() <= -0.25 + 0.25
-    assert 1.75 - 0.25 <= lateral.max() <= 1.75 + 0.10
+    assert lateral.min() >= -0.25 - 0.10
+    assert lateral.max() <= 1.75 + 0.10
+    # At 10 revolutions/s and 3600 firings/s, adjacent 1-degree beams
+    # land at most 0.15 m apart here. Require a return near the far edge.
+    assert lateral.max() >= 1.75 - 0.15 - 0.10

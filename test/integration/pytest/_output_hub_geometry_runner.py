@@ -54,6 +54,8 @@ def _measure(app, output, annotator, destination):
     from isaacsim.sensors.experimental.rtx import parse_generic_model_output_data
 
     samples = {}
+    scans = []
+    timeline = omni.timeline.get_timeline_interface()
 
     def record_cloud(frame):
         if "points" in samples or len(frame.data) < 100:
@@ -71,19 +73,23 @@ def _measure(app, output, annotator, destination):
         if "ranges" in samples:
             return
         hit = frame.data["ranges"] > 0
-        if np.count_nonzero(hit) >= 5:
-            samples["ranges"] = frame.data["ranges"][hit].copy()
-            samples["angles"] = frame.data["angles"][hit].copy()
+        if np.any(hit):
+            scans.append((frame.stamp, frame.data["ranges"][hit], frame.data["angles"][hit]))
+        # The first callback can contain only one sector of a rotary scan.
+        # Collect across two 10 Hz revolutions after the first positive return.
+        if scans and frame.stamp - scans[0][0] >= 0.2:
+            samples["ranges"] = np.concatenate([ranges for _, ranges, _ in scans])
+            samples["angles"] = np.concatenate([angles for _, _, angles in scans])
 
     output.register(record_cloud, kinds=["lidar_3d"])
     output.register(record_scan, kinds=["lidar_2d"])
-    omni.timeline.get_timeline_interface().play()
+    timeline.play()
     deadline = time.monotonic() + 240.0
     while "points" not in samples or "ranges" not in samples:
         if time.monotonic() >= deadline:
             raise RuntimeError(f"Timed out waiting for wall returns, captured {sorted(samples)}")
         app.update()
-        output.step(time.monotonic())
+        output.step(timeline.get_current_time())
     np.savez(destination, **samples)
 
 
