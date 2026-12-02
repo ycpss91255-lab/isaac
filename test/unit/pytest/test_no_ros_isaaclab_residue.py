@@ -79,7 +79,6 @@ def test_active_docs_and_readmes_do_not_reference_action_graph_guide():
 @pytest.mark.parametrize(
     "relative_path",
     [
-        "src/doc/zed_install.md",
         "src/script/standalone_common.py",
         "test/integration/no_ros/README.md",
     ],

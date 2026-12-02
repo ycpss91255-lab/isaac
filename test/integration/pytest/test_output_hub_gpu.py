@@ -34,7 +34,7 @@ RUNNER = Path(__file__).parent / "_output_hub_runner.py"
 PYTHON_SH = "/isaac-sim/python.sh"
 SUBPROC_TIMEOUT_SEC = 900
 
-# Provisional geometry thresholds for the Ouster OS1 in the Jetbot scene.
+# Geometry thresholds for the USD-authored 3D lidar in the Jetbot scene.
 MIN_CLOUD_POINTS = 1000
 MIN_GROUND_POINTS = 200
 MAX_GROUND_Z_ABS_M = 0.02
@@ -48,10 +48,11 @@ requires_isaac = pytest.mark.skipif(
 
 
 @pytest.fixture(scope="module")
-def runner_output():
+def runner_output(tmp_path_factory):
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER), "--repo-root", str(REPO_ROOT),
-         "--robot-usd", str(fetch_test_asset("jetbot"))],
+         "--robot-usd", str(fetch_test_asset("jetbot")),
+         "--scene-usd", str(tmp_path_factory.mktemp("hub") / "scene.usda")],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, timeout=SUBPROC_TIMEOUT_SEC,
     )

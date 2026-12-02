@@ -42,7 +42,7 @@ EXPECTED_JOINT_COUNT = 2
 EXPECTED_ROBOT_ROOT_PRIM_NAME = "/jetbot"
 
 
-def _run_once(robot_usd):
+def _run_once(robot_usd, camera_robot_usd):
     """Run the headless example runner once; return CompletedProcess."""
     return subprocess.run(
         [
@@ -52,6 +52,8 @@ def _run_once(robot_usd):
             str(REPO_ROOT),
             "--robot-usd",
             str(robot_usd),
+            "--camera-robot-usd",
+            str(camera_robot_usd),
         ],
         capture_output=True,
         text=True,
@@ -69,7 +71,7 @@ def _boot_succeeded(result) -> bool:
     )
 
 
-def _run_with_retry(robot_usd):
+def _run_with_retry(robot_usd, tmpdir):
     """Run headless with retry <= 1, logging each attempt (GPU CI policy)."""
     result = None
     for attempt in range(MAX_RETRIES + 1):
@@ -79,7 +81,7 @@ def _run_with_retry(robot_usd):
             f"(timeout={SUBPROC_TIMEOUT_SEC}s)\n"
         )
         try:
-            result = _run_once(robot_usd)
+            result = _run_once(robot_usd, tmpdir / f"jetbot-camera-{attempt}.usda")
         except subprocess.TimeoutExpired:
             sys.stderr.write(
                 f"[example-gpu-integration] attempt {attempt + 1} timed out "
@@ -113,10 +115,10 @@ def _dump(result) -> None:
 
 
 @pytest.fixture(scope="module")
-def example_run():
+def example_run(tmp_path_factory):
     """Boot the Jetbot scene headless once (module-scoped, retry<=1)."""
     robot_usd = fetch_test_asset("jetbot")
-    result = _run_with_retry(robot_usd)
+    result = _run_with_retry(robot_usd, tmp_path_factory.mktemp("jetbot"))
     if not _boot_succeeded(result):
         _dump(result)
         pytest.fail(

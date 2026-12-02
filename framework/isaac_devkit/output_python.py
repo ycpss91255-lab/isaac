@@ -49,9 +49,9 @@ def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
         sensor = IMUSensor(imu.prim)
         sources.append((imu.name, "imu", _imu_reader(sensor)))
     if lidars_3d or lidars_2d:
-        from isaac_devkit.sensors import _enable_extensions
+        from isaac_devkit.sensor_dispatch import enable_rtx_extension
 
-        _enable_extensions("isaacsim.sensors.experimental.rtx")
+        enable_rtx_extension()
         from isaacsim.core.experimental.utils import stage as stage_utils
         from isaacsim.sensors.experimental.rtx import LidarSensor
         from pxr import Sdf

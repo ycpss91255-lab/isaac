@@ -12,7 +12,7 @@ np = pytest.importorskip("numpy")
 _FRAMEWORK_DIR = Path(__file__).resolve().parents[3] / "framework"
 sys.path.insert(0, str(_FRAMEWORK_DIR))
 
-from isaac_devkit import output_python, sensors  # noqa: E402
+from isaac_devkit import output_python, sensor_dispatch  # noqa: E402
 from isaac_devkit.output_hub import OutputHub  # noqa: E402
 
 pytestmark = pytest.mark.core
@@ -120,7 +120,7 @@ def test_make_sources_configures_only_3d_before_sensor_creation(rtx, monkeypatch
     token_type = object()
     sdf = SimpleNamespace(ValueTypeNames=SimpleNamespace(Token=token_type))
     monkeypatch.setitem(sys.modules, "pxr", SimpleNamespace(Sdf=sdf))
-    monkeypatch.setattr(sensors, "_enable_extensions", lambda *names: None)
+    monkeypatch.setattr(sensor_dispatch, "enable_rtx_extension", lambda: None)
     monkeypatch.setattr(output_python, "_resolve_lidar_path",
                         lambda stage, path: path + "/Lidar")
 
