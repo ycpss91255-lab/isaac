@@ -47,7 +47,6 @@ def lidar(stage, path, elevations):
     for name, sdf_type, value in (
         ("scanType", types.Token, "ROTARY"),
         ("scanRateBaseHz", types.UInt, 10),
-        ("reportRateBaseHz", types.UInt, rate),
         ("patternFiringRateHz", types.UInt, rate),
         ("numberOfEmitters", types.UInt, count),
         ("numberOfChannels", types.UInt, count),
