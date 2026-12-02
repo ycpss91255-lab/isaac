@@ -93,7 +93,7 @@ check_plan() {
     [[ "${probe}" == *"id -G"* ]]
     [[ "${probe,,}" == *gid* || "${probe}" == *'stat -c %g'* ]]
     [[ "${probe}" =~ grep|case|=~|for[[:space:]] || "${probe}" == *'=='*'*'* ]]
-    [[ "${probe}" =~ ls[[:space:]]+[^\;\&\|]*(/isaac-sim|/workspace/isaaclab|\$) ]]
+    [[ "${probe}" =~ ls[[:space:]]+[^\;\&\|]*(/isaac-sim|\$) ]]
   done
   [ "${cases[1000:1000]}" = 1 ]
   [ "${cases[1234:1234]}" = 1 ]
@@ -110,7 +110,7 @@ check_plan() {
   check_plan devel-base
 }
 
-@test "uid_matrix: --no-gpu dry-run honors the Lab base and devel target overrides" {
+@test "uid_matrix: --no-gpu dry-run honors the base and devel target overrides" {
   export BASE_IMAGE=nvcr.io/nvidia/isaac-lab:3.0.0
   export UID_MATRIX_TARGET=devel
   run bash "${SCRIPT}" --no-gpu --dry-run
@@ -155,7 +155,6 @@ sudo() { [[ "$*" == "-n true" ]]; }
 export -f id sudo
 bash -euxo pipefail -c "${probe}" "$@" 2>"${FIXTURE}/trace-${CASE_UID}-${CASE_GID}"
 STUB
-  unset ISAACLAB_PATH
   export BASE_IMAGE=nvcr.io/nvidia/isaac-sim:6.2.0.1 UID_MATRIX_TARGET=devel
   run bash "${SCRIPT}" --no-gpu
   [ "${status}" -eq 0 ]
