@@ -352,7 +352,8 @@
 # isaac#593 adds 7 core exception tests and removes 1 obsolete output test (hosted 1232 -> 1238, core 1050 -> 1056).
 # isaac#603 adds 8 core cases for bind-mount source checks (hosted 1238 -> 1246, core 1056 -> 1064).
 # isaac#590 adds 10 reader cases and 8 parity cases.
-HOSTED_UNIT_BASELINE = 1264
+# isaac#636 adds 7 first-frame warm-up cases.
+HOSTED_UNIT_BASELINE = 1271
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -410,7 +411,7 @@ HOSTED_UNIT_BASELINE = 1264
 #   isaac#610 adds 30 core cases (977 -> 1007).
 #   isaac#594 adds 25 core cases (1026 -> 1051).
 #   isaac#603 adds 8 core cases (1056 -> 1064).
-HOSTED_UNIT_BASELINE_CORE = 1082
+HOSTED_UNIT_BASELINE_CORE = 1089
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
