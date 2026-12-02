@@ -14,7 +14,6 @@ from isaac_devkit.scene import (
     generate_instances,
     load_scene,
     resolve_model_path,
-    resolve_sensor_configs,
     to_spawn_specs,
 )
 
@@ -23,6 +22,5 @@ __all__ = [
     "generate_instances",
     "load_scene",
     "resolve_model_path",
-    "resolve_sensor_configs",
     "to_spawn_specs",
 ]
