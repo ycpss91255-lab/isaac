@@ -360,7 +360,7 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest \
     test/integration/pytest/test_camera_headless.py
 ```
 
-CI 的 `core-gpu-pythontests-core` 與 `core-gpu-pythontests-sensors` 工作並行執行 Isaac Sim 官方 `core` 與 `sensors` Python 測試。觸發條件、產物與已知例外見[測試指南](test/TEST.md#official-isaac-sim-python-buckets-438-440)。
+CI 的 `core-gpu-pythontests-core` 與 `core-gpu-pythontests-sensors` 工作並行執行 Isaac Sim 官方 `core` 與 `sensors` Python 測試。在 Isaac Sim 6.2.0.1 上，sensors 工作會修補相機測試，讓測試等到資料有效，並在關閉 stage 前釋放相機資源。受影響的測試與移除修補的條件見[測試指南](test/TEST.md#official-isaac-sim-python-buckets-438-440)。
 
 對 `test/integration/` 執行 pytest，即可一併執行 GPU 整合測試與 [無 ROS 驗證](../test/integration/no_ros/README.md)。
 

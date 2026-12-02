@@ -19,6 +19,9 @@ done
 . ./.env.generated
 
 artifacts="${PWD}/artifacts/pythontests"
+patch_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/patches" && pwd)"
+test_image="${DOCKER_HUB_USER:?}/${IMAGE_NAME:?}:test"
+camera_overlay=""
 mkdir -p "${artifacts}"
 status=0
 # Observed runtimes reached ~764s for asset and ~14s for deprecated (#440),
@@ -35,11 +38,32 @@ for bucket in "$@"; do
   chmod a+rwx "${kit_output}"
   script_args="--/exts/omni.kit.test/testExtOutputPath=/artifacts/kit-logs"
   runner=(/isaac-sim/run_tests.py)
+  camera_mounts=()
   if [[ "${bucket}" == core ]]; then
     # Cold shader compilation can exhaust Kit's default 300 seconds in core.utils.
     # This setting preserves any explicit timeout in an extension's test config.
     script_args+=" --/exts/omni.kit.test/testExtDefaultTimeout=600"
   elif [[ "${bucket}" == sensors ]]; then
+    # Copy from the same image the suite runs in. The non-root Kit user
+    # cannot write the packaged tests on all supported host UIDs.
+    if [[ -z ${camera_overlay} ]]; then
+      overlay_root="$(mktemp -d)"
+      trap 'rm -rf -- "${overlay_root}"' EXIT
+      camera_overlay="${overlay_root}/tests"
+      mkdir -m 777 "${camera_overlay}"
+      camera_tests=/isaac-sim/extsDeprecated/isaacsim.sensors.camera/isaacsim/sensors/camera/tests
+      if ! docker run --rm --name "${container}-patch" \
+        -v "${patch_dir}/prepare_camera_tests.sh:/prepare-camera.sh:ro" \
+        -v "${patch_dir}/camera-readiness.patch:/camera.patch:ro" \
+        -v "${camera_overlay}:/patched" --entrypoint bash "${test_image}" \
+        /prepare-camera.sh "${camera_tests}" /patched /camera.patch; then
+        echo "Official camera patch failed. Check IsaacSim#966 before updating the image or patch." >&2
+        exit 1
+      fi
+    fi
+    for source in "${camera_overlay}"/*.py; do
+      camera_mounts+=(-v "${source}:${camera_tests}/${source##*/}:ro")
+    done
     # run_tests.py shares script_args across the bucket. Append the override
     # only to the RTX launcher, after its two upstream excludes.
     # This wrapper relies on the official /isaac-sim/run_tests.py launching each
@@ -78,7 +102,7 @@ runpy.run_path(script, run_name="__main__")
     -v "${PWD}/isaac-sim/kit/cache:/isaac-sim/kit/cache" \
     -v "${report}:${container_report}" \
     -v "${kit_output}:/artifacts/kit-logs" \
-    --entrypoint python3 "${DOCKER_HUB_USER:?}/${IMAGE_NAME:?}:test" \
+    "${camera_mounts[@]}" --entrypoint python3 "${test_image}" \
     "${runner[@]}" --suite pythontests --bucket "${bucket}" \
     --output "${container_report}" --script-args="${script_args}" || docker_status=$?
   timeout_message=""
