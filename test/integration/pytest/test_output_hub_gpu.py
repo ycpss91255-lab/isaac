@@ -27,15 +27,15 @@ if str(_TEST_DIR) not in sys.path:
     sys.path.insert(0, str(_TEST_DIR))
 
 from test_assets import fetch_test_asset  # noqa: E402
+from _output_hub_runner import WARMUP_TIMEOUT_SEC  # noqa: E402
 
 pytestmark = pytest.mark.core
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RUNNER = Path(__file__).parent / "_output_hub_runner.py"
 PYTHON_SH = "/isaac-sim/python.sh"
-SUBPROC_TIMEOUT_SEC = 900
 # Leave time for the physics-only and resumed-render checks, then Kit shutdown.
-POST_WARMUP_RESERVE_SEC = 120
+SUBPROC_TIMEOUT_SEC = WARMUP_TIMEOUT_SEC + 120
 
 # Geometry thresholds for the USD-authored 3D lidar in the Jetbot scene.
 MIN_CLOUD_POINTS = 1000
@@ -54,7 +54,7 @@ requires_isaac = pytest.mark.skipif(
 def runner_output(tmp_path_factory):
     robot_usd = fetch_test_asset("jetbot")
     scene_usd = tmp_path_factory.mktemp("hub") / "scene.usda"
-    warmup_deadline = time.monotonic() + SUBPROC_TIMEOUT_SEC - POST_WARMUP_RESERVE_SEC
+    warmup_deadline = time.monotonic() + WARMUP_TIMEOUT_SEC
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER), "--repo-root", str(REPO_ROOT),
          "--robot-usd", str(robot_usd), "--scene-usd", str(scene_usd),

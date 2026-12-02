@@ -38,6 +38,7 @@ _CAMERA = "/World/HubCam"
 _IMU = f"{_CHASSIS}/HubImu"
 _WIDTH, _HEIGHT = 640, 480
 _STEPS = 300
+WARMUP_TIMEOUT_SEC = 780
 
 
 def _build_stage(robot_usd, stage=None):
@@ -95,7 +96,7 @@ def _array_shape(array):
 def _wait_for_sources(app, out, counts, kinds, *, deadline):
     """Stop at the first complete set of samples, or report what is missing."""
     renders = 0
-    while renders < 3 * _STEPS and time.monotonic() < deadline:
+    while time.monotonic() < deadline:
         app.update()
         out.step(time.monotonic())
         renders += 1
@@ -166,7 +167,8 @@ def _main():
     parser.add_argument("--repo-root", required=True)
     parser.add_argument("--robot-usd", required=True)
     parser.add_argument("--scene-usd", required=True)
-    parser.add_argument("--warmup-deadline", type=float, default=float("inf"),
+    parser.add_argument("--warmup-deadline", type=float,
+                        default=time.monotonic() + WARMUP_TIMEOUT_SEC,
                         help="absolute monotonic deadline for the fixture's warm-up")
     args = parser.parse_args()
 
