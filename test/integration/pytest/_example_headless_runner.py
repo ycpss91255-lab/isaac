@@ -31,26 +31,19 @@ def _build_scene_dict(robot_usd: str) -> dict:
     }
 
 
-def _camera_cfg() -> dict:
-    """Custom RGB camera mounted on the Jetbot chassis (no external assets)."""
-    return {
-        "mount": {
-            "parent_prim": _CHASSIS_PRIM,
-            "pose": {"xyz": [0.1, 0.0, 0.1], "rpy": [0.0, 0.0, 0.0]},
-        },
-        "sensor": {"category": "camera", "type": "custom"},
-        "sensors": [
-            {
-                "role": "rgb",
-                "name": "color",
-                "pose": {"xyz": [0.0, 0.0, 0.0], "rpy": [0.0, 0.0, 0.0]},
-                "resolution": [1280, 720],
-                "fps": 30,
-                "hfov": 90.0,
-                "vfov": 60.0,
-            }
-        ],
-    }
+def _write_robot_with_camera(robot_usd, path):
+    from pxr import Usd, UsdGeom
+    from _usd_sensor_fixtures import camera
+
+    stage = Usd.Stage.CreateNew(path)
+    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+    robot = UsdGeom.Xform.Define(stage, "/jetbot").GetPrim()
+    robot.GetReferences().AddReference(robot_usd)
+    stage.SetDefaultPrim(robot)
+    cam = camera(stage, "/jetbot/chassis/color")
+    cam.AddTranslateOp().Set((0.1, 0, 0.1))
+    stage.GetRootLayer().Save()
 
 
 def _cuda_device_count() -> int:
@@ -70,6 +63,7 @@ def _main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", required=True)
     parser.add_argument("--robot-usd", required=True)
+    parser.add_argument("--camera-robot-usd", required=True)
     args = parser.parse_args()
 
     os.environ["ISAAC_LIVESTREAM"] = "0"
@@ -110,14 +104,19 @@ def _main() -> None:
                 signal.signal(signal.SIGTERM, self._on_signal)
                 try:
                     import omni.usd
-
-                    scene = _build_scene_dict(robot_usd)
-                    stage = omni.usd.get_context().get_stage()
                     from isaac_devkit.scene import build_scene
+                    from isaac_devkit.sensor_dispatch import classify_sensors
+
+                    _write_robot_with_camera(robot_usd, args.camera_robot_usd)
+                    scene = _build_scene_dict(args.camera_robot_usd)
+                    stage = omni.usd.get_context().get_stage()
 
                     # The absolute robot.model path bypasses the MODEL_PATH search.
                     build_scene(scene, stage, repo_root)
-                    self._setup_camera(stage)
+
+                    for sensor in classify_sensors(stage):
+                        if sensor.path == f"{_CHASSIS_PRIM}/color" and sensor.type == "camera":
+                            print(f"[CAMERA PRIM] {sensor.path}", flush=True)
                     self._ensure_scene_defaults(stage)
                     self._play_timeline()
                     self.setup(stage)
@@ -130,17 +129,6 @@ def _main() -> None:
                     sys.stdout.flush()
                     sys.stderr.flush()
                     self._app.close()
-
-            def _setup_camera(self, stage) -> None:
-                from pxr import UsdGeom
-
-                from isaac_devkit.sensors import setup_camera
-
-                mount = setup_camera(_camera_cfg(), stage)
-                camera = stage.GetPrimAtPath(f"{mount}/color")
-                if not camera or not camera.IsA(UsdGeom.Camera):
-                    raise AssertionError(f"Missing USD camera under {mount}")
-                print(f"[CAMERA PRIM] {camera.GetPath()}", flush=True)
 
             def setup(self, stage) -> None:
                 import carb.settings

@@ -55,7 +55,29 @@ check_operator_volumes() {
   ' <(printf '%s\n' "${effective_kv}") <(printf '%s\n' "${repo_kv}") >&2
 }
 
+selected_stage_section() {
+  # The base wrapper passes its original argv. Stop at the container command.
+  local target=devel
+  while (( $# )); do
+    case "$1" in
+      -t|--target) target="$2"; shift 2 ;;
+      -C|--chdir|--gui|--lang) shift 2 ;;
+      -d|--detach|-s|--setup|--gui=*|--no-x11-cookie|--build|--no-rm|\
+      --dry-run|-v|--verbose|-vv|--very-verbose) shift ;;
+      *) break ;;
+    esac
+  done
+
+  # Base configures devel at the top level and publishes devel-test as test.
+  case "${target}" in
+    devel) return 0 ;;
+    test) target=devel-test ;;
+  esac
+  printf 'stage:%s\n' "${target}"
+}
+
 check_bind_sources() {
+  local stage_section="$1"
   local effective_kv
   if ! effective_kv="$(merged_kv "${repo_root}/setup.toml" "${repo_root}/setup.local.toml")"; then
     printf '[run] WARNING: could not check bind-mount sources.\n' >&2
@@ -77,7 +99,13 @@ check_bind_sources() {
   local variable_re='\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}'
   local unresolved_re='\$[a-zA-Z_{]'
   while IFS=$'\t' read -r section key mount; do
-    [[ "${section}" == volumes && "${key}" =~ ^mount_[0-9]+$ && "${mount}" == *:* ]] || continue
+    if [[ "${section}" == "${stage_section}" ]]; then
+      [[ "${key}" == volumes.* ]] || continue
+      key="${key#volumes.}"
+    else
+      [[ "${section}" == volumes ]] || continue
+    fi
+    [[ "${key}" =~ ^mount_[0-9]+$ && "${mount}" == *:* ]] || continue
     rest="${mount%%:*}"
     path=''
     # Consume each reference once and treat generated values as literal data.
@@ -117,4 +145,4 @@ if [[ -x "${init_dirs}" ]]; then
   "${init_dirs}" --quiet
 fi
 
-check_bind_sources
+check_bind_sources "$(selected_stage_section "$@")"

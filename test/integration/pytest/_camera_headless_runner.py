@@ -1,4 +1,4 @@
-"""Boot a headless driver and report the USD camera prims built from its YAML."""
+"""Boot a headless driver and report the cameras discovered in a generated USD."""
 
 import argparse
 import ctypes
@@ -25,7 +25,6 @@ def _cuda_device_count() -> int:
 def _main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--script-dir", required=True)
-    parser.add_argument("--camera-yaml", required=True)
     parser.add_argument("--usd-path", required=True)
     args = parser.parse_args()
 
@@ -49,13 +48,18 @@ def _main() -> None:
         from isaac_driver import IsaacDriver  # noqa: E402
 
         usd_path = args.usd_path
-        camera_yaml = args.camera_yaml
 
         class _CameraSmokeDriver(IsaacDriver):
             USD = usd_path
 
-            # Exercise camera creation without boot-time extensions.
+            # USD camera discovery needs no boot extensions.
             BOOT_EXTENSIONS = ()
+
+            def _open_stage(self):
+                from _usd_sensor_fixtures import write_sensor_scene
+
+                write_sensor_scene(self.USD, cameras_only=True)
+                return super()._open_stage()
 
             def setup(self, stage) -> None:
                 import carb.settings
@@ -65,16 +69,11 @@ def _main() -> None:
                 print(f"[CUDA OK] devices={_cuda_device_count()}", flush=True)
                 print("[BOOT OK]", flush=True)
 
-                from camera_setup import load_config, setup_camera
-                from pxr import UsdGeom
+                from isaac_devkit.sensor_dispatch import classify_sensors
 
-                cfg = load_config(camera_yaml)
-                mount = setup_camera(cfg, stage)
-                for sensor in cfg["sensors"]:
-                    camera = stage.GetPrimAtPath(f"{mount}/{sensor['name']}")
-                    if not camera or not camera.IsA(UsdGeom.Camera):
-                        raise AssertionError(f"Missing camera {sensor['name']} under {mount}")
-                    print(f"[CAMERA PRIM] {camera.GetPath()}", flush=True)
+                for sensor in classify_sensors(stage):
+                    if sensor.path.startswith("/World/Robot/") and sensor.type in ("camera", "depth_camera"):
+                        print(f"[CAMERA PRIM] {sensor.path}", flush=True)
                 assert not stage.GetPrimAtPath("/World/CameraGraphs").IsValid()
 
             def main(self) -> None:

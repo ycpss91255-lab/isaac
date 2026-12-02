@@ -34,6 +34,17 @@ class SensorInfo:
     has_omni_sensor_api: bool
 
 
+def enable_rtx_extension():
+    """Enable the RTX sensor API before importing its readers."""
+    from omni.kit.app import get_app
+
+    manager = get_app().get_extension_manager()
+    if manager.is_extension_enabled(_RTX):
+        return
+    if not manager.set_extension_enabled_immediate(_RTX, True):
+        raise RuntimeError(f"failed to enable Kit extension {_RTX!r}")
+
+
 def _schemas(prim):
     # GetAppliedSchemas() omits schemas whose plugins are absent on the host.
     schemas = prim.GetMetadata("apiSchemas")

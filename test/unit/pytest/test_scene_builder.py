@@ -1,7 +1,6 @@
 """Unit tests for isaac_devkit.scene — host-runnable, no Isaac Sim required.
 
-Tests cover: YAML loading, validation, model path resolution,
-multi-instance generation, and sensor config reference resolution.
+Tests cover: YAML loading, validation, model path resolution and multi-instance generation.
 """
 
 import math
@@ -46,25 +45,6 @@ def repo_root(tmp_path, model_root):
     root = tmp_path / "isaac"
     # Material YAML paths are relative to the scene repository.
     (root / "model" / "usd" / "object" / "pallet").mkdir(parents=True)
-    sensor_dir = root / "config" / "camera"
-    sensor_dir.mkdir(parents=True)
-    sensor_cfg = {
-        "mount": {"parent_prim": "/World/Robot/base_link", "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
-        "sensor": {"category": "camera", "type": "realsense", "asset_suffix": "x"},
-        "ros": {"topic_prefix": "/cam", "frame_id_prefix": "cam"},
-        "streams": {"color": True, "depth": True},
-    }
-    (sensor_dir / "realsense.yaml").write_text(yaml.dump(sensor_cfg))
-
-    imu_dir = root / "config" / "imu"
-    imu_dir.mkdir(parents=True)
-    imu_cfg = {
-        "mount": {"parent_prim": "/World/Robot/base_link", "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
-        "sensor": {"category": "imu", "type": "imu"},
-        "ros": {"topic_prefix": "/imu", "frame_id_prefix": "imu"},
-    }
-    (imu_dir / "default.yaml").write_text(yaml.dump(imu_cfg))
-
     return root
 
 
@@ -102,10 +82,6 @@ def full_scene(repo_root):
                 "spacing": [0, 0.2, 0],
             },
         ],
-        "sensors": [
-            "config/camera/realsense.yaml",
-            "config/imu/default.yaml",
-        ],
     }
     path = repo_root / "scene" / "full.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -130,7 +106,6 @@ class TestLoadScene:
         scene = scene_builder.load_scene(full_scene, repo_root=repo_root)
         assert "robot" in scene
         assert len(scene["objects"]) == 2
-        assert len(scene["sensors"]) == 2
 
     def test_rejects_missing_file(self, tmp_path):
         with pytest.raises(FileNotFoundError):
@@ -362,22 +337,13 @@ class TestGenerateInstances:
         assert len(instances) == 1
 
 
-class TestResolveSensorConfigs:
-    def test_resolves_sensor_paths(self, full_scene, repo_root):
-        scene = scene_builder.load_scene(full_scene, repo_root=repo_root)
-        resolved = scene_builder.resolve_sensor_configs(scene, repo_root)
-        assert len(resolved) == 2
-        assert all(Path(p).exists() for p in resolved)
-
-    def test_rejects_missing_sensor_config(self, repo_root):
-        scene = {"sensors": ["config/lidar/nonexistent.yaml"]}
-        with pytest.raises(FileNotFoundError):
-            scene_builder.resolve_sensor_configs(scene, repo_root)
-
-    def test_empty_sensors_ok(self, repo_root):
-        scene = {}
-        resolved = scene_builder.resolve_sensor_configs(scene, repo_root)
-        assert resolved == []
+@pytest.mark.parametrize("placement", ["scene", "robot", "object"])
+def test_build_scene_rejects_sensor_config_before_resolving_models(placement):
+    scene = {"robot": {}, "objects": [{}]}
+    entry = {"scene": scene, "robot": scene["robot"], "object": scene["objects"][0]}[placement]
+    entry["sensors"] = []
+    with pytest.raises(ValueError, match="sensors must come from USD"):
+        scene_builder.build_scene(scene, stage=None, repo_root=None)
 
 
 class TestRpyToQuat:
