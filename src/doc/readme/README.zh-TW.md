@@ -1,8 +1,8 @@
 # isaac — workspace
 
-NVIDIA Isaac Sim workspace 內容（scripts、文件、感測器設定），屬於 `ycpss91255-lab/isaac`。
+NVIDIA Isaac Sim workspace 內容（scripts、文件），屬於 `ycpss91255-lab/isaac`。
 
-本目錄收的是跑在 repo 根目錄定義的 Isaac Sim Docker 開發環境**內**的可編輯內容（driver scripts、文件、感測器設定）。它以前是獨立的 repo `ycpss91255-lab/isaac`，以 `docker/` submodule 包著 Docker 環境；兩者已依 [#78](https://github.com/ycpss91255-lab/isaac/issues/78) 合併成這一個 repo，research repo 已封存。
+本目錄收的是跑在 repo 根目錄定義的 Isaac Sim Docker 開發環境**內**的可編輯內容（driver scripts、文件）。它以前是獨立的 repo `ycpss91255-lab/isaac`，以 `docker/` submodule 包著 Docker 環境；兩者已依 [#78](https://github.com/ycpss91255-lab/isaac/issues/78) 合併成這一個 repo，research repo 已封存。
 
 **[English](../../README.md)** | **[繁體中文](README.zh-TW.md)** | **[简体中文](README.zh-CN.md)** | **[日本語](README.ja.md)**
 
@@ -12,7 +12,7 @@ NVIDIA Isaac Sim workspace 內容（scripts、文件、感測器設定），屬�
 src/
 ├── README.md      # 主 README（英文）
 ├── LICENSE
-├── config/        # Sensor / scene 設定
+├── config/        # RViz 設定
 ├── doc/           # 文件、ADR、SOP
 │   ├── readme/    # README 翻譯版本
 │   └── adr/       # 架構決策紀錄（ADR）

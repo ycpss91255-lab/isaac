@@ -2,18 +2,19 @@
 
 import argparse
 import sys
+import time
 import traceback
 from pathlib import Path
 
 import numpy as np
 
 
-def _wall_scene(stage, config_dir):
+def _wall_scene(stage):
     import omni.replicator.core as rep
     from pxr import Gf, UsdGeom, UsdRender
 
     from isaac_devkit.output import Lidar2dOutput, Lidar3dOutput, setup_output
-    from isaac_devkit.sensors import load_config, setup_sensor
+    from _usd_sensor_fixtures import lidar
 
     UsdGeom.SetStageMetersPerUnit(stage, 1.0)
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
@@ -24,27 +25,24 @@ def _wall_scene(stage, config_dir):
     wall.AddTranslateOp().Set(Gf.Vec3d(8.01, 4, 1.5))
     wall.AddScaleOp().Set(Gf.Vec3f(0.02, 2, 1))
 
-    def mount(filename, xyz):
-        config = load_config(config_dir / filename)
-        config["mount"]["parent_prim"] = "/World"
-        config["mount"]["pose"] = {"xyz": xyz, "rpy": [0, 0, 0]}
-        return setup_sensor(config, stage)
-
-    cloud_path = mount("ouster_os1.yaml", [0, 0, 0])
-    scan_path = mount("example_rotary_2d.yaml", [0, 3.25, 1.5])
+    cloud_path = "/World/Cloud"
+    scan_path = "/World/ScanMount/Scan"
+    lidar(stage, cloud_path, list(range(-15, 16, 2)))
+    scan_mount = UsdGeom.Xform.Define(stage, "/World/ScanMount")
+    scan_mount.AddTranslateOp().Set(Gf.Vec3d(0, 3.25, 1.5))
+    lidar(stage, scan_path, [0])
     output = setup_output(
         {"ISAAC_OUTPUT_MODE": "python"},
         lidars_3d=[Lidar3dOutput("cloud", cloud_path)],
         lidars_2d=[Lidar2dOutput("scan", scan_path)],
     )
-    # The OS1 asset composes its OmniLidar below the mount. Read the official
-    # annotator on that sensor's render product to compare the very same tick.
+    # Read the official annotator on the same render product and simulation tick.
     products = {
         str(prim.GetPath()): UsdRender.Product(prim).GetCameraRel().GetTargets()
         for prim in stage.TraverseAll() if prim.IsA(UsdRender.Product)
     }
     matching = [path for path, cameras in products.items()
-                if any(camera.HasPrefix(cloud_path) for camera in cameras)]
+                if list(map(str, cameras)) == [cloud_path]]
     assert len(matching) == 1, (cloud_path, products)
     annotator = rep.AnnotatorRegistry.get_annotator("GenericModelOutput", device="cpu")
     annotator.attach(matching[0])
@@ -80,11 +78,12 @@ def _measure(app, output, annotator, destination):
     output.register(record_cloud, kinds=["lidar_3d"])
     output.register(record_scan, kinds=["lidar_2d"])
     omni.timeline.get_timeline_interface().play()
-    for step in range(300):
+    deadline = time.monotonic() + 240.0
+    while "points" not in samples or "ranges" not in samples:
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"Timed out waiting for wall returns, captured {sorted(samples)}")
         app.update()
-        output.step(float(step))
-        if "points" in samples and "ranges" in samples:
-            break
+        output.step(time.monotonic())
     np.savez(destination, **samples)
 
 
@@ -98,13 +97,16 @@ def _main():
     from _kit_boot import time_kit_boot
 
     with time_kit_boot() as SimulationApp:
-        app = SimulationApp({"headless": True})
+        app = SimulationApp({
+            "headless": True,
+            "extra_args": ["--enable", "isaacsim.sensors.experimental.rtx"],
+        })
     try:
         import omni.usd
 
         context = omni.usd.get_context()
         context.new_stage()
-        output, annotator = _wall_scene(context.get_stage(), root / "src/config/lidar")
+        output, annotator = _wall_scene(context.get_stage())
         _measure(app, output, annotator, args.samples)
         print("[WALL EXIT CLEAN]", flush=True)
     except Exception:

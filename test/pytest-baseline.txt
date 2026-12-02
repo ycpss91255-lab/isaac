@@ -147,7 +147,7 @@
 #   pre-creates /isaac-sim/extsUser, so Kit stops scanning ~/work for
 #   extensions. Live count was then 389.
 #   isaac#248 root cause (runtime extension enable under AppLauncher):
-#   adds 8. test_sensor_setup.py (6): isaac_devkit.sensors enables Kit
+#   adds 8. six sensor setup cases: the framework enables Kit
 #   extensions through the omni.kit.app extension manager with
 #   isaacsim.core.utils unimportable (enable / skip-if-enabled / ordering /
 #   the setup_camera bridge entry / failure raises) plus a static scan that
@@ -165,17 +165,7 @@
 #   script. Live count is now 399.
 #
 #   Three-layer sensor module split (ADR-0024): adds 41 hosted unit tests.
-#   test_sensor_prim.py (23): config loading, shared/per-category
-#   validation, ros: section optional (loads without ros:, validates ros:
-#   when present), host-pure helpers (fov_to_aperture, role_to_helper_type),
-#   get_category.
-#   test_sensor_ros.py (7 cases, removed in isaac#276) covered
-#   build_graph_topology (host-pure graph-spec
-#   builder with mocked pxr.Sdf), single/multi stream, overrides, topic and
-#   frame_id naming, module interface (setup_sensor_publish).
-#   test_sensors_dispatch.py (11): backward-compatible re-exports
-#   (load_config, get_category, validate_camera), setup_sensors stub, ros:
-#   optional via backcompat, _enable_extensions unchanged.
+#   Covered sensor configuration, ROS graph wiring and dispatcher compatibility.
 #   Live count is now 440 -- the enforced floor.
 #
 #   Physics-experiment extraction (isaac#309): test_render_settings.py
@@ -360,9 +350,10 @@
 # isaac#637 新增一項 core 回歸測試，確認 RTX 排除條件只傳給指定的啟動腳本。
 # isaac#576 adds ten docs guards and removes one core guide test (hosted 1272 -> 1281).
 # isaac#588 adds seven core cases for opening stages, readiness, timeouts and errors.
-# isaac#591 adds six core cases for Python lidar readers and USD token setup (hosted 1287 -> 1293, core 1095 -> 1101).
+# isaac#612 removes YAML sensor creation and the two docs cases for its retired ZED guide.
+# isaac#591 adds six core cases for Python lidar readers and USD token setup on top of the USD migration.
 # isaac#578: five hosted cases cover lidar registration, delivery and path errors.
-HOSTED_UNIT_BASELINE = 1305
+HOSTED_UNIT_BASELINE = 1205
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -371,7 +362,7 @@ HOSTED_UNIT_BASELINE = 1305
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
 #   collects each group with `-m <group>` and checks it against its own floor.
-#   以下五組的測試數量下限合計為 1305。
+#   以下五組的測試數量下限合計為 1205。
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
 #   stream   -- test_stream_ui.py, test_stream_visual_*.py
@@ -422,7 +413,8 @@ HOSTED_UNIT_BASELINE = 1305
 #   isaac#603 adds 8 core cases (1056 -> 1064).
 #   isaac#576 removes the retired guide test (core 1090 -> 1089).
 #   isaac#605 adds 6 core cases (1064 -> 1070).
-HOSTED_UNIT_BASELINE_CORE = 1113
+#   isaac#612 replaces hosted tests for YAML sensor creation with USD migration checks.
+HOSTED_UNIT_BASELINE_CORE = 1015
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -433,14 +425,15 @@ HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#549 adds four docs README cases (docs 91 -> 95).
 #   isaac#284 adds 8 docs cases for the published viewer image (docs 95 -> 103).
 #   isaac#576 adds ten residue checks (merged with main: docs 119 -> 129).
-HOSTED_UNIT_BASELINE_DOCS = 129
+#   isaac#612 removes the ZED guide from the documentation and residue checks (129 -> 127).
+HOSTED_UNIT_BASELINE_DOCS = 127
 
 # GPU_INTEGRATION_BASELINE -- the self-hosted GPU integration suite
 #   (test/integration/). NOT enforced at M1 (a skipped GPU job is
 #   not green, but hosted-only green is mergeable here). The full
 #   cross-runner aggregate (HOSTED_UNIT + GPU_INTEGRATION) is asserted at
-#   M2 with #132. The in-container suite exercises USD robot structure, camera
-#   prim creation and driver shutdown. The gate requires at least one pass.
+#   M2 with #132. The in-container suite exercises USD robot structure, USD-authored
+#   camera prims and driver shutdown. The gate requires at least one pass.
 #
 #   Baseline history: #134 added three scaffold smoke tests. Before #276,
 #   the GPU floor also included a ROS host leg.
@@ -521,16 +514,17 @@ HOSTED_UNIT_BASELINE_DOCS = 129
 # isaac#584: inspect the shipped custom and D455 camera setups on a live stage (GPU 48 -> 50).
 # isaac#590 adds 1 GPU output parity case.
 # isaac#588 adds one Kit integration case for stage composition and open errors.
-# isaac#591 checks 3D lidar ground returns and local ranges (GPU 51 -> 52).
-# isaac#578: official XYZ parity, OS1 wall coordinates and planar scan geometry.
-GPU_INTEGRATION_BASELINE = 56
+# isaac#612 replaces nine YAML-based GPU cases with seven USD sensor cases (52 -> 50).
+# isaac#591 checks 3D lidar ground returns and local ranges.
+# isaac#578: official XYZ parity, cloud coordinates and planar scan geometry.
+GPU_INTEGRATION_BASELINE = 54
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
 #   isaac#173 的兩組下限原合計 836（802 hosted-unit + 35 GPU-integration），
 #   加入容器清理範圍測試後為 837（803 hosted-unit + 35 GPU-integration）；isaac#327 移除範例後為 844（809 + 35）。
 #   isaac#625 raises the sum of the hosted and GPU floors from 1168 to 1180 (1133 + 47).
-#   The merged hosted and GPU floors sum to 1361 (1305 + 56).
+#   The merged hosted and GPU floors sum to 1259 (1205 + 54).
 AGGREGATE_TARGET = 126
 
 # BATS_BASELINE_<GROUP> -- floors for the devel-test bats specs, per group

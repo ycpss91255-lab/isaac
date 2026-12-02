@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "framework"))
 
-from isaac_devkit import sensors  # noqa: E402
+from isaac_devkit import sensor_dispatch  # noqa: E402
 from isaac_devkit.output import Lidar2dOutput, Lidar3dOutput, setup_output  # noqa: E402
 
 pytestmark = pytest.mark.core
@@ -37,7 +37,7 @@ def lidar_stage(monkeypatch):
 
         return SimpleNamespace(get_data=get_data)
 
-    monkeypatch.setattr(sensors, "_enable_extensions", lambda *names: None)
+    monkeypatch.setattr(sensor_dispatch, "enable_rtx_extension", lambda: None)
     monkeypatch.setitem(sys.modules, "isaacsim.sensors.experimental.rtx",
                         SimpleNamespace(LidarSensor=lidar_sensor,
                                         parse_generic_model_output_data=lambda data: data))
