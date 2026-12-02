@@ -59,6 +59,7 @@ def test_output_parity(tmp_path):
         diagnostic = f"{name}\n" + result.stdout[-3000:] + result.stderr[-2000:]
         assert "[PARITY RAISED]" not in result.stdout, diagnostic
         assert "[PARITY EXIT CLEAN]" in result.stdout.splitlines(), diagnostic
+        assert "[PARITY AA] op=0" in result.stdout.splitlines(), diagnostic
 
     comparisons = {}
     for label, name in (("noise", "legacy2"), ("candidate", "new")):
