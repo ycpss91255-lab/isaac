@@ -1,6 +1,8 @@
 """The official Python buckets run in three scoped GPU jobs."""
 
+import json
 import re
+import shlex
 import subprocess
 import time
 import xml.etree.ElementTree as ET
@@ -34,12 +36,8 @@ def _prepare_bucket_runner(tmp_path, monkeypatch, mode="pass"):
     docker = tmp_path / "docker"
     docker.write_text(
         """#!/usr/bin/env python3
-import argparse
-import json
 import os
 import sys
-import time
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 args = sys.argv[1:]
@@ -59,25 +57,53 @@ output = args[args.index("--output") + 1]
 with Path("calls").open("a") as calls:
     print(bucket, file=calls)
 assert args[:2] == ["run", "--rm"]
-assert args[args.index("--name") + 1] == f"cc-test-project-{bucket}"
+name = args[args.index("--name") + 1]
+assert name == f"cc-test-project-{bucket}"
 assert args[args.index("--workdir") + 1] == "/tmp"
 assert Path(output).parent == Path("/artifacts")
 assert args[args.index("--label") + 1] == "com.docker.compose.project=test-project"
 assert args[args.index("--entrypoint") + 1] == "python3"
-logs_mount = next(arg for arg in args if arg.endswith(":/artifacts/kit-logs"))
-logs = Path(logs_mount.split(":", 1)[0])
-(logs / "kit.log").write_text("fixture Kit log")
-mount = next(arg for arg in args if arg.endswith(":" + output))
-report = Path(mount.split(":", 1)[0])
+paths = {"/isaac-sim/run_tests.py": str(Path("run_tests.py").resolve())}
+for index, arg in enumerate(args):
+    if arg == "-v":
+        source, target, *_ = args[index + 1].split(":")
+        paths[target] = source
+assert output in paths
+os.environ["FIXTURE_CONTAINER_NAME"] = name
+os.environ["FIXTURE_KIT_LOGS"] = paths["/artifacts/kit-logs"]
+(Path(paths["/artifacts/kit-logs"]) / "kit.log").write_text("fixture Kit log")
+command = args[args.index("fixture/isaac:test") + 1:]
+os.execv(sys.executable, [sys.executable, *(paths.get(arg, arg) for arg in command)])
+"""
+    )
+    docker.chmod(0o755)
+    (tmp_path / "run_tests.py").write_text(
+        """import argparse
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
 parser = argparse.ArgumentParser()
-parser.add_argument("--script-args", required=True)
-settings = parser.parse_args(args[args.index("/isaac-sim/run_tests.py") + 7:]).script_args
+parser.add_argument("--suite", choices=["pythontests"], required=True)
+parser.add_argument("--bucket", required=True)
+parser.add_argument("--output", type=Path, required=True)
+parser.add_argument("--script-args", default="")
+args = parser.parse_args()
+bucket = args.bucket
+report = args.output
+logs = Path(os.environ["FIXTURE_KIT_LOGS"])
+settings = shlex.split(args.script_args)
 mode = os.environ["MODE"] if bucket == os.environ.get("MODE_BUCKET", "asset") else "pass"
 if mode in ("hang-empty", "hang-truncated"):
     if mode == "hang-truncated":
         report.write_text("<testsuite")
     # The named container survives termination of the fake Docker client.
-    running = Path("running-" + args[args.index("--name") + 1])
+    running = Path("running-" + os.environ["FIXTURE_CONTAINER_NAME"])
     running.touch()
     deadline = time.monotonic() + 10
     while running.exists() and time.monotonic() < deadline:
@@ -113,7 +139,7 @@ def write_kit_results(extension, names, *, skipped=False):
     (directory / "report.jsonl").write_text(chr(10).join(map(json.dumps, records)))
 
 if bucket == "core":
-    assert "--/exts/omni.kit.test/testExtDefaultTimeout=600" in settings.split()
+    assert "--/exts/omni.kit.test/testExtDefaultTimeout=600" in settings
     names = [
         f"test_usd_authoring.TestUsdAuthoring.test_neural_{kind}_controller_authored_and_discovered"
         for kind in ("mlp", "lstm")
@@ -122,8 +148,9 @@ if bucket == "core":
         names.append("test_other")
     write_kit_results("isaacsim.core.experimental.actuators", names, skipped=True)
 if bucket == "sensors":
-    assert "excludeTests/2=" in settings
-    assert "TestTiledCameraSensor.test_tiled_data'" in settings
+    # Isaac Sim 6.2.0.1 run_tests.py forwards the same script_args to each launcher.
+    for script in Path(__file__).with_name("tests").glob("tests-isaacsim.sensors*.sh"):
+        subprocess.run([str(script), "--no-window", *settings], check=True)
     names = [
         "test_rtx_camera.TestRtxCamera.test_camera_property",
         "test_rtx_camera.TestRtxCamera.test_wrap_regex_multiple_prims",
@@ -139,7 +166,6 @@ if hang_after_report:
 sys.exit(23 if mode == "docker" else 0)
 """
     )
-    docker.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
     monkeypatch.setenv("BASELINE_PROJECT", "test-project")
     monkeypatch.delenv("MODE_BUCKET", raising=False)
@@ -150,6 +176,46 @@ sys.exit(23 if mode == "docker" else 0)
     reports.mkdir(parents=True)
     (reports / "asset.xml").write_text("stale report")
     return reports
+
+
+def test_only_experimental_rtx_receives_tiled_data_exclusion(tmp_path, monkeypatch):
+    _prepare_bucket_runner(tmp_path, monkeypatch)
+    scripts = tmp_path / "tests"
+    scripts.mkdir()
+    # The official sensors bucket in Isaac Sim 6.2.0.1.
+    sensors = (
+        "camera", "camera.ui", "experimental.physics", "experimental.rtx",
+        "physics", "physics.examples", "physics.nodes", "physics.ui",
+        "physx", "physx.examples", "physx.ui", "rtx", "rtx.nodes", "rtx.ui",
+    )
+    for sensor in sensors:
+        script = scripts / f"tests-isaacsim.sensors.{sensor}.sh"
+        script.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            "Path(__file__).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))\n"
+        )
+        script.chmod(0o755)
+
+    result = subprocess.run(["bash", HELPER, "sensors"], cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    kit = "--/exts/omni.kit.test/"
+    tiled_case = (
+        "isaacsim.sensors.experimental.rtx.tests.test_tiled_camera_sensor."
+        "TestTiledCameraSensor.test_tiled_data"
+    )
+    # Index 2 appends after the two upstream excludes in the RTX profile.
+    rtx_override = f"{kit}testExtArgs/2={kit}excludeTests/2={tiled_case}"
+    for sensor in sensors:
+        argv = json.loads((scripts / f"tests-isaacsim.sensors.{sensor}.json").read_text())
+        profile_args = [
+            shlex.split(arg) for arg in argv
+            if arg.startswith((kit + "testExtArgs", kit + "excludeTests", kit + "includeTests"))
+        ]
+        expected = [[rtx_override]] if sensor == "experimental.rtx" else []
+        assert profile_args == expected, f"isaacsim.sensors.{sensor}"
 
 
 @pytest.mark.parametrize(

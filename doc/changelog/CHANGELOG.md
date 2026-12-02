@@ -29,6 +29,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- **Python 輸出模式的相機、IMU 與關節讀取器改用官方 `isaacsim.sensors.experimental` API（isaac#590）。** 相機使用 `CameraSensor`，解析度依 `(H, W)` 傳入。同一相機與解析度的 RGB 和 depth 共用一個 sensor，與舊路徑共用一個 render product 的行為一致。三種讀取器皆透過 `get_data()` 取得資料。IMU 略過 `physics_step == 0` 的暖機讀值及 `physics_step` 未變的重複讀值，因官方 `get_data()` 在讀值無效時會回傳上一筆。在 Isaac Sim 6.2.0.1 的 Jetbot 場景以 640×480 實測 600 個 tick，比對最後 50 幀。`CameraSensor` 建構時的 `enforce_square_pixels` 將垂直光圈由 15.2908 調為 15.7162（水平光圈維持 20.955，焦距維持 50），兩種光圈的 depth 渲染結果逐位元相同。`wp.array.numpy()` 回傳的 RGB（uint8，480×640×3）與 depth（float32，480×640×1）皆為 C-contiguous，讀取器仍保留 `np.ascontiguousarray` 作為防護。新舊路徑各自獨立啟動 Kit，depth（50 幀）、關節與 IMU（600 個 tick，tick 集合相同）皆逐位元相同。依映像內 `omni.syntheticdata` 的 sensors 測試解除 `limitedOps` 並將 AA 與其預設值設為 0。擷取的每個 tick 都驗證全域 op=0，且 HubCam 的 render product 回讀 `none`。在同一張 GPU 上獨立啟動相同舊路徑，RGB 仍會有差異。舊路徑兩次啟動的 RGB 有差異時，這兩項指標各以同次測試中舊路徑對應指標的 3 倍與 0.10 的較大值為上限。合併 main 後 hosted 測試基準為 1264（core 1082），GPU 整合測試基準為 51（含本次新增的 `test_output_parity_gpu.py` 1 項）。
 - **容器入口改由 base 的 orchestrator 接手（isaac#249）。** `script/entrypoint.sh` 改為不含 `exec` 與 base plumbing 的 bringup，由 `/usr/local/lib/base/entrypoint.sh` 載入；devel stage 整個目錄複製 base 的 runtime helper，接著執行 `chmod 0755 /usr/local/lib/base/*.sh`，確保使用 ACL 的建置環境也能執行這些腳本，並將 `ENTRYPOINT` 指向 orchestrator。新增 7 項 core 靜態測試與 1 項 bats 案例，hosted 基準由 1184 增至 1191（core 1004 → 1011），bats core 由 142 增至 143。
 - **串流畫面驗證（isaac#173）** 每次取樣採單階段完整判定，亮像素比例須達 0.1，紅色比例等條件也須通過。owv Tier B 的 `test.setTimeout` 涵蓋暖機、連線與畫面輪詢，isaac 的 `probe.mjs` 則以 420 秒為預設總預算上限（deadline），實際耗時上限也受最多 6 個 session 限制。Chromium 啟動時加入 `--disable-features=WebRtcHideLocalIpsWithMdns`。
 - **五個 GPU CI 作業依顯存需求選擇 runner（isaac#625）。** 各作業將 RTX 5090 實測顯存峰值乘以 1.25，再選擇足以容納該需求的最小標籤。兩項 core 作業各需 16 GiB，兩項串流作業各需 8 GiB，headless 啟動檢查採用最低的 1 GiB。顯存足夠時，多個作業可共用同一張 GPU。
@@ -43,10 +44,14 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
-- **移除從場景 YAML 建立感測器的設定、腳本與公開入口（isaac#612）。** 先前透過 `RtxCamera` 建立自訂相機與 RealSense D455 的 YAML 流程（isaac#584）也已移除。請在 sim_asset TOML 中定義感測器，由 asset_converter 寫入 USD。場景、機器人或物件若仍宣告 `sensors`，載入時會拋出 `ValueError`。GPU 整合測試從光達的預設 GMO 輸出驗證距離與仰角。新增一項 core 回歸測試，確認缺少掃描完成旗標時仍可驗證有效距離。Hosted 測試共 1134 項（core 953 項），GPU 整合測試共 48 項。
+- **移除從場景 YAML 建立感測器的設定、腳本與公開入口（isaac#612）。** 先前透過 `RtxCamera` 建立自訂相機與 RealSense D455 的 YAML 流程（isaac#584）也已移除。請在 sim_asset TOML 中定義感測器，由 asset_converter 寫入 USD。場景、機器人或物件若仍宣告 `sensors`，載入時會拋出 `ValueError`。GPU 整合測試從光達的預設 GMO 輸出驗證距離與仰角。新增一項 core 回歸測試，確認缺少掃描完成旗標時仍可驗證有效距離。Hosted 測試共 1187 項（core 997 項），GPU 整合測試共 49 項。
 - **移除未使用的自訂例外類別（isaac#593）。** 移除 `SceneError`、`SensorConfigError`、`SensorNotFoundError`、`LinkNotFoundError` 與 `OutputModeError`。USD 感測器分派無法判定光達類型時仍會拋出 `SensorTypeError`，呼叫端可透過其基底 `IsaacDevkitError` 或 `ValueError` 捕捉（isaac#615）。新增 7 項 core 回歸測試並移除 1 項舊測試，hosted 基準由 1216 增至 1222（core 1034 → 1040）。
 - **移除場景材質設定與生成物件時的材質綁定（isaac#567）。** 請在 URDF/sim_asset 中設定材質，由 asset_converter 寫入 USD。載入場景時，若場景頂層、`robot`、`environment`、`environment.light`、`objects` 的項目或生成時的覆寫設定含有材質欄位，就會回報錯誤。場景仍支援 USD 結構變體。
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
+
+- **刪除舊的收斂 PRD 草稿（isaac#576）。** 收斂決策現以 [ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16) 為準。驗收清單、ADR-0017 與 ADR-0018 已改為引用該議題，儲存庫純淨度測試也已移除草稿的例外項目。
+
+- **移除舊版 Action Graph 設定指南及相關檢查（isaac#576）。** 刪除獨立串流指南中的連結、舊指南的 Fast DDS 測試，以及映像內兩項 ROS 2 函式庫檢查。UID 矩陣也移除 `ISAACLAB_PATH` 探測。同步修訂 `zed_install.md`、`standalone_common.py` 與 `test/integration/no_ros/README.md` 的用詞，並將舊指南檔名的引用檢查擴及整個儲存庫。
 
 - **移除公開 API `isaac_devkit.sim_version.isaac_sim_version`（isaac#593）。** `isaac_physics_test` 已改用本地版本讀取函式（isaac_physics_test#27、#28）。同時移除隨模組存在的 `isaac_variant` 寫死掃描守衛（`test_no_driver_hardcodes_the_isaac_variant`），repo 內已無 `isaac_variant` 使用處。原先呼叫此 API 的外部使用者須自行讀取 `/isaac-sim/VERSION`。新增 3 項 core 回歸測試，確認模組無法匯入、原始檔已移除，且框架與測試程式均未引用舊 API。Hosted 測試由 1233 項降至 1216 項，core 由 1051 項降至 1034 項。
 
@@ -63,7 +68,10 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- **修正 sensors 測試的排除範圍（isaac#637）。** 只有 `isaacsim.sensors.experimental.rtx` 會在索引 2 排除 `TestTiledCameraSensor.test_tiled_data`，並保留官方索引 0、1 的排除項目。新增一項 hosted core 回歸測試，逐一檢查 14 個 sensors 啟動腳本的參數。
+- **Python 輸出模式的 GPU 測試在暖機期間等待首張 RGB（isaac#636）。** 至少執行 30 步，以 `MODE_RGB_WAIT_SEC` 指定首幀時限（預設 300 秒），並回報首幀的步數。另增 7 個 hosted core 案例驗證時限及最少暖機步數。
 
+- **修正串流公開位址的 Kit 參數（isaac#605）。** `IsaacDriver` 與 `runheadless-host-config.sh` 改用 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 傳入公開位址。在 `ISAAC_KIT_EXTRA_ARGS` 中以新名稱或舊名稱明確指定位址時，驅動程式會沿用該參數。
 - **保留 Driver 的結束碼（isaac#587）。** `IsaacDriver.run()` 正常結束時以結束碼 0 關閉 Kit。生命週期中若發生例外，會先印出 traceback 並寫出 stdout 與 stderr 緩衝區中的內容，再以結束碼 1 關閉 Kit。
 - **限制官方 Python 測試各分組的執行時間（isaac#611）。** 預設時限為 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。以 `official_pythontests.sh <bucket>` 執行單一分組時也適用相同的逾時處理。分組逾時時會強制移除容器，連同 Kit 子程序一併終止，再繼續執行其餘分組。清理容器失敗時會在 stderr 輸出警告。每次逾時都會在 JUnit 報告中新增 `bucket_timeout` 失敗案例；若報告為空或無效，則會重建報告。可用 `BUCKET_TIMEOUT_SECONDS` 覆寫各分組的預設時限。
 - **修正串流與無頭冒煙測試的容器清理範圍（isaac#577）。** 兩個工作流程依執行編號與嘗試次數比對 Compose 專案標籤，只清理該次嘗試的容器；通用測試也涵蓋 `SMOKE_PROJECT=`。Hosted 測試增至 1098 項，core 增至 927 項。

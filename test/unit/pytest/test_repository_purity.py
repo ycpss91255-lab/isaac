@@ -13,7 +13,6 @@ ROOT = Path(__file__).resolve().parents[3]
 TERMS = re.compile(r"forklift|modela", re.IGNORECASE)
 ALLOWED_FILES = {
     Path("doc/changelog/CHANGELOG.md"),
-    Path("doc/PRD-template-convergence.draft.md"),
     Path("script/ci/check_framework_purity.sh"),
     Path("test/unit/pytest/test_framework_purity.py"),
     Path(__file__).resolve().relative_to(ROOT),
