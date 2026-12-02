@@ -29,7 +29,7 @@ setup() {
   REPO="$(mktemp -d)"
   export FILE_PATH="${REPO}"
   export POST_RUN_DRYRUN=1
-  unset OWV_IMAGE
+  unset OWV_IMAGE ISAAC_PHYSICS_ENGINE
   PINNED_IMAGE="ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0"
   export HOST_YAML_LIB="${BATS_TEST_DIRNAME}/host_yaml.sh"
   # The default-project case must be byte-identical to today's names. Clear
@@ -133,11 +133,29 @@ teardown() {
   echo "${output}" | grep -qE 'docker cp .*alice-isaac-stream:/etc/isaac/livestream-ports.env'
 }
 
-@test "post-run: no livestream ports -> no env file copied to the Isaac container (#231)" {
+@test "post-run: omitted ports and stream picture skip the env file copy" {
   printf 'network:\n  public_ip: "127.0.0.1"\n' > "${REPO}/config/host.yaml"
   run --separate-stderr "${HOOK}" -t stream -d
   [ "$status" -eq 0 ]
-  ! echo "${output}" | grep -qE 'livestream-ports.env'
+  [[ "${output}" != *livestream-ports.env* ]]
+}
+
+@test "post-run: a stream picture alone triggers the env file handoff" {
+  printf 'livestream:\n  ui: ui\n' > "${REPO}/config/host.yaml"
+  run --separate-stderr "${HOOK}" -t stream -d
+  [ "$status" -eq 0 ]
+  grep -Eq '^docker cp .+ alice-isaac-stream:/etc/isaac/livestream-ports\.env$' <<< "${output}"
+  run_with_docker_stub 0
+  grep -Fxq 'ISAAC_STREAM_UI=ui' "${REPO}/livestream-ports.env"
+}
+
+@test "post-run: invalid stream picture aborts before env handoff or viewer startup" {
+  printf 'livestream:\n  ui: panels\n  ports:\n    signal: 49200\n' > "${REPO}/config/host.yaml"
+  run --separate-stderr "${HOOK}" -t stream -d
+  [ "$status" -eq 1 ]
+  grep -qw scene <<< "${stderr}"
+  grep -qw ui <<< "${stderr}"
+  [[ "${output}" != *livestream-ports.env* && "${output}" != *"docker run "* ]]
 }
 
 @test "post-run: invalid livestream port aborts with rc 1 (#231)" {
@@ -255,6 +273,9 @@ run_with_docker_stub() {
   cat > "${REPO}/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${DOCKER_LOG}"
+if [[ "$1" == cp && "$3" == alice-isaac-stream:/etc/isaac/livestream-ports.env ]]; then
+  cp "$2" "${FILE_PATH}/livestream-ports.env"
+fi
 if [[ "$1" == image && "$2" == inspect ]]; then
   exit "${INSPECT_STATUS}"
 fi
@@ -263,6 +284,30 @@ STUB
   export PATH="${REPO}/bin:${PATH}"
   run --separate-stderr "${HOOK}" -t stream -d
   [ "$status" -eq 0 ]
+}
+
+@test "post-run: the copied env file contains the configured stream picture and ports" {
+  printf 'livestream:\n  ui: scene\n  ports:\n    signal: 49200\n' > "${REPO}/config/host.yaml"
+  run_with_docker_stub 0
+  grep -Fxq 'ISAAC_STREAM_UI=scene' "${REPO}/livestream-ports.env"
+  grep -Fxq 'ISAAC_SIGNAL_PORT=49200' "${REPO}/livestream-ports.env"
+}
+
+@test "post-run: physics_engine alone is handed off to Isaac" {
+  for engine in physx newton; do
+    printf 'physics_engine: %s\n' "${engine}" > "${REPO}/config/host.yaml"
+    run_with_docker_stub 0
+    grep -Fxq "ISAAC_PHYSICS_ENGINE=${engine}" "${REPO}/livestream-ports.env"
+  done
+}
+
+@test "post-run: invalid physics engine aborts before copying host config" {
+  printf 'physics_engine: bullet\n' > "${REPO}/config/host.yaml"
+  run --separate-stderr "${HOOK}" -t stream -d
+  [ "$status" -ne 0 ]
+  grep -qw physx <<< "${stderr}"
+  grep -qw newton <<< "${stderr}"
+  [[ "${output}" != *"docker cp"* ]]
 }
 
 assert_viewer_calls() {

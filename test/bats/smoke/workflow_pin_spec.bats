@@ -77,7 +77,7 @@ _tag_at_least_min() {
 @test "every gpu-self-hosted.yml caller meets the minimum release tag" {
   local f minimum refs ref
   minimum=$(_gpu_reusable_min_tag)
-  for f in main.yaml ci-stream-smoke.yaml ci-headless-smoke.yaml ci-official-native-python.yaml publish-stream-source.yaml; do
+  for f in main.yaml ci-stream-smoke.yaml ci-headless-smoke.yaml ci-official-native-python.yaml ci-stream-visual-e2e.yaml; do
     grep -Fq 'gpu-self-hosted.yml@' "${WORKFLOW_DIR}/${f}" \
       || { echo "missing gpu-self-hosted.yml reference in ${f}"; return 1; }
   done
@@ -89,7 +89,7 @@ _tag_at_least_min() {
   done <<< "${refs}"
 }
 
-# --- isaac#344: run-scoped reap-container-filter on core-gpu ---------
+# --- isaac#344: run-scoped reap-container-filter on every core GPU job (isaac#626 split) ---------
 # The reusable's cancel-safe "Remove run containers" step only runs when the
 # caller passes reap-container-filter; unset, a cancelled run leaks its
 # containers.  The workflow is parsed with a real YAML loader (never grepped),
@@ -106,62 +106,79 @@ _yaml_python() {
   return 1
 }
 
-# Print one field of the core-gpu job in main.yaml.
+# The five core GPU jobs of main.yaml (job id -> ISAAC_GPU_PART, isaac#626).
+CORE_GPU_JOBS=(
+  "core-gpu:pytest"
+  "core-gpu-startuptests:startuptests"
+  "core-gpu-pythontests-asset:pythontests-asset"
+  "core-gpu-pythontests-core:pythontests-core"
+  "core-gpu-pythontests-sensors:pythontests-sensors"
+)
+
+# Print one field of a core GPU job in main.yaml.
 _gpu_integration_field() {
   local py
   py="$(_yaml_python)" || { echo "no python with PyYAML"; return 1; }
   "${py}" -c '
 import sys, yaml
-job = yaml.safe_load(open(sys.argv[1]))["jobs"]["core-gpu"]
+job = yaml.safe_load(open(sys.argv[1]))["jobs"][sys.argv[3]]
 field = sys.argv[2]
 print(job["uses"] if field == "uses" else job["with"][field])
-' "${WORKFLOW_DIR}/main.yaml" "$1"
+' "${WORKFLOW_DIR}/main.yaml" "$1" "$2"
 }
 
-@test "core-gpu passes the run-scoped reap-container-filter" {
-  local minimum
+@test "every core GPU job passes its part-specific run-scoped reap-container-filter" {
+  local minimum entry job part
   minimum=$(_gpu_reusable_min_tag)
-  run _gpu_integration_field uses
-  [ "${status}" -eq 0 ]
-  [ "${output%%@*}" = "ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml" ]
-  _tag_at_least_min "${output#*@}" "${minimum}"
+  for entry in "${CORE_GPU_JOBS[@]}"; do
+    job="${entry%%:*}"
+    part="${entry#*:}"
+    run _gpu_integration_field uses "${job}"
+    [ "${status}" -eq 0 ]
+    [ "${output%%@*}" = "ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml" ]
+    _tag_at_least_min "${output#*@}" "${minimum}"
 
-  run _gpu_integration_field reap-container-filter
-  [ "${status}" -eq 0 ]
-  [ "${output}" = 'label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}' ]
+    run _gpu_integration_field reap-container-filter "${job}"
+    [ "${status}" -eq 0 ]
+    [ "${output}" = 'label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}-'"${part}" ]
+  done
 }
 
-@test "reap-container-filter names the BASELINE_PROJECT gpu_integration_job.sh runs" {
-  local src fake
+@test "each core GPU reap-container-filter names the BASELINE_PROJECT its part runs" {
+  local src fake entry job part project rendered
   if [ -f "${BATS_TEST_DIRNAME}/gpu_integration_job.sh" ]; then
     src="${BATS_TEST_DIRNAME}"
   else
     src="${BATS_TEST_DIRNAME}/../../../script/ci"
   fi
-  fake="$(mktemp -d)"
-  mkdir -p "${fake}/script/ci" "${fake}/test"
-  cp "${src}/gpu_job_lib.sh" "${src}/gpu_integration_job.sh" "${fake}/script/ci/"
-  printf '#!/usr/bin/env bash\nprintf "WS_PATH=/x\\n" > .env.generated\n' > "${fake}/script/setup.sh"
-  printf '#!/usr/bin/env bash\nexit 0\n' > "${fake}/script/build.sh"
-  cp "${fake}/script/build.sh" "${fake}/script/ci/uid_matrix.sh"
-  printf '#!/usr/bin/env bash\necho "${BASELINE_PROJECT}" > "${OBSERVED}"\n' \
-    > "${fake}/test/assert_pytest_baseline.sh"
-  printf '#!/usr/bin/env bash\ntrue\n' > "${fake}/script/ci/official_startuptests.sh"
-  cp "${fake}/script/ci/official_startuptests.sh" "${fake}/script/ci/official_pythontests.sh"
-  chmod +x "${fake}"/script/*.sh "${fake}"/script/ci/*.sh "${fake}"/test/*.sh
+  for entry in "${CORE_GPU_JOBS[@]}"; do
+    job="${entry%%:*}"
+    part="${entry#*:}"
+    fake="$(mktemp -d)"
+    mkdir -p "${fake}/script/ci" "${fake}/test"
+    cp "${src}/gpu_job_lib.sh" "${src}/gpu_integration_job.sh" "${fake}/script/ci/"
+    printf '#!/usr/bin/env bash\nprintf "WS_PATH=/x\\n" > .env.generated\n' > "${fake}/script/setup.sh"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "${fake}/script/build.sh"
+    cp "${fake}/script/build.sh" "${fake}/script/ci/uid_matrix.sh"
+    # Every workload stub records the project it was given.
+    printf '#!/usr/bin/env bash\necho "${BASELINE_PROJECT}" > "${OBSERVED}"\n' \
+      > "${fake}/test/assert_pytest_baseline.sh"
+    cp "${fake}/test/assert_pytest_baseline.sh" "${fake}/script/ci/official_startuptests.sh"
+    cp "${fake}/test/assert_pytest_baseline.sh" "${fake}/script/ci/official_pythontests.sh"
+    chmod +x "${fake}"/script/*.sh "${fake}"/script/ci/*.sh "${fake}"/test/*.sh
 
-  ISAAC_CI_CACHE_ROOT="${fake}/ci-cache" GITHUB_WORKSPACE="${fake}" GITHUB_RUN_ID=111 GITHUB_RUN_ATTEMPT=2 \
-    OBSERVED="${fake}/observed.txt" \
-    bash "${fake}/script/ci/gpu_integration_job.sh" >/dev/null
-  local project
-  project="$(cat "${fake}/observed.txt")"
-  [ -n "${project}" ]
+    ISAAC_GPU_PART="${part}" ISAAC_CI_CACHE_ROOT="${fake}/ci-cache" GITHUB_WORKSPACE="${fake}" \
+      GITHUB_RUN_ID=111 GITHUB_RUN_ATTEMPT=2 OBSERVED="${fake}/observed.txt" \
+      bash "${fake}/script/ci/gpu_integration_job.sh" >/dev/null
+    project="$(cat "${fake}/observed.txt")"
+    [ -n "${project}" ]
 
-  run _gpu_integration_field reap-container-filter
-  [ "${status}" -eq 0 ]
-  local rendered="${output}"
-  rendered="${rendered//'${{ github.run_id }}'/111}"
-  rendered="${rendered//'${{ github.run_attempt }}'/2}"
-  [ "${rendered}" = "label=com.docker.compose.project=${project}" ]
-  rm -rf "${fake}"
+    run _gpu_integration_field reap-container-filter "${job}"
+    [ "${status}" -eq 0 ]
+    rendered="${output}"
+    rendered="${rendered//'${{ github.run_id }}'/111}"
+    rendered="${rendered//'${{ github.run_attempt }}'/2}"
+    [ "${rendered}" = "label=com.docker.compose.project=${project}" ]
+    rm -rf "${fake}"
+  done
 }

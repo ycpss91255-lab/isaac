@@ -27,6 +27,8 @@ From a fresh clone, run these two first-time steps from the repo root:
 ```
 
 > The cache dirs must exist and be owned by you **before** a container mounts them. Otherwise the docker daemon creates them as **root**, and Kit cannot write its caches. `init_isaac_dirs.sh` creates them, and the pre-run hook runs it again before every `just docker run`. If they are already root-owned, the script stops and prints a `chown` fix.
+>
+> Before running `just docker run`, create any additional bind-mount sources declared in `setup.toml` or `setup.local.toml`. For a directory such as `./models`, run `mkdir -p ./models` from the repository root. For a file mount, put the file at the source path.
 
 Then pick **one** path. The stages are independent: build only the stage you are going to run. The devel build is **not** needed before the headless path.
 
@@ -186,7 +188,26 @@ tail -f "$(ls -t isaac-sim/kit/logs/Kit/*/*/kit_*.log | head -1)"
 just docker stop
 ```
 
-`config/host.yaml` is gitignored and per-machine. Its `network.public_ip` is mounted into both the Isaac container (read by `runheadless-host-config.sh` for the Kit `publicEndpointAddress` arg) and the web-viewer container (read by entrypoint for `SIGNALING_SERVER`).
+`config/host.yaml` is a gitignored, per-host file mounted in both containers. The web-viewer entrypoint uses `network.public_ip` for `SIGNALING_SERVER`. On the Isaac side, `runheadless-host-config.sh` passes the address to Kit as `--/exts/omni.kit.livestream.app/primaryStream/publicIp`. The Python `IsaacDriver` also sets this argument when `ISAAC_LIVESTREAM` is `1` or `2`. For the driver, `PUBLIC_IP` overrides the file value, and an explicit endpoint in `ISAAC_KIT_EXTRA_ARGS` takes precedence over both.
+When the driver uses `PUBLIC_IP`, it raises `ValueError` if the value contains characters outside `[A-Za-z0-9.-]`.
+
+To include the Isaac Sim menus, panels, and Stage tree in the stream, set `livestream.ui` in `config/host.yaml` before starting the stream container.
+
+```yaml
+livestream:
+  ui: ui
+```
+
+Omit `ui` or set it to `scene` to stream only the scene. The stream wrapper (`runheadless-host-config.sh`) launches Kit directly and passes `--/app/window/hideUi=true` for `scene` or `--/app/window/hideUi=false` for `ui`. The Python `SimulationApp` driver sets the `hide_ui` config key to `True` for `scene` or `False` for `ui`. [NVIDIA SimulationApp configuration](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
+
+To use Newton, set the top-level `physics_engine` key in `config/host.yaml` before starting the stream container (the stream ignores this key under `livestream:`).
+
+```yaml
+physics_engine: newton
+```
+
+Omit the key or set it to `physx` to use PhysX. Selecting `newton` also enables the `isaacsim.physics.newton` Kit extension.
+Headless containers and scripts run directly skip the stream post-run hook, so set the `ISAAC_PHYSICS_ENGINE` environment variable to `physx` or `newton` in those environments.
 
 To use a different viewer version, set `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` in the environment or the `.env` overlay when running `just docker run -t stream -d`.
 
@@ -200,60 +221,13 @@ Notes:
 - In `setup.toml`, `[deploy]` sets `gpu_capabilities = "all"`, which includes `video` — without it, nvidia-container-runtime does not mount NVENC libs (`libnvidia-encode.so`, `libnvcuvid.so`), so the server connects but cannot encode frames → black screen.
 - Verify the listeners from the server: `ss -tln | grep -E ':8011|:49100'` should show both `LISTEN ... :8011` and `LISTEN ... :49100`.
 
-### Deterministic stream-source producer (GHCR image, isaac#223)
-
-For CI and the browser-based visual e2e ([`omniverse_web_viewer#48`](https://github.com/ycpss91255-lab/omniverse_web_viewer/issues/48)), a pullable, pinned producer image publishes a *guaranteed non-black* WebRTC source without a live desktop Isaac session. On boot it renders a deterministic empty-but-lit stage — a dome + distant key light over a 12×12 checkerboard floor, the perspective camera set to `eye=[15,-15,11]` and aimed at `target=[0,0,0]` via Isaac Sim’s `ViewportManager.set_camera_view` — and livestreams it forever, so a browser can connect at any time and always see a reproducible frame. The whole scene is authored programmatically (no external asset), so the image is self-contained.
-
-- **Image**: `ghcr.io/ycpss91255-lab/isaac-stream-source:<tag>` (pinned, immutable tag — not `:latest`). Built from the `producer` Dockerfile stage.
-- **Driver**: `src/script/stream_source_producer.py`, baked at `/opt/isaac-producer/stream_source_producer.py` and launched by the image `CMD`.
-- **Publish**: manual only via the `Publish Stream-Source Producer (GHCR)` workflow (`workflow_dispatch`, input `tag`, default `0.0.1`). There is no push/tag trigger, so nothing publishes on merge.
-
-Run it:
-
-```bash
-# --network=host so the container's WebRTC listen ports = host's.
-# PUBLIC_IP is this host's LAN IP (what a remote browser dials);
-# ISAAC_SIGNAL_PORT overrides the default signaling port (49100).
-docker run --rm --network=host --gpus all \
-  -e PUBLIC_IP=<host-lan-ip> \
-  -e ISAAC_SIGNAL_PORT=49100 \
-  ghcr.io/ycpss91255-lab/isaac-stream-source:0.0.2
-
-# Then connect a browser / the omniverse_web_viewer to <host-lan-ip> (see above).
-```
-
-No producer image has been published from Isaac Sim 6.2.0 yet. The newest one is `0.0.2`, built on 6.0.1, so the table below ends there. Publishing is a manual `workflow_dispatch` of the publish workflow, and the table updates from the image's own label.
-
-### Which Isaac Sim is in which image
-
-The producer image version increments on its own; it does not encode the Isaac Sim version. To find out which Isaac Sim a given image was built on, ask the image.
-
-<!-- producer-versions:start -->
-| Tag | Isaac Sim | Source |
-|---|---|---|
-| `0.0.1` | 5.1.0 | declared (predates the label) |
-| `0.0.2` | 6.0.1 | declared (predates the label) |
-
-Generated by `script/ci/sync_producer_versions.py`; do not edit by hand.
-
-The table is a convenience view. The authority is the image itself --
-ask it directly when it matters:
-
-```bash
-docker inspect ghcr.io/ycpss91255-lab/isaac-stream-source:<tag> \
-  --format '{{index .Config.Labels "org.opencontainers.image.base.name"}}'
-```
-<!-- producer-versions:end -->
-
-Required: an NVIDIA GPU runtime (`--gpus all`) for NVENC frame encoding, `--network=host`, and `PUBLIC_IP` for a non-localhost client. `ISAAC_SIGNAL_PORT` is optional (defaults to `49100`). The driver also accepts `--public-ip` / `--port` / `--run-seconds N` (`N>0` bounds a smoke run; the default runs forever).
-
 ## Driver configuration
 
 The base `IsaacDriver` enables only `isaacsim.core.nodes` at boot. To use ROS 2 with this driver, set `ISAAC_IO_PLUGIN` to the external plugin’s `module:function` and pass any Kit extensions it requires through `ISAAC_KIT_EXTRA_ARGS`. Sensor setup accepts the existing `ros:` YAML fields and returns the USD prim or mount path.
 
 ### Extra Kit arguments (`ISAAC_KIT_EXTRA_ARGS`)
 
-`IsaacDriver.run` reads `ISAAC_KIT_EXTRA_ARGS`, splits it on whitespace, and appends the tokens to the Kit arguments it boots with (after the built-in boot arguments). Unset, empty or whitespace-only leaves behaviour unchanged. Only `IsaacDriver` reads this variable; `stream_source_producer` and the scripts under `src/script/` do not support it.
+`IsaacDriver.run` reads `ISAAC_KIT_EXTRA_ARGS`, splits it on whitespace, and appends the tokens to the Kit arguments it boots with (after the built-in boot arguments). Unset, empty or whitespace-only leaves behaviour unchanged. Only `IsaacDriver` reads this variable; the scripts under `src/script/` do not support it.
 
 ```bash
 export ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1'
@@ -264,7 +238,7 @@ ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1' /isaac-sim/python.sh my_driver
 
 ### Startup plugin (`ISAAC_IO_PLUGIN`)
 
-`IsaacDriver.run` reads `ISAAC_IO_PLUGIN` (`module:function`). After the stage is built and before the timeline plays, it imports the module and calls `function(stage, robot_prim, config)` once. `config` is an opaque dict (currently `usd_path` and `robot_prim`, the stage's default prim path). Unset or empty calls nothing and imports no ROS module. A malformed value, a module that cannot be imported, or a missing function each fail at startup with an error naming the cause. Only `IsaacDriver.run` supports it; `stream_source_producer` and the scripts under `src/script/` do not.
+`IsaacDriver.run` reads `ISAAC_IO_PLUGIN` (`module:function`). After the stage is built and before the timeline plays, it imports the module and calls `function(stage, robot_prim, config)` once. `config` is an opaque dict (currently `usd_path` and `robot_prim`, the stage's default prim path). Unset or empty calls nothing and imports no ROS module. A malformed value, a module that cannot be imported, or a missing function each fail at startup with an error naming the cause. Only `IsaacDriver.run` supports it; the scripts under `src/script/` do not.
 
 ```bash
 export ISAAC_IO_PLUGIN='my_pkg.io:setup_io'
@@ -276,6 +250,8 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 ### Python output API (isaac#365)
 
 `isaac_devkit.output.setup_output` delivers simulation data to Python callbacks without ROS. Kinds: `rgb` (uint8 `(H, W, 3)`), `depth` (float32 `(H, W)`), `joint_state` (`names` / `positions` / `velocities` / `efforts`), `imu` (`lin_acc` / `ang_vel` / `orientation`, order `w, x, y, z`), `lidar_3d` (C-contiguous float32 `(N, 3)` XYZ points in meters), and `lidar_2d` (paired float32 `(N,)` vectors of `ranges` in meters and `angles` in radians). The GPU to CPU copy happens only for kinds that have a registered consumer. `ISAAC_OUTPUT_MODE` supports only `python` (the default). Any other value, including `ros`, raises `ValueError`. The `isaac_ros_io` plugin provides ROS output through `ISAAC_IO_PLUGIN` (ADR-0025 has been superseded).
+
+Depth is delivered as the official API returns it. Pixels with no object are `+inf` (use `np.isfinite`, not `== 0`).
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
@@ -355,7 +331,9 @@ Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headles
 
 The stream group’s `stream-visual-e2e` GPU job boots the stream stage and checks that Chromium receives advancing frames showing the red test cube.
 
-The `core-gpu` job runs the official Isaac Sim `asset` and `deprecated` Python test buckets in sequence. Both JUnit reports are included in the `official-tests` artifact.
+The `core-gpu-pythontests-asset` job runs the official Isaac Sim `asset` and `deprecated` Python test buckets in sequence. Both JUnit reports are included in the `official-tests-pythontests-asset` artifact.
+
+The default wall-clock limits per Python bucket are `asset` 900s, `deprecated` 300s, `core` 2700s, and `sensors` 4500s. Each job’s bucket limits plus 600 seconds for build and cleanup must fit within its step limit (30 minutes for asset and deprecated together, 80 for core, and 90 for sensors). Set `BUCKET_TIMEOUT_SECONDS` to apply the same limit in seconds to every bucket. On timeout, the job removes that bucket's container, records the failure, and continues with the remaining buckets.
 
 The scoped `core-official-nativepython` job runs NVIDIA’s standalone Python test bucket and the livestream and hello_world examples. Each bucket case has a 1500-second timeout by default. The run step has a 55-minute limit within the 60-minute job. See [TEST.md](doc/test/TEST.md#official-isaac-sim-standalone-tests-437) for local execution and artifacts.
 
@@ -382,8 +360,8 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest \
     test/integration/pytest/test_camera_headless.py
 ```
 
-The scoped `core-gpu` CI job also runs the official Isaac Sim `core` and `sensors` Python buckets. See the [test guide](doc/test/TEST.md#official-isaac-sim-python-buckets-438-440) for scheduling, artifacts, and known exceptions.
+The scoped `core-gpu-pythontests-core` and `core-gpu-pythontests-sensors` CI jobs run the official Isaac Sim `core` and `sensors` Python buckets in parallel. See the [test guide](doc/test/TEST.md#official-isaac-sim-python-buckets-438-440) for scheduling, artifacts, and known exceptions.
 
 Run pytest against `test/integration/` to include both the GPU integration tests and the [no-ROS checks](test/integration/no_ros/README.md).
 
-Pass criterion is stdout marker lines (`[BOOT OK]` / `[CAMERA PRIM]` / `[EXIT CLEAN]`), not the return code — Kit's `app.close` calls `_exit(0)`. See [doc/test/TEST.md](doc/test/TEST.md).
+The headless camera test checks the stdout markers `[BOOT OK]`, `[CAMERA PRIM]` and `[EXIT CLEAN]`. The driver closes Kit with exit code 0 on success. On a lifecycle exception, it prints the traceback and flushes output before closing with exit code 1. See [doc/test/TEST.md](doc/test/TEST.md).

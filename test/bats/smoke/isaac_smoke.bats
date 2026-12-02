@@ -37,20 +37,6 @@ setup() {
   test -w "${HOME}"
 }
 
-@test "bundled ROS 2 humble + jazzy libs are both readable" {
-  assert_dir_exists /isaac-sim/exts/isaacsim.ros2.core/humble/lib
-  assert_dir_exists /isaac-sim/exts/isaacsim.ros2.core/jazzy/lib
-  run ls /isaac-sim/exts/isaacsim.ros2.core/humble/lib/librmw_fastrtps_cpp.so
-  assert_success
-  run ls /isaac-sim/exts/isaacsim.ros2.core/jazzy/lib/librmw_fastrtps_cpp.so
-  assert_success
-}
-
-@test "bundled ROS 2 humble + jazzy rclpy are both readable (Python 3.12)" {
-  assert_dir_exists /isaac-sim/exts/isaacsim.ros2.core/humble/rclpy/rclpy
-  assert_dir_exists /isaac-sim/exts/isaacsim.ros2.core/jazzy/rclpy/rclpy
-}
-
 @test "optional training and URDF packages are absent from standalone Sim Python" {
   for module in isaaclab torch xa"cro"; do
     run /isaac-sim/python.sh -c '

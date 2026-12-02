@@ -90,48 +90,46 @@ _docker() {
   fi
 }
 
-# Shared host.yaml parser (public_ip + livestream port resolvers). Sourced
+# Shared host.yaml parser for per-host launch settings. Sourced
 # unconditionally: the resolvers no-op (empty, rc 0) on an absent file, so
 # the omit path reproduces today's defaults (#231).
 # shellcheck source=/dev/null
 . "${HOST_YAML_LIB:-${repo_root}/script/host_yaml.sh}"
 
-# 1. host.yaml -> Isaac container (validate on the host first; abort on garbage).
-hy_mount=()
-if [ -f "${host_yaml}" ]; then
-  resolve_public_ip "${host_yaml}" >/dev/null || exit 1
-  _docker cp "${host_yaml}" "${isaac_container}:/etc/host.yaml"
-  hy_mount=(-v "${host_yaml}:/etc/host.yaml:ro")
-fi
-
-# 2. Resolve the livestream ports from host.yaml (#231). Empty == omitted;
+# 1. Validate the host settings before copying them. Empty == omitted;
 # a present-but-invalid value aborts. Omitting any key reproduces today's
 # exact behavior: signal -> Kit default 49100 (which the viewer is told),
 # media -> not pinned (viewer negotiates via SDP), serve -> viewer default
 # 5173, api -> Kit default HTTP port.
+resolve_public_ip "${host_yaml}" >/dev/null || exit 1
+stream_ui="$(resolve_stream_ui "${host_yaml}")" || exit 1
+physics_engine="$(resolve_physics_engine "${host_yaml}")" || exit 1
 port_signal="$(resolve_port "${host_yaml}" signal)" || exit 1
 port_media="$(resolve_port "${host_yaml}" media)"   || exit 1
 port_serve="$(resolve_port "${host_yaml}" serve)"   || exit 1
 port_api="$(resolve_port "${host_yaml}" api)"       || exit 1
 
-# 3. Isaac container ports. The stream container is already running and
-# runheadless-host-config.sh is launched later by a separate `exec` step
-# (it reads ISAAC_*_PORT from env, unchanged). So the set ports are handed
-# off as an env file the launch step sources; only keys that are set are
-# written, and when none are set no file is copied at all (exact current
-# behavior -- Kit falls back to its own defaults).
+# 2. Copy host.yaml and hand off the configured Isaac settings for a later exec.
+hy_mount=()
+if [ -f "${host_yaml}" ]; then
+  _docker cp "${host_yaml}" "${isaac_container}:/etc/host.yaml"
+  hy_mount=(-v "${host_yaml}:/etc/host.yaml:ro")
+fi
 isaac_env=()
+if [ -n "${physics_engine}" ]; then isaac_env+=("ISAAC_PHYSICS_ENGINE=${physics_engine}"); fi
+if [ -n "${stream_ui}" ];   then isaac_env+=("ISAAC_STREAM_UI=${stream_ui}"); fi
 if [ -n "${port_signal}" ]; then isaac_env+=("ISAAC_SIGNAL_PORT=${port_signal}"); fi
 if [ -n "${port_media}" ];  then isaac_env+=("ISAAC_MEDIA_PORT=${port_media}"); fi
 if [ -n "${port_api}" ];    then isaac_env+=("ISAAC_API_PORT=${port_api}"); fi
 if [ "${#isaac_env[@]}" -gt 0 ] && [ -f "${host_yaml}" ]; then
   isaac_env_file="$(mktemp)"
   printf '%s\n' "${isaac_env[@]}" > "${isaac_env_file}"
+  chmod 0644 "${isaac_env_file}"  # docker cp creates a root-owned file in the container.
   _docker cp "${isaac_env_file}" "${isaac_container}:/etc/isaac/livestream-ports.env"
   rm -f "${isaac_env_file}"
 fi
 
-# 4. Ensure the viewer image is available before replacing a stale viewer.
+# 3. Ensure the viewer image is available before replacing a stale viewer.
 if [[ "${POST_RUN_DRYRUN:-0}" == 1 ]] || ! docker image inspect "${wv_image}" >/dev/null 2>&1; then
   _docker pull "${wv_image}"
 fi

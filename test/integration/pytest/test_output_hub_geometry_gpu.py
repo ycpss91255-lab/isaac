@@ -1,9 +1,9 @@
 """Check both RTX lidar callbacks against a wall of known dimensions."""
 
-import re
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 pytestmark = pytest.mark.core
@@ -13,42 +13,52 @@ _RUNNER = Path(__file__).with_name("_output_hub_geometry_runner.py")
 
 
 @pytest.fixture(scope="module")
-def wall_output():
+def wall_output(tmp_path_factory):
     if not _PYTHON_SH.exists():
         pytest.skip("needs the Isaac container")
+    samples = tmp_path_factory.mktemp("wall") / "samples.npz"
     result = subprocess.run(
-        [str(_PYTHON_SH), str(_RUNNER), "--repo-root", str(_RUNNER.resolve().parents[3])],
+        [str(_PYTHON_SH), str(_RUNNER), "--repo-root", str(_RUNNER.resolve().parents[3]),
+         "--samples", str(samples)],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900,
     )
-    assert "[WALL EXIT CLEAN]" in result.stdout, result.stdout[-3000:]
-    return result.stdout
+    assert "[WALL EXIT CLEAN]" in result.stdout, result.stdout[-6000:]
+    with np.load(samples) as data:
+        return dict(data)
+
+
+def test_os1_callback_matches_official_returns(wall_output):
+    points = wall_output["points"]
+    reference = wall_output["reference"]
+    assert points.shape == reference.shape
+    assert points.dtype == reference.dtype == np.float32
+    assert len(points) >= 100
+    np.testing.assert_array_equal(points, reference)
 
 
 def test_os1_cloud_lands_on_offset_wall(wall_output):
-    marker = re.search(
-        r"^\[WALL CLOUD\] n=(\d+) x=(\S+) y=(\S+) z=(\S+) p95_dx=(\S+)$",
-        wall_output, re.MULTILINE,
-    )
-    assert marker, wall_output[-3000:]
-    assert int(marker[1]) >= 100
-    x, y, z, p95_dx = map(float, marker.groups()[1:])
-    # Ouster OS1 Rev7 datasheet, Range Accuracy (1024 @ 10 Hz), gives
-    # +/-2.5 cm mean error on diffuse targets. Allow twice that for the
-    # median and four times that for the 95th percentile of individual hits.
+    points = wall_output["points"]
+    assert points.ndim == 2 and points.shape[1] == 3 and len(points) >= 100
+    x, y, z = points.T
+    # OS1 Rev7 Range Accuracy (1024 @ 10 Hz) is +/-2.5 cm on diffuse targets.
+    # Allow twice that for the median and four times that for individual hits.
     # https://data.ouster.io/downloads/datasheets/datasheet-rev7-v3p2-os1.pdf
-    assert x == pytest.approx(8.0, abs=0.05)
-    assert p95_dx <= 0.10
-    # The off-center face has disjoint Y and Z extents in the sensor frame.
-    assert 3.0 - 0.05 <= y <= 5.0 + 0.05
-    assert 1.0 - 0.05 <= z <= 2.0 + 0.05
+    assert np.median(x) == pytest.approx(8.0, abs=0.05)
+    assert np.percentile(np.abs(x - 8.0), 95) <= 0.10
+    assert 3.0 - 0.05 <= y.min() <= y.max() <= 5.0 + 0.05
+    assert 1.0 - 0.05 <= z.min() <= z.max() <= 2.0 + 0.05
 
 
-def test_planar_forward_beams_measure_wall_distance(wall_output):
-    marker = re.search(r"^\[WALL SCAN\] n=(\d+) median_range=(\S+)$",
-                       wall_output, re.MULTILINE)
-    assert marker, wall_output[-3000:]
-    assert int(marker[1]) >= 5
-    # At 8 m, a 1-degree beam adds <2 mm of slant range. Allow 10 cm for
-    # the median, five times the RTX schema's default rangeAccuracyM (2 cm).
+def test_planar_beams_measure_offset_wall(wall_output):
+    ranges, angles = wall_output["ranges"], wall_output["angles"]
+    # At 8 m, a 1-degree beam adds <2 mm of slant range. Allow 10 cm,
+    # five times the RTX schema's default rangeAccuracyM (2 cm).
     # https://docs.omniverse.nvidia.com/kit/docs/omni.usd.schema.omni_sensors/110.1.5/omni_sensors_schema.html#omnisensorgenericlidarcoreapi
-    assert float(marker[2]) == pytest.approx(8.0, abs=0.10)
+    forward = ranges[np.abs(angles) <= np.deg2rad(1.0)]
+    assert len(forward) >= 5
+    assert np.median(forward) == pytest.approx(8.0, abs=0.10)
+    np.testing.assert_allclose(ranges * np.cos(angles), 8.0, atol=0.10, rtol=0)
+    # From y=3.25 the face spans [-0.25, 1.75] m across the scan.
+    lateral = ranges * np.sin(angles)
+    assert lateral.min() == pytest.approx(-0.25, abs=0.10)
+    assert lateral.max() == pytest.approx(1.75, abs=0.10)

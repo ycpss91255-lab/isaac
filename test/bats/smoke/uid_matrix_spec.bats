@@ -93,7 +93,7 @@ check_plan() {
     [[ "${probe}" == *"id -G"* ]]
     [[ "${probe,,}" == *gid* || "${probe}" == *'stat -c %g'* ]]
     [[ "${probe}" =~ grep|case|=~|for[[:space:]] || "${probe}" == *'=='*'*'* ]]
-    [[ "${probe}" =~ ls[[:space:]]+[^\;\&\|]*(/isaac-sim|/workspace/isaaclab|\$) ]]
+    [[ "${probe}" =~ ls[[:space:]]+[^\;\&\|]*(/isaac-sim|\$) ]]
   done
   [ "${cases[1000:1000]}" = 1 ]
   [ "${cases[1234:1234]}" = 1 ]
@@ -110,7 +110,7 @@ check_plan() {
   check_plan devel-base
 }
 
-@test "uid_matrix: --no-gpu dry-run honors the Lab base and devel target overrides" {
+@test "uid_matrix: --no-gpu dry-run honors the base and devel target overrides" {
   export BASE_IMAGE=nvcr.io/nvidia/isaac-lab:3.0.0
   export UID_MATRIX_TARGET=devel
   run bash "${SCRIPT}" --no-gpu --dry-run
@@ -155,7 +155,6 @@ sudo() { [[ "$*" == "-n true" ]]; }
 export -f id sudo
 bash -euxo pipefail -c "${probe}" "$@" 2>"${FIXTURE}/trace-${CASE_UID}-${CASE_GID}"
 STUB
-  unset ISAACLAB_PATH
   export BASE_IMAGE=nvcr.io/nvidia/isaac-sim:6.2.0.1 UID_MATRIX_TARGET=devel
   run bash "${SCRIPT}" --no-gpu
   [ "${status}" -eq 0 ]
@@ -180,7 +179,7 @@ STUB
   [ -z "$(find "${probe_dirs[@]}" -type f -print -quit)" ]
 }
 
-@test "core-gpu: a failing GPU UID matrix fails the integration job" {
+@test "core-gpu: a failing GPU UID matrix fails the pytest part and the full job" {
   local src fake
   src="$(dirname "${SCRIPT}")"
   fake="${BATS_TEST_TMPDIR}/repo"
@@ -189,14 +188,20 @@ STUB
   printf '#!/bin/sh\necho WS_PATH=/tmp > .env.generated\n' > "${fake}/script/setup.sh"
   printf '#!/bin/sh\nexit 0\n' > "${fake}/script/build.sh"
   cp "${fake}/script/build.sh" "${fake}/test/assert_pytest_baseline.sh"
+  cp "${fake}/script/build.sh" "${fake}/script/ci/official_startuptests.sh"
+  cp "${fake}/script/build.sh" "${fake}/script/ci/official_pythontests.sh"
   cat > "${fake}/script/ci/uid_matrix.sh" <<'STUB'
 #!/bin/sh
 echo "matrix argc=$#"
 exit 17
 STUB
   chmod +x "${fake}"/script/*.sh "${fake}"/script/ci/*.sh "${fake}"/test/*.sh
-  GITHUB_WORKSPACE="${fake}" GITHUB_RUN_ID=1234 GITHUB_RUN_ATTEMPT=1 \
-    run bash "${fake}/script/ci/gpu_integration_job.sh"
-  [[ "${output}" == *"matrix argc=0"* ]]
-  [ "${status}" -ne 0 ]
+  export ISAAC_CI_CACHE_ROOT="${BATS_TEST_TMPDIR}/ci-cache"
+  export GITHUB_WORKSPACE="${fake}" GITHUB_RUN_ID=1234 GITHUB_RUN_ATTEMPT=1
+  local part
+  for part in pytest all; do
+    ISAAC_GPU_PART="${part}" run bash "${fake}/script/ci/gpu_integration_job.sh"
+    [[ "${output}" == *"matrix argc=0"* ]]
+    [ "${status}" -ne 0 ]
+  done
 }

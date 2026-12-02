@@ -51,8 +51,7 @@
 #   38 -> 39. Live count is now 255 -- the enforced floor.
 #
 #   isaac#223 (GHCR stream-source producer image): adds 8 hosted unit tests
-#   (test/unit/pytest/test_stream_source_producer.py: the producer driver
-#   src/script/stream_source_producer.py imports without leaking
+#   (the producer driver imports without leaking
 #   omni/pxr/isaacsim/carb into sys.modules (function-local Isaac imports),
 #   the argparse surface exposes --public-ip/--port/--run-seconds,
 #   --public-ip/--port default from the PUBLIC_IP/ISAAC_SIGNAL_PORT env with
@@ -72,7 +71,7 @@
 #   import). Live count is now 312 -- the enforced floor.
 #
 #   isaac#252 (the 6.0.1 livestream regression): adds 8 hosted unit tests
-#   (test_stream_source_producer.py 8 -> 16). Three pin the driver's Kit
+#   (driver and publish checks 8 -> 16). Three pin the driver's Kit
 #   argv on the 6.0 namespace (_kit_args emits
 #   --/exts/omni.kit.livestream.app/primaryStream/{streamType,signalPort,
 #   streamPort,publicIp}, never the 5.x --/app/livestream/port, and NOT
@@ -83,13 +82,13 @@
 #   the former custom experience's livestream dependency and stream type.
 #   Three pin the PUBLISH PATH: the job runs where Kit can boot, the build
 #   step does not push, and the push stands behind an unconditional
-#   producer_smoke.sh with no continue-on-error. That last group is the one
+#   smoke test with no continue-on-error. That last group is the one
 #   that would have stopped :0.0.2 -- the code tests would not have, because
 #   the driver was not where the defect was. Pure (file reads + a YAML
 #   parse, no docker/GPU). Live count is now 320 -- the enforced floor.
 #
 #   Producer version metadata (isaac#252 aftermath): adds 6 hosted unit tests
-#   (test_producer_versions.py). The four READMEs' "which Isaac Sim is in
+#   for the version tables. The four READMEs' "which Isaac Sim is in
 #   which image" table is GENERATED from each image's
 #   org.opencontainers.image.base.name label -- read from the registry
 #   without pulling an 18 GB image -- rather than hand-maintained, because the
@@ -158,9 +157,9 @@
 #   omni.kit.app / isaaclab.app modules. Live count is now 397.
 #
 #   The publish job moving onto the org GPU reusable workflow
-#   (gpu-self-hosted.yml) adds 2 (test_stream_source_producer.py 16 -> 18):
+#   (gpu-self-hosted.yml) adds 2 (driver and publish checks 16 -> 18):
 #   the dispatch tag is validated on a hosted job and only the validated
-#   value reaches script-env, and publish_stream_source.sh refuses a bad
+#   value reaches script-env, and the publish script refuses a bad
 #   IMAGE_TAG before any docker call. The three publish-path tests are
 #   rewritten in place to pin build -> timeout 30m smoke -> push inside the
 #   script. Live count is now 399.
@@ -213,9 +212,7 @@
 #   Planar-script extraction merged with main (isaac#342): main's 462 minus the 10
 #   removed planar guards = 452 (confirmed against the real hosted count).
 #
-#   The output-API helpers (#365 part 1) add 36: test_stamp.py (4, the
-#   nanosec-carry regression), test_buffers.py (7, the float32 depth byte
-#   regression + the C-contiguous contract), test_no_ros_import_in_devkit.py
+#   The output-API helpers (#365 part 1) add 36: 11 helper tests, test_no_ros_import_in_devkit.py
 #   (21, AST guard for rclpy / rosidl_* / builtin_interfaces / isaacsim.ros2
 #   at module top, plus detector self-tests), and +2 each in
 #   test_import_safety.py and test_no_module_top_isaac_import.py for the two
@@ -237,9 +234,9 @@
 #   structure-check tests (test_onboarding_gate.py) -- an intentional ratchet
 #   DOWN 480 -> 467 (the real count), not lost coverage.
 #
-#   The producer COPY mode fix (isaac#244) adds 1 (test_stream_source_producer.py
-#   18 -> 19: the producer COPY mode must be traversable by the non-root image
-#   user). Live count is now 468 after the merge with main -- the enforced floor.
+#   The producer COPY mode fix (isaac#244) adds 1 test (18 -> 19) for
+#   traversal by the non-root image user. Live count is now 468 after the
+#   merge with main -- the enforced floor.
 #
 #   Pinning every gpu-self-hosted.yml caller to @v0.4.0 (isaac#402) adds 2
 #   (test_workflow_pins.py, new). Live count is now 454.
@@ -337,8 +334,35 @@
 # isaac#284 adds 8 docs cases for the published viewer image (merged with main: hosted 1084 -> 1092).
 # isaac#564 新增清理篩選器前綴不符與缺失兩個案例（合併 main 後 hosted 1092 → 1094，core 921 → 923）。
 # isaac#88: add 12 core cases for 3D and 2D lidar callbacks (merged with main: hosted 1072 -> 1084, core 909 -> 921).
-# isaac#578 adds 11 core cases for lidar readers, path resolution and wiring (hosted 1098 -> 1109, core 927 -> 938).
-HOSTED_UNIT_BASELINE = 1109
+# isaac#280 covers stream picture selection in the core driver and stream launcher.
+# isaac#432 移除 22 項串流來源測試、6 項版本表測試及 1 項 CI 路徑案例，新增 22 項移除檢查（hosted 1098 → 1091）；合併 isaac#280 後 1109。
+# isaac#583 adds 12 core cases for the experimental lidar schema (merged with main: hosted 1109 -> 1121, core 929 -> 941).
+# isaac#625 adds 12 hosted cases for GPU runner labels and run-scoped cleanup (1121 -> 1133).
+# isaac#626 adds 49 core cases for the split GPU jobs (hosted 1133 -> 1182, core 953 -> 1002).
+# isaac#586 adds two core cases for legacy callback fallback and direct SimulationApp updates (merged with main: hosted 1182 -> 1184, core 1002 -> 1004).
+# isaac#173 adds two stream cases for owv Tier B alignment (merged with main: hosted 1184 -> 1186, stream 55 -> 57).
+# isaac#593 replaces 11 helper tests and 6 per-module checks with 4 removal checks (hosted 1186 -> 1173, core 1004 -> 991).
+# isaac#608 covers depth callback preservation of +inf (hosted 1173 -> 1174, core 991 -> 992).
+# isaac#567 退役材質測試套件（-29）、移除 3 個模組檢查，新增 5 個移除檢查與 11 個場景材質拒絕案例（合併 main 後 hosted 1174 -> 1159，core 992 -> 977）。
+# isaac#584 的相機設定測試淨增 3 個 hosted core 案例（1202 → 1205）。
+# isaac#587 新增 3 個 core 案例，涵蓋 Driver 的 setup()、main() 例外與 SIGTERM 正常結束。
+# isaac#249 為 orchestrator 入口新增 7 項 core pytest（hosted 1189 → 1196，core 1007 → 1014）與 1 項 bats core 案例（142 → 143）。
+# isaac#610 adds 30 core cases for USD sensor dispatch: 28 in test_sensor_dispatch.py plus 2 auto-parametrized checks in existing files (merged with main: hosted 1159 -> 1189, core 977 -> 1007).
+# isaac#611 adds 6 core cases for bucket timeouts, cleanup and per-job budgets (merged with main: hosted 1196 -> 1202, core 1014 -> 1020).
+# isaac#594 adds 25 core cases for physics engine selection and read-back (1208 -> 1233).
+# isaac#593 removes 17 sim_version tests and three per-module checks, and adds three removal guards (hosted 1233 -> 1216, core 1051 -> 1034).
+# isaac#80 adds 16 core livestream endpoint cases (hosted 1216 -> 1232, core 1034 -> 1050).
+# isaac#593 adds 7 core exception tests and removes 1 obsolete output test (hosted 1232 -> 1238, core 1050 -> 1056).
+# isaac#603 adds 8 core cases for bind-mount source checks (hosted 1238 -> 1246, core 1056 -> 1064).
+# isaac#605 adds 6 core cases for the livestream endpoint (hosted 1246 -> 1252).
+# isaac#590 adds 10 reader cases and 8 parity cases.
+# isaac#636 adds 7 first-frame warm-up cases.
+# isaac#637 新增一項 core 回歸測試，確認 RTX 排除條件只傳給指定的啟動腳本。
+# isaac#576 adds ten docs guards and removes one core guide test (hosted 1272 -> 1281).
+# isaac#588 adds seven core cases for opening stages, readiness, timeouts and errors.
+# isaac#591 adds six core cases for Python lidar readers and USD token setup (hosted 1287 -> 1293, core 1095 -> 1101).
+# isaac#578: five hosted cases cover lidar registration, delivery and path errors.
+HOSTED_UNIT_BASELINE = 1305
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -346,12 +370,12 @@ HOSTED_UNIT_BASELINE = 1109
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1109。
 #   collects each group with `-m <group>` and checks it against its own floor.
+#   以下五組的測試數量下限合計為 1305。
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
-#   stream   -- test_stream_source_producer.py and test_stream_visual_*.py
-#   docs     -- test_producer_versions.py, test_no_ai_attribution.py, test_adr_drop_isaac_lab.py, test_readme_multi_instance.py,
+#   stream   -- test_stream_ui.py, test_stream_visual_*.py
+#   docs     -- test_no_ros_isaaclab_residue.py, test_producer_stage_removed.py, test_no_ai_attribution.py, test_adr_drop_isaac_lab.py, test_readme_multi_instance.py,
 #               test_readme_cleanup_text.py, test_model_readme_layout.py, test_stage_names_docs.py, test_arch_overview.py
 #   The 25 new tests of test_test_groups.py (isaac#434) are core: 540 -> 565.
 #   The scoped CI (isaac#434 PR2) adds test_changed_groups.py (38), test_ci_gate.py
@@ -389,9 +413,18 @@ HOSTED_UNIT_BASELINE = 1109
 #   isaac#375 adds 6 core cases (core 710 -> 716).
 #   isaac#446 adds 4 core cases (core 716 -> 720).
 #   isaac#474 adds 40 core cases (720 -> 760).
-HOSTED_UNIT_BASELINE_CORE = 938
+#   isaac#583 adds 12 core cases (929 -> 941).
+#   isaac#625 adds 12 core cases (941 -> 953).
+#   isaac#586 adds 2 core cases (1002 -> 1004).
+#   isaac#584 的相機設定測試使 core 案例從 1020 增至 1023。
+#   isaac#610 adds 30 core cases (977 -> 1007).
+#   isaac#594 adds 25 core cases (1026 -> 1051).
+#   isaac#603 adds 8 core cases (1056 -> 1064).
+#   isaac#576 removes the retired guide test (core 1090 -> 1089).
+#   isaac#605 adds 6 core cases (1064 -> 1070).
+HOSTED_UNIT_BASELINE_CORE = 1113
 HOSTED_UNIT_BASELINE_GUI = 0
-HOSTED_UNIT_BASELINE_STREAM = 62
+HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#289 adds 24 docs cases (docs 44 -> 68).
 #   isaac#363 adds 11 docs cases (docs 68 -> 79).
@@ -399,7 +432,8 @@ HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#274 adds 8 docs cases (docs 83 -> 91).
 #   isaac#549 adds four docs README cases (docs 91 -> 95).
 #   isaac#284 adds 8 docs cases for the published viewer image (docs 95 -> 103).
-HOSTED_UNIT_BASELINE_DOCS = 103
+#   isaac#576 adds ten residue checks (merged with main: docs 119 -> 129).
+HOSTED_UNIT_BASELINE_DOCS = 129
 
 # GPU_INTEGRATION_BASELINE -- the self-hosted GPU integration suite
 #   (test/integration/). NOT enforced at M1 (a skipped GPU job is
@@ -419,7 +453,7 @@ HOSTED_UNIT_BASELINE_DOCS = 103
 #
 #   MR (#153, ADR-0018 decision 7): color is a spawn-time material cfg
 #   param, not a USD variant set. The variant-set GPU coverage
-#   (test_material_setup_integration.py: 2 in-container tests, plus the
+#   (2 in-container tests, plus the
 #   _apply_materials_runner.py helper) is REMOVED; spawn-time material
 #   application gets GPU coverage later in the spawn-adapter work
 #   (#152/#154). In-container GPU suite collects 25 - 2 = 23; aggregate
@@ -482,13 +516,21 @@ HOSTED_UNIT_BASELINE_DOCS = 103
 # isaac#336: play the Jetbot USD with the default driver and no I/O plugin (GPU 39 -> 40).
 # isaac#363: build_scene resolves relative model paths under MODEL_PATH (three GPU cases, GPU 42 -> 45).
 # isaac#88: check delivery from both RTX lidar profiles (GPU 40 -> 42).
-# isaac#578 checks the OS1 point cloud and forward planar ranges against a USD wall (GPU core 45 -> 47).
-GPU_INTEGRATION_BASELINE = 47
+# isaac#583: read RTX returns from a custom OmniLidar USD and a mapped picoScan100 variant (GPU 45 -> 47).
+# isaac#608 checks depth from a camera facing empty space (GPU 47 -> 48).
+# isaac#584: inspect the shipped custom and D455 camera setups on a live stage (GPU 48 -> 50).
+# isaac#590 adds 1 GPU output parity case.
+# isaac#588 adds one Kit integration case for stage composition and open errors.
+# isaac#591 checks 3D lidar ground returns and local ranges (GPU 51 -> 52).
+# isaac#578: official XYZ parity, OS1 wall coordinates and planar scan geometry.
+GPU_INTEGRATION_BASELINE = 56
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
 #   isaac#173 的兩組下限原合計 836（802 hosted-unit + 35 GPU-integration），
 #   加入容器清理範圍測試後為 837（803 hosted-unit + 35 GPU-integration）；isaac#327 移除範例後為 844（809 + 35）。
+#   isaac#625 raises the sum of the hosted and GPU floors from 1168 to 1180 (1133 + 47).
+#   The merged hosted and GPU floors sum to 1361 (1305 + 56).
 AGGREGATE_TARGET = 126
 
 # BATS_BASELINE_<GROUP> -- floors for the devel-test bats specs, per group
@@ -510,8 +552,9 @@ AGGREGATE_TARGET = 126
 # isaac#480 replaces two package pin checks with one standalone Python smoke.
 # isaac#284 adds three stream post-run cases for the pinned viewer pull (stream 91 -> 94).
 # isaac#260 revision 1 adds 12 cache lifecycle cases (core 129 -> 141).
+#   isaac#576 removes two bundled ROS library checks (core 143 -> 141, total 276 -> 274).
 BATS_BASELINE_CORE = 141
 BATS_BASELINE_GUI = 0
-BATS_BASELINE_STREAM = 97
+BATS_BASELINE_STREAM = 121
 BATS_BASELINE_HEADLESS = 13
 BATS_BASELINE_DOCS = 0

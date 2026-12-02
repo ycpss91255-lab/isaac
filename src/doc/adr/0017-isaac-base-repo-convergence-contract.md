@@ -2,8 +2,9 @@
 
 This repo converges from a research+env monorepo into the Isaac robot-simulation **base repo**:
 env (Dockerfile / `.base` / compose) + a mounted `isaac_devkit` Python framework +
-ROS 2 application templates. Application assets are maintained in sim_asset. The full
-rationale lives in the convergence PRD (`doc/PRD-template-convergence.draft.md`); this ADR is
+ROS 2 application templates. Application assets are maintained in sim_asset. The convergence
+PRD documented the full rationale before its deletion in #576. The decisions are recorded in
+[ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16). This ADR is
 the **committed architecture contract** (PRD "Finalized Issue Breakdown" row 2, issue #128):
 consumers code against the final shape from day one, while the implementation grows
 incrementally behind it (schema locked, implementation incremental; unimplemented paths raise
@@ -75,7 +76,7 @@ own?" (robot vs object). The schema (three files + catalog/placement + `link` + 
 
 **Catalog (tier 1)** — the full sensor spec, no mount information. It exposes **all**
 Isaac-adjustable parameters (camera: resolution / fps / fov / aperture / focal length /
-clipping / projection; lidar: profile or custom config; imu: rate / filter). Where SDF has a
+clipping / projection; lidar: built-in `config` with optional `variant`, or custom `usd_path`; imu: rate / filter). Where SDF has a
 corresponding name the SDF name is used; Isaac-only parameters keep their Isaac names.
 Per-stream overrides inside a catalog entry use the key `stream_overrides:` (renamed to avoid
 colliding with the placement-level `overrides:`).
@@ -448,7 +449,8 @@ the grill record: ADR-0018 + PRD.
 
 ## Cross-references
 
-- PRD: `doc/PRD-template-convergence.draft.md` — Implementation Decisions, A1 (import
+- Convergence PRD (deleted in #576, with decisions recorded in
+  [ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16)) — Implementation Decisions, A1 (import
   safety), A2 (lifecycle), A4 (sensor schema), A5 (layout), A6 (versioning / consumption),
   A7 (API contract), Testing & Acceptance Criteria.
 - ADR-0018 (Isaac Lab spawn backend — amends sections 2 / 3 / 9 above).
@@ -482,3 +484,5 @@ line and segfaulted on driver 610; the self-hosted GPU runner had moved to 610. 
 runs on driver 610 (and keeps the published 580.95.05+ minimum). The migration was done
 specifically so the runner stays on 610 rather than being pinned back to 580.x. All 31 GPU
 integration tests are green on 6.0.1 / driver 610.
+
+> Note (#567): Isaac reads materials from USD. Define them in URDF/sim_asset so asset_converter writes them into the asset. [Issue #567](https://github.com/ycpss91255-lab/isaac/issues/567)

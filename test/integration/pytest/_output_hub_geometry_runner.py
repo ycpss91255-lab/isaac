@@ -9,7 +9,8 @@ import numpy as np
 
 
 def _wall_scene(stage, config_dir):
-    from pxr import Gf, UsdGeom
+    import omni.replicator.core as rep
+    from pxr import Gf, UsdGeom, UsdRender
 
     from isaac_devkit.output import Lidar2dOutput, Lidar3dOutput, setup_output
     from isaac_devkit.sensors import load_config, setup_sensor
@@ -29,33 +30,52 @@ def _wall_scene(stage, config_dir):
         config["mount"]["pose"] = {"xyz": xyz, "rpy": [0, 0, 0]}
         return setup_sensor(config, stage)
 
-    return setup_output(
+    cloud_path = mount("ouster_os1.yaml", [0, 0, 0])
+    scan_path = mount("example_rotary_2d.yaml", [0, 3.25, 1.5])
+    output = setup_output(
         {"ISAAC_OUTPUT_MODE": "python"},
-        lidars_3d=[Lidar3dOutput("cloud", mount("ouster_os1.yaml", [0, 0, 0]))],
-        lidars_2d=[Lidar2dOutput("scan", mount("example_rotary_2d.yaml", [0, 4, 1.5]))],
+        lidars_3d=[Lidar3dOutput("cloud", cloud_path)],
+        lidars_2d=[Lidar2dOutput("scan", scan_path)],
     )
+    # The OS1 asset composes its OmniLidar below the mount. Read the official
+    # annotator on that sensor's render product to compare the very same tick.
+    products = {
+        str(prim.GetPath()): UsdRender.Product(prim).GetCameraRel().GetTargets()
+        for prim in stage.TraverseAll() if prim.IsA(UsdRender.Product)
+    }
+    matching = [path for path, cameras in products.items()
+                if any(camera.HasPrefix(cloud_path) for camera in cameras)]
+    assert len(matching) == 1, (cloud_path, products)
+    annotator = rep.AnnotatorRegistry.get_annotator("GenericModelOutput", device="cpu")
+    annotator.attach(matching[0])
+    return output, annotator
 
 
-def _measure(app, output):
+def _measure(app, output, annotator, destination):
     import omni.timeline
+    from isaacsim.sensors.experimental.rtx import parse_generic_model_output_data
 
-    clouds = []
-    scans = []
+    samples = {}
 
     def record_cloud(frame):
-        # Only the wall lies in this range band. Norm is invariant under
-        # swaps and sign flips, so this cut cannot hide a reflected axis.
-        distance = np.linalg.norm(frame.data, axis=1)
-        hits = frame.data[(distance > 6) & (distance < 12)]
-        if hits.size:
-            clouds.append(hits)
+        if "points" in samples or len(frame.data) < 100:
+            return
+        raw = annotator.get_data("cuda")
+        if isinstance(raw, dict):
+            raw = raw["data"]
+        gmo = parse_generic_model_output_data(raw)
+        xyz = np.column_stack((gmo.x, gmo.y, gmo.z))
+        # The public cloud omits zero-range rows emitted by RTX (#591).
+        samples["reference"] = xyz[np.any(xyz != 0, axis=1)]
+        samples["points"] = frame.data.copy()
 
     def record_scan(frame):
-        ranges = frame.data["ranges"]
-        forward = np.abs(frame.data["angles"]) <= np.deg2rad(1.0)
-        hits = ranges[forward & (ranges > 0)]
-        if hits.size:
-            scans.append(hits)
+        if "ranges" in samples:
+            return
+        hit = frame.data["ranges"] > 0
+        if np.count_nonzero(hit) >= 5:
+            samples["ranges"] = frame.data["ranges"][hit].copy()
+            samples["angles"] = frame.data["angles"][hit].copy()
 
     output.register(record_cloud, kinds=["lidar_3d"])
     output.register(record_scan, kinds=["lidar_2d"])
@@ -63,23 +83,17 @@ def _measure(app, output):
     for step in range(300):
         app.update()
         output.step(float(step))
-        if sum(map(len, clouds)) >= 100 and sum(map(len, scans)) >= 5:
+        if "points" in samples and "ranges" in samples:
             break
-
-    if clouds:
-        points = np.concatenate(clouds)
-        x, y, z = np.median(points, axis=0)
-        p95 = np.percentile(np.abs(points[:, 0] - 8.0), 95)
-        print(f"[WALL CLOUD] n={len(points)} x={x} y={y} z={z} p95_dx={p95}", flush=True)
-    if scans:
-        ranges = np.concatenate(scans)
-        print(f"[WALL SCAN] n={len(ranges)} median_range={np.median(ranges)}", flush=True)
+    np.savez(destination, **samples)
 
 
 def _main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", required=True, type=Path)
-    root = parser.parse_args().repo_root
+    parser.add_argument("--samples", required=True, type=Path)
+    args = parser.parse_args()
+    root = args.repo_root
     sys.path.insert(0, str(root / "framework"))
     from _kit_boot import time_kit_boot
 
@@ -90,8 +104,8 @@ def _main():
 
         context = omni.usd.get_context()
         context.new_stage()
-        output = _wall_scene(context.get_stage(), root / "src/config/lidar")
-        _measure(app, output)
+        output, annotator = _wall_scene(context.get_stage(), root / "src/config/lidar")
+        _measure(app, output, annotator, args.samples)
         print("[WALL EXIT CLEAN]", flush=True)
     except Exception:
         traceback.print_exc()
