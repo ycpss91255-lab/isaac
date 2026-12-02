@@ -58,11 +58,11 @@ def run_hook(tmp_path):
     )
     bridge.chmod(0o755)
 
-    def run(local=None, *, expected_status=0):
+    def run(local=None, *, args=("-t", "headless", "-d"), expected_status=0):
         if local is not None:
             (tmp_path / "setup.local.toml").write_text(local, encoding="utf-8")
         result = subprocess.run(
-            [REPO / "script/hooks/pre/run.sh", "-t", "headless", "-d"],
+            [REPO / "script/hooks/pre/run.sh", *args],
             cwd=tmp_path.parent,
             env={
                 **os.environ,
@@ -151,12 +151,31 @@ def test_existing_bind_sources_including_file_are_silent(run_hook, tmp_path):
     assert run_hook() == ""
 
 
-def test_missing_relative_operator_source_is_checked_only_at_top_level(run_hook, tmp_path):
+def test_missing_relative_operator_source_aborts(run_hook, tmp_path):
     (tmp_path / "workspace/logs").mkdir()
-    stage = '["stage:headless"]\n"volumes.mount_1" = "./models:/models:ro"\n'
-    assert run_hook(stage) == ""
     error = run_hook(REPO_VOLUMES + MODEL_VOLUME, expected_status=1)
     assert_missing_sources(error, tmp_path / "models")
+
+
+@pytest.mark.parametrize(
+    ("stage", "args"),
+    [
+        ("headless", ("-d", "-t", "headless")),
+        ("devel-test", ("--lang", "en", "--target", "test")),
+    ],
+)
+def test_missing_source_from_selected_stage_aborts(run_hook, tmp_path, stage, args):
+    (tmp_path / "workspace/logs").mkdir()
+    local = f'["stage:{stage}"]\n"volumes.mount_1" = "./models:/models:ro"\n'
+    error = run_hook(local, args=args, expected_status=1)
+    assert_missing_sources(error, tmp_path / "models")
+
+
+@pytest.mark.parametrize("command", [(), ("--", "-t", "gui"), ("viewer", "--target", "gui")])
+def test_ignores_sources_from_inactive_stages(run_hook, tmp_path, command):
+    (tmp_path / "workspace/logs").mkdir()
+    local = '["stage:gui"]\n"volumes.mount_1" = "./models:/models:ro"\n'
+    assert run_hook(local, args=("-t", "headless", *command)) == ""
 
 
 def test_home_relative_bind_source_expands_before_check(run_hook, tmp_path):
