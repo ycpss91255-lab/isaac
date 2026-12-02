@@ -197,7 +197,7 @@ def test_adapter_spawns_with_identity_orientation(adapter_run):
 
 def test_adapter_preserves_collision_schemas(adapter_run):
     colliders = dict(re.findall(r"\[ADAPTER COLLIDER\] path=(\S+) schemas=(\S+)", adapter_run.stdout))
-    ground = "/World/ground/geometry/mesh"
+    ground = "/World/ground/GroundPlane/CollisionPlane"
     assert set(colliders[ground].split(",")) == {"PhysicsCollisionAPI"}
     objects = [schemas for path, schemas in colliders.items() if path.startswith("/World/Objects/")]
     assert objects
