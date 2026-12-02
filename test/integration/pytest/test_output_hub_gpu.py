@@ -13,6 +13,7 @@ Run inside the GPU test container::
         <repo>/test/integration/pytest/test_output_hub_gpu.py -s
 """
 
+import json
 import re
 import subprocess
 import sys
@@ -148,3 +149,15 @@ def test_lidar_2d_callback_delivers_paired_float32_vectors(runner_output):
     assert marker, runner_output[-1500:]
     count, ranges, angles = map(int, marker.groups())
     assert count >= 1 and ranges == angles >= 1
+
+
+@requires_isaac
+def test_rtx_callbacks_pause_during_physics_only_steps(runner_output):
+    marker = re.search(r"^\[HUB FRESHNESS\] (.+)$", runner_output, re.MULTILINE)
+    assert marker, runner_output[-2000:]
+    report = json.loads(marker.group(1))
+    assert report["physics_steps"] == 8, report
+    for kind in ("rgb", "depth", "lidar_3d", "lidar_2d"):
+        assert report["rendered"][kind] > 0, report
+        assert report["physics_only"][kind] == 0, report
+        assert report["resumed"][kind] > 0, report

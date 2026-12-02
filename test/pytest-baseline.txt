@@ -361,7 +361,7 @@
 # isaac#576 adds ten docs guards and removes one core guide test (hosted 1272 -> 1281).
 # isaac#588 adds seven core cases for opening stages, readiness, timeouts and errors.
 # isaac#591 adds six core cases for Python lidar readers and USD token setup (hosted 1287 -> 1293, core 1095 -> 1101).
-HOSTED_UNIT_BASELINE = 1300
+HOSTED_UNIT_BASELINE = 1303
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -421,7 +421,7 @@ HOSTED_UNIT_BASELINE = 1300
 #   isaac#603 adds 8 core cases (1056 -> 1064).
 #   isaac#576 removes the retired guide test (core 1090 -> 1089).
 #   isaac#605 adds 6 core cases (1064 -> 1070).
-HOSTED_UNIT_BASELINE_CORE = 1108
+HOSTED_UNIT_BASELINE_CORE = 1111
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -521,7 +521,7 @@ HOSTED_UNIT_BASELINE_DOCS = 129
 # isaac#590 adds 1 GPU output parity case.
 # isaac#588 adds one Kit integration case for stage composition and open errors.
 # isaac#591 checks 3D lidar ground returns and local ranges (GPU 51 -> 52).
-GPU_INTEGRATION_BASELINE = 53
+GPU_INTEGRATION_BASELINE = 54
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
