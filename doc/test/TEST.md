@@ -622,8 +622,6 @@ For `test/integration/pytest/`, the terminal summary prints a `[FILE-TIMING]` ro
 | `test_open_stage_sublayers.py` (1) | Checks a local three-layer USD sublayer chain and the error for an unsupported extension in one Kit session. The HTTP case checks that the server received a GET and that the payload child prim is composed when the driver returns, with the stage `OPENED` and zero files pending. Set `ISAAC_OPEN_STAGE_DELAYED_PAYLOAD=0` to skip the HTTP case (#588). |
 | `test_isaac_driver_integration.py` (1) | Exercises the driver lifecycle in Kit. |
 
-`compare_open_stage.py` is a manual experiment excluded from pytest collection. Run `/isaac-sim/python.sh test/integration/pytest/compare_open_stage.py` from the repository root inside the Isaac test container.
-
 ### test/integration/no_ros/
 
 The `[FILE-TIMING]` report excludes the test files in this directory.
