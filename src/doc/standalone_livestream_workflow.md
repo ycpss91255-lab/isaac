@@ -1,6 +1,6 @@
 # Standalone-with-Livestream Workflow
 
-> 跑 driver script 的日常流程。`SimulationApp({"headless": True, "livestream": 2})` 從 host CLI 起 Kit + 開 WebRTC livestream;瀏覽器隨開隨關,不影響 sim;Ctrl-C 乾淨退場。
+> 跑 driver script 的日常流程。`SimulationApp` 載入 NVIDIA 的 streaming experience，從 host CLI 啟動 Kit 與 WebRTC 串流;瀏覽器隨開隨關,不影響 sim;Ctrl-C 乾淨退場。
 >
 > 可用 `script/standalone_livestream_smoke.py` 確認串流能正常啟動與關閉。
 >
@@ -106,8 +106,10 @@ def _log(msg):
 
 
 from isaacsim import SimulationApp  # noqa: E402
+from isaac_devkit.driver import parse_livestream_simulation_app
 
-sim_app = SimulationApp({"headless": True, "livestream": 2})
+config, experience = parse_livestream_simulation_app("2")
+sim_app = SimulationApp(config, experience=experience)
 
 # Kit-side imports go after SimulationApp() — they load Kit modules.
 import omni.usd                                                    # noqa: E402
@@ -201,4 +203,4 @@ sys.exit(exit_code)
 
 - `adr/0005-standalone-with-livestream-as-default-dev-entrypoint.md` — 這條路徑的決策依據
 - isaac_physics_test `src/doc/adr/0002-cmd-vel-teleop-via-in-kit-script-editor.md` — 舊 in-kit 流程的決策依據(2026-05-20 之後僅為歷史)
-- `script/standalone_livestream_smoke.py` — 最小 sanity driver(`SimulationApp + livestream:2` 開合 / 30s spin / exit 0)
+- `script/standalone_livestream_smoke.py` — 最小 sanity driver(`SimulationApp + 官方 streaming experience` 開合 / 30s spin / exit 0)

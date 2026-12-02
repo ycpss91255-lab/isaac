@@ -37,17 +37,18 @@ class TestParseLivestreamEnv:
     def test_zero_returns_headless(self):
         assert id_mod.parse_livestream_env("0") == {"headless": True}
 
-    def test_one_returns_native_livestream(self):
-        cfg = id_mod.parse_livestream_env("1")
-        assert cfg == {"headless": False, "livestream": 1}
-
-    def test_two_returns_webrtc_with_raytracing(self):
-        cfg = id_mod.parse_livestream_env("2")
-        assert cfg == {
-            "headless": False,
-            "livestream": 2,
-            "renderer": "RaytracedLighting",
-        }
+    @pytest.mark.parametrize("mode", ["1", "2"])
+    @pytest.mark.parametrize("picture, hidden", [("scene", True), ("ui", False)])
+    def test_streaming_config_enables_webrtc(self, mode, picture, hidden, monkeypatch):
+        monkeypatch.setenv("ISAAC_STREAM_UI", picture)
+        monkeypatch.setenv("PUBLIC_IP", "192.0.2.8")
+        config = id_mod.parse_livestream_env(mode)
+        assert "livestream" not in config
+        assert config["headless"] is True
+        assert config["hide_ui"] is hidden
+        args = config["extra_args"]
+        assert args[args.index("--enable") + 1] == "omni.kit.livestream.app"
+        assert f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8" in args
 
     def test_unknown_value_raises(self):
         with pytest.raises(ValueError) as ei:
