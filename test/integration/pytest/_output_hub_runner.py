@@ -92,6 +92,16 @@ def _array_shape(array):
     return "x".join(map(str, array.shape))
 
 
+def _wait_for_sources(app, out, counts, kinds, *, deadline):
+    """Render and poll until every source has delivered a sample."""
+    for tick in range(1, 3 * _STEPS + 1):
+        app.update()
+        out.step(time.monotonic())
+        if tick >= _STEPS and all(counts[kind] for kind in kinds):
+            break
+    return tick
+
+
 def _check_render_pause(app, out, rendered_counts):
     """Count every RTX callback, including scans with zero returns."""
     from isaacsim.core.simulation_manager import SimulationManager
@@ -232,11 +242,7 @@ def _main():
             out.register(partial(record, kind), kinds=[kind])
         omni.timeline.get_timeline_interface().play()
         # Shader compilation on a cold GPU can outlast the initial 300 ticks.
-        for tick in range(1, 3 * _STEPS + 1):
-            app.update()
-            out.step(time.monotonic())
-            if tick >= _STEPS and all(counts[kind] for kind in kinds):
-                break
+        _wait_for_sources(app, out, counts, kinds, deadline=None)
 
         for tag, kind in (
             ("RGB", "rgb"), ("DEPTH", "depth"), ("LIDAR3D", "lidar_3d"),
