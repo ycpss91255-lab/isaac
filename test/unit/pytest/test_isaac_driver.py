@@ -19,7 +19,8 @@ pytestmark = pytest.mark.core
 
 OMWR_MODEL = "usd/robot/custom/omwr/omwr.usd"
 HOST_YAML_LIB = Path(__file__).resolve().parents[3] / "script" / "host_yaml.sh"
-PUBLIC_ENDPOINT_ARG = "--/app/livestream/publicEndpointAddress"
+PUBLIC_ENDPOINT_ARG = "--/exts/omni.kit.livestream.app/primaryStream/publicIp"
+LEGACY_PUBLIC_ENDPOINT_ARG = "--/app/livestream/publicEndpointAddress"
 
 
 # ---------- parse_livestream_env ----------
@@ -86,6 +87,12 @@ class TestParseLivestreamSimulationApp:
             }
 
     @pytest.mark.parametrize("mode", ["1", "2"])
+    def test_generated_args_omit_legacy_endpoint(self, monkeypatch, mode):
+        monkeypatch.setenv("PUBLIC_IP", "192.0.2.8")
+        config, _ = id_mod.parse_livestream_simulation_app(mode)
+        assert all(LEGACY_PUBLIC_ENDPOINT_ARG not in arg for arg in config["extra_args"])
+
+    @pytest.mark.parametrize("mode", ["1", "2"])
     def test_ui_includes_panels_in_stream(self, monkeypatch, mode):
         monkeypatch.setenv("ISAAC_STREAM_UI", "ui")
         config, _ = id_mod.parse_livestream_simulation_app(mode)
@@ -141,9 +148,10 @@ class TestLivestreamPublicEndpointArgs:
         host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
         assert id_mod.livestream_public_endpoint_args(mode) == []
 
-    def test_manual_endpoint_takes_precedence(self, host_yaml):
+    @pytest.mark.parametrize("endpoint", [PUBLIC_ENDPOINT_ARG, LEGACY_PUBLIC_ENDPOINT_ARG])
+    def test_manual_endpoint_takes_precedence(self, host_yaml, endpoint):
         host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
-        user_args = ["--/app/livestream/port=49100", f"{PUBLIC_ENDPOINT_ARG}=192.0.2.9"]
+        user_args = ["--/app/livestream/port=49100", f"{endpoint}=192.0.2.9"]
         assert id_mod.livestream_public_endpoint_args("2", user_args=user_args) == []
 
     def test_public_ip_env_overrides_yaml(self, host_yaml, monkeypatch):
@@ -678,12 +686,13 @@ class TestSimulationAppLaunch:
         assert sys.argv == ["driver.py", "--caller-option"]
 
     @pytest.mark.parametrize("mode", ["0", "1", "2"])
-    def test_run_passes_livestream_and_experience(self, monkeypatch, tmp_path, mode):
+    @pytest.mark.parametrize("endpoint", [PUBLIC_ENDPOINT_ARG, LEGACY_PUBLIC_ENDPOINT_ARG])
+    def test_run_passes_livestream_and_experience(self, monkeypatch, tmp_path, mode, endpoint):
         _install_simulation_app(monkeypatch, [])
         monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         monkeypatch.setenv("ISAAC_LIVESTREAM", mode)
         monkeypatch.setenv("PUBLIC_IP", "192.0.2.9")
-        monkeypatch.setenv("ISAAC_KIT_EXTRA_ARGS", f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8")
+        monkeypatch.setenv("ISAAC_KIT_EXTRA_ARGS", f"{endpoint}=192.0.2.8")
         handoff = tmp_path / "livestream-ports.env"
         handoff.write_text("ISAAC_STREAM_UI=ui\n", encoding="utf-8")
         monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(handoff))
@@ -698,7 +707,7 @@ class TestSimulationAppLaunch:
         assert driver._app.config["extra_args"] == [
             *id_mod.boot_extension_kit_args(driver.BOOT_EXTENSIONS),
             "--/exts/isaacsim.core.simulation_manager/default_engine=physx",
-            f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8",
+            f"{endpoint}=192.0.2.8",
         ]
 
     def test_invalid_stream_ui_fails_before_kit_starts(self, monkeypatch):

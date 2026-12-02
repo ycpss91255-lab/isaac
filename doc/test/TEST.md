@@ -1,6 +1,6 @@
 # TEST.md
 
-**274 tests** total (bats). Hosted pytest collects **1281 tests**.
+**275 tests** total (bats). Hosted pytest collects **1287 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,9 +8,9 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1089 | 51 | 1281 |
+| core | 141 | 1095 | 51 | 1287 |
 | gui | 0 | 0 | 0 | 0 |
-| stream | 120 | 57 | 0 | 177 |
+| stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 129 | 0 | 129 |
 
@@ -105,7 +105,7 @@ The shared host.yaml parser (`script/host_yaml.sh`) resolves `network.public_ip`
 | `host_yaml: missing or blank top-level physics engine resolves to empty` | A missing file, missing key, or blank value leaves the choice to the launcher, which defaults to `physx`. |
 | `host_yaml: invalid physics engine returns rc 1 and names both choices` | An unknown engine fails with rc 1 and an error that lists `physx` and `newton`. |
 
-## test/bats/smoke/runheadless_host_config_spec.bats (22)
+## test/bats/smoke/runheadless_host_config_spec.bats (23)
 
 The runheadless wrapper reads ports and the stream picture from the caller environment or the post-run hook's env file. It reads `public_ip` from `/etc/host.yaml`. The tests use `RUNHEADLESS_DRYRUN=1` to inspect the Kit invocation and exported settings.
 
@@ -125,8 +125,9 @@ The runheadless wrapper reads ports and the stream picture from the caller envir
 | `runheadless: caller stream picture overrides an invalid file value` | A caller can choose either mode or explicitly select the default with an empty value. |
 | `runheadless: invalid stream picture in the file aborts startup` | An invalid file value fails with both valid modes on stderr. |
 | `runheadless: invalid caller stream picture aborts despite a valid file` | Validation applies to the caller's override. |
-| `runheadless: host.yaml public_ip -> publicEndpointAddress` | A valid `public_ip` is appended as `--/app/livestream/publicEndpointAddress`. |
-| `runheadless: no host.yaml -> no publicEndpointAddress` | Absent host.yaml omits the public-endpoint arg (localhost-only). |
+| `runheadless: host.yaml public_ip -> primaryStream/publicIp` | A valid `public_ip` is appended as `--/exts/omni.kit.livestream.app/primaryStream/publicIp`. |
+| `runheadless: host.yaml public_ip never emits the legacy endpoint setting` | A configured address omits the legacy Kit argument. |
+| `runheadless: no host.yaml -> no public endpoint setting` | Absent host.yaml omits the public-endpoint arg (localhost-only). |
 | `runheadless: invalid public_ip -> rc 1 (shared parser rejects)` | Garbage in host.yaml fails fast via the shared `resolve_public_ip`. |
 | `runheadless: forwards extra args after the built kit-args` | Trailing `"$@"` (e.g. a scene USD) is appended after the constructed args. |
 | `runheadless: default physics engine passes only the physx selection` | With no setting, Kit gets `default_engine=physx` and no Newton extension. |
@@ -552,7 +553,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_scene_builder.py` | 89 | Checks YAML loading and validation, model path resolution (including `MODEL_PATH` and `package://`), instance expansion and sensor config resolution. The pure `to_spawn_specs` adapter checks ordered ground, light, robot and prop specs, scalar-first orientation, mobility, structural variants, and JSON serialization. Before resolving models, scene loading rejects material fields at the top level, in `robot`, `environment`, and `environment.light`, in object entries, and in spawn overrides (#567). It also checks the override allowlist and rejects five physics keys across robot, prop, light and ground settings, with an error directing authors to sim_asset and asset_converter. |
 | `test_sensor_dispatch.py` | 28 | `core` (isaac#610). In-memory USD stages exercise all five sensor types and their official APIs, depth RenderProduct targets across the stage, authored schema list operations, lidar emitter elevations, and errors for indeterminate lidars. Three cases cover depth cameras in referenced robots and in loaded and unloaded payloads. Also checks host import safety, source citations, and both hosted installs of `usd-core`. Two additional cases come from `test_no_module_top_isaac_import.py` and `test_no_ros_import_in_devkit.py`, each auto-parametrized over the new module. |
 | `test_no_urdf_import.py` | 6 | Enforces the USD-only boundary and verifies that the USD helpers remain importable. |
-| `test_isaac_driver.py` | 84 | Checks the full streaming experience in both streaming modes, the default and explicit UI settings, and rejection of an invalid picture before Kit starts. Also checks that the physics engine arguments precede `ISAAC_KIT_EXTRA_ARGS`, that Newton is read from the handoff, and that a Kit fallback or an invalid engine stops the run before the lifecycle starts. Also covers both livestream helpers, including a launch config without `disable_viewport_updates` (exactly `{"headless": True}` outside streaming, plus `hide_ui` in streaming), USD resolution, boot extension ordering, Kit-free construction, and the `SCENE` class attribute. Endpoint tests cover shell resolver parity, missing or empty configuration, invalid values, disabled streaming, and overrides from `PUBLIC_IP` and explicit Kit arguments. A fake `SimulationApp` records headless mode, streaming experience, and the boot arguments followed by whitespace-split `ISAAC_KIT_EXTRA_ARGS` in `extra_args`, including the injected endpoint. The tests check caller `sys.argv` during and after construction, invalid livestream rejection before startup, signal registration and lifecycle order, traceback output before close, and `ISAAC_IO_PLUGIN` invocation and error handling before timeline play. `TestPlayTimeline` checks implementation-first warm start, package fallback, and the warning when neither manager exposes `enable_default_callbacks`. It verifies the three 60 Hz pacing settings, timeline looping and end time, then `app_utils.play()` followed by one `app_utils.update_app(steps=10)` call. Direct `SimulationApp.update()` calls fail the test. Clean exit and SIGTERM close Kit with code 0 and no traceback. A failure in `setup()` or `main()` flushes the traceback before `close(exit_code=1)`. An engine mismatch also closes Kit with code 1 before the stage opens. |
+| `test_isaac_driver.py` | 90 | Checks the full streaming experience in both streaming modes, the default and explicit UI settings, and rejection of an invalid picture before Kit starts. Also checks that the physics engine arguments precede `ISAAC_KIT_EXTRA_ARGS`, that Newton is read from the handoff, and that a Kit fallback or an invalid engine stops the run before the lifecycle starts. Also covers both livestream helpers, including a launch config without `disable_viewport_updates` (exactly `{"headless": True}` outside streaming, plus `hide_ui` in streaming), USD resolution, boot extension ordering, Kit-free construction, and the `SCENE` class attribute. Endpoint tests cover shell resolver parity, missing or empty configuration, invalid values, disabled streaming, and overrides from `PUBLIC_IP` and explicit Kit arguments under either endpoint name. A fake `SimulationApp` records headless mode, streaming experience, and the boot arguments followed by whitespace-split `ISAAC_KIT_EXTRA_ARGS` in `extra_args`, including the injected endpoint. The tests check caller `sys.argv` during and after construction, invalid livestream rejection before startup, signal registration and lifecycle order, traceback output before close, and `ISAAC_IO_PLUGIN` invocation and error handling before timeline play. `TestPlayTimeline` checks implementation-first warm start, package fallback, and the warning when neither manager exposes `enable_default_callbacks`. It verifies the three 60 Hz pacing settings, timeline looping and end time, then `app_utils.play()` followed by one `app_utils.update_app(steps=10)` call. Direct `SimulationApp.update()` calls fail the test. Clean exit and SIGTERM close Kit with code 0 and no traceback. A failure in `setup()` or `main()` flushes the traceback before `close(exit_code=1)`. An engine mismatch also closes Kit with code 1 before the stage opens. |
 | `test_prim_summary.py` | 3 | Checks the `PrimSummary` fields, link and joint classification from USD prim records, and empty-stage handling. |
 | `test_example_sim_removed.py` | 1 | Guards against restoring the bundled simulation example or importing its driver. |
 | `test_dockerfile_entrypoint_orchestrator.py` | 7 | The bringup `script/entrypoint.sh` has no `exec` or base plumbing and keeps the orchestrator header. The devel stage copies the base runtime directory to `/usr/local/lib/base/` and runs `chmod 0755 /usr/local/lib/base/*.sh` before its single `ENTRYPOINT`, which is the orchestrator (isaac#249). |

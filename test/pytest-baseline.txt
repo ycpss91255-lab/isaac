@@ -354,11 +354,12 @@
 # isaac#80 adds 16 core livestream endpoint cases (hosted 1216 -> 1232, core 1034 -> 1050).
 # isaac#593 adds 7 core exception tests and removes 1 obsolete output test (hosted 1232 -> 1238, core 1050 -> 1056).
 # isaac#603 adds 8 core cases for bind-mount source checks (hosted 1238 -> 1246, core 1056 -> 1064).
+# isaac#605 adds 6 core cases for the livestream endpoint (hosted 1246 -> 1252).
 # isaac#590 adds 10 reader cases and 8 parity cases.
 # isaac#636 adds 7 first-frame warm-up cases.
 # isaac#637 新增一項 core 回歸測試，確認 RTX 排除條件只傳給指定的啟動腳本。
 # isaac#576 adds ten docs guards and removes one core guide test (hosted 1272 -> 1281).
-HOSTED_UNIT_BASELINE = 1281
+HOSTED_UNIT_BASELINE = 1287
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -417,7 +418,8 @@ HOSTED_UNIT_BASELINE = 1281
 #   isaac#594 adds 25 core cases (1026 -> 1051).
 #   isaac#603 adds 8 core cases (1056 -> 1064).
 #   isaac#576 removes the retired guide test (core 1090 -> 1089).
-HOSTED_UNIT_BASELINE_CORE = 1089
+#   isaac#605 adds 6 core cases (1064 -> 1070).
+HOSTED_UNIT_BASELINE_CORE = 1095
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -547,6 +549,6 @@ AGGREGATE_TARGET = 126
 #   isaac#576 removes two bundled ROS library checks (core 143 -> 141, total 276 -> 274).
 BATS_BASELINE_CORE = 141
 BATS_BASELINE_GUI = 0
-BATS_BASELINE_STREAM = 120
+BATS_BASELINE_STREAM = 121
 BATS_BASELINE_HEADLESS = 13
 BATS_BASELINE_DOCS = 0

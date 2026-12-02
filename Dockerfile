@@ -221,7 +221,7 @@ RUN mkdir -p /isaac-sim/extsUser /isaac-sim/kit/exts /isaac-sim/kit/extsPhysics
 # [isaac] runheadless wrapper that reads per-host config from
 # /etc/host.yaml (mounted from <repo>/config/host.yaml by caller).
 # Used by script/hooks/post/run.sh and script/ci/stream_smoke.sh to inject
-# --/app/livestream/publicEndpointAddress without host-side YAML
+# --/exts/omni.kit.livestream.app/primaryStream/publicIp without host-side YAML
 # parsing. See doc/ for the host.yaml schema.
 COPY --chmod=0755 script/runheadless-host-config.sh /usr/local/bin/runheadless-host-config.sh
 # Shared host.yaml parser sourced by the wrapper above (and by host-side

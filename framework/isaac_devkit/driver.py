@@ -202,9 +202,13 @@ def livestream_public_endpoint_args(
     env_value: Optional[str], environ=None, host_yaml_file=None, user_args=()
 ) -> list[str]:
     """Resolve a streaming endpoint from PUBLIC_IP or the shared host.yaml resolver."""
-    endpoint = "--/app/livestream/publicEndpointAddress"
+    # Kit defines primaryStream/publicIp in
+    # /isaac-sim/extscache/omni.kit.livestream.app-*/config/extension.toml:70,76.
+    # An explicit ISAAC_KIT_EXTRA_ARGS endpoint under either name takes precedence.
+    endpoint = "--/exts/omni.kit.livestream.app/primaryStream/publicIp"
+    legacy_endpoint = "--/app/livestream/publicEndpointAddress"
     if env_value not in ("1", "2") or any(
-        arg.partition("=")[0] == endpoint for arg in user_args
+        arg.partition("=")[0] in (endpoint, legacy_endpoint) for arg in user_args
     ):
         return []
 
