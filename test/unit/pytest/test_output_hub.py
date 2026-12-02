@@ -79,7 +79,7 @@ def test_delivery_of_all_kinds():
     got = {}
     hub.register(lambda f: got.setdefault(f.kind, f))
     sources = _all_sources()
-    hub.emit(1.5, [s.as_tuple() for s in sources])
+    hub.emit(1.5, [s.as_tuple() for s in sources], physics_step=90)
 
     assert set(got) == set(KINDS)
     rgb = got["rgb"].data
@@ -103,7 +103,7 @@ def _receive_one_kind(kind):
     sources = _all_sources()
     got = []
     hub.register(got.append, kinds=[kind])
-    hub.emit(1.5, [s.as_tuple() for s in sources])
+    hub.emit(1.5, [s.as_tuple() for s in sources], physics_step=90)
 
     assert [s.kind for s in sources if s.calls] == [kind]
     (frame,) = got
@@ -136,7 +136,7 @@ def test_depth_with_trailing_unit_axis_is_squeezed():
     hub = OutputHub()
     got = []
     hub.register(got.append, kinds=["depth"])
-    hub.emit(0.0, [("d", "depth", lambda: np.ones((_H, _W, 1), np.float32))])
+    hub.emit(0.0, [("d", "depth", lambda: np.ones((_H, _W, 1), np.float32))], physics_step=0)
     assert got[0].data.shape == (_H, _W)
 
 
@@ -145,7 +145,7 @@ def test_depth_callback_preserves_positive_infinity():
     got = []
     hub.register(got.append, kinds=["depth"])
     depth = np.array([[np.inf, 2.5]], dtype=np.float64)
-    hub.emit(0.0, [("d", "depth", lambda: depth)])
+    hub.emit(0.0, [("d", "depth", lambda: depth)], physics_step=0)
 
     (frame,) = got
     assert frame.data.dtype == np.float32
@@ -155,7 +155,7 @@ def test_depth_callback_preserves_positive_infinity():
 def test_reader_not_called_without_consumer():
     hub = OutputHub()
     sources = _all_sources()
-    hub.emit(0.0, [s.as_tuple() for s in sources])
+    hub.emit(0.0, [s.as_tuple() for s in sources], physics_step=0)
     assert all(s.calls == 0 for s in sources)
 
 
@@ -164,16 +164,16 @@ def test_reader_called_once_per_emit_with_consumer():
     sources = _all_sources()
     cb = lambda frame: None  # noqa: E731
     hub.register(cb, ["depth"])
-    hub.emit(0.0, [s.as_tuple() for s in sources])
+    hub.emit(0.0, [s.as_tuple() for s in sources], physics_step=0)
     assert {s.kind: s.calls for s in sources} == {
         "rgb": 0, "depth": 1, "joint_state": 0, "imu": 0,
         "lidar_3d": 0, "lidar_2d": 0,
     }
-    hub.emit(1.0, [s.as_tuple() for s in sources])
+    hub.emit(1.0, [s.as_tuple() for s in sources], physics_step=60)
     assert {s.kind: s.calls for s in sources}["depth"] == 2
 
     hub.unregister(cb)
-    hub.emit(2.0, [s.as_tuple() for s in sources])
+    hub.emit(2.0, [s.as_tuple() for s in sources], physics_step=120)
     assert {s.kind: s.calls for s in sources}["depth"] == 2  # flat again
 
 
@@ -183,7 +183,7 @@ def test_two_consumers_share_one_copy():
     a, b = [], []
     hub.register(a.append, ["rgb"])
     hub.register(b.append)  # all kinds
-    hub.emit(0.0, [src.as_tuple()])
+    hub.emit(0.0, [src.as_tuple()], physics_step=0)
     assert src.calls == 1
     assert len(a) == len(b) == 1
 
@@ -192,7 +192,7 @@ def test_none_reading_is_not_delivered():
     hub = OutputHub()
     got = []
     hub.register(got.append)
-    hub.emit(0.0, [("js", "joint_state", lambda: None)])
+    hub.emit(0.0, [("js", "joint_state", lambda: None)], physics_step=0)
     assert got == []
 
 
@@ -207,10 +207,10 @@ def test_register_rejects_unknown_kind():
 
 def test_emit_rejects_unknown_source_kind_only_when_wanted():
     hub = OutputHub()
-    hub.emit(0.0, [("x", "lidar", lambda: 1)])  # no consumer: not read
+    hub.emit(0.0, [("x", "lidar", lambda: 1)], physics_step=0)  # no consumer: not read
     hub.register(lambda f: None)
     with pytest.raises(ValueError, match="lidar"):
-        hub.emit(0.0, [("x", "lidar", lambda: 1)])
+        hub.emit(0.0, [("x", "lidar", lambda: 1)], physics_step=0)
 
 
 @pytest.mark.parametrize(
@@ -247,5 +247,5 @@ def test_malformed_payload_raises_value_error(kind, bad):
     hub.register(lambda f: None, kinds=[kind])
     source = _Source("s", kind, bad)
     with pytest.raises(ValueError):
-        hub.emit(0.0, [source.as_tuple()])
+        hub.emit(0.0, [source.as_tuple()], physics_step=0)
     assert source.calls == 1

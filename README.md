@@ -253,6 +253,8 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 
 Depth is delivered as the official API returns it. Pixels with no object are `+inf` (use `np.isfinite`, not `== 0`).
 
+Each callback carries `stamp` (simulation seconds, `float`), `physics_step` (`int`) and `stamp_estimated` (`bool`). IMU and joint state use the time and step in their own sensor reading. For the default `SimulationApp.update()` loop, camera and RTX lidar subtract an empirical lag from the readout clock. Both fields are estimates on these frames. The hub delivers samples as read, without cross-sensor realignment. At 60 Hz, the median camera lag was 2 steps and the median lag on first observing a new lidar scan was 5 steps. Repeated scans can be older. Lag varies with the driver, sensor configuration and polling cadence. Remove this workaround when IsaacSim#960 exposes the represented time or step for each frame or scan.
+
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
 
@@ -260,9 +262,10 @@ out = setup_output(
     cameras=[CameraOutput("rgb", "/World/Robot/cam", 640, 480)],
     joint=JointOutput("/World/Robot"),
 )
-out.register(lambda frame: print(frame.kind, frame.stamp), kinds=["rgb", "joint_state"])
+out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated),
+             kinds=["rgb", "joint_state"])
 # per app.update():
-out.step(sim_time_seconds)
+out.step()
 ```
 
 ## Cache layout

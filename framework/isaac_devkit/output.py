@@ -48,9 +48,13 @@ class Output:
         """Remove a previously registered callback."""
         self._hub.unregister(callback)
 
-    def step(self, stamp):
-        """Deliver one tick; call once per ``app.update()``."""
-        self._hub.emit(stamp, self._sources)
+    def step(self, stamp=None, *, physics_step=None):
+        """Read subscribed sensors after app.update(). Sensors supply the clock.
+
+        Built-in readers ignore a caller's stamp. For custom untimed readers,
+        pass both the readout simulation time and its physics_step.
+        """
+        self._hub.emit(stamp, self._sources, physics_step=physics_step)
 
 
 def setup_output(
