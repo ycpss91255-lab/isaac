@@ -1,28 +1,40 @@
-"""Isaac-side readers for python output mode (isaac#365).
+"""Experimental RTX and physics sensor readers for Python output mode.
 
-Every Isaac import is function-local (ADR-0017 section 8 / ADR-0023); the
-readers only run against a live stage and are covered by the GPU suite.
-Each reader returns the raw reading, or ``None`` while no valid data
-exists; :class:`~isaac_devkit.output_hub.OutputHub` normalises it.
+Isaac imports are function-local (ADR-0017 section 8 / ADR-0023). Each reader
+returns data for OutputHub to normalize, or None when no new reading is ready.
 """
+
+# Isaac Sim 6.2 sensor APIs: https://docs.isaacsim.omniverse.nvidia.com/6.2.0/
+# Implementations in the Isaac Sim image:
+# /isaac-sim/exts/isaacsim.sensors.experimental.rtx/**/camera_sensor.py
+# /isaac-sim/exts/isaacsim.sensors.experimental.physics/**/joint_state_sensor.py
+# /isaac-sim/exts/isaacsim.sensors.experimental.physics/**/imu_sensor.py
 
 
 def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
     """Create annotators / sensors; return ``[(name, kind, reader)]``."""
     sources = []
     if cameras:
-        import omni.replicator.core as rep
+        from isaacsim.sensors.experimental.rtx import CameraSensor
 
+        annotators_by_camera = {}
+        camera_sources = []
         for cam in cameras:
-            product = rep.create.render_product(
-                cam.prim, (cam.width, cam.height)
-            )
+            key = (cam.prim, cam.width, cam.height)
             kind = "depth" if cam.depth else "rgb"
-            annotator = rep.AnnotatorRegistry.get_annotator(
-                "distance_to_image_plane" if cam.depth else "rgb"
+            annotator = "distance_to_image_plane" if cam.depth else "rgb"
+            annotators_by_camera.setdefault(key, {})[annotator] = None
+            camera_sources.append((cam.name, kind, key, annotator))
+
+        # One sensor per camera and resolution shares one render product, as in the legacy path.
+        sensors = {
+            (prim, width, height): CameraSensor(
+                prim, resolution=(height, width), annotators=list(annotators)
             )
-            annotator.attach([product])
-            sources.append((cam.name, kind, _annotator_reader(annotator)))
+            for (prim, width, height), annotators in annotators_by_camera.items()
+        }
+        for name, kind, key, annotator in camera_sources:
+            sources.append((name, kind, _camera_reader(sensors[key], annotator)))
     if joint is not None:
         from isaacsim.sensors.experimental.physics import JointStateSensor
 
@@ -49,44 +61,50 @@ def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
     return sources
 
 
-def _annotator_reader(annotator):
+def _camera_reader(sensor, annotator):
+    import numpy as np
+
     def read():
-        data = annotator.get_data()
-        if data is None or getattr(data, "size", 0) == 0:
+        data, _ = sensor.get_data(annotator)
+        if data is None:
             return None
-        return data
+        return np.ascontiguousarray(data.numpy())
 
     return read
 
 
 def _joint_reader(sensor):
     def read():
-        reading = sensor.get_sensor_reading()
-        if not reading.is_valid:
+        reading = sensor.get_data()
+        if not reading["is_valid"]:
             return None
         return {
-            "names": list(reading.dof_names),
-            "positions": list(reading.positions),
-            "velocities": list(reading.velocities),
-            "efforts": list(reading.efforts),
+            "names": list(reading["dof_names"]),
+            "positions": reading["positions"],
+            "velocities": reading["velocities"],
+            "efforts": reading["efforts"],
         }
 
     return read
 
 
 def _imu_reader(sensor):
+    # An invalid get_data() reading retains the previous values and physics step.
+    last_step = 0
+
     def read():
-        r = sensor.get_sensor_reading()
-        if not r.is_valid:
+        nonlocal last_step
+        reading = sensor.get_data()
+        step = reading["physics_step"]
+        if step == 0 or step == last_step:
             return None
-        return {
-            "lin_acc": [r.linear_acceleration_x, r.linear_acceleration_y,
-                        r.linear_acceleration_z],
-            "ang_vel": [r.angular_velocity_x, r.angular_velocity_y,
-                        r.angular_velocity_z],
-            "orientation": [r.orientation_w, r.orientation_x,
-                            r.orientation_y, r.orientation_z],
+        data = {
+            "lin_acc": reading["linear_acceleration"],
+            "ang_vel": reading["angular_velocity"],
+            "orientation": reading["orientation"],
         }
+        last_step = step
+        return data
 
     return read
 
