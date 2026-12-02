@@ -1,0 +1,74 @@
+"""Hosted lidar wiring tests using a USD stage and a fake RTX sensor."""
+
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "framework"))
+
+from isaac_devkit import sensor_dispatch  # noqa: E402
+from isaac_devkit.output import Lidar2dOutput, Lidar3dOutput, setup_output  # noqa: E402
+
+pytestmark = pytest.mark.core
+
+
+@pytest.fixture
+def lidar_stage(monkeypatch):
+    from pxr import Usd
+
+    stage = Usd.Stage.CreateInMemory()
+    stage.DefinePrim("/Roof/Model/Lidar", "OmniLidar")
+    stage.DefinePrim("/Bumper", "OmniLidar")
+    stage.DefinePrim("/Empty", "Xform")
+    readings = {
+        "/Roof/Model/Lidar": SimpleNamespace(timestampNs=0, x=[3], y=[0], z=[1]),
+        "/Bumper": SimpleNamespace(timestampNs=0, x=[90], y=[0], z=[5]),
+    }
+
+    def lidar_sensor(path, *, annotators):
+        assert annotators == ["generic-model-output"]
+
+        def get_data(annotator):
+            assert annotator == "generic-model-output"
+            return readings[path], {}
+
+        return SimpleNamespace(get_data=get_data)
+
+    monkeypatch.setattr(sensor_dispatch, "enable_rtx_extension", lambda: None)
+    monkeypatch.setitem(sys.modules, "isaacsim.sensors.experimental.rtx",
+                        SimpleNamespace(LidarSensor=lidar_sensor,
+                                        parse_generic_model_output_data=lambda data: data))
+    stage_utils = SimpleNamespace(get_current_stage=lambda backend: stage)
+    monkeypatch.setitem(sys.modules, "isaacsim.core.experimental.utils",
+                        SimpleNamespace(stage=stage_utils))
+
+
+@pytest.mark.parametrize(("clouds", "scans"), [
+    ([Lidar3dOutput("roof", "/Roof")], []),
+    ([], [Lidar2dOutput("bumper", "/Bumper")]),
+    ([Lidar3dOutput("roof", "/Roof")], [Lidar2dOutput("bumper", "/Bumper")]),
+], ids=["3d-only", "2d-only", "both"])
+def test_setup_output_delivers_from_resolved_lidars(lidar_stage, clouds, scans):
+    output = setup_output({}, lidars_3d=clouds, lidars_2d=scans)
+    frames = []
+    output.register(frames.append)
+    output.step(1.0)
+
+    assert sorted((frame.name, frame.kind) for frame in frames) == sorted(
+        [(cloud.name, "lidar_3d") for cloud in clouds]
+        + [(scan.name, "lidar_2d") for scan in scans]
+    )
+    for frame in frames:
+        if frame.kind == "lidar_3d":
+            np.testing.assert_array_equal(frame.data, [[3, 0, 1]])
+        else:
+            np.testing.assert_array_equal(frame.data["ranges"], [5])
+
+
+@pytest.mark.parametrize("path", ["/Empty", "/Missing"])
+def test_setup_output_reports_unresolved_lidar(lidar_stage, path):
+    with pytest.raises(ValueError, match=path):
+        setup_output({}, lidars_3d=[Lidar3dOutput("roof", path)])
