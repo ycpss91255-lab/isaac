@@ -6,6 +6,7 @@ import runpy
 import shutil
 import subprocess
 import unittest
+from itertools import takewhile
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -16,6 +17,24 @@ pytestmark = pytest.mark.core
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "test/fixtures/official-camera-6.2.0.1"
 PATCH = ROOT / "script/ci/patches/camera-readiness.patch"
+
+
+@pytest.mark.parametrize("filename", ["camera-readiness.patch", "prepare_camera_tests.sh"])
+def test_temporary_patch_header(filename):
+    lines = PATCH.with_name(filename).read_text(encoding="utf-8").splitlines()
+    if lines[0].startswith("#!"):
+        lines = lines[1:]
+    assert lines[0] == "# 臨時修補（temporary patch）"
+    header = "\n".join(takewhile(lambda line: line.startswith("#"), lines))
+    for reference in (
+        "test_camera_sensor_pointcloud.py",
+        "test_camera_view_sensor.py",
+        "https://github.com/isaac-sim/IsaacSim/issues/966",
+        "移除條件",
+        "移除步驟",
+        "official_pythontests.sh",
+    ):
+        assert reference in header
 
 
 @pytest.fixture
