@@ -352,7 +352,8 @@
 # isaac#588 adds seven core cases for opening stages, readiness, timeouts and errors.
 # isaac#612 removes YAML sensor creation and the two docs cases for its retired ZED guide.
 # isaac#591 adds six core cases for Python lidar readers and USD token setup on top of the USD migration.
-HOSTED_UNIT_BASELINE = 1200
+# isaac#631 adds five core cases for stage-specific bind mounts at startup.
+HOSTED_UNIT_BASELINE = 1205
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -413,7 +414,7 @@ HOSTED_UNIT_BASELINE = 1200
 #   isaac#576 removes the retired guide test (core 1090 -> 1089).
 #   isaac#605 adds 6 core cases (1064 -> 1070).
 #   isaac#612 replaces hosted tests for YAML sensor creation with USD migration checks.
-HOSTED_UNIT_BASELINE_CORE = 1010
+HOSTED_UNIT_BASELINE_CORE = 1015
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6

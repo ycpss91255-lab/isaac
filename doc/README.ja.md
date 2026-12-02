@@ -28,7 +28,7 @@ clone した直後の repo で、まず repo root から次の 2 つの初回手
 
 > cache ディレクトリは、container が mount する **前に** 存在し、自分の所有になっている必要がある。そうでないと docker daemon がそれらを **root** で作成し、Kit が cache を書き込めない。`init_isaac_dirs.sh` がこれらを作成し、pre-run hook が毎回の `just docker run` の前に再実行する。すでに root 所有になっている場合、スクリプトは停止して `chown` による修正方法を表示する。
 >
-> `just docker run` の前に、`setup.toml` または `setup.local.toml` で追加したバインドマウントのマウント元を用意する。`./models` のようなディレクトリなら、リポジトリのルートで `mkdir -p ./models` を実行する。ファイルをマウントする場合は、指定したパスにファイルを配置する。
+> `just docker run -t <stage>` は `setup.toml` と `setup.local.toml` を統合し、トップレベルと選択したステージのバインドマウントを確認する。マウント元が存在しない場合は、そのパスを表示し、コンテナを起動する前に終了する。`./models` のようなディレクトリなら、リポジトリのルートで `mkdir -p ./models` を実行する。ファイルをマウントする場合は、指定したパスにファイルを配置する。
 
 次に経路を**1 つだけ**選ぶ。各 stage は互いに独立しており、実行する stage だけを build すればよい。headless の経路の前に devel を build する必要は**ない**。
 
