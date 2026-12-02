@@ -34,14 +34,34 @@ for bucket in "$@"; do
   kit_output="$(mktemp -d "${artifacts}/${bucket}.XXXXXX")"
   chmod a+rwx "${kit_output}"
   script_args="--/exts/omni.kit.test/testExtOutputPath=/artifacts/kit-logs"
+  runner=(/isaac-sim/run_tests.py)
   if [[ "${bucket}" == core ]]; then
     # Cold shader compilation can exhaust Kit's default 300 seconds in core.utils.
     # This setting preserves any explicit timeout in an extension's test config.
     script_args+=" --/exts/omni.kit.test/testExtDefaultTimeout=600"
   elif [[ "${bucket}" == sensors ]]; then
-    # Keep the RTX extension's two upstream excludes at indices 0 and 1.
+    # run_tests.py shares script_args across the bucket. Append the override
+    # only to the RTX launcher, after its two upstream excludes.
+    # This wrapper relies on the official /isaac-sim/run_tests.py launching each
+    # bucket launcher via subprocess.run([script] + DEFAULT_SCRIPT_ARGS + shlex.split(script_args))
+    # and on each tests-*.sh forwarding "$@". Re-verify both when upgrading Isaac Sim.
+    kit='--/exts/omni.kit.test'
     tiled_case='isaacsim.sensors.experimental.rtx.tests.test_tiled_camera_sensor.TestTiledCameraSensor.test_tiled_data'
-    script_args+=" \"--/exts/omni.kit.test/testExtArgs/2=--/exts/omni.kit.test/excludeTests/2='${tiled_case}'\""
+    runner=(-c '
+import os, runpy, subprocess, sys
+
+_, override, script, *args = sys.argv
+run = subprocess.run
+def run_launcher(command, **kwargs):
+    if os.path.basename(command[0]) == "tests-isaacsim.sensors.experimental.rtx.sh":
+        command = [*command, override]
+    return run(command, **kwargs)
+
+subprocess.run = run_launcher
+sys.argv = [script, *args]
+sys.path[0] = os.path.dirname(script)
+runpy.run_path(script, run_name="__main__")
+' "${kit}/testExtArgs/2=${kit}/excludeTests/2='${tiled_case}'" "${runner[@]}")
   fi
   # Bind a fresh writable file for the image's non-root user on rootless Docker.
   # Keep the bind outside sticky /tmp so another UID can open it for writing.
@@ -59,7 +79,7 @@ for bucket in "$@"; do
     -v "${report}:${container_report}" \
     -v "${kit_output}:/artifacts/kit-logs" \
     --entrypoint python3 "${DOCKER_HUB_USER:?}/${IMAGE_NAME:?}:test" \
-    /isaac-sim/run_tests.py --suite pythontests --bucket "${bucket}" \
+    "${runner[@]}" --suite pythontests --bucket "${bucket}" \
     --output "${container_report}" --script-args="${script_args}" || docker_status=$?
   timeout_message=""
   # timeout exits 124, or 137 when older coreutils report the KILL signal.
