@@ -13,9 +13,11 @@ Run inside the GPU test container::
         <repo>/test/integration/pytest/test_output_hub_gpu.py -s
 """
 
+import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -25,13 +27,15 @@ if str(_TEST_DIR) not in sys.path:
     sys.path.insert(0, str(_TEST_DIR))
 
 from test_assets import fetch_test_asset  # noqa: E402
+from _output_hub_runner import WARMUP_TIMEOUT_SEC  # noqa: E402
 
 pytestmark = pytest.mark.core
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RUNNER = Path(__file__).parent / "_output_hub_runner.py"
 PYTHON_SH = "/isaac-sim/python.sh"
-SUBPROC_TIMEOUT_SEC = 900
+# Leave time for the physics-only and resumed-render checks, then Kit shutdown.
+SUBPROC_TIMEOUT_SEC = WARMUP_TIMEOUT_SEC + 120
 
 # Geometry thresholds for the USD-authored 3D lidar in the Jetbot scene.
 MIN_CLOUD_POINTS = 1000
@@ -48,10 +52,13 @@ requires_isaac = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def runner_output(tmp_path_factory):
+    robot_usd = fetch_test_asset("jetbot")
+    scene_usd = tmp_path_factory.mktemp("hub") / "scene.usda"
+    warmup_deadline = time.monotonic() + WARMUP_TIMEOUT_SEC
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER), "--repo-root", str(REPO_ROOT),
-         "--robot-usd", str(fetch_test_asset("jetbot")),
-         "--scene-usd", str(tmp_path_factory.mktemp("hub") / "scene.usda")],
+         "--robot-usd", str(robot_usd), "--scene-usd", str(scene_usd),
+         "--warmup-deadline", str(warmup_deadline)],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, timeout=SUBPROC_TIMEOUT_SEC,
     )
@@ -149,3 +156,15 @@ def test_lidar_2d_callback_delivers_paired_float32_vectors(runner_output):
     assert marker, runner_output[-1500:]
     count, ranges, angles = map(int, marker.groups())
     assert count >= 1 and ranges == angles >= 1
+
+
+@requires_isaac
+def test_rtx_callbacks_pause_during_physics_only_steps(runner_output):
+    marker = re.search(r"^\[HUB FRESHNESS\] (.+)$", runner_output, re.MULTILINE)
+    assert marker, runner_output[-2000:]
+    report = json.loads(marker.group(1))
+    assert report["physics_steps"] == 8, report
+    for kind in ("rgb", "depth", "lidar_3d", "lidar_2d"):
+        assert report["rendered"][kind] > 0, report
+        assert report["physics_only"][kind] == 0, report
+        assert report["resumed"][kind] > 0, report
