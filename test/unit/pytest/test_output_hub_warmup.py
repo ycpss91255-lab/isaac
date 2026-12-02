@@ -37,3 +37,18 @@ def test_slow_renders_stop_at_the_deadline_with_missing_sources(monkeypatch):
     with pytest.raises(TimeoutError, match=r"2 renders.*lidar_3d"):
         runner._wait_for_sources(app, Mock(), counts, ("rgb", "lidar_3d"), deadline=4)
     assert app.update.call_count == 2
+
+
+def test_cold_sources_can_deliver_after_900_renders_within_the_budget(monkeypatch):
+    app = Mock()
+    clock = SimpleNamespace(monotonic=lambda: app.update.call_count / 10)
+    monkeypatch.setattr(runner, "time", clock)
+    counts = Counter()
+
+    def poll(stamp):
+        if stamp >= 95:
+            counts["lidar_3d"] += 1
+
+    out = SimpleNamespace(step=poll)
+    renders = runner._wait_for_sources(app, out, counts, ("lidar_3d",), deadline=100)
+    assert renders == 950
