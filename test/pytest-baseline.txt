@@ -353,7 +353,8 @@
 # isaac#603 adds 8 core cases for bind-mount source checks (hosted 1238 -> 1246, core 1056 -> 1064).
 # isaac#590 adds 10 reader cases and 8 parity cases.
 # isaac#636 adds 7 first-frame warm-up cases.
-HOSTED_UNIT_BASELINE = 1271
+# isaac#637 新增一項 core 回歸測試，確認 RTX 排除條件只傳給指定的啟動腳本。
+HOSTED_UNIT_BASELINE = 1272
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -361,7 +362,7 @@ HOSTED_UNIT_BASELINE = 1271
 #   enforced at collection by test/group_markers.py and statically by
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
-#   以下五組的測試數量下限合計為 1264。
+#   以下五組的測試數量下限合計為 1272。
 #   collects each group with `-m <group>` and checks it against its own floor.
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
@@ -411,7 +412,7 @@ HOSTED_UNIT_BASELINE = 1271
 #   isaac#610 adds 30 core cases (977 -> 1007).
 #   isaac#594 adds 25 core cases (1026 -> 1051).
 #   isaac#603 adds 8 core cases (1056 -> 1064).
-HOSTED_UNIT_BASELINE_CORE = 1089
+HOSTED_UNIT_BASELINE_CORE = 1090
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
