@@ -61,6 +61,7 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- **Python 輸出模式的 GPU 測試在暖機期間等待首張 RGB（isaac#636）。** 至少執行 30 步，以 `MODE_RGB_WAIT_SEC` 指定首幀時限（預設 300 秒），並回報首幀的步數。另增 7 個 hosted core 案例驗證時限及最少暖機步數。
 
 - **保留 Driver 的結束碼（isaac#587）。** `IsaacDriver.run()` 正常結束時以結束碼 0 關閉 Kit。生命週期中若發生例外，會先印出 traceback 並寫出 stdout 與 stderr 緩衝區中的內容，再以結束碼 1 關閉 Kit。
 - **限制官方 Python 測試各分組的執行時間（isaac#611）。** 預設時限為 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。以 `official_pythontests.sh <bucket>` 執行單一分組時也適用相同的逾時處理。分組逾時時會強制移除容器，連同 Kit 子程序一併終止，再繼續執行其餘分組。清理容器失敗時會在 stderr 輸出警告。每次逾時都會在 JUnit 報告中新增 `bucket_timeout` 失敗案例；若報告為空或無效，則會重建報告。可用 `BUCKET_TIMEOUT_SECONDS` 覆寫各分組的預設時限。

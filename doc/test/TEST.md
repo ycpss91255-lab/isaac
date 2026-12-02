@@ -1,6 +1,6 @@
 # TEST.md
 
-**276 tests** total (bats). Hosted pytest collects **1246 tests**.
+**276 tests** total (bats). Hosted pytest collects **1253 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 143 | 1064 | 50 | 1257 |
+| core | 143 | 1071 | 50 | 1264 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 120 | 57 | 0 | 177 |
 | headless | 13 | 6 | 0 | 19 |
@@ -535,6 +535,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_import_safety.py` | 11 | Hosted import of each listed `isaac_devkit.*` module (incl. `__init__`) leaves `sys.modules` free of `omni` / `pxr` / `isaacsim` (ADR-0017 section 8 / PRD A1). |
 | `test_no_module_top_isaac_import.py` | 14 | AST static guard: no module-top `import omni\|pxr\|isaacsim` in any package source (catches try/except-disguised module-top imports; mirrors the ruff TID253 config). |
 | `test_output_mode.py` | 12 | `isaac_devkit.output_mode.resolve_output_mode` (isaac#366, #514): unset -> `python`; only `python` passes through; `ros`, `ROS`, `Python`, empty, `both`, leading / trailing space raise `ValueError` naming the offending value, `ISAAC_OUTPUT_MODE` and the allowed set; unrelated variables ignored; defaults to `os.environ`; constants. |
+| `test_output_mode_warmup.py` | 7 | Exercises the first Jetbot RGB callback before, at, and after the wall-clock deadline, including when the minimum warm-up exceeds that deadline (#636). |
 | `test_output_hub.py` | 30 | Fake sources exercise callback delivery for RGB, depth, joint state, IMU and both lidars (isaac#365, isaac#88). The float32 depth frame preserves both `+inf` and a finite input value (isaac#608). Lidar callbacks receive C-contiguous float32 `(N,3)` points or paired float32 `(N,)` ranges and angles. Tests cover filtered registration, idle readers, unregistering, a shared copy for multiple consumers, skipped `None` readings, and `ValueError` for unknown kinds or malformed data, including non-finite lidar values. |
 | `test_output.py` | 7 | `isaac_devkit.output.setup_output` (isaac#365 / #366): spec defaults, python mode builds readers (monkeypatched), unset -> python, invalid mode raises, `step` / `unregister`, `ros` raises `ValueError`. |
 | `test_no_custom_exceptions.py` | 7 | Checks the public sensor error base, removal of five unused exports, and references to the removed classes in framework and test sources (isaac#593). |
@@ -631,7 +632,7 @@ The `[FILE-TIMING]` report excludes the test files in this directory.
 |------|-------------|
 | `test_scene_default_driver.py` (1) | Opens the Jetbot USD through the launcher, checks its default prim and observes the timeline advancing over 20 updates with no ROS modules loaded. |
 | `test_io_plugin_integration.py` (2) | Boots the Jetbot with the default extensions and checks that the fake I/O plugin creates its marker only when configured. Both cases verify that no ROS client or bridge module was loaded. |
-| `test_output_mode_python_gpu.py` (3) | Checks that Python mode delivers a Jetbot RGB frame and creates no ROS 2 bridge nodes. After 30 warm-up steps, the runner times 300 calls to `app.update()` plus `out.step()`, reports mean and p95 latency, and the test requires p95 below 33.3 ms (isaac#390). |
+| `test_output_mode_python_gpu.py` (3) | Requires a Jetbot RGB callback during warm-up and zero ROS 2 bridge nodes. The runner warms up for at least 30 steps and waits up to `MODE_RGB_WAIT_SEC` wall-clock seconds (default 300) for the first callback. It then measures 300 steps and requires p95 below 33.3 ms (#390, #636). |
 
 ## example/ros2/ — app-side ament package tests (colcon test, not in the counts above)
 
