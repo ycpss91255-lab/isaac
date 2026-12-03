@@ -23,7 +23,7 @@ _RUNNER_DIR = Path(__file__).resolve().parents[2] / "integration" / "no_ros"
 )
 def test_rgb_warmup(monkeypatch, arrival_tick, seconds_per_tick, expected_steps, expected_first):
     monkeypatch.syspath_prepend(str(_RUNNER_DIR))
-    from _output_mode_runner import _warm_up_rgb
+    from _output_runner import _warm_up_rgb
 
     steps = 0
     now = 100.0

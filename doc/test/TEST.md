@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1218 tests**.
+**275 tests** total (bats). Hosted pytest collects **1204 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1027 | 55 | 1223 |
+| core | 141 | 1013 | 55 | 1209 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
@@ -531,18 +531,18 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_arch_overview.py` | 8 | `docs` (isaac#274). Checks the [architecture overview](../arch/overview.html), ADR rows and links, numbered sections, SVG labels and captions, dark mode, and restrictions on scripts, disclosures and external images. |
 | `test_check_stale_naming.py` | 14 | `core`. Checks retired-name boundaries, path exclusions, and one allowed occurrence per phrase per line. Covers working-tree edits, file and line diagnostics, missing Git or checkout, and the move from Bats to a `core-unit` step after checkout (isaac#458). |
 | `test_check_forbidden_names.py` | 14 | `core`. Checks case-insensitive matches, redaction in filenames and matched lines, tracked-file scope, the skip reason when the secret is unavailable, Git errors, and the current checkout. Verifies that CI passes the secret to the standalone scan and hosted core tests, and checks the core runner’s image, skip gate, and per-test reporting (isaac#487). |
-| `test_import_safety.py` | 9 | Hosted import of each listed `isaac_devkit.*` module (incl. `__init__`) leaves `sys.modules` free of `omni` / `pxr` / `isaacsim` (ADR-0017 section 8 / PRD A1). |
-| `test_no_module_top_isaac_import.py` | 14 | AST static guard: no module-top `import omni\|pxr\|isaacsim` in any package source (catches try/except-disguised module-top imports; mirrors the ruff TID253 config). |
-| `test_output_mode.py` | 12 | `isaac_devkit.output_mode.resolve_output_mode` (isaac#366, #514): unset -> `python`; only `python` passes through; `ros`, `ROS`, `Python`, empty, `both`, leading / trailing space raise `ValueError` naming the offending value, `ISAAC_OUTPUT_MODE` and the allowed set; unrelated variables ignored; defaults to `os.environ`; constants. |
+| `test_import_safety.py` | 8 | Hosted import of each listed `isaac_devkit.*` module (incl. `__init__`) leaves `sys.modules` free of `omni` / `pxr` / `isaacsim` (ADR-0017 section 8 / PRD A1). |
+| `test_no_module_top_isaac_import.py` | 13 | AST static guard: no module-top `import omni\|pxr\|isaacsim` in any package source (catches try/except-disguised module-top imports; mirrors the ruff TID253 config). |
 | `test_output_mode_warmup.py` | 7 | Exercises the first Jetbot RGB callback before, at, and after the wall-clock deadline, including when the minimum warm-up exceeds that deadline (#636). |
 | `test_output_hub.py` | 30 | Fake sources exercise callback delivery for RGB, depth, joint state, IMU and both lidars (isaac#365, isaac#88). The float32 depth frame preserves both `+inf` and a finite input value (isaac#608). Lidar callbacks receive C-contiguous float32 `(N,3)` points or paired float32 `(N,)` ranges and angles. Tests cover filtered registration, idle readers, unregistering, a shared copy for multiple consumers, skipped `None` readings, and `ValueError` for unknown kinds or malformed data, including non-finite lidar values. |
 | `test_output_parity_rgb.py` | 8 | `core`. The RGB comparison cases cover the exact-match rule, the inclusive 3× noise and 0.10 limits for each metric, and rejection of differences that passed the former fixed limits (isaac#590). |
 | `test_output_python_readers.py` | 10 | Mock sensors check RGB and depth resolution order `(H, W)`, sensor sharing at matching prims and resolutions, separate sensors for different resolutions, contiguous pixel buffers, joint and IMU field mapping, and suppression of warm-up readings and stale IMU frames. Three AST guard cases check for legacy reader APIs (isaac#590). |
+| `test_output_python_lidar.py` | 6 | Checks 3D Cartesian coordinates, missing data and zero-range returns, 2D ranges and angles, and 3D sensor configuration (isaac#591). |
 | `test_output_python.py` | 5 | Delivers 3D and 2D callbacks separately and together through `setup_output` on a USD stage with fake RTX data. Checks direct and nested sensor paths and reports missing mounts and empty subtrees (isaac#578). |
-| `test_output.py` | 7 | `isaac_devkit.output.setup_output` (isaac#365 / #366): spec defaults, python mode builds readers (monkeypatched), unset -> python, invalid mode raises, `step` / `unregister`, `ros` raises `ValueError`. |
+| `test_output.py` | 8 | Checks spec defaults, keyword-only sensor arguments, Python reader creation, callback delivery and unregistration. Confirms the resolver module is absent and setting `ISAAC_OUTPUT_MODE` to `ros` or `both` has no effect. |
 | `test_no_custom_exceptions.py` | 7 | Checks the public sensor error base, removal of five unused exports, and references to the removed classes in framework and test sources (isaac#593). |
 | `test_removed_modules.py` | 4 | Checks that both retired devkit helpers have no source file and cannot be found by Python’s import machinery (isaac#593). |
-| `test_no_ros_import_in_devkit.py` | 27 | 逐檔檢查原始碼（含註解與 docstring）沒有 `rclpy` 或 `isaacsim.ros2`。在新的 Python 程序中匯入整個套件及所有子模組，逐次確認未載入 ROS 模組。另檢查預設 Kit 擴充套件、已移除的兩個模組及三個公開名稱。 |
+| `test_no_ros_import_in_devkit.py` | 26 | 逐檔檢查原始碼（含註解與 docstring）沒有 `rclpy` 或 `isaacsim.ros2`。在新的 Python 程序中匯入整個套件及所有子模組，逐次確認未載入 ROS 模組。另檢查預設 Kit 擴充套件、已移除的兩個模組及三個公開名稱。 |
 | `test_default_driver.py` | 7 | Checks the required USD path, relative path resolution, inherited stage and lifecycle hooks, playback with a fake Kit, and Kit-free imports of the driver and launcher. |
 | `test_run_scene_just.py` | 3 | Checks recipe registration and captures the arguments sent to the exec wrapper for USD and driver paths containing spaces. |
 | `test_run_scene.py` | 10 | Checks custom driver discovery, USD precedence, CLI dispatch and the Python script entry point. |
@@ -635,7 +635,7 @@ The `[FILE-TIMING]` report excludes the test files in this directory.
 |------|-------------|
 | `test_scene_default_driver.py` (1) | Opens the Jetbot USD through the launcher, checks its default prim and observes the timeline advancing over 20 updates with no ROS modules loaded. |
 | `test_io_plugin_integration.py` (2) | Boots the Jetbot with the default extensions and checks that the fake I/O plugin creates its marker only when configured. Both cases verify that no ROS client or bridge module was loaded. |
-| `test_output_mode_python_gpu.py` (3) | Requires a Jetbot RGB callback during warm-up and zero ROS 2 bridge nodes. The runner warms up for at least 30 steps and waits up to `MODE_RGB_WAIT_SEC` wall-clock seconds (default 300) for the first callback. It then measures 300 steps and requires p95 below 33.3 ms (#390, #636). |
+| `test_output_python_gpu.py` (3) | Requires a Jetbot RGB callback during warm-up and zero ROS 2 bridge nodes. The runner warms up for at least 30 steps and waits up to `MODE_RGB_WAIT_SEC` wall-clock seconds (default 300) for the first callback. It then measures 300 steps and requires p95 below 33.3 ms (#390, #636). |
 
 ## example/ros2/ — app-side ament package tests (colcon test, not in the counts above)
 

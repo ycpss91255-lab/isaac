@@ -6,9 +6,10 @@ Run with Isaac's python:
         --repo-root <repo> --robot-usd <official jetbot.usd> --scene-usd <temporary scene.usda>
 
 Builds a ground + the official Jetbot, adds a sky-facing camera, IMU and
-two lidars, calls ``setup_output`` in python mode, registers one callback
-per kind, steps the app and prints marker lines (Kit's ``app.close`` calls
-``_exit(0)``, so the test asserts on markers, not the exit code):
+two lidars, calls ``setup_output`` for the Python output path, registers
+one callback per kind, steps the app and prints marker lines (Kit's
+``app.close`` calls ``_exit(0)``, so the test asserts on markers, not the
+exit code):
 
     [HUB RGB] count=N dtype=... shape=...
     [HUB DEPTH] count=N dtype=... shape=...
@@ -123,7 +124,6 @@ def _main():
     args = parser.parse_args()
 
     os.environ["ISAAC_LIVESTREAM"] = "0"
-    os.environ["ISAAC_OUTPUT_MODE"] = "python"
     sys.path.insert(0, str(Path(args.repo_root).resolve() / "framework"))
     from _kit_boot import time_kit_boot
 

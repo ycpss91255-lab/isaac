@@ -52,7 +52,7 @@ def lidar_stage(monkeypatch):
     ([Lidar3dOutput("roof", "/Roof")], [Lidar2dOutput("bumper", "/Bumper")]),
 ], ids=["3d-only", "2d-only", "both"])
 def test_setup_output_delivers_from_resolved_lidars(lidar_stage, clouds, scans):
-    output = setup_output({}, lidars_3d=clouds, lidars_2d=scans)
+    output = setup_output(lidars_3d=clouds, lidars_2d=scans)
     frames = []
     output.register(frames.append)
     output.step(1.0)
@@ -71,4 +71,4 @@ def test_setup_output_delivers_from_resolved_lidars(lidar_stage, clouds, scans):
 @pytest.mark.parametrize("path", ["/Empty", "/Missing"])
 def test_setup_output_reports_unresolved_lidar(lidar_stage, path):
     with pytest.raises(ValueError, match=path):
-        setup_output({}, lidars_3d=[Lidar3dOutput("roof", path)])
+        setup_output(lidars_3d=[Lidar3dOutput("roof", path)])

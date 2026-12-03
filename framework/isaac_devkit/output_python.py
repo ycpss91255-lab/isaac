@@ -1,4 +1,4 @@
-"""Experimental RTX and physics sensor readers for Python output mode.
+"""Experimental RTX and physics sensor readers for Python output callbacks.
 
 Isaac imports are function-local (ADR-0017 section 8 / ADR-0023). Each reader
 returns data for OutputHub to normalize, or None when no new reading is ready.
