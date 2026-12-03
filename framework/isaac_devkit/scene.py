@@ -12,7 +12,6 @@ Usage from an IsaacDriver subclass:
     build_scene(scene, stage, repo_root)
 """
 
-import logging
 import math
 import os
 from pathlib import Path
@@ -257,7 +256,15 @@ def _usd_spec(prim_path, entry, usd_abs, mobility=None):
 
     variant = entry.get("variant")
     if variant is not None:
-        kwargs["variants"] = variant
+        if not isinstance(variant, dict) or not all(
+            isinstance(name, str) and isinstance(selection, str)
+            for name, selection in variant.items()
+        ):
+            raise ValueError(
+                f"{prim_path}: YAML 'variant' must be a mapping of USD variant set names "
+                "to selections (both strings)"
+            )
+        kwargs["variants"] = list(variant.items())
 
     kwargs.update(_spawn_options(entry.get("spawn_overrides", {}), "usd"))
 
@@ -397,7 +404,7 @@ def _spawn(spec):
     """Author one spawn spec on the current USD stage."""
     from isaacsim.core.experimental.objects import Cube, DistantLight
     from isaacsim.core.experimental.prims import XformPrim
-    from isaacsim.core.experimental.utils import prim as prim_utils, semantics, stage
+    from isaacsim.core.experimental.utils import semantics, stage
 
     path = spec.prim_path
     options = dict(spec.kwargs)
@@ -418,16 +425,15 @@ def _spawn(spec):
         Cube(mesh_path, sizes=size, scales=[dim / size for dim in dims])
         _apply_mobility(mesh_path, dynamic=False)
     else:
-        reference = stage.add_reference_to_stage(options["usd_path"], path)
         variants = options.get("variants")
-        if isinstance(variants, dict):
-            for name, selection in variants.items():
-                if name in prim_utils.get_prim_variant_collection(reference):
-                    prim_utils.set_prim_variants(reference, variants=[(name, selection)])
-                else:
-                    logging.getLogger(__name__).warning(
-                        "Variant set %r does not exist on %s", name, path
-                    )
+        try:
+            stage.add_reference_to_stage(options["usd_path"], path, variants=variants)
+        except ValueError as exc:
+            if not variants:
+                raise
+            raise ValueError(
+                f"{path}: YAML 'variant' sets and selections must be defined in the USD asset. {exc}"
+            ) from exc
         prim = XformPrim(
             path, reset_xform_op_properties=True, scales=options.get("scales"), **pose
         )
