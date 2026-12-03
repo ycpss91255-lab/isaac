@@ -1,13 +1,20 @@
 """Experimental RTX and physics sensor readers for Python output mode.
 
+臨時修補：待 IsaacSim#960 官方 API 提供逐影格／逐掃描的代表時間或步號。
+
 Isaac imports are function-local (ADR-0017 section 8 / ADR-0023). Each reader
 returns a timed Reading for OutputHub to normalize, or None during warm-up.
 """
 
 from isaac_devkit.output_hub import Reading
 
-# Moving-wall calibration for the default app.update() loop. Camera lag is
-# measured per readout; lidar lag is measured when a new GMO is first seen.
+# 臨時修補：待 IsaacSim#960 官方 API
+# https://github.com/isaac-sim/IsaacSim/issues/960
+# 移除條件：支援的 Isaac Sim 版本提供逐影格／逐掃描的代表時間或步號。
+# 移除步驟：相機與光達改讀官方值，刪除延遲常數與 _render_clock 及光達估時快取。
+# 60 Hz moving-wall calibration: camera readouts lagged 1–3 steps and new
+# lidar scans 4–6. The pooled medians below can err by ±1 step or more
+# depending on the host and driver loop.
 _CAMERA_LAG_STEPS = 2
 _NEW_LIDAR_SCAN_LAG_STEPS = 5
 
@@ -72,8 +79,6 @@ def _render_clock(lag_steps):
     """Estimate the rendered state at readout in the app.update() loop."""
     from isaacsim.core.simulation_manager import SimulationManager
 
-    # 臨時修補：待 IsaacSim#960 官方 API。Remove when RTX exposes the
-    # represented simulation time or physics step for each frame/scan.
     step = SimulationManager.get_num_physics_steps()
     lag = min(lag_steps, step)
     stamp = SimulationManager.get_simulation_time() - lag * SimulationManager.get_physics_dt()

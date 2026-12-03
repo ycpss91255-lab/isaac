@@ -20,6 +20,20 @@ from isaac_devkit.output_hub import OutputHub  # noqa: E402
 pytestmark = pytest.mark.core
 
 
+def test_render_clock_workaround_has_removal_instructions():
+    marker = "臨時修補：待 IsaacSim#960 官方 API"
+    assert marker in output_python.__doc__
+    source = Path(output_python.__file__).read_text(encoding="utf-8")
+    before_lags, assignment, _ = source.partition("\n_CAMERA_LAG_STEPS =")
+    assert assignment
+    header = before_lags.rsplit("\n\n", 1)[-1]
+    assert header.startswith(f"# {marker}")
+    assert "https://github.com/isaac-sim/IsaacSim/issues/960" in header
+    assert "逐影格／逐掃描的代表時間或步號" in header
+    assert "刪除延遲常數與 _render_clock" in header
+    assert "改讀官方值" in header
+
+
 @pytest.fixture
 def experimental(monkeypatch, simulation_clock):
     modules = {}

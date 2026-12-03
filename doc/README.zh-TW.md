@@ -255,7 +255,7 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 
 深度值依官方 API 的回傳值原樣傳遞。沒有物體的像素值為 `+inf`（請用 `np.isfinite` 判斷有效深度，不要用 `== 0`）。
 
-每個 callback 都有 `stamp`（模擬秒數，`float`）、`physics_step`（物理步號，`int`）與 `stamp_estimated`（`bool`）。IMU 和關節狀態採用各自讀值的時間與步號。臨時修補：待 IsaacSim#960 官方 API。預設 `SimulationApp.update()` 迴圈以讀取時的模擬時鐘扣除實測延遲，推估相機與 RTX 光達的時間和步號，兩者皆標為估計。60 Hz 移動牆實驗測得延遲中位數為相機 2 步、首次讀到新光達掃描 5 步，重讀的掃描可更舊。延遲隨驅動方式、感測器設定與讀取頻率改變。hub 逐筆送出，不做跨感測器對齊。官方能回傳每個影格或掃描所對應的時間或步號時，移除估算。
+每個 callback 都有 `stamp`（模擬秒數，`float`）、`physics_step`（物理步號，`int`）與 `stamp_estimated`（`bool`）。IMU 和關節狀態採用各自讀值的時間與步號。臨時修補：待 IsaacSim#960 官方 API。預設 `SimulationApp.update()` 迴圈以讀取時的模擬時鐘扣除實測延遲，推估相機與 RTX 光達的時間和步號，兩者皆標為估計。60 Hz 移動牆實驗中，相機落後 1–3 個物理步，首次讀到的新光達掃描落後 4–6 步。估算採用合併樣本的中位數 2 步與 5 步。兩台主機的延遲分布不同，單筆時間戳的誤差視主機與驅動方式可達 ±1 步或更大。重讀的掃描可更舊。hub 逐筆送出，不做跨感測器對齊。官方能回傳每個影格或掃描所對應的時間或步號時，移除估算。
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
