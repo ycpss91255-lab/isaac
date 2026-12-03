@@ -13,7 +13,7 @@
 # advance -- just deliberately.
 #
 # The base build-worker.yaml and release-worker.yaml references are already
-# pinned (e.g. @v0.42.0); this spec covers gpu-self-hosted.yml.
+# pinned to the base subtree version. This spec covers gpu-self-hosted.yml.
 
 bats_require_minimum_version 1.5.0
 
