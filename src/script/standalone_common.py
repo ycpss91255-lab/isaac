@@ -1,17 +1,15 @@
 """Shared pure helpers for the standalone driver scripts in ``src/script/``.
 
 Import-safe on a host without Isaac Sim (no ``omni`` / ``pxr`` /
-``isaacsim`` / ``rclpy`` import here), so the hosted unit tests can pin it
+``isaacsim`` import here), so the hosted unit tests can pin it
 (``test/unit/pytest/test_standalone_scripts.py``).
 
 Why these exist:
 
-- ``run_and_exit``: ``SimulationApp.close()`` ends the process with
-  ``_exit(0)``, and an exception raised at module top (for example a
-  removed extension module) never reaches any handler. Both made a failed
-  script exit 0. Scripts now build their ``SimulationApp`` inside ``main()``
-  and hand ``main`` to ``run_and_exit``, which prints the traceback and
-  exits 1 on any exception, skipping Kit's own teardown.
+- ``run_and_exit``: Isaac Sim 6.2 honors ``SimulationApp.close(exit_code=...)``.
+  The helper creates no ``SimulationApp``, so it has no app to close with an
+  exit code. If ``main()`` raises an unhandled exception, including one from
+  module-level code it imports, the helper prints the traceback and exits 1.
 - ``kit_config``: the ``headless`` / ``stream`` Docker stages set
   ``ISAAC_LIVESTREAM`` (0 / 2); scripts follow it instead of hard-coding
   ``livestream: 2``.
@@ -91,9 +89,9 @@ def run_and_exit(
 
     Args:
         main: returns ``None`` / ``0`` on success or a non-zero code.
-        exit_fn: process exit; ``os._exit`` by default, because Kit's own
-            ``SimulationApp.close()`` would turn every outcome into 0 and
-            can hang or abort in a cold container (isaac#248).
+        exit_fn: defaults to ``os._exit`` to preserve the exit code and skip
+            Kit's teardown, which can hang or abort in a cold container
+            (isaac#248).
     """
     try:
         rc = main()

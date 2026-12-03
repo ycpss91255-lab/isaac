@@ -20,15 +20,8 @@ from isaac_devkit.driver import (
     parse_livestream_env,
     resolve_repo_relative_usd,
 )
-from isaac_devkit.exceptions import (
-    IsaacDevkitError,
-    LinkNotFoundError,
-    SceneError,
-    SensorConfigError,
-    SensorNotFoundError,
-)
+from isaac_devkit.exceptions import IsaacDevkitError
 from isaac_devkit.scene import build_scene, load_scene
-from isaac_devkit.sensors import setup_sensors
 from isaac_devkit.usd_model import PrimSummary
 
 # Tracks the repo git tag (ADR-0017 section 3); pre-release placeholder
@@ -41,18 +34,11 @@ __all__ = [
     # Scene (ADR-0017 section 9).
     "load_scene",
     "build_scene",
-    # Sensors.
-    "setup_sensors",
     # USD model structure.
     "PrimSummary",
     # Driver lifecycle (ADR-0009 / A2).
     "IsaacDriver",
     "parse_livestream_env",
     "resolve_repo_relative_usd",
-    # Exception hierarchy.
     "IsaacDevkitError",
-    "SceneError",
-    "SensorConfigError",
-    "SensorNotFoundError",
-    "LinkNotFoundError",
 ]

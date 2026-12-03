@@ -11,7 +11,6 @@ _FRAMEWORK_DIR = Path(__file__).resolve().parents[3] / "framework"
 sys.path.insert(0, str(_FRAMEWORK_DIR))
 
 from isaac_devkit import output  # noqa: E402
-from isaac_devkit.exceptions import IsaacDevkitError, OutputModeError  # noqa: E402
 from isaac_devkit.output import (  # noqa: E402
     CameraOutput,
     ImuOutput,
@@ -20,10 +19,6 @@ from isaac_devkit.output import (  # noqa: E402
 )
 
 pytestmark = pytest.mark.core
-
-
-def test_output_mode_error_is_a_devkit_error():
-    assert issubclass(OutputModeError, IsaacDevkitError)
 
 
 def test_spec_defaults():

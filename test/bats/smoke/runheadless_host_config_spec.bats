@@ -23,6 +23,7 @@ setup() {
   export HOST_YAML_FILE="/no/such/host.yaml"   # default: no public_ip
   # Default-instance case: no port env set, no port env file.
   unset ISAAC_SIGNAL_PORT ISAAC_MEDIA_PORT ISAAC_API_PORT ISAAC_STREAM_UI
+  unset ISAAC_PHYSICS_ENGINE
   export ISAAC_PORTS_ENV_FILE="/no/such/livestream-ports.env"
   YAML="$(mktemp)"
   PORTS_ENV="$(mktemp)"
@@ -38,6 +39,50 @@ teardown() {
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
   [ "$(printf '%s\n' "${lines[0]}")" = "/isaac-sim/runheadless.sh" ]
+}
+
+@test "runheadless: default physics engine passes only the physx selection" {
+  run --separate-stderr "${WRAP}"
+  [ "$status" -eq 0 ]
+  setting='--/exts/isaacsim.core.simulation_manager/default_engine='
+  [ "$(grep -F -- "${setting}" <<< "${output}")" = "${setting}physx" ]
+  [[ "${output}" != *isaacsim.physics.newton* ]]
+}
+
+@test "runheadless: newton in the handoff selects it and enables its extension" {
+  printf 'ISAAC_PHYSICS_ENGINE=newton\n' > "${PORTS_ENV}"
+  export ISAAC_PORTS_ENV_FILE="${PORTS_ENV}"
+  run --separate-stderr "${WRAP}"
+  [ "$status" -eq 0 ]
+  setting='--/exts/isaacsim.core.simulation_manager/default_engine='
+  [ "$(grep -F -- "${setting}" <<< "${output}")" = "${setting}newton" ]
+  # The dry run emits one argv token per line.
+  [[ $'\n'"${output}"$'\n' == *$'\n--enable\nisaacsim.physics.newton\n'* ]]
+}
+
+@test "runheadless: caller physx overrides newton in the handoff" {
+  printf 'ISAAC_PHYSICS_ENGINE=newton\n' > "${PORTS_ENV}"
+  export ISAAC_PORTS_ENV_FILE="${PORTS_ENV}" ISAAC_PHYSICS_ENGINE=physx
+  run --separate-stderr "${WRAP}"
+  [ "$status" -eq 0 ]
+  setting='--/exts/isaacsim.core.simulation_manager/default_engine='
+  [ "$(grep -F -- "${setting}" <<< "${output}")" = "${setting}physx" ]
+  [[ "${output}" != *isaacsim.physics.newton* ]]
+}
+
+@test "runheadless: invalid physics engine in handoff or caller aborts startup" {
+  export ISAAC_PORTS_ENV_FILE="${PORTS_ENV}"
+  printf 'ISAAC_PHYSICS_ENGINE=bullet\n' > "${PORTS_ENV}"
+  run --separate-stderr "${WRAP}"
+  [ "$status" -ne 0 ]
+  grep -qw physx <<< "${stderr}"
+  grep -qw newton <<< "${stderr}"
+
+  printf 'ISAAC_PHYSICS_ENGINE=newton\n' > "${PORTS_ENV}"
+  ISAAC_PHYSICS_ENGINE=bullet run --separate-stderr "${WRAP}"
+  [ "$status" -ne 0 ]
+  grep -qw physx <<< "${stderr}"
+  grep -qw newton <<< "${stderr}"
 }
 
 @test "runheadless: always emits -v + quitOnSessionEnded=false" {
@@ -166,18 +211,27 @@ teardown() {
   grep -qw ui <<< "${stderr}"
 }
 
-@test "runheadless: host.yaml public_ip -> publicEndpointAddress" {
+@test "runheadless: host.yaml public_ip -> primaryStream/publicIp" {
   printf 'network:\n  public_ip: "127.0.0.1"\n' > "${YAML}"
   export HOST_YAML_FILE="${YAML}"
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
-  echo "${output}" | grep -qx -- '--/app/livestream/publicEndpointAddress=127.0.0.1'
+  grep -Fxq -- '--/exts/omni.kit.livestream.app/primaryStream/publicIp=127.0.0.1' <<< "${output}"
 }
 
-@test "runheadless: no host.yaml -> no publicEndpointAddress" {
+@test "runheadless: host.yaml public_ip never emits the legacy endpoint setting" {
+  printf 'network:\n  public_ip: "127.0.0.1"\n' > "${YAML}"
+  export HOST_YAML_FILE="${YAML}"
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
-  ! echo "${output}" | grep -q -- 'publicEndpointAddress'
+  [[ "${output}" != *'/app/livestream/publicEndpointAddress'* ]]
+}
+
+@test "runheadless: no host.yaml -> no public endpoint setting" {
+  run --separate-stderr "${WRAP}"
+  [ "$status" -eq 0 ]
+  [[ "${output}" != *'/exts/omni.kit.livestream.app/primaryStream/publicIp'* ]]
+  [[ "${output}" != *'/app/livestream/publicEndpointAddress'* ]]
 }
 
 @test "runheadless: invalid public_ip -> rc 1 (shared parser rejects)" {
