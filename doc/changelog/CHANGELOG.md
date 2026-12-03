@@ -73,6 +73,8 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+
+- **修正 Jetbot 首張 RGB 回呼的 GPU 暖機測試（isaac#651）。** 相機的 render product 第一次產出 `LdrColor` 時開始計算 300 秒回呼時限。冷啟動的 shader 編譯受既有 900 秒子程序上限約束。測試記錄首次渲染與首次 Python 回呼的牆鐘耗時。
 - 修正 rc1 驗收清單的啟動說明，保留 rc1 延後物理步進的背景，並註明後續 driver 直接以 `isaacsim.SimulationApp` 啟動 Kit（#475、#480）。
 - `just docker run -t <stage>` 現在也會檢查所選 stage 專屬的綁定掛載來源。若來源不存在，指令會列出缺少的路徑並在啟動容器前以狀態碼 1 結束。其他 stage 專屬的掛載不影響此次啟動（isaac#631）。
 - **修正 sensors 測試的排除範圍（isaac#637）。** 只有 `isaacsim.sensors.experimental.rtx` 會在索引 2 排除 `TestTiledCameraSensor.test_tiled_data`，並保留官方索引 0、1 的排除項目。新增一項 hosted core 回歸測試，逐一檢查 14 個 sensors 啟動腳本的參數。
