@@ -5,6 +5,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- **以已知牆面驗證光達輸出，補上 hosted 接線測試（isaac#578）。** GPU 測試逐值核對同一幀官方 annotator 的有效 XYZ，並用 8 公尺偏置牆驗證 3D 點雲與 2D 距離、角度。Hosted 測試涵蓋兩種光達單獨與同時註冊、巢狀與直接指定的感測器路徑，以及路徑錯誤。Hosted 基準由 1200 增至 1205（core 由 1010 增至 1015），GPU 由 51 增至 54。
 - **新增啟動前檢查綁定掛載來源的回歸測試（isaac#603）。** 測試要求快取初始化後，若仍有掛載來源不存在，啟動流程須中止，列出所有缺少的路徑與 `mkdir -p` 提示，並保留原狀。案例涵蓋本機設定的相對路徑、既有檔案與目錄、具名卷，以及 TOML 解析失敗時發出警告後繼續執行的行為。另驗證 `~/` 會展開為家目錄，來源路徑含有未定義變數時會略過該掛載。合併 main 後 hosted 基準由 1238 增至 1246，core 由 1056 增至 1064。
 - **Python 驅動程式自動設定串流公開位址（isaac#80）。** `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，`IsaacDriver` 透過共用的 shell 函式讀取 `host.yaml` 的 `network.public_ip`，並將 `publicEndpointAddress` 傳給 Kit。`PUBLIC_IP` 可覆寫檔案設定，並採用相同的字元檢查。手動指定的 Kit 參數優先。新增 16 項 core 測試，hosted 由 1233 增至 1249，core 由 1051 增至 1067。
 - **可在 `config/host.yaml` 選擇物理引擎（isaac#594）。** 頂層的 `physics_engine` 預設為 `physx`。設為 `newton` 時，Kit 會啟用 `isaacsim.physics.newton`。`IsaacDriver` 與 `standalone_livestream_smoke.py` 都會在 Kit 啟動後讀取實際啟用的引擎，與設定不符時會在載入場景前拋出 `RuntimeError`。使用無頭容器或直接執行腳本時會略過串流的 post-run hook，請將環境變數 `ISAAC_PHYSICS_ENGINE` 設為 `physx` 或 `newton`。
@@ -29,6 +30,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- **引用場景資產時套用 YAML 的 USD 變體選項（isaac#650）。** `robot` 與 `objects` 項目可以透過 `variant` 同時指定多個變體集。若 USD 未定義指定的變體集或選項，場景建立會拋出 `ValueError`，顯示 prim 路徑、YAML 鍵與可用選項。
 - **`IsaacDriver._open_stage` 會等到 stage 進入 `OPENED` 且待載入檔案數歸零才回傳（isaac#588）。** 不支援的副檔名原本會拋出 `ValueError`，現在會拋出 `RuntimeError`，原本的 `ValueError` 保留在 `__cause__`。`TestOpenStage` 的 7 個 hosted core mock 案例涵蓋以絕對路徑呼叫官方 `open_stage`、等待 sublayer 載入、等待 `OPENED`、狀態逾時、載入逾時、開啟失敗及不支援的副檔名。另有 1 個 GPU 整合測試，在同一次 Kit 啟動中檢查本機 sublayer 鏈與不支援副檔名的錯誤，並確認 driver 回傳時 HTTP payload 已完成組合。
 - **Python 回呼的 3D 光達點雲改用 OmniLidar 官方的 `CARTESIAN` 輸出（isaac#591）。** 每個 XYZ 點均以感測器本地座標系（`SENSOR`）表示，已移除 Python 端的球座標換算。3D 回呼會濾除距離為零的點。新增 6 個 core 測試，hosted 基準 1287 -> 1293（core 1095 -> 1101）。新增 GPU 逐點幾何斷言，檢查感測器本地距離與世界座標中的地面高度誤差，GPU 基準 51 -> 52。
 - **Python 輸出模式的相機、IMU 與關節讀取器改用官方 `isaacsim.sensors.experimental` API（isaac#590）。** 相機使用 `CameraSensor`，解析度依 `(H, W)` 傳入。同一相機與解析度的 RGB 和 depth 共用一個 sensor，與舊路徑共用一個 render product 的行為一致。三種讀取器皆透過 `get_data()` 取得資料。IMU 略過 `physics_step == 0` 的暖機讀值及 `physics_step` 未變的重複讀值，因官方 `get_data()` 在讀值無效時會回傳上一筆。在 Isaac Sim 6.2.0.1 的 Jetbot 場景以 640×480 實測 600 個 tick，比對最後 50 幀。`CameraSensor` 建構時的 `enforce_square_pixels` 將垂直光圈由 15.2908 調為 15.7162（水平光圈維持 20.955，焦距維持 50），兩種光圈的 depth 渲染結果逐位元相同。`wp.array.numpy()` 回傳的 RGB（uint8，480×640×3）與 depth（float32，480×640×1）皆為 C-contiguous，讀取器仍保留 `np.ascontiguousarray` 作為防護。新舊路徑各自獨立啟動 Kit，depth（50 幀）、關節與 IMU（600 個 tick，tick 集合相同）皆逐位元相同。依映像內 `omni.syntheticdata` 的 sensors 測試解除 `limitedOps` 並將 AA 與其預設值設為 0。擷取的每個 tick 都驗證全域 op=0，且 HubCam 的 render product 回讀 `none`。在同一張 GPU 上獨立啟動相同舊路徑，RGB 仍會有差異。舊路徑兩次啟動的 RGB 有差異時，這兩項指標各以同次測試中舊路徑對應指標的 3 倍與 0.10 的較大值為上限。合併 main 後 hosted 測試基準為 1264（core 1082），GPU 整合測試基準為 51（含本次新增的 `test_output_parity_gpu.py` 1 項）。
@@ -71,6 +73,7 @@
 
 ### Fixed
 - 修正 rc1 驗收清單的啟動說明，保留 rc1 延後物理步進的背景，並註明後續 driver 直接以 `isaacsim.SimulationApp` 啟動 Kit（#475、#480）。
+- `just docker run -t <stage>` 現在也會檢查所選 stage 專屬的綁定掛載來源。若來源不存在，指令會列出缺少的路徑並在啟動容器前以狀態碼 1 結束。其他 stage 專屬的掛載不影響此次啟動（isaac#631）。
 - **修正 sensors 測試的排除範圍（isaac#637）。** 只有 `isaacsim.sensors.experimental.rtx` 會在索引 2 排除 `TestTiledCameraSensor.test_tiled_data`，並保留官方索引 0、1 的排除項目。新增一項 hosted core 回歸測試，逐一檢查 14 個 sensors 啟動腳本的參數。
 - **Python 輸出模式的 GPU 測試在暖機期間等待首張 RGB（isaac#636）。** 至少執行 30 步，以 `MODE_RGB_WAIT_SEC` 指定首幀時限（預設 300 秒），並回報首幀的步數。另增 7 個 hosted core 案例驗證時限及最少暖機步數。
 
