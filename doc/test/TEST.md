@@ -637,6 +637,16 @@ The `[FILE-TIMING]` report excludes the test files in this directory.
 | `test_io_plugin_integration.py` (2) | Boots the Jetbot with the default extensions and checks that the fake I/O plugin creates its marker only when configured. Both cases verify that no ROS client or bridge module was loaded. |
 | `test_output_mode_python_gpu.py` (3) | Starts the first-callback deadline (`MODE_RGB_WAIT_SEC`, default 300 s) when the Jetbot camera render product first supplies `LdrColor`. Reports elapsed time to that render and to the Python RGB callback. The 900 s Kit subprocess timeout bounds cold startup. After at least 30 warm-up steps, checks that 300 steps have p95 below 33.3 ms and that the graph has zero ROS 2 bridge nodes (#390, #636, #651). |
 
+For the #651 cold-start check, run the complete Jetbot output module ten times
+in succession. Start each run in a fresh Kit process and container with empty
+writable Kit and NVIDIA compute caches. Record `[MODE STARTUP]`, RGB count,
+first tick, step p95 and pytest exit status for each run. For the reverse
+control, run `test_rgb_callback_receives_frame` twice with
+`MODE_RGB_WAIT_SEC=2`, using the same cold-start conditions. On the second
+run, have the RGB reader discard every sample. Native color must still appear,
+with zero callbacks, first tick -1 and a failing RGB assertion. Track step
+timing in #663 and cold-render latency or Vulkan allocation failures in #664.
+
 ## example/ros2/ — app-side ament package tests (colcon test, not in the counts above)
 
 The app-side ROS 2 templates (#133, `example/ros2/src/`) carry their own tests, run by `colcon test` inside a hosted `ros:humble` container (`docker run --rm`, no Isaac / no GPU per the PRD compatibility matrix ament row). They are NOT counted in the bats header total (the drift check counts `^@test` lines only) and are NOT part of the framework hosted-unit pytest baseline (`test/assert_pytest_baseline.sh` collects only `test/unit/pytest/`). Run: `docker run --rm -v "$PWD/example/ros2":/ws -w /ws ros:humble bash -c 'source /opt/ros/humble/setup.bash && colcon build && colcon test && colcon test-result --all'`.
