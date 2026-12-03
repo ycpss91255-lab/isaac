@@ -1,8 +1,8 @@
 # isaac — workspace
 
-NVIDIA Isaac Sim workspace content (scripts, docs, sensor configs) for `ycpss91255-lab/isaac`.
+NVIDIA Isaac Sim workspace content (scripts, docs) for `ycpss91255-lab/isaac`.
 
-This directory holds the editable content (driver scripts, documentation, sensor configs) that runs inside the Isaac Sim Docker development environment defined at the repo root. It used to be a separate repo, `ycpss91255-lab/isaac`, which wrapped the Docker environment as a `docker/` submodule. Both were merged into this single repo per [#78](https://github.com/ycpss91255-lab/isaac/issues/78), and the research repo is archived.
+This directory holds the editable content (driver scripts, documentation) that runs inside the Isaac Sim Docker development environment defined at the repo root. It used to be a separate repo, `ycpss91255-lab/isaac`, which wrapped the Docker environment as a `docker/` submodule. Both were merged into this single repo per [#78](https://github.com/ycpss91255-lab/isaac/issues/78), and the research repo is archived.
 
 **[English](README.md)** | **[繁體中文](doc/readme/README.zh-TW.md)** | **[简体中文](doc/readme/README.zh-CN.md)** | **[日本語](doc/readme/README.ja.md)**
 
@@ -12,7 +12,7 @@ This directory holds the editable content (driver scripts, documentation, sensor
 src/
 ├── README.md      # This file (English)
 ├── LICENSE
-├── config/        # Sensor / scene config
+├── config/        # RViz config
 ├── doc/           # Documentation, ADRs, SOPs
 │   ├── readme/    # README translations
 │   └── adr/       # Architecture Decision Records

@@ -7,6 +7,8 @@ import subprocess
 import sys
 from dataclasses import FrozenInstanceError, fields
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -62,6 +64,38 @@ def _assert_sensors(stage, *expected):
         SensorInfo(path, kind, EXPECTED_API[kind], has_api)
         for path, kind, has_api in expected
     ]
+
+
+@pytest.fixture
+def extension_manager(monkeypatch):
+    manager = Mock()
+    manager.is_extension_enabled.return_value = False
+    app = SimpleNamespace(get_extension_manager=lambda: manager)
+    monkeypatch.setitem(sys.modules, "omni.kit.app", SimpleNamespace(get_app=lambda: app))
+    return manager
+
+
+def test_enables_rtx_extension(extension_manager):
+    from isaac_devkit.sensor_dispatch import enable_rtx_extension
+
+    enable_rtx_extension()
+    extension_manager.set_extension_enabled_immediate.assert_called_once_with(RTX, True)
+
+
+def test_skips_enabled_rtx_extension(extension_manager):
+    from isaac_devkit.sensor_dispatch import enable_rtx_extension
+
+    extension_manager.is_extension_enabled.return_value = True
+    enable_rtx_extension()
+    extension_manager.set_extension_enabled_immediate.assert_not_called()
+
+
+def test_rtx_enable_failure_raises(extension_manager):
+    from isaac_devkit.sensor_dispatch import enable_rtx_extension
+
+    extension_manager.set_extension_enabled_immediate.return_value = False
+    with pytest.raises(RuntimeError, match=RTX):
+        enable_rtx_extension()
 
 
 def test_sensor_types_and_official_api():
