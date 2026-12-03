@@ -225,6 +225,8 @@ physics_engine: newton
 
 `IsaacDriver` 启动时默认只启用 `isaacsim.core.nodes`。要接入 ROS 2，将 `ISAAC_IO_PLUGIN` 设为外部插件的 `module:function`，并通过 `ISAAC_KIT_EXTRA_ARGS` 启用插件所需的 Kit 扩展。在 sim_asset TOML 中定义传感器，由 asset_converter 写入场景加载的机器人或物体 USD。
 
+驱动程序使用 `build_scene` 从 YAML 创建场景时，可在 `robot` 或 `objects` 的条目下用 `variant` 指定 USD 变体集名称与选项的映射。以 Robotiq 2F-85 夹爪为例，`variant: {Physics: Physx_Loop}` 会在引用资产时选用 `Physx_Loop`。如果 USD 未定义该变体集或选项，`build_scene` 会抛出 `ValueError`，列出 prim 路径、YAML 键和可用选项。
+
 ### 额外 Kit 参数（`ISAAC_KIT_EXTRA_ARGS`）
 
 `IsaacDriver.run` 会读取 `ISAAC_KIT_EXTRA_ARGS`，按空白切开后接在启动 Kit 的现有参数（内置 boot 参数）之后。未设置、空字符串或只有空白时行为不变。只有 `IsaacDriver` 会读这个变量；`src/script/` 下的脚本不支持。
