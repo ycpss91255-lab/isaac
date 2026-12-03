@@ -2,10 +2,9 @@
 
 > 跑 driver script 的日常流程。`SimulationApp({"headless": True, "livestream": 2})` 從 host CLI 起 Kit + 開 WebRTC livestream;瀏覽器隨開隨關,不影響 sim;Ctrl-C 乾淨退場。
 >
-> Driver 走這條的代表:`script/standalone_livestream_smoke.py`(最小 sanity check);完整 forklift demo driver 已搬到 isaac_physics_test(#309)。
+> 可用 `script/standalone_livestream_smoke.py` 確認串流能正常啟動與關閉。
 >
 > 為什麼選這條 vs 過去的 in-kit Script Editor:見 `adr/0005-standalone-with-livestream-as-default-dev-entrypoint.md`。
-> 過去 in-kit Script Editor 日常 SOP 留在 `cmd_vel_inkit_teleop.md` 當歷史參考(已標 legacy)。
 
 ---
 
@@ -18,20 +17,22 @@ cd isaac_ws/src/docker
 just docker build                # 第一次或改 Dockerfile 後
 ```
 
-### 2. 把 `headless` container 起來(porting:host 8011 → container WebRTC)
+### 2. 把 `stream` container 起來(porting:host 8011 → container WebRTC)
+
+把下面的 `<user>` 換成啟動 container 時使用的 `USER_NAME`。
 
 ```bash
 just docker run -t stream -d
-docker ps --filter name=yunchien-isaac-headless --format '{{.Names}} {{.Status}}'
+docker ps --filter 'name=<user>-isaac-stream' --format '{{.Names}} {{.Status}}'
 ```
 
-預期看到 `yunchien-isaac-headless Up ...`。
+預期看到 `<user>-isaac-stream Up ...`。
 
 ### 3.(可選)用 smoke driver 驗 livestream 通了
 
 ```bash
 just docker exec -t stream /isaac-sim/python.sh \
-    /home/yunchien/work/src/script/standalone_livestream_smoke.py
+    /home/<user>/work/src/script/standalone_livestream_smoke.py
 ```
 
 預期:30 秒內印 `[smoke] tick ...`、最後 `[smoke] DONE`、`Simulation App Shutting Down`,exit 0。
@@ -46,7 +47,7 @@ just docker exec -t stream /isaac-sim/python.sh \
 ```bash
 cd isaac_ws/src/docker
 just docker exec -t stream /isaac-sim/python.sh \
-    /home/yunchien/work/src/script/<your_driver>.py
+    /home/<user>/work/src/script/<your_driver>.py
 ```
 
 - Kit 起動約 5–10 秒(看到 `<your_driver> 的 stage opened log` 表示 USD 載完)。
@@ -58,18 +59,18 @@ just docker exec -t stream /isaac-sim/python.sh \
 
 ```bash
 nohup just docker exec -t stream /isaac-sim/python.sh \
-    /home/yunchien/work/src/script/<your_driver>.py \
-    > /tmp/forklift.out 2>&1 &
-echo $! > /tmp/forklift.pid
+    /home/<user>/work/src/script/<your_driver>.py \
+    > /tmp/isaac-driver.out 2>&1 &
+echo $! > /tmp/isaac-driver.pid
 ```
 
-收掉:`kill $(cat /tmp/forklift.pid)` — SIGTERM,同樣攔到走乾淨 shutdown。
+收掉:`kill $(cat /tmp/isaac-driver.pid)` — SIGTERM,同樣攔到走乾淨 shutdown。
 
 ### 限時跑(自動驗證 / CI 用)
 
 ```bash
 timeout 75 just docker exec -t stream /isaac-sim/python.sh \
-    /home/yunchien/work/src/script/<your_driver>.py
+    /home/<user>/work/src/script/<your_driver>.py
 ```
 
 `timeout` 到時送 SIGTERM,driver 同樣攔到 → 乾淨退場。exit code 124(timeout)或 143(SIGTERM)都算 "timeout 結束",不代表 fail。
@@ -111,7 +112,6 @@ sim_app = SimulationApp({"headless": True, "livestream": 2})
 # Kit-side imports go after SimulationApp() — they load Kit modules.
 import omni.usd                                                    # noqa: E402
 import omni.timeline                                                # noqa: E402
-from omni.isaac.dynamic_control import _dynamic_control as dc      # noqa: E402
 
 stop_requested = False
 
@@ -155,7 +155,7 @@ sys.exit(exit_code)
 關鍵點:
 
 - `SimulationApp(...)` **一定要先於**任何 `omni.*` / `pxr.*` import。
-- 所有 path 用 `Path(__file__).resolve().parent` 推算,**不要硬編** `/home/yunchien/work/src/...`。容器 mount 路徑、host 路徑、worktree 路徑都可能不同。
+- 所有 path 用 `Path(__file__).resolve().parent` 推算,**不要硬編** `/home/<user>/work/src/...`。容器 mount 路徑、host 路徑、worktree 路徑都可能不同。
 - SIGINT / SIGTERM handler **必裝**,否則 `Ctrl-C` 會半路死掉,Kit 留半開檔。
 - `tl.play()` 只在要 PhysX 模擬時呼叫。純 visual demo 可以不呼叫,sim_app.update() 仍會 tick render。
 
@@ -169,24 +169,11 @@ sys.exit(exit_code)
 
 ### `[Warning] [carb.scenerenderer-rtx.plugin] Failed to create NGX context`
 
-無害。headless container 沒 NGX driver feature,livestream 仍能跑。
+無害。stream container 沒 NGX driver feature，livestream 仍能跑。
 
 ### 瀏覽器看到一片黑
 
 通常是 livestream 連上去太早,Kit 還在初始化。等 10 秒重新整理一下。或先 `just docker exec ... smoke.py` 跑 smoke 確認 livestream 真的開了。
-
-### `set_kinematic_target` AttributeError
-
-`omni.isaac.dynamic_control` 在某些 Isaac 版本沒有 `set_kinematic_target`。Driver 應該 fallback:
-
-```python
-if hasattr(iface, "set_kinematic_target"):
-    iface.set_kinematic_target(h, target)
-else:
-    iface.set_rigid_body_pose(h, target)
-```
-
-也建議同時寫一次 `xformOp:translate`(USD attr),Hydra 不一定 auto-sync kinematic body 到 USD 給 viewport。
 
 ### Driver 卡住沒 print,瀏覽器看 sim 動但 stdout 沒東西
 
@@ -198,14 +185,15 @@ else:
 
 | 步驟 | 舊 in-kit | 新 standalone-livestream |
 |---|---|---|
-| 起 Kit | `just docker run -t stream -d`(舊 SOP 寫 headless,實測會撞 runheadless.sh 兩 Kit port 衝突,改 standalone)| `just docker run -t stream -d` |
+| 啟動待命容器 | `just docker run -t stream -d` | `just docker run -t stream -d` |
+| 啟動 Kit | `just docker exec -t stream /isaac-sim/runheadless.sh -v --/app/livestream/nvcf/quitOnSessionEnded=false` | 下一列的 driver 透過 `SimulationApp` 啟動 Kit |
 | 載 driver | 瀏覽器 GUI 開 Script Editor 拖 `.py` 進去 | `just docker exec -t stream /isaac-sim/python.sh <script>` |
 | 跑 | Ctrl+Enter on Script Editor | enter 在 terminal |
 | 看畫面 | 同一個 Kit GUI 瀏覽器 tab | Isaac Sim WebRTC Streaming Client(桌面 app)連 `127.0.0.1`(可關可開) |
 | 改完重跑 | 編輯 → Script Editor 重 Ctrl+Enter | 編輯 → terminal 重跑 command |
 | LLM agent 可驅動 | 否(要人手點 Ctrl+Enter) | 是(`just docker exec` 是 docker exec,LLM 可呼叫) |
 
-舊流程沒被移除 — `cmd_vel_inkit_teleop.md` 保留當歷史參考。但**新 driver 不要再走舊路**,除非有非寫不可的理由(例如:driver 要在 stage 已開的 GUI session 裡做互動式偵錯)。
+**新 driver 不要再走舊路**,除非有非寫不可的理由(例如:driver 要在 stage 已開的 GUI session 裡做互動式偵錯)。
 
 ---
 
@@ -213,7 +201,4 @@ else:
 
 - `adr/0005-standalone-with-livestream-as-default-dev-entrypoint.md` — 這條路徑的決策依據
 - isaac_physics_test `src/doc/adr/0002-cmd-vel-teleop-via-in-kit-script-editor.md` — 舊 in-kit 流程的決策依據(2026-05-20 之後僅為歷史)
-- `cmd_vel_inkit_teleop.md` — 舊 in-kit 日常 SOP(legacy)
-- `action_graph_setup.md` — 更早期 Action Graph 一次性 GUI SOP(deprecated)
 - `script/standalone_livestream_smoke.py` — 最小 sanity driver(`SimulationApp + livestream:2` 開合 / 30s spin / exit 0)
-- forklift Model A-hybrid 完整 demo(51s pickup cycle)— 已搬到 isaac_physics_test(#309)

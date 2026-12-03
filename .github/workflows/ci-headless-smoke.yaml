@@ -20,13 +20,16 @@ permissions:
 
 # No `concurrency:` here, same reason as ci-stream-smoke.yaml: a cancelled
 # pending run would turn main.yaml's `gate` red for a commit that did nothing
-# wrong. One Isaac at a time on the GPU is guaranteed by the single
-# self-hosted GPU runner.
+# wrong. Jobs may share a GPU when their declared VRAM fits.
 
 jobs:
   headless-smoke:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
+      # RTX 5090 settle-window peak 0 MiB × 1.25 = 0 MiB, so request the minimum 1 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-1"]'
       run-script: ./script/ci/headless_smoke_job.sh
       # Build (cached) + settle window + teardown.
       timeout-minutes: 20
+      # Match the SMOKE_PROJECT set by headless_smoke_job.sh for this attempt.
+      reap-container-filter: label=com.docker.compose.project=isaac-hl-smoke-${{ github.run_id }}-${{ github.run_attempt }}

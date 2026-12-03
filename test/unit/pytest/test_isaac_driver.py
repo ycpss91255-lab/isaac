@@ -1,24 +1,48 @@
-"""Unit tests for ``isaac_devkit.driver`` -- pure-Python helpers.
+"""Host-side tests for the IsaacDriver launch configuration and lifecycle."""
 
-These cover the host-runnable surface (``parse_livestream_env`` and
-``resolve_repo_relative_usd``). The Kit-side lifecycle (``IsaacDriver.run``
-walking through SimulationApp / open_stage / play_timeline / ...) is
-covered by the integration test under ``test/integration/pytest/``; the
-pure side of the lifecycle ORDER is covered hosted by the spy test at
-the bottom of this file (ADR-0017 section 7 greenfield addition).
-"""
-
+import io
+import os
+import re
+import subprocess
 import sys
 import types
+from copy import deepcopy
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "framework"))
+REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO_ROOT / "framework"))
 
 from isaac_devkit import driver as id_mod  # noqa: E402  (path injection before import)
 
 pytestmark = pytest.mark.core
+
+OMWR_MODEL = "usd/robot/custom/omwr/omwr.usd"
+STAGE_UPDATE_LIMIT = 600
+HOST_YAML_LIB = REPO_ROOT / "script" / "host_yaml.sh"
+PUBLIC_ENDPOINT_ARG = "--/exts/omni.kit.livestream.app/primaryStream/publicIp"
+LEGACY_PUBLIC_ENDPOINT_ARG = "--/app/livestream/publicEndpointAddress"
+
+
+def test_legacy_driver_shim_is_absent():
+    shim = REPO_ROOT / "src/script/isaac_driver.py"
+    assert not os.path.lexists(shim), shim
+
+
+def test_no_imports_from_legacy_driver_shim():
+    pattern = r"\b(from[[:space:]]+isaac_driver[[:space:]]+import|import[[:space:]]+isaac_driver)\b"
+    result = subprocess.run(
+        [
+            "git", "grep", "-nIE", pattern, "--", ".",
+            ":(exclude,glob)**/CHANGELOG.md", ":(exclude,glob)**/adr/**",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1, result.stdout or result.stderr
 
 
 # ---------- parse_livestream_env ----------
@@ -59,60 +83,115 @@ class TestParseLivestreamEnv:
             id_mod.parse_livestream_env("yes")
 
 
-# ---------- parse_livestream_applauncher (ADR-0018) ----------
+STREAM_EXPERIENCE = "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
 
 
-class TestParseLivestreamApplauncher:
-    """The ADR-0018 AppLauncher-args variant. Mirrors the ISAAC_LIVESTREAM
-    0/1/2 mapping but emits Isaac Lab AppLauncher kwargs (headless /
-    livestream / enable_cameras), with enable_cameras always on so cameras
-    render headless for the ROS 2 publish chain.
-    """
+class TestParseLivestreamSimulationApp:
+    @pytest.fixture(autouse=True)
+    def isolate_stream_config(self, monkeypatch, tmp_path, host_yaml):
+        monkeypatch.delenv("ISAAC_STREAM_UI", raising=False)
+        monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(tmp_path / "missing.env"))
 
-    def test_unset_returns_headless_cameras(self):
-        assert id_mod.parse_livestream_applauncher(None) == {
-            "headless": True,
-            "enable_cameras": True,
-        }
+    @pytest.mark.parametrize("value", [None, "", "0", "1", "2"])
+    def test_launch_config_and_experience(self, value, monkeypatch):
+        monkeypatch.setenv("PUBLIC_IP", "192.0.2.8")
+        config, experience = id_mod.parse_livestream_simulation_app(value)
+        assert config["headless"] is True
+        assert "disable_viewport_updates" not in config
+        assert experience == (STREAM_EXPERIENCE if value in ("1", "2") else None)
+        if experience is None:
+            assert config == {"headless": True}
+        else:
+            assert config == {
+                "headless": True,
+                "hide_ui": True,
+                "extra_args": [f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8"],
+            }
 
-    def test_empty_string_returns_headless_cameras(self):
-        assert id_mod.parse_livestream_applauncher("") == {
-            "headless": True,
-            "enable_cameras": True,
-        }
+    @pytest.mark.parametrize("mode", ["1", "2"])
+    def test_generated_args_omit_legacy_endpoint(self, monkeypatch, mode):
+        monkeypatch.setenv("PUBLIC_IP", "192.0.2.8")
+        config, _ = id_mod.parse_livestream_simulation_app(mode)
+        assert all(LEGACY_PUBLIC_ENDPOINT_ARG not in arg for arg in config["extra_args"])
 
-    def test_zero_returns_headless_cameras(self):
-        assert id_mod.parse_livestream_applauncher("0") == {
-            "headless": True,
-            "enable_cameras": True,
-        }
+    @pytest.mark.parametrize("mode", ["1", "2"])
+    def test_ui_includes_panels_in_stream(self, monkeypatch, mode):
+        monkeypatch.setenv("ISAAC_STREAM_UI", "ui")
+        config, _ = id_mod.parse_livestream_simulation_app(mode)
+        assert config["hide_ui"] is False
 
-    def test_one_returns_native_livestream(self):
-        assert id_mod.parse_livestream_applauncher("1") == {
-            "headless": True,
-            "livestream": 1,
-            "enable_cameras": True,
-        }
+    def test_streaming_modes_return_identical_config_and_experience(self):
+        assert (
+            id_mod.parse_livestream_simulation_app("1")
+            == id_mod.parse_livestream_simulation_app("2")
+        )
 
-    def test_two_returns_webrtc_livestream(self):
-        assert id_mod.parse_livestream_applauncher("2") == {
-            "headless": True,
-            "livestream": 2,
-            "enable_cameras": True,
-        }
+    @pytest.mark.parametrize("value", ["3", "yes"])
+    def test_unknown_value_raises(self, value):
+        with pytest.raises(ValueError, match=repr(value)):
+            id_mod.parse_livestream_simulation_app(value)
 
-    def test_enable_cameras_always_on(self):
-        for value in (None, "", "0", "1", "2"):
-            assert id_mod.parse_livestream_applauncher(value)["enable_cameras"] is True
 
-    def test_unknown_value_raises(self):
-        with pytest.raises(ValueError) as ei:
-            id_mod.parse_livestream_applauncher("3")
-        assert "'3'" in str(ei.value)
+@pytest.fixture
+def host_yaml(tmp_path, monkeypatch):
+    """Point endpoint resolution at an isolated host config and the repo parser."""
+    path = tmp_path / "host.yaml"
+    monkeypatch.setenv("HOST_YAML_FILE", str(path))
+    monkeypatch.setenv("HOST_YAML_LIB", str(HOST_YAML_LIB))
+    monkeypatch.delenv("PUBLIC_IP", raising=False)
+    return path
 
-    def test_garbage_value_raises(self):
+
+class TestLivestreamPublicEndpointArgs:
+    @pytest.mark.parametrize("mode", ["1", "2"])
+    @pytest.mark.parametrize("scalar", ["192.0.2.8", '"192.0.2.8"'])
+    def test_matches_shell_resolver(self, host_yaml, mode, scalar):
+        host_yaml.write_text(f"network:\n  public_ip: {scalar}  # stream host\n")
+        resolved_ip = subprocess.run(
+            ["bash", "-c", '. "$1" && resolve_public_ip "$2"', "bash",
+             str(HOST_YAML_LIB), str(host_yaml)],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        args = id_mod.livestream_public_endpoint_args(mode)
+        assert args == [f"{PUBLIC_ENDPOINT_ARG}={resolved_ip}"]
+        assert args == [f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8"]
+
+    def test_missing_file(self, host_yaml):
+        assert id_mod.livestream_public_endpoint_args("2") == []
+
+    def test_empty_value(self, host_yaml):
+        host_yaml.write_text("network:\n  public_ip:\n")
+        assert id_mod.livestream_public_endpoint_args("2") == []
+
+    @pytest.mark.parametrize("mode", [None, "", "0"])
+    def test_livestream_disabled(self, host_yaml, mode):
+        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
+        assert id_mod.livestream_public_endpoint_args(mode) == []
+
+    @pytest.mark.parametrize("endpoint", [PUBLIC_ENDPOINT_ARG, LEGACY_PUBLIC_ENDPOINT_ARG])
+    def test_manual_endpoint_takes_precedence(self, host_yaml, endpoint):
+        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
+        user_args = ["--/app/livestream/port=49100", f"{endpoint}=192.0.2.9"]
+        assert id_mod.livestream_public_endpoint_args("2", user_args=user_args) == []
+
+    def test_public_ip_env_overrides_yaml(self, host_yaml, monkeypatch):
+        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
+        monkeypatch.setenv("PUBLIC_IP", "192.0.2.9")
+        assert id_mod.livestream_public_endpoint_args("2") == [
+            f"{PUBLIC_ENDPOINT_ARG}=192.0.2.9",
+        ]
+
+    @pytest.mark.parametrize("value", ["bad ip!", "192.0.2. 8", "1.2.3.4;rm"])
+    def test_invalid_public_ip_env_raises(self, value):
         with pytest.raises(ValueError):
-            id_mod.parse_livestream_applauncher("yes")
+            id_mod.livestream_public_endpoint_args("2", environ={"PUBLIC_IP": value})
+
+    def test_invalid_yaml_ip_raises(self, host_yaml):
+        host_yaml.write_text('network:\n  public_ip: "bad ip!"\n')
+        with pytest.raises(ValueError):
+            id_mod.livestream_public_endpoint_args("2")
 
 
 # ---------- resolve_repo_relative_usd ----------
@@ -130,11 +209,11 @@ class TestResolveRepoRelativeUsd:
         fake_module.write_text("# stub")
 
         resolved = id_mod.resolve_repo_relative_usd(
-            "model/usd/robot/foo/foo.usd",
+            OMWR_MODEL,
             module_file=str(fake_module),
         )
 
-        assert resolved == repo_root / "src" / "model/usd/robot/foo/foo.usd"
+        assert resolved == repo_root / "src" / OMWR_MODEL
 
     def test_absolute_path_returned_unchanged(self, tmp_path):
         abs_usd = tmp_path / "anywhere" / "fixture.usda"
@@ -147,7 +226,11 @@ class TestResolveRepoRelativeUsd:
     def test_empty_string_raises(self):
         with pytest.raises(ValueError) as ei:
             id_mod.resolve_repo_relative_usd("", module_file=__file__)
-        assert "USD" in str(ei.value)
+        message = str(ei.value)
+        assert "USD" in message
+        assert "absolute path" in message
+        assert "<repo_root>/src" not in message
+        assert OMWR_MODEL not in message
 
     def test_subclass_forgot_to_set_usd_raises(self):
         # Mirrors the "subclass forgot to set USD" failure mode -- the
@@ -172,7 +255,7 @@ class TestConstructionWithoutKit:
         driver = id_mod.IsaacDriver()
         assert driver._should_quit is False
         assert driver._app is None
-        assert driver._rclpy_inited is False
+        assert not hasattr(driver, "_app_launcher")
 
     def test_default_usd_is_empty(self):
         assert id_mod.IsaacDriver.USD == ""
@@ -196,19 +279,19 @@ class TestBootExtensionKitArgs:
     """
 
     def test_single_extension(self):
-        assert id_mod.boot_extension_kit_args(["isaacsim.ros2.bridge"]) == [
+        assert id_mod.boot_extension_kit_args(["isaacsim.sensors.rtx"]) == [
             "--enable",
-            "isaacsim.ros2.bridge",
+            "isaacsim.sensors.rtx",
         ]
 
     def test_multiple_extensions_preserve_order(self):
         assert id_mod.boot_extension_kit_args(
-            ("isaacsim.core.nodes", "isaacsim.ros2.bridge")
+            ("isaacsim.core.nodes", "isaacsim.sensors.rtx")
         ) == [
             "--enable",
             "isaacsim.core.nodes",
             "--enable",
-            "isaacsim.ros2.bridge",
+            "isaacsim.sensors.rtx",
         ]
 
     def test_empty_is_noop(self):
@@ -217,10 +300,8 @@ class TestBootExtensionKitArgs:
     def test_none_is_noop(self):
         assert id_mod.boot_extension_kit_args(None) == []
 
-    def test_default_boot_extensions_include_ros2_bridge(self):
-        # The base driver ships ros2.bridge in its boot set so downstream
-        # setup_camera / setup_ros2_io never enable it at runtime.
-        assert "isaacsim.ros2.bridge" in id_mod.IsaacDriver.BOOT_EXTENSIONS
+    def test_default_boot_extensions(self):
+        assert id_mod.IsaacDriver.BOOT_EXTENSIONS == ("isaacsim.core.nodes",)
 
 
 # ---------- A7 contract shape + lifecycle-order spy (ADR-0017 additions) ----
@@ -236,56 +317,299 @@ class TestSceneAttrShape:
         assert id_mod.IsaacDriver.SCENE == ""
 
 
+def _install_simulation_app(monkeypatch, calls, *, active_engine="physx"):
+    class SimulationApp:
+        def __init__(self, launch_config, experience=None):
+            calls.append("simulation_app")
+            self.config = deepcopy(launch_config)
+            self.experience = experience
+            self.argv_at_init = list(sys.argv)
+            # Kit exposes the manager only after SimulationApp boots.
+            manager = types.ModuleType("isaacsim.core.simulation_manager")
+            manager.SimulationManager = types.SimpleNamespace(
+                get_active_physics_engine=Mock(return_value=active_engine),
+            )
+            core = types.ModuleType("isaacsim.core")
+            core.simulation_manager = manager
+            isaacsim.core = core
+            monkeypatch.setitem(sys.modules, core.__name__, core)
+            monkeypatch.setitem(sys.modules, manager.__name__, manager)
+
+        def is_running(self):
+            return False
+
+        def close(self, *, exit_code):
+            self.exit_code = exit_code
+            calls.append("close")
+
+    isaacsim = types.ModuleType("isaacsim")
+    isaacsim.SimulationApp = SimulationApp
+    monkeypatch.setitem(sys.modules, "isaacsim", isaacsim)
+    monkeypatch.setattr(id_mod.signal, "signal", lambda *_: None)
+    monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
+    monkeypatch.delenv("ISAAC_PHYSICS_ENGINE", raising=False)
+    monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", "/no/such/livestream-ports.env")
+    return SimulationApp
+
+
+class _HostedDriver(id_mod.IsaacDriver):
+    def _open_stage(self):
+        return object()
+
+    def _ensure_scene_defaults(self, stage):
+        pass
+
+    def _play_timeline(self):
+        pass
+
+
+def _module_factory(monkeypatch):
+    def module(name, parent=None):
+        full_name = f"{parent.__name__}.{name}" if parent else name
+        fake = types.ModuleType(full_name)
+        fake.__path__ = []
+        monkeypatch.setitem(sys.modules, full_name, fake)
+        if parent:
+            setattr(parent, name, fake)
+        return fake
+
+    return module
+
+
+class TestOpenStage:
+    @pytest.fixture
+    def stage_env(self, monkeypatch):
+        module = _module_factory(monkeypatch)
+        core = module("core", module("isaacsim"))
+        utils = module("utils", module("experimental", core))
+        stage_utils = module("stage", utils)
+        stage = object()
+        stage_utils.open_stage = Mock(
+            spec=lambda usd_path: None, return_value=(True, stage),
+        )
+        stage_utils.is_stage_loading = Mock(return_value=False)
+
+        usd = module("usd", module("omni"))
+        usd.StageState = types.SimpleNamespace(OPENING="opening", OPENED="opened")
+        ctx = types.SimpleNamespace(
+            open_stage=Mock(return_value=True),
+            get_stage_state=Mock(return_value=usd.StageState.OPENED),
+            get_stage=lambda: stage,
+        )
+        usd.get_context = lambda: ctx
+        driver = id_mod.IsaacDriver()
+        driver.USD = OMWR_MODEL
+        driver._app = types.SimpleNamespace(update=Mock())
+        return driver, stage_utils, stage, usd
+
+    def test_opens_absolute_usd_with_stage_utils(self, stage_env):
+        driver, stage_utils, stage, usd = stage_env
+        ctx = usd.get_context()
+        expected_path = Path(__file__).resolve().parents[3] / "src" / OMWR_MODEL
+        assert driver._open_stage() is stage
+        stage_utils.open_stage.assert_called_once_with(str(expected_path))
+        ctx.open_stage.assert_not_called()
+        stage_utils.is_stage_loading.assert_called()
+
+    def test_waits_for_stage_state_opened(self, stage_env):
+        driver, _, stage, usd = stage_env
+        ctx = usd.get_context()
+
+        def state_after_updates():
+            assert ctx.get_stage_state.call_count <= STAGE_UPDATE_LIMIT + 1, "polled without progress"
+            if driver._app.update.call_count < 3:
+                return usd.StageState.OPENING
+            return usd.StageState.OPENED
+
+        ctx.get_stage_state.side_effect = state_after_updates
+        assert driver._open_stage() is stage
+        assert ctx.get_stage_state() == usd.StageState.OPENED
+        assert driver._app.update.call_count >= 3
+
+    def test_waits_for_sublayers_after_root_is_opened(self, stage_env):
+        driver, stage_utils, stage, usd = stage_env
+        usd.get_context().get_stage_state.return_value = usd.StageState.OPENED
+        observed = []
+
+        def is_stage_loading():
+            stage_utils.open_stage.assert_called_once()
+            # Each app update loads one more sublayer of the open root.
+            loading = driver._app.update.call_count < 3
+            observed.append(loading)
+            assert len(observed) <= STAGE_UPDATE_LIMIT + 1, "polled without advancing the app"
+            return loading
+
+        stage_utils.is_stage_loading.side_effect = is_stage_loading
+        assert driver._open_stage() is stage
+        assert True in observed
+        assert observed[-1] is False
+
+    def test_failed_official_open_raises(self, stage_env):
+        driver, stage_utils, _, _ = stage_env
+        stage_utils.open_stage.return_value = (False, None)
+        with pytest.raises(RuntimeError):
+            driver._open_stage()
+        stage_utils.open_stage.assert_called_once()
+
+    def test_permanent_loading_times_out(self, stage_env):
+        driver, stage_utils, _, usd = stage_env
+        usd.get_context().get_stage_state.return_value = usd.StageState.OPENED
+
+        def always_loading():
+            # Fail an unbounded polling loop even if it omits app.update().
+            polls = stage_utils.is_stage_loading.call_count
+            assert polls <= STAGE_UPDATE_LIMIT + 1, "loading never timed out"
+            return True
+
+        stage_utils.is_stage_loading.side_effect = always_loading
+        with pytest.raises(RuntimeError):
+            driver._open_stage()
+        stage_utils.open_stage.assert_called_once()
+        assert stage_utils.is_stage_loading.call_count > 1
+        assert 1 < driver._app.update.call_count <= STAGE_UPDATE_LIMIT
+
+    def test_state_never_opened_times_out(self, stage_env):
+        driver, _, _, usd = stage_env
+        ctx = usd.get_context()
+
+        def always_opening():
+            assert ctx.get_stage_state.call_count <= STAGE_UPDATE_LIMIT + 1, "state never timed out"
+            return usd.StageState.OPENING
+
+        ctx.get_stage_state.side_effect = always_opening
+        with pytest.raises(RuntimeError):
+            driver._open_stage()
+        assert 0 < driver._app.update.call_count <= STAGE_UPDATE_LIMIT
+
+    def test_unsupported_extension_raises_runtime_error(self, stage_env, tmp_path):
+        driver, stage_utils, _, _ = stage_env
+        driver.USD = str(tmp_path / "unsupported.txt")
+        error = ValueError("not USD open-able")
+        stage_utils.open_stage.side_effect = error
+        with pytest.raises(RuntimeError) as raised:
+            driver._open_stage()
+        assert driver.USD in str(raised.value)
+        assert "check the path is reachable" in str(raised.value)
+        assert raised.value.__cause__ is error
+
+
+class TestPlayTimeline:
+    def _play(
+        self, monkeypatch, *, impl_missing=False,
+        callback_sources=("impl", "package"), legacy_callback=False,
+    ):
+        events = []
+
+        module = _module_factory(monkeypatch)
+
+        settings = types.SimpleNamespace(
+            set=lambda key, value: events.append(("set", key, value)),
+        )
+        module("settings", module("carb")).get_settings = lambda: settings
+        timeline = types.SimpleNamespace(
+            set_looping=lambda flag: events.append(("set_looping", flag)),
+            set_end_time=lambda end: events.append(("set_end_time", end)),
+            play=lambda: events.append(("timeline.play",)),
+        )
+        module("timeline", module("omni")).get_timeline_interface = lambda: timeline
+
+        def manager(source):
+            class SimulationManager:
+                if source in callback_sources:
+                    @classmethod
+                    def enable_default_callbacks(cls, *, enable_warm_start):
+                        events.append(("warm_start", source, enable_warm_start))
+
+                if legacy_callback:
+                    @classmethod
+                    def enable_warm_start_callback(cls, flag):
+                        pytest.fail("Called deprecated enable_warm_start_callback")
+
+            return SimulationManager
+
+        core = module("core", module("isaacsim"))
+        utils = module("utils", module("experimental", core))
+        app_utils = module("app", utils)
+        app_utils.play = lambda: events.append(("play",))
+        app_utils.update_app = lambda *, steps: events.append(("update_app", steps))
+        package = module("simulation_manager", core)
+        package.SimulationManager = manager("package")
+        impl = module("impl", package)
+        if impl_missing:
+            monkeypatch.setitem(sys.modules, f"{impl.__name__}.simulation_manager", None)
+        else:
+            module("simulation_manager", impl).SimulationManager = manager("impl")
+
+        class TimelineDriver(id_mod.IsaacDriver):
+            pass
+
+        driver = TimelineDriver()
+        driver._app = types.SimpleNamespace(
+            update=lambda: events.append(("app.update",)),
+        )
+        driver._play_timeline()
+        return events
+
+    def test_prefers_impl_warm_start(self, monkeypatch):
+        events = self._play(monkeypatch, legacy_callback=True)
+        assert [e for e in events if e[0] == "warm_start"] == [
+            ("warm_start", "impl", True),
+        ]
+
+    def test_uses_package_warm_start_when_impl_missing(self, monkeypatch):
+        events = self._play(monkeypatch, impl_missing=True)
+        assert ("warm_start", "package", True) in events
+
+    def test_skips_deprecated_impl_callback(self, monkeypatch):
+        events = self._play(
+            monkeypatch, callback_sources=("package",), legacy_callback=True,
+        )
+        assert [e for e in events if e[0] == "warm_start"] == [
+            ("warm_start", "package", True),
+        ]
+
+    def test_warns_and_plays_when_callbacks_unavailable(self, monkeypatch, capsys):
+        events = self._play(monkeypatch, callback_sources=(), legacy_callback=True)
+        output = capsys.readouterr().out
+        assert "[isaac_driver] Warning: warm-start callback unavailable" in output
+        assert events[-2:] == [("play",), ("update_app", 10)]
+
+    def test_sets_fixed_time_stepping_and_rate_limit(self, monkeypatch):
+        events = self._play(monkeypatch)
+        settings = dict(event[1:] for event in events if event[0] == "set")
+        assert settings["/app/runLoops/main/rateLimitEnabled"] is True
+        assert settings["/app/runLoops/main/rateLimitFrequency"] == 60
+        assert settings["/app/player/useFixedTimeStepping"] is True
+
+    def test_configures_and_plays_timeline_before_updates(self, monkeypatch):
+        events = self._play(monkeypatch)
+        assert ("set_looping", False) in events
+        assert ("set_end_time", 1e10) in events
+        assert [e[0] for e in events] == [
+            "warm_start", "set", "set", "set", "set_looping", "set_end_time", "play",
+            "update_app",
+        ]
+
+    def test_updates_app_once_with_ten_steps(self, monkeypatch):
+        events = self._play(monkeypatch)
+        assert [e for e in events if e[0] == "update_app"] == [("update_app", 10)]
+
+    def test_never_updates_simulation_app_directly(self, monkeypatch):
+        assert ("app.update",) not in self._play(monkeypatch)
+
+
 class TestLifecycleOrderSpy:
-    """Hosted pure-side spy on ``IsaacDriver.run()`` call order
-    (ADR-0017 section 7: lifecycle call order is verified hosted via a
-    pure-side spy). Greenfield addition on top of the ported baseline.
-
-    Fake ``isaaclab`` / ``isaaclab.app`` modules are injected so ``run()``'s
-    function-local ``from isaaclab.app import AppLauncher`` resolves on the
-    host (ADR-0018); the Kit-touching internals are overridden with
-    recorders. ``monkeypatch`` restores ``sys.modules`` and
-    ``signal.signal`` afterwards, keeping the import-safety invariant
-    intact for siblings.
-    """
-
-    @staticmethod
-    def _fake_isaaclab_app(calls):
-        # Parent package stub so ``from isaaclab.app import AppLauncher``
-        # resolves the parent before the submodule.
-        pkg = types.ModuleType("isaaclab")
-        pkg.__path__ = []  # mark as a package
-        app_mod = types.ModuleType("isaaclab.app")
-
-        class _FakeApp:
-            def is_running(self):
-                return False
-
-            def update(self):
-                pass
-
-            def close(self):
-                calls.append("close")
-
-        class _FakeLauncher:
-            def __init__(self, _args):
-                calls.append("app_launcher")
-                self.app = _FakeApp()
-
-        app_mod.AppLauncher = _FakeLauncher
-        return pkg, app_mod
-
     def test_run_walks_lifecycle_in_order(self, monkeypatch):
         calls = []
-        pkg, app_mod = self._fake_isaaclab_app(calls)
-        monkeypatch.setitem(sys.modules, "isaaclab", pkg)
-        monkeypatch.setitem(sys.modules, "isaaclab.app", app_mod)
-        monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
-        # Do not install real process-wide handlers from inside a test.
-        monkeypatch.setattr(id_mod.signal, "signal", lambda *_args: None)
+        simulation_app = _install_simulation_app(monkeypatch, calls)
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        monkeypatch.setattr(
+            id_mod.signal, "signal",
+            lambda signum, handler: calls.append((signum, handler)),
+        )
 
         class _SpyDriver(id_mod.IsaacDriver):
-            USD = "model/usd/robot/foo/foo.usd"
+            USD = OMWR_MODEL
 
             def _open_stage(self):
                 calls.append("open_stage")
@@ -306,11 +630,15 @@ class TestLifecycleOrderSpy:
             def shutdown(self):
                 calls.append("shutdown")
 
-        argv_before = list(sys.argv)
-        _SpyDriver().run()
+        driver = _SpyDriver()
+        driver.run()
 
+        assert isinstance(driver._app, simulation_app)
+        assert not hasattr(driver, "_app_launcher")
         assert calls == [
-            "app_launcher",
+            "simulation_app",
+            (id_mod.signal.SIGINT, driver._on_signal),
+            (id_mod.signal.SIGTERM, driver._on_signal),
             "open_stage",
             "ensure_scene_defaults",
             "play_timeline",
@@ -319,10 +647,6 @@ class TestLifecycleOrderSpy:
             "shutdown",
             "close",
         ]
-        # run() injects boot-time --enable kit args around AppLauncher
-        # construction (isaac#248) but must restore sys.argv afterwards so
-        # nothing else parsing argv sees the transient flags.
-        assert sys.argv == argv_before
 
     def test_in_flight_exception_reported_before_close(
         self, monkeypatch, capsys
@@ -332,44 +656,21 @@ class TestLifecycleOrderSpy:
         # ModuleNotFoundError looked like a silent Kit shutdown for two
         # releases). run() must print the traceback BEFORE close().
         calls = []
-        pkg, app_mod = self._fake_isaaclab_app(calls)
+        app = _install_simulation_app(monkeypatch, calls)
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         stderr_at_close = []
 
-        real_close = app_mod.AppLauncher
+        def close(self, *, exit_code):
+            stderr_at_close.append(capsys.readouterr().err)
+            calls.append("close")
 
-        class _CapturingLauncher(real_close):
-            def __init__(self, args):
-                super().__init__(args)
-                inner_close = self.app.close
+        monkeypatch.setattr(app, "close", close)
 
-                def _close():
-                    stderr_at_close.append(capsys.readouterr().err)
-                    inner_close()
-
-                self.app.close = _close
-
-        app_mod.AppLauncher = _CapturingLauncher
-        monkeypatch.setitem(sys.modules, "isaaclab", pkg)
-        monkeypatch.setitem(sys.modules, "isaaclab.app", app_mod)
-        monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
-        monkeypatch.setattr(id_mod.signal, "signal", lambda *_args: None)
-
-        class _FailingDriver(id_mod.IsaacDriver):
-            USD = "model/usd/robot/foo/foo.usd"
-
-            def _open_stage(self):
-                return object()
-
-            def _ensure_scene_defaults(self, stage):
-                pass
-
-            def _play_timeline(self):
-                pass
-
+        class _FailingDriver(_HostedDriver):
             def setup(self, stage):
                 raise ModuleNotFoundError("No module named 'fake_missing_mod'")
 
-        with pytest.raises(ModuleNotFoundError):
+        with pytest.raises(ModuleNotFoundError, match="fake_missing_mod"):
             _FailingDriver().run()
 
         assert calls[-1] == "close"
@@ -378,113 +679,200 @@ class TestLifecycleOrderSpy:
         assert "Traceback (most recent call last)" in err
         assert "fake_missing_mod" in err
 
+    @pytest.mark.parametrize("hook", ["setup", "main"])
+    def test_hook_failure_flushes_output_and_closes_with_code_1(self, monkeypatch, hook):
+        app = _install_simulation_app(monkeypatch, [])
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        driver = _HostedDriver()
+        message = f"{hook} failed"
+        stdout = io.BytesIO()
+        stderr = io.BytesIO()
+        codes = []
+
+        def fail(*args):
+            print("before failure")
+            raise RuntimeError(message)
+
+        def close(self, *, exit_code):
+            # Inspect the underlying buffers before Kit could terminate the process.
+            assert b"before failure" in stdout.getvalue()
+            error = stderr.getvalue().decode()
+            assert "Traceback (most recent call last)" in error
+            assert f"RuntimeError: {message}" in error
+            codes.append(exit_code)
+
+        monkeypatch.setattr(driver, hook, fail)
+        monkeypatch.setattr(app, "close", close)
+        monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(stdout, encoding="utf-8"))
+        monkeypatch.setattr(sys, "stderr", io.TextIOWrapper(stderr, encoding="utf-8"))
+        with pytest.raises(RuntimeError, match=message):
+            driver.run()
+        assert codes == [1]
+
     def test_clean_run_prints_no_traceback(self, monkeypatch, capsys):
         calls = []
-        pkg, app_mod = self._fake_isaaclab_app(calls)
-        monkeypatch.setitem(sys.modules, "isaaclab", pkg)
-        monkeypatch.setitem(sys.modules, "isaaclab.app", app_mod)
-        monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
-        monkeypatch.setattr(id_mod.signal, "signal", lambda *_args: None)
+        _install_simulation_app(monkeypatch, calls)
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        driver = _HostedDriver()
+        driver.run()
+        assert calls == ["simulation_app", "close"]
+        assert driver._app.exit_code == 0
+        assert "Traceback" not in capsys.readouterr().err
 
-        class _OkDriver(id_mod.IsaacDriver):
-            USD = "model/usd/robot/foo/foo.usd"
+    def test_sigterm_exits_loop_and_closes_with_code_0(self, monkeypatch, capsys):
+        calls = []
+        app = _install_simulation_app(monkeypatch, calls)
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        driver = _HostedDriver()
+        handlers = {}
+        monkeypatch.setattr(id_mod.signal, "signal", handlers.__setitem__)
 
-            def _open_stage(self):
-                return object()
+        def update(self):
+            handler = handlers[id_mod.signal.SIGTERM]
+            assert handler == driver._on_signal
+            assert calls == ["simulation_app"]
+            calls.append("update")
+            handler(id_mod.signal.SIGTERM, None)
 
-            def _ensure_scene_defaults(self, stage):
-                pass
+        monkeypatch.setattr(app, "is_running", lambda self: True)
+        monkeypatch.setattr(app, "update", update, raising=False)
+        driver.run()
 
-            def _play_timeline(self):
-                pass
-
-        _OkDriver().run()
+        assert driver._should_quit
+        assert calls == ["simulation_app", "update", "close"]
+        assert driver._app.exit_code == 0
         assert "Traceback" not in capsys.readouterr().err
 
 
-class TestKitExtraArgs:
-    """``ISAAC_KIT_EXTRA_ARGS`` is split with ``str.split()`` and appended
-    to the argv ``AppLauncher`` sees, after the boot ``--enable`` args and
-    inside the save/restore window (isaac#422)."""
+class TestSimulationAppLaunch:
+    def test_run_appends_livestream_public_endpoint(self, monkeypatch, host_yaml):
+        _install_simulation_app(monkeypatch, [])
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        monkeypatch.setenv("ISAAC_LIVESTREAM", "2")
+        monkeypatch.setenv("ISAAC_STREAM_UI", "scene")
+        monkeypatch.setenv("ISAAC_KIT_EXTRA_ARGS", "--/app/livestream/port=49100")
+        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
 
-    BOOT = id_mod.boot_extension_kit_args(id_mod.IsaacDriver.BOOT_EXTENSIONS)
+        driver = _HostedDriver()
+        driver.run()
 
-    def _run_capturing_argv(self, monkeypatch):
-        """Run a driver and return the sys.argv seen at AppLauncher time."""
-        seen = []
-        pkg = types.ModuleType("isaaclab")
-        pkg.__path__ = []
-        app_mod = types.ModuleType("isaaclab.app")
+        assert driver._app.config["extra_args"][-2:] == [
+            "--/app/livestream/port=49100",
+            f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8",
+        ]
 
-        class _App:
-            def is_running(self):
-                return False
-
-            def update(self):
-                pass
-
-            def close(self):
-                pass
-
-        class _Launcher:
-            def __init__(self, _args):
-                seen.append(list(sys.argv))
-                self.app = _App()
-
-        app_mod.AppLauncher = _Launcher
-        monkeypatch.setitem(sys.modules, "isaaclab", pkg)
-        monkeypatch.setitem(sys.modules, "isaaclab.app", app_mod)
-        monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
-        monkeypatch.setattr(id_mod.signal, "signal", lambda *_args: None)
-        monkeypatch.setattr(sys, "argv", ["prog"])
-
-        class _Driver(id_mod.IsaacDriver):
-            USD = "model/usd/robot/foo/foo.usd"
-
-            def _open_stage(self):
-                return object()
-
-            def _ensure_scene_defaults(self, stage):
-                pass
-
-            def _play_timeline(self):
-                pass
-
-        _Driver().run()
-        assert len(seen) == 1
-        return seen[0]
-
-    def test_unset_adds_nothing(self, monkeypatch):
+    def test_newton_from_handoff_reaches_kit(self, monkeypatch, tmp_path):
+        _install_simulation_app(monkeypatch, [], active_engine="newton")
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         monkeypatch.delenv("ISAAC_KIT_EXTRA_ARGS", raising=False)
-        assert self._run_capturing_argv(monkeypatch) == ["prog"] + self.BOOT
+        handoff = tmp_path / "livestream-ports.env"
+        handoff.write_text("ISAAC_PHYSICS_ENGINE=newton\n")
+        monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(handoff))
+        driver = _HostedDriver()
+        driver.run()
+        args = driver._app.config["extra_args"]
+        setting = "--/exts/isaacsim.core.simulation_manager/default_engine="
+        assert [arg for arg in args if arg.startswith(setting)] == [setting + "newton"]
+        assert ("--enable", "isaacsim.physics.newton") in zip(args, args[1:])
 
-    @pytest.mark.parametrize("value", ["", "   ", " \t\n "])
-    def test_empty_or_whitespace_adds_nothing(self, monkeypatch, value):
-        monkeypatch.setenv("ISAAC_KIT_EXTRA_ARGS", value)
-        assert self._run_capturing_argv(monkeypatch) == ["prog"] + self.BOOT
-
-    def test_single_arg_follows_boot_args(self, monkeypatch):
-        monkeypatch.setenv("ISAAC_KIT_EXTRA_ARGS", "--/app/isaac_test/marker=1")
-        assert self._run_capturing_argv(monkeypatch) == (
-            ["prog"] + self.BOOT + ["--/app/isaac_test/marker=1"]
+    def test_driver_rejects_kit_fallback_before_opening_stage(self, monkeypatch):
+        calls = []
+        _install_simulation_app(monkeypatch, calls, active_engine="physx")
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        monkeypatch.setenv("ISAAC_PHYSICS_ENGINE", "newton")
+        driver = _HostedDriver()
+        monkeypatch.setattr(
+            driver, "_open_stage", lambda: pytest.fail("opened stage with the wrong engine")
         )
+        with pytest.raises(RuntimeError, match="newton.*physx"):
+            driver.run()
+        assert calls == ["simulation_app", "close"]
+        assert driver._app.exit_code == 1
+        manager = sys.modules["isaacsim.core.simulation_manager"].SimulationManager
+        manager.get_active_physics_engine.assert_called_with()
 
-    def test_multiple_args_split_on_whitespace(self, monkeypatch):
-        monkeypatch.setenv(
-            "ISAAC_KIT_EXTRA_ARGS", "  --/app/a=1\t--/app/b=2   --enable x "
-        )
-        got = self._run_capturing_argv(monkeypatch)
-        # 1 prog + boot tokens + 4 extra tokens.
-        assert len(got) == 1 + len(self.BOOT) + 4
-        assert got == (
-            ["prog"] + self.BOOT
-            + ["--/app/a=1", "--/app/b=2", "--enable", "x"]
-        )
+    def test_invalid_physics_engine_fails_before_kit_starts(self, monkeypatch):
+        calls = []
+        _install_simulation_app(monkeypatch, calls)
+        monkeypatch.setenv("ISAAC_PHYSICS_ENGINE", "bullet")
+        with pytest.raises(ValueError) as error:
+            _HostedDriver().run()
+        assert {"physx", "newton"} <= set(re.findall(r"\w+", str(error.value)))
+        assert calls == []
 
-    def test_argv_restored_after_run(self, monkeypatch):
-        monkeypatch.setenv("ISAAC_KIT_EXTRA_ARGS", "--/app/a=1")
-        self._run_capturing_argv(monkeypatch)
-        assert sys.argv == ["prog"]
+    @pytest.mark.parametrize("value, tokens", [
+        (None, []),
+        ("", []),
+        ("   ", []),
+        (" \t\n ", []),
+        ("--/app/a=1", ["--/app/a=1"]),
+        ("  --/app/a=1\t--/app/b=2   --enable x ",
+         ["--/app/a=1", "--/app/b=2", "--enable", "x"]),
+    ])
+    def test_kit_args_use_launch_config(self, monkeypatch, value, tokens):
+        _install_simulation_app(monkeypatch, [])
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        if value is None:
+            monkeypatch.delenv("ISAAC_KIT_EXTRA_ARGS", raising=False)
+        else:
+            monkeypatch.setenv("ISAAC_KIT_EXTRA_ARGS", value)
+        monkeypatch.setattr(sys, "argv", ["driver.py", "--caller-option"])
+
+        driver = _HostedDriver()
+        driver.BOOT_EXTENSIONS = ("test.first", "test.second")
+        driver.run()
+
+        args = list(driver._app.config["extra_args"])
+        args.remove("--/exts/isaacsim.core.simulation_manager/default_engine=physx")
+        assert args == [
+            "--enable", "test.first", "--enable", "test.second", *tokens,
+        ]
+        assert driver._app.argv_at_init == ["driver.py", "--caller-option"]
+        assert sys.argv == ["driver.py", "--caller-option"]
+
+    @pytest.mark.parametrize("mode", ["0", "1", "2"])
+    @pytest.mark.parametrize("endpoint", [PUBLIC_ENDPOINT_ARG, LEGACY_PUBLIC_ENDPOINT_ARG])
+    def test_run_passes_livestream_and_experience(self, monkeypatch, tmp_path, mode, endpoint):
+        _install_simulation_app(monkeypatch, [])
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        monkeypatch.setenv("ISAAC_LIVESTREAM", mode)
+        monkeypatch.setenv("PUBLIC_IP", "192.0.2.9")
+        monkeypatch.setenv("ISAAC_KIT_EXTRA_ARGS", f"{endpoint}=192.0.2.8")
+        handoff = tmp_path / "livestream-ports.env"
+        handoff.write_text("ISAAC_STREAM_UI=ui\n", encoding="utf-8")
+        monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(handoff))
+        monkeypatch.delenv("ISAAC_STREAM_UI", raising=False)
+        driver = _HostedDriver()
+        driver.run()
+        assert driver._app.config["headless"] is True
+        assert "livestream" not in driver._app.config
+        assert driver._app.experience == (STREAM_EXPERIENCE if mode != "0" else None)
+        if mode != "0":
+            assert driver._app.config["hide_ui"] is False
+        assert driver._app.config["extra_args"] == [
+            *id_mod.boot_extension_kit_args(driver.BOOT_EXTENSIONS),
+            "--/exts/isaacsim.core.simulation_manager/default_engine=physx",
+            f"{endpoint}=192.0.2.8",
+        ]
+
+    def test_invalid_stream_ui_fails_before_kit_starts(self, monkeypatch):
+        calls = []
+        _install_simulation_app(monkeypatch, calls)
+        monkeypatch.setenv("ISAAC_LIVESTREAM", "2")
+        monkeypatch.setenv("ISAAC_STREAM_UI", "panels")
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+        with pytest.raises(ValueError) as error:
+            _HostedDriver().run()
+        assert {"scene", "ui"} <= set(re.findall(r"\w+", str(error.value)))
+        assert calls == []
+
+    def test_invalid_livestream_fails_before_kit_starts(self, monkeypatch):
+        calls = []
+        _install_simulation_app(monkeypatch, calls)
+        monkeypatch.setenv("ISAAC_LIVESTREAM", "3")
+        with pytest.raises(ValueError, match="'3'"):
+            _HostedDriver().run()
+        assert calls == []
 
 
 class TestIoPlugin:
@@ -492,7 +880,7 @@ class TestIoPlugin:
     ``(stage, robot_prim, config)`` after the stage is built and before the
     timeline plays (isaac#423)."""
 
-    USD = "model/usd/robot/foo/foo.usd"
+    USD = OMWR_MODEL
 
     class _Prim:
         def __init__(self, path):
@@ -506,11 +894,7 @@ class TestIoPlugin:
             return TestIoPlugin._Prim("/foo")
 
     def _run(self, monkeypatch, calls):
-        pkg, app_mod = TestLifecycleOrderSpy._fake_isaaclab_app(calls)
-        monkeypatch.setitem(sys.modules, "isaaclab", pkg)
-        monkeypatch.setitem(sys.modules, "isaaclab.app", app_mod)
-        monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
-        monkeypatch.setattr(id_mod.signal, "signal", lambda *_args: None)
+        _install_simulation_app(monkeypatch, calls)
         stage = self._Stage()
         usd = self.USD
 

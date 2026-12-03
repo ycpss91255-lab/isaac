@@ -69,24 +69,22 @@ _DOCS = (
     "LICENSE",
     ".github/CODEOWNERS",
     ".github/dependabot.yml",
+    # This scheduled version monitor affects neither the image nor the tests.
+    # The workflow-name lint in docs-unit still covers it.
+    ".github/workflows/base-version-monitor.yaml",
 )
 
-# Stage-specific files include Kit experiences and the standalone stream smoke
-# script. Tests carry their own group declaration.
+# Stage-specific files select their group. Tests carry their own group declaration.
 _PATH_RULES = (
     ("stream", (
-        "apps/*",
         "script/ci/stream_smoke*",
-        "script/ci/producer_smoke.sh",
-        "script/ci/publish_stream_source.sh",
-        "script/ci/sync_producer_versions.py",
+        "script/ci/stream_visual_e2e*.sh",
+        "script/ci/visual_e2e/*",
         "script/runheadless-host-config.sh",
         "script/host_yaml.sh",
         "script/hooks/post/*",
         "src/script/standalone_livestream_smoke.py",
-        "src/script/stream_source_producer.py",
         ".github/workflows/ci-stream-*",
-        ".github/workflows/publish-stream-source.yaml",
     )),
     ("gui", ("script/ci/gui_*", ".github/workflows/ci-gui-*")),
     ("headless", ("script/ci/headless_*", ".github/workflows/ci-headless-*")),
@@ -117,7 +115,9 @@ def _declared_group(path, repo_root):
         groups = sg.bats_file_groups(full)
         return groups[0] if len(groups) == 1 else None
     if (
-        path.startswith(("test/unit/pytest/", "test/integration/pytest/"))
+        path.startswith(
+            ("test/unit/pytest/", "test/integration/pytest/", "test/integration/no_ros/")
+        )
         and Path(path).name.startswith("test_")
         and path.endswith(".py")
     ):

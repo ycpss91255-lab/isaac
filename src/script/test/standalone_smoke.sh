@@ -1,47 +1,28 @@
 #!/usr/bin/env bash
-# Smoke test for isaac_ws/src/script/*_standalone.py
+# Smoke test for standalone Python scripts in src/script.
 #
-# For each standalone script: launch via just docker exec -t standalone, watch
+# For each standalone script: launch via just docker exec -T -t stream, watch
 # stdout for the script's "ready marker" phrase, kill once seen. If the
 # marker doesn't appear within TIMEOUT, the case fails.
 #
-# Why integration not unit:
-#   These scripts boot kit + livestream + rclpy; pure-Python unit tests
-#   can't substitute for "does it actually reach the ROS subscriber loop".
-#   The marker phrase is the contract — each script prints exactly one
-#   line "<tag> standalone <verb> ..." once its core setup finished.
-#
-# Why this lives in isaac_ws/src/script/test/:
-#   The script dir is the natural home; isaac_ws/src/script/ is currently
-#   not git-tracked so a separate per-repo test dir wasn't picked.
-#
 # Exit codes:
-#   0 = all PASS (SKIPped cases tolerated by default)
+#   0 = all selected cases PASS
 #   1 = at least one FAIL
-#   2 = pre-flight failure (docker dir missing / standalone container won't start)
+#   2 = unknown flag or pre-flight failure (checkout unavailable or stream container won't start)
 #
 # Flags:
-#   --strict       Treat SKIP as FAIL (e.g. CI where USD must be pre-generated).
 #   --only <name>  Run a single case by script basename (substring match).
 #   -h, --help     Print usage.
 #
-# Typical run (full matrix; ~6-10 min):
-#   ./isaac_ws/src/script/test/standalone_smoke.sh
-#
-# Single case (fast iteration):
-#   ./isaac_ws/src/script/test/standalone_smoke.sh --only ros2_test_pub
+# Environment overrides:
+#   ISAAC_SMOKE_REPO_DIR    Host checkout containing the justfile (default: this script's checkout).
+#   ISAAC_SMOKE_SCRIPT_DIR  Script directory in the container (default: src/script,
+#                           relative to the mounted checkout workdir).
 
 set -uo pipefail
 
-DOCKER_DIR=/home/yunchien/workspace/coreSAM_ws/isaac_ws/src/docker
-SCRIPT_PATH_IN_CONTAINER=/home/yunchien/work/src/script
-USD_HOST=/home/yunchien/workspace/coreSAM_ws/isaac_ws/src/model/usd/robot/openbase/openbase.usda
-CONTAINER=yunchien-isaac-standalone
-
-# Smoke matrix: <basename>|<grep-marker>|<timeout-sec>|<needs-usd>
+# Smoke matrix: <basename>|<grep-marker>|<timeout-sec>
 CASES=(
-  "ros2_test_pub_standalone.py|standalone publishing|150|no"
-  "ros2_test_sub_standalone.py|standalone subscribed to|150|no"
 )
 
 usage() {
@@ -49,50 +30,51 @@ usage() {
   exit 0
 }
 
-STRICT=0
 ONLY=""
 while (( $# > 0 )); do
   case "$1" in
-    --strict) STRICT=1; shift ;;
     --only) ONLY="$2"; shift 2 ;;
     -h|--help) usage ;;
     *) echo "unknown flag: $1" >&2; exit 2 ;;
   esac
 done
 
-# Pre-flight ---------------------------------------------------------
-if [[ ! -d "$DOCKER_DIR" ]]; then
-  echo "FAIL: docker dir missing: $DOCKER_DIR" >&2
+if (( ${#CASES[@]} == 0 )); then
+  echo "No standalone smoke cases configured."
+  exit 0
+fi
+
+# Resolve the host checkout independently of the caller's working directory.
+repo_dir="${ISAAC_SMOKE_REPO_DIR:-$(dirname -- "${BASH_SOURCE[0]}")/../../..}"
+SCRIPT_PATH_IN_CONTAINER="${ISAAC_SMOKE_SCRIPT_DIR:-src/script}"
+if ! cd -- "$repo_dir" || [[ ! -f justfile ]]; then
+  echo "FAIL: checkout containing justfile unavailable: $repo_dir" >&2
   exit 2
 fi
 
-# Bring standalone up if needed (no-op if already running)
-if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
-  echo "[smoke] starting standalone container..."
-  "$DOCKER_DIR/run.sh" -t standalone -d >/dev/null 2>&1 || {
-    echo "FAIL: just docker run -t standalone -d failed" >&2
+# Reuse the stream service in this checkout's Compose project if running.
+if ! just docker exec -T -t stream true >/dev/null 2>&1; then
+  echo "[smoke] starting stream container..."
+  just docker run -t stream -d || {
+    echo "FAIL: just docker run -t stream -d failed" >&2
     exit 2
   }
   sleep 3
 fi
 
 # Per-case runner ----------------------------------------------------
-# Args: script_basename, marker_regex, timeout_sec, needs_usd (yes|no)
-# Echoes "PASS|FAIL|SKIP <script> (<elapsed>s)" and returns 0 / 1 / 0.
+# Args: script_basename, marker_regex, timeout_sec
+# Returns 0 for PASS or 1 for FAIL.
 _run_case() {
-  local script="$1" marker="$2" timeout="$3" needs_usd="$4"
+  local script="$1" marker="$2" timeout="$3"
 
-  if [[ "$needs_usd" == "yes" && ! -f "$USD_HOST" ]]; then
-    echo "SKIP $script (USD missing at $USD_HOST)"
-    return 0  # SKIP not counted as FAIL unless --strict
-  fi
-
+  local script_path="$SCRIPT_PATH_IN_CONTAINER/$script"
   local tmp
   tmp="$(mktemp)"
 
   # Launch script in background; capture stdout+stderr to tmp.
-  "$DOCKER_DIR/exec.sh" -t standalone /isaac-sim/python.sh \
-    "$SCRIPT_PATH_IN_CONTAINER/$script" > "$tmp" 2>&1 &
+  just docker exec -T -t stream /isaac-sim/python.sh \
+    "$script_path" > "$tmp" 2>&1 &
   local exec_pid=$!
 
   local elapsed=0 result="FAIL"
@@ -102,19 +84,23 @@ _run_case() {
       break
     fi
     if ! kill -0 "$exec_pid" 2>/dev/null; then
-      # Process died before marker — likely error in script
+      # The process may have written the marker after the first grep.
+      if grep -q -E "$marker" "$tmp" 2>/dev/null; then
+        result="PASS"
+      fi
       break
     fi
     sleep 1
     elapsed=$(( elapsed + 1 ))
   done
 
-  # Cleanup: kill local exec wrapper + remote python.sh inside container.
-  # docker exec doesn't propagate SIGTERM to the remote process, so kill
-  # remote explicitly too.
+  # Compose does not forward SIGTERM to the remote process. Match both the
+  # Isaac launcher and its Python child, escaping the configurable path.
+  local script_pattern
+  script_pattern="$(sed 's/[][\.^$*+?(){}|]/\\&/g' <<< "$script_path")"
   kill -TERM "$exec_pid" 2>/dev/null
-  docker exec "$CONTAINER" bash -c \
-    'pkill -TERM -f /isaac-sim/python.sh' 2>/dev/null
+  just docker exec -T -t stream pkill -TERM -f -- \
+    "(^| )/isaac-sim/(python[.]sh|kit/python/bin/python3) ${script_pattern}$" >/dev/null 2>&1
   wait "$exec_pid" 2>/dev/null
 
   if [[ "$result" == "FAIL" ]]; then
@@ -131,19 +117,15 @@ _run_case() {
 }
 
 # Drive matrix -------------------------------------------------------
-pass=0 fail=0 skip=0
+pass=0 fail=0
 for c in "${CASES[@]}"; do
-  IFS='|' read -r script marker timeout needs_usd <<< "$c"
+  IFS='|' read -r script marker timeout <<< "$c"
   if [[ -n "$ONLY" && "$script" != *"$ONLY"* ]]; then
     continue
   fi
   echo "=== $script ==="
-  if _run_case "$script" "$marker" "$timeout" "$needs_usd"; then
-    if [[ "$needs_usd" == "yes" && ! -f "$USD_HOST" ]]; then
-      skip=$(( skip + 1 ))
-    else
-      pass=$(( pass + 1 ))
-    fi
+  if _run_case "$script" "$marker" "$timeout"; then
+    pass=$(( pass + 1 ))
   else
     fail=$(( fail + 1 ))
   fi
@@ -152,13 +134,9 @@ for c in "${CASES[@]}"; do
 done
 
 echo "---"
-echo "smoke summary: pass=$pass fail=$fail skip=$skip"
+echo "smoke summary: pass=$pass fail=$fail"
 
 if (( fail > 0 )); then
-  exit 1
-fi
-if (( STRICT == 1 && skip > 0 )); then
-  echo "FAIL: --strict mode and $skip cases skipped"
   exit 1
 fi
 exit 0

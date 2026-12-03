@@ -1,23 +1,24 @@
 """L1 adapter GPU test (#152, ADR-0018 decisions 1 + 3).
 
 Dedicated GPU coverage for the new ``isaac_devkit.scene.build_scene``
-adapter: a scene is spawned through ``to_isaaclab_cfg`` -> ``sim_utils``
-cfg -> ``cfg.func()`` and the spawned prims are asserted on the live
-stage. Since #325 the scene is built in the runner around the official
+adapter. Core Experimental spawns the prims, which are then inspected on
+the live stage. Since #325 the scene is built in the runner around the official
 NVIDIA Jetbot (robot) and cube (``mobility: dynamic`` object) USDs,
 fetched through ``test/test_assets.py`` -- not repo-bundled scaffold
-assets.
+assets. The adapter is exercised with absolute paths and with robot and
+object paths relative to a temporary ``MODEL_PATH`` root.
 
 The Kit side runs in ``_build_scene_runner.py`` (one ``SimulationApp`` per
 process -- the singleton constraint); this module owns the subprocess
 invocation and marker assertions. ``pxr`` is not importable in the bare
 pytest process, so the runner emits marker lines parsed here.
 
-Runtime: inside the Isaac Sim / Isaac Lab devel-test container
+Runtime: inside the Isaac Sim devel-test container
 (``/isaac-sim/python.sh -m pytest``).
 """
 
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -39,11 +40,7 @@ PYTHON_SH = "/isaac-sim/python.sh"
 RUN_TIMEOUT_SEC = 600
 
 
-@pytest.fixture(scope="module")
-def adapter_run():
-    """Spawn the Jetbot + cube scene via the framework adapter once."""
-    robot_usd = fetch_test_asset("jetbot")
-    object_usd = fetch_test_asset("nvidia_cube")
+def _run_adapter(robot_usd, object_usd, *extra_args):
     result = subprocess.run(
         [
             PYTHON_SH,
@@ -54,6 +51,7 @@ def adapter_run():
             str(robot_usd),
             "--object-usd",
             str(object_usd),
+            *extra_args,
         ],
         capture_output=True,
         text=True,
@@ -65,6 +63,54 @@ def adapter_run():
             f"\n--- stderr ---\n{result.stderr}\n"
         )
     return result
+
+
+@pytest.fixture(scope="module")
+def adapter_run():
+    """Spawn the Jetbot + cube scene via the framework adapter once."""
+    return _run_adapter(fetch_test_asset("jetbot"), fetch_test_asset("nvidia_cube"))
+
+
+@pytest.fixture(scope="module")
+def mount_root_run(tmp_path_factory):
+    root = tmp_path_factory.mktemp("sim_asset")
+    robot_rel = "usd/robot/test/jetbot.usd"
+    object_rel = "usd/prop/test/nvidia_cube.usd"
+    robot_usd = fetch_test_asset("jetbot")
+    object_usd = fetch_test_asset("nvidia_cube")
+    for source, relative_path in ((robot_usd, robot_rel), (object_usd, object_rel)):
+        destination = root / relative_path
+        destination.parent.mkdir(parents=True)
+        shutil.copy(source, destination)
+
+    result = _run_adapter(
+        robot_usd, object_usd,
+        "--model-path-root", str(root),
+        "--robot-rel", robot_rel,
+        "--object-rel", object_rel,
+    )
+    return result, root
+
+
+def test_mount_root_runner_clean_exit(mount_root_run):
+    result, _ = mount_root_run
+    assert result.returncode == 0, result.stderr
+    assert "[EXIT CLEAN]" in result.stdout
+
+
+def test_mount_root_spawns_robot_and_object(mount_root_run):
+    result, _ = mount_root_run
+    match = re.search(
+        r"\[ADAPTER OK\] ground=\w+ light=\w+ robot=True objects=(\d+)", result.stdout
+    )
+    assert match, result.stdout
+    assert int(match.group(1)) >= 1
+    assert "[ADAPTER CHASSIS] valid=True" in result.stdout.splitlines()
+
+
+def test_mount_root_reports_model_path(mount_root_run):
+    result, root = mount_root_run
+    assert f"[ADAPTER MODEL_PATH] root={root}" in result.stdout.splitlines()
 
 
 def test_adapter_runner_clean_exit(adapter_run):
@@ -79,7 +125,7 @@ def test_adapter_spawns_ground_light_robot(adapter_run):
 
     Also asserts /World/Robot/chassis RESOLVES through the adapter
     reference: the Jetbot USD carries a defaultPrim (/jetbot), so the
-    UsdFileCfg reference pulls in the referenced robot content and its
+    USD reference pulls in the referenced robot content and its
     articulation body lands at /World/Robot/chassis (the Jetbot has no
     base_link).
     """
@@ -105,20 +151,22 @@ def test_adapter_spawns_mobility_dynamic_object(adapter_run):
     """A mobility: dynamic object spawns AND carries RigidBodyAPI.
 
     The scene marks the official NVIDIA cube ``mobility: dynamic``; the
-    adapter spawns it with ``UsdFileCfg`` and then DEFINES the physics
-    schema post-spawn (``_apply_mobility_physics``). The cube USD has a
+    adapter references it and applies the rigid body schema via ``RigidPrim``. The cube USD has a
     defaultPrim, so the reference resolves and ``UsdPhysics.RigidBodyAPI``
     lands on a real prim (``rigidbody=True``).
     """
-    m = re.search(
-        r"\[ADAPTER OBJECT\] path=(\S+) valid=True rigidbody=(\w+)",
-        adapter_run.stdout,
+    assert (
+        "[ADAPTER OBJECT] path=/World/Objects/nvidia_cube_0_0 valid=True rigidbody=True"
+        in adapter_run.stdout.splitlines()
     )
-    assert m, f"no dynamic object spawned via the adapter:\n{adapter_run.stdout}"
-    assert m.group(2) == "True", (
-        f"dynamic object {m.group(1)} spawned without RigidBodyAPI; the "
-        "defaultPrim reference did not resolve the rigid-body content"
-    )
+
+
+def test_adapter_composes_selected_gripper_variant(adapter_run):
+    """The official gripper's loop variant composes a revolute outer finger joint."""
+    assert (
+        "[ADAPTER VARIANT] Physics=Physx_Loop right_outer_finger_joint=PhysicsRevoluteJoint"
+        in adapter_run.stdout.splitlines()
+    ), adapter_run.stdout
 
 
 def test_adapter_spawns_with_identity_orientation(adapter_run):
@@ -147,3 +195,13 @@ def test_adapter_spawns_with_identity_orientation(adapter_run):
             "scene says rpy [0,0,0] so this must be identity. (0,1,0,0) means "
             "the (w,x,y,z) quaternion reached the spawner as (x,y,z,w)."
         )
+
+
+
+def test_adapter_preserves_collision_schemas(adapter_run):
+    colliders = dict(re.findall(r"\[ADAPTER COLLIDER\] path=(\S+) schemas=(\S+)", adapter_run.stdout))
+    ground = "/World/ground/geometry/mesh"
+    assert set(colliders[ground].split(",")) == {"PhysicsCollisionAPI"}
+    assert set(colliders["/World/Objects/nvidia_cube_0_0"].split(",")) == {
+        "PhysicsCollisionAPI", "PhysicsMassAPI", "PhysicsRigidBodyAPI", "PhysxRigidBodyAPI",
+    }

@@ -2,6 +2,12 @@
 
 Status: Superseded by ADR-0026 (2026-11-27)
 
+**#478 修訂（2026-11-28）。** 場景生成改用 Isaac Sim Core Experimental。
+`spawn_overrides` 從 raw passthrough 收斂為明確允許的選項，例如 `visible`、
+`labels` 與 `taxonomy`。資產物理參數統一在 sim_asset 設定，由 asset_converter
+寫入 USD。場景的 `mobility` 繼續決定是否套用剛體與碰撞 schema。
+升級 Isaac Sim 時應核對映像內的 Experimental API 簽名與行為。
+
 The M2 MVP (#146) shipped the `isaac_devkit` scene layer built on **raw `pxr.Usd`**:
 `scene.build_scene` spawns ground / lights / robot / object prims with `stage.DefinePrim` +
 `GetReferences().AddReference` + variant selection, and `model_import.import_urdf` wraps the
@@ -13,8 +19,9 @@ This ADR adopts Isaac Lab as a **base tool** (alongside Isaac Sim itself) and re
 **preserving** the ROS-2-by-default bridge (`sensors` / `ros_io`) that is this base repo's
 differentiator. It supersedes the raw-`pxr` spawning decisions implied by ADR-0017 sections 3
 and 9, amends ADR-0009 (driver) and [ADR-0008](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md) (materials/variants), and reshapes the milestone
-plan (the re-base lands **before** the `v1.0.0` tag). The grill record that produced it is in
-the convergence PRD (`doc/PRD-template-convergence.draft.md`).
+plan (the re-base lands **before** the `v1.0.0` tag). The grill record that produced it was in
+the convergence PRD, deleted in #576. The decisions are recorded in
+[ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16).
 
 Running example unchanged: **camera-bot** (one chassis body, one camera on `base_link`,
 publishes a ROS 2 camera topic, consumes `/cmd_vel`).
@@ -142,15 +149,14 @@ and exposes joint-drive gains cfg the old path did not.
 
 ### 7. `materials`: color is a material parameter, not a variant set
 
-The iron / green / blue 擋板 (and analogous) variants differ by **color**, which is a material
+Variants that differ only by **color** use a material
 **parameter** on the same mesh/texture — not different assets. Color is set (and randomized for
 domain-randomization image generation) via an Isaac Lab material cfg
 (`sim_utils.PreviewSurfaceCfg(diffuse_color=...)` or an MDL cfg with a color param), carried
 through the `spawn_overrides` passthrough. The USD **variant-set** machinery in `materials.py`
 is therefore **dropped for color-only variants**. [ADR-0008](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md)'s `<model>_<suffix>` variant naming
 is retained **only** for variants that are structurally distinct (different mesh / topology /
-texture file), which is verified against the actual assets at the forklift migration (#136); on
-current evidence (one texture, color-driven) the forklift variants are color-only. This amends
+texture file). This amends
 [ADR-0008](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md) (the variant-set emphasis) and supersedes the "variant single owner" / "3b" thread in
 ADR-0017 section 9 for the color case.
 
@@ -180,8 +186,7 @@ later:
   most) the structurally-distinct-variant case. `driver.py` moves onto `AppLauncher` +
   `SimulationContext`. `sensors.py` / `ros_io.py` are untouched.
 - Timing: the re-base lands **before** `v1.0.0` (the tag is born as the Isaac Lab version).
-  The M2 example + GPU integration are reworked once onto the new spawn backend; a new
-  "Isaac Lab re-base" milestone is inserted ahead of the forklift migration.
+  The M2 example + GPU integration are reworked once onto the new spawn backend.
 - ADR-0017 sections 2 (base-tool-baked vs framework-mounted), 3 (module set responsibilities),
   and 9 (driver lifecycle first line + variant-owner note) are amended; ADR-0009 (AppLauncher +
   SimulationContext) and [ADR-0008](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md) (variant-set scope) are amended. The PRD A2 / A6 / A7 /
@@ -195,7 +200,8 @@ later:
 
 ## Cross-references
 
-- PRD: `doc/PRD-template-convergence.draft.md` — Implementation Decisions, A2 (lifecycle),
+- Convergence PRD (deleted in #576, with decisions recorded in
+  [ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16)) — Implementation Decisions, A2 (lifecycle),
   A3 (scene), A6 (versioning / pin), A7 (API contract), Compatibility Matrix, Milestone plan.
 - ADRs: 0017 (sections 2/3/9 amended), 0009 (driver — AppLauncher + SimulationContext),
   0008 (materials/variant scope), 0006 (sensor schema — unaffected, ROS 2 outlet unchanged).
@@ -225,3 +231,5 @@ stays mounted) is unchanged; the API surface it rides on moved in Isaac Lab 3.0:
 
 See ADR-0020's 2026-08-28 update for the `UrdfConverterCfg` field/API changes in Isaac Lab 3.0,
 and the CHANGELOG `[Unreleased]` migration entry for the full environment delta.
+
+> Note (#567): Isaac reads materials from USD. Define them in URDF/sim_asset so asset_converter writes them into the asset. [Issue #567](https://github.com/ycpss91255-lab/isaac/issues/567)

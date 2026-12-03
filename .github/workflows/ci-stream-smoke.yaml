@@ -26,9 +26,9 @@ permissions:
 
 # No `concurrency:` here: a pending run replaced by a newer one would be
 # cancelled, which turns main.yaml's `gate` red for a commit that did nothing
-# wrong. One Isaac at a time on the GPU is guaranteed by the single self-hosted
-# GPU runner, which runs one job at a time; stream_smoke.sh reaps the leftover
-# `isaac-smoke-` projects of a run whose teardown never ran (isaac#291).
+# wrong. Jobs may share a GPU when their declared VRAM fits.
+# stream_smoke.sh reaps the leftover `isaac-smoke-` projects of a run whose
+# teardown never ran (isaac#291).
 
 jobs:
   # Runs through the org reusable workflow gpu-self-hosted.yml, which owns the
@@ -44,7 +44,11 @@ jobs:
   stream-smoke:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
+      # RTX 5090 peak 3438 MiB × 1.25 ≈ 4297 MiB, so request 8 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       run-script: ./script/ci/stream_smoke_job.sh
       # Boot budget (SMOKE_TIMEOUT 600s) + client-connect budget
       # (SMOKE_CONNECT_TIMEOUT 120s) + dwell (SMOKE_DWELL 30s) + build/teardown.
       timeout-minutes: 30
+      # Match the SMOKE_PROJECT set by stream_smoke_job.sh for this attempt.
+      reap-container-filter: label=com.docker.compose.project=isaac-smoke-${{ github.run_id }}-${{ github.run_attempt }}

@@ -17,31 +17,22 @@ setup() {
   assert [ -x /entrypoint.sh ]
 }
 
+@test "base entrypoint, logging, and watchdog scripts are installed and executable" {
+  local path
+  for path in /usr/local/lib/base/{entrypoint,logging,watchdog}.sh; do
+    assert_file_exists "$path"
+    assert [ -x "$path" ]
+  done
+}
+
 @test "bash is available on PATH" {
   assert_cmd_installed bash
 }
 
-@test "fastdds.xml is baked at /isaac-sim/fastdds.xml and world-readable" {
-  assert_file_exists /isaac-sim/fastdds.xml
-  test -r /isaac-sim/fastdds.xml
-  run grep -q '<useBuiltinTransports>false</useBuiltinTransports>' /isaac-sim/fastdds.xml
-  assert_success
-}
-
-@test "custom streaming kit experience baked at /isaac-sim/apps/ (issue #21 fix-B)" {
-  # SimulationApp drivers opt in via experience="/isaac-sim/apps/<name>.kit".
-  # Lacking this file, the driver falls back to the bundled
-  # isaacsim.exp.base.python.kit which has no livestream extensions →
-  # `livestream: 2` becomes a no-op and the WebRTC Streaming Client has
-  # no server to connect to.
-  assert_file_exists /isaac-sim/apps/isaacsim.exp.base.python.streaming.kit
-  test -r /isaac-sim/apps/isaacsim.exp.base.python.streaming.kit
-  # Confirms the file actually bundles the streaming extensions instead of
-  # being a stub. Grep for both core + webrtc to catch a partial copy.
-  run grep -q 'omni.kit.livestream.core' /isaac-sim/apps/isaacsim.exp.base.python.streaming.kit
-  assert_success
-  run grep -q 'omni.kit.livestream.webrtc' /isaac-sim/apps/isaacsim.exp.base.python.streaming.kit
-  assert_success
+@test "NVIDIA's full streaming Kit experience is present and readable" {
+  local experience=/isaac-sim/apps/isaacsim.exp.full.streaming.kit
+  assert_file_exists "$experience"
+  test -r "$experience"
 }
 
 @test "devel stage drops the NGC Kit healthcheck (idle containers are not 'unhealthy')" {

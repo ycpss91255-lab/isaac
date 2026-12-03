@@ -14,7 +14,7 @@
 #     on every PR independently of the GPU suite.
 #
 #   --gpu (self-hosted)  Runs the GPU integration suite
-#     (test/integration/pytest/) inside the devel-test GPU container via
+#     (test/integration/) inside the devel-test GPU container via
 #     ./script/run.sh -t test, then enforces the M2 cross-runner gate:
 #       1. the GPU suite actually RAN -- passed > 0 (an all-skipped or
 #          collected-only GPU job does NOT count as green, PRD Testing &
@@ -24,22 +24,22 @@
 #          AGGREGATE_TARGET (the PRD 126 parity floor).
 #     The hosted leg is re-derived from the baseline file (no second
 #     container run); only the GPU collected/passed counts come from the
-#     live GPU run.
+#     in-container pytest report.
 #
 # Usage:
 #   test/assert_pytest_baseline.sh           # hosted-unit (M1 gate)
-#   test/assert_pytest_baseline.sh --gpu     # GPU aggregate (M2 gate)
+#   test/assert_pytest_baseline.sh --gpu     # in-container GPU suite and M2 aggregate
 #   test/assert_pytest_baseline.sh --group <g>
 #       hosted-unit for ONE scope group (isaac#434): runs `pytest -m <g>` and
 #       checks that group against its own floor HOSTED_UNIT_BASELINE_<G>. The
-#       framework coverage gate applies to `core` (the group that exercises
-#       isaac_devkit); the total and group-sum checks need every group, so they
-#       only run in the default full mode. Not valid with --gpu.
+#       core group also enforces framework coverage and fails if any test is
+#       skipped. The total and group-sum checks need every group, so they only
+#       run in the default full mode. Not valid with --gpu.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BASELINE_FILE="${REPO_ROOT}/test/pytest-baseline.txt"
-PY_IMAGE="${PY_IMAGE:-python:3.12-slim}"
+PY_IMAGE="${PY_IMAGE:-python:3.12}"
 
 ALL_GROUPS="core gui stream headless docs"
 MODE="hosted"
@@ -111,8 +111,8 @@ if [[ "${MODE}" == "gpu" ]]; then
   # so the host reads the same file the container wrote regardless of the
   # container's absolute mount point. The caller passes the test path as
   # seen INSIDE the container via GPU_PYTEST_PATH (CI checkout = ~/work,
-  # so test/integration/pytest/ resolves; a nested worktree sets it to
-  # worktree/<name>/test/integration/pytest/).
+  # so test/integration/ resolves; a nested worktree sets it to
+  # worktree/<name>/test/integration/).
   GPU_REPORT="${REPO_ROOT}/test/.gpu-pytest-report.xml"
   rm -f "${GPU_REPORT}"
   # Keep the mounted workspace clean: -p no:cacheprovider drops pytest's
@@ -124,30 +124,15 @@ if [[ "${MODE}" == "gpu" ]]; then
   # actions/checkout (running as the runner user) cannot unlink them
   # (EACCES) -- the same workspace-poison class the hosted leg already
   # guards against (#131 CI fix).
-  GPU_PYTEST="${GPU_PYTEST_PATH:-test/integration/pytest/}"
+  GPU_PYTEST="${GPU_PYTEST_PATH:-test/integration/}"
   GPU_JUNIT="${GPU_JUNIT_PATH:-test/.gpu-pytest-report.xml}"
-  # ROS 2 domain isolation. The example runner's /cmd_vel round-trip uses
-  # network=host (the compose default), so on a shared self-hosted runner
-  # it shares ROS_DOMAIN_ID=0 (baked into the compose `environment:`, which
-  # outranks any env_file overlay) with every other ROS 2 node on the box
-  # -- including leaked sibling ros:humble containers from the
-  # cross-container test that keep publishing /cmd_vel (0.37/0.19). The
-  # example runner's io.latest('/cmd_vel') then picks up that foreign
-  # traffic, breaking the "latest() is None before publish" check and the
-  # round-trip value assertion (it sees 0.37, not its own 0.42). Pass an
-  # explicit ROS_DOMAIN_ID into the in-container pytest process via the
-  # `env` wrapper -- a command-line env assignment outranks the container's
-  # `environment:` for that process tree, and the example runner subprocess
-  # inherits it -- so the run is isolated onto a private domain. CI passes
-  # a per-run value via GPU_ROS_DOMAIN_ID; default 0 keeps local behavior.
-  #
   # Isolated compose project (owv#55 second axis; first axis was isaac#239).
   # This is a foreground run.sh with no --no-rm, so run.sh installs its EXIT
   # trap _app_cleanup, which runs a PROJECT-WIDE
   # `COMPOSE_PROFILES='*' compose down --remove-orphans` over the resolved
   # compose project. base v0.42.0 removed --instance (base#666); the project
   # is now the single resolved PROJECT_NAME. Left at the DEFAULT project
-  # (${DOCKER_HUB_USER}-${IMAGE_NAME}, e.g. yunchien-isaac) that teardown
+  # (${DOCKER_HUB_USER}-${IMAGE_NAME}, e.g. <user>-isaac) that teardown
   # would reap a co-hosted manually-run `stream` container living in the same
   # project on a shared GPU host, on every GPU pytest run. So pin a DISTINCT
   # PROJECT_NAME in the derived .env.generated (the --env-file the wrappers
@@ -173,7 +158,6 @@ if [[ "${MODE}" == "gpu" ]]; then
   fi
   "${REPO_ROOT}/script/run.sh" -t test -- \
     env PYTHONDONTWRITEBYTECODE=1 PYTHONPYCACHEPREFIX=/tmp/gpu-pycache \
-    ROS_DOMAIN_ID="${GPU_ROS_DOMAIN_ID:-0}" \
     /isaac-sim/python.sh -m pytest \
     "${GPU_PYTEST}" \
     -p no:cacheprovider \
@@ -203,71 +187,6 @@ PY
   passed=$(( total - failures - errors - skipped ))
   echo "in-container gpu-integration: collected=${total} passed=${passed} " \
     "skipped=${skipped} failures=${failures} errors=${errors}"
-
-  # Host cross-container round-trip leg (isaac#132, PRD Pre-Publish item
-  # 1). It spawns sibling ros:humble containers running the example/ros2/
-  # ament nodes, so it CANNOT run inside the Isaac container (no docker
-  # socket) -- it runs here on the self-hosted GPU host (which has docker
-  # + the built isaac:test image). Its collected/passed counts are summed
-  # into the GPU-integration totals below. -p no:cacheprovider keeps the
-  # mounted tree clean. A host without pytest, a missing report, or a
-  # leg with no passing test FAILS the job (isaac#460): the leg must really
-  # run, it cannot vanish behind the in-container count.
-  XC_PYTEST="${XC_PYTEST_PATH:-${REPO_ROOT}/test/integration/pytest/test_cross_container_roundtrip.py}"
-  XC_REPORT="${REPO_ROOT}/test/.xc-pytest-report.xml"
-  rm -f "${XC_REPORT}"
-  xc_total=0; xc_failures=0; xc_errors=0; xc_skipped=0
-  if python3 -m pytest --version >/dev/null 2>&1; then
-    set +e
-    python3 -m pytest "${XC_PYTEST}" -p no:cacheprovider \
-      --junitxml="${XC_REPORT}"
-    set -e
-    if [[ -f "${XC_REPORT}" ]]; then
-      read -r xc_total xc_failures xc_errors xc_skipped < <(
-        python3 - "${XC_REPORT}" <<'PY'
-import sys
-import xml.etree.ElementTree as ET
-
-root = ET.parse(sys.argv[1]).getroot()
-suite = root if root.tag == "testsuite" else root.find("testsuite")
-attrs = suite.attrib if suite is not None else {}
-print(attrs.get("tests", 0), attrs.get("failures", 0),
-      attrs.get("errors", 0), attrs.get("skipped", 0))
-PY
-      )
-    else
-      echo "error: host cross-container pytest produced no JUnit report " \
-        "(${XC_REPORT}); the leg did not run -- GPU job not green" \
-        "(isaac#460)" >&2
-      exit 1
-    fi
-  else
-    echo "error: host python3 has no pytest; the cross-container leg " \
-      "cannot run -- GPU job not green (isaac#460)" >&2
-    exit 1
-  fi
-  xc_passed=$(( xc_total - xc_failures - xc_errors - xc_skipped ))
-  echo "host cross-container: collected=${xc_total} passed=${xc_passed} " \
-    "skipped=${xc_skipped} failures=${xc_failures} errors=${xc_errors}"
-
-  # The host leg must contribute at least one passing test: an all-skipped
-  # or empty leg would otherwise vanish silently behind the in-container
-  # count (isaac#460).
-  if (( xc_passed < 1 )); then
-    echo "error: host cross-container leg passed ${xc_passed} tests " \
-      "(need >= 1) -- it did not really run; GPU job not green (isaac#460)" >&2
-    exit 1
-  fi
-
-  # Fold the host leg into the GPU-integration aggregate.
-  total=$(( total + xc_total ))
-  passed=$(( passed + xc_passed ))
-  failures=$(( failures + xc_failures ))
-  errors=$(( errors + xc_errors ))
-  skipped=$(( skipped + xc_skipped ))
-  echo "gpu-integration (in-container + host xc): collected=${total} " \
-    "passed=${passed} skipped=${skipped} failures=${failures} " \
-    "errors=${errors}"
 
   if (( failures > 0 || errors > 0 )); then
     echo "error: GPU integration suite has failures/errors -- not green" >&2
@@ -306,7 +225,7 @@ if [[ -z "${baseline}" ]]; then
 fi
 echo "hosted-unit baseline = ${baseline}"
 
-# Run pytest with coverage inside the slim Python container. cd framework
+# Run pytest with coverage inside the Python container with git. cd framework
 # so coverage picks up [tool.coverage] from framework/pyproject.toml.
 #
 # Run the container as the host user (--user + HOME=/tmp). The repo is
@@ -330,14 +249,38 @@ if [[ -n "${GROUP}" ]]; then
   PYTEST_SELECT="-m ${GROUP}"
   [[ "${GROUP}" == "core" ]] || PYTEST_COV=""
 fi
-docker run --rm --user "${RUN_AS}" -e HOME=/tmp \
-  -v "${REPO_ROOT}":/w -w /w "${PY_IMAGE}" sh -c '
+git_mount_args=()
+if [[ -e "${REPO_ROOT}/.git" ]]; then
+  mount_output="$("${REPO_ROOT}/script/ci/git_common_mount.sh" "${REPO_ROOT}")"
+  if [[ -n "${mount_output}" ]]; then
+    # Split only the first space so whitespace in the mount path is preserved.
+    git_mount_args=("${mount_output%% *}" "${mount_output#* }")
+  fi
+fi
+docker run --rm --user "${RUN_AS}" -e HOME=/tmp -e FORBIDDEN_NAMES -e GROUP="${GROUP}" \
+  "${git_mount_args[@]}" -v "${REPO_ROOT}":/w -w /w "${PY_IMAGE}" sh -c \
+  '# git_common_mount.sh lets the FORBIDDEN_NAMES scan read a linked worktree.
   set -eu
-  pip install --quiet --user pyyaml pytest pytest-cov numpy
+  just_version="$(/w/.base/dist/script/base/just-version.sh)"
+  pip install --quiet --user pyyaml pytest pytest-cov numpy usd-core "rust-just==${just_version}"
+  export PATH="$HOME/.local/bin:$PATH"
   cd framework
+  if [ "${GROUP}" = core ]; then
+    set -- --junitxml=/tmp/hosted-junit.xml -rA
+  fi
   rc=0
   python -m pytest ../test/unit/pytest/ '"${PYTEST_SELECT}"' \
-    -p no:cacheprovider '"${PYTEST_COV}"' || rc=$?
+    -p no:cacheprovider "$@" '"${PYTEST_COV}"' || rc=$?
+  if [ "${GROUP}" = core ]; then
+    python - <<"PY"
+import sys
+import xml.etree.ElementTree as ET
+
+report = ET.parse("/tmp/hosted-junit.xml")
+if any(int(suite.attrib["skipped"]) > 0 for suite in report.iter("testsuite")):
+    sys.exit("core group has skipped tests (a skipped test is not a pass)")
+PY
+  fi
   # rc 5: no tests collected (an empty group); checked against its floor below.
   [ "${rc}" -eq 0 ] || [ "${rc}" -eq 5 ] || exit "${rc}"
 '
@@ -349,10 +292,11 @@ docker run --rm --user "${RUN_AS}" -e HOME=/tmp \
 # counts as 0.
 GROUPS_LIST="${GROUP:-${ALL_GROUPS}}"
 counts="$(
-  docker run --rm --user "${RUN_AS}" -e HOME=/tmp \
-    -v "${REPO_ROOT}":/w -w /w "${PY_IMAGE}" sh -c '
+  docker run --rm --user "${RUN_AS}" -e HOME=/tmp -e FORBIDDEN_NAMES \
+    "${git_mount_args[@]}" -v "${REPO_ROOT}":/w -w /w "${PY_IMAGE}" sh -c \
+    '# git_common_mount.sh supplies the same Git metadata during collection.
     set -eu
-    pip install --quiet --user pyyaml pytest numpy >/dev/null
+    pip install --quiet --user pyyaml pytest numpy usd-core >/dev/null
     total="$(python -m pytest test/unit/pytest/ --collect-only -q -p no:cacheprovider \
       2>/dev/null | grep -c "::" || true)"
     echo "total ${total}"

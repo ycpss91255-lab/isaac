@@ -6,15 +6,16 @@ headless ``SimulationApp``, builds an in-memory scene around the official
 Jetbot (robot) and NVIDIA cube (``mobility: dynamic`` object) USDs passed
 on the CLI (fetched by the pytest layer through ``test/test_assets.py``,
 #325 -- no repo-bundled scaffold files), and calls
-the FRAMEWORK ``isaac_devkit.scene.build_scene`` -- the new
-``to_isaaclab_cfg`` -> ``sim_utils`` cfg -> ``cfg.func()`` spawn path --
+the framework ``isaac_devkit.scene.build_scene`` via Core Experimental,
 then reports the spawned prims as marker lines. This is the dedicated GPU
 coverage for the adapter.
 
 Marker lines (the pytest layer asserts on these)::
 
+    [ADAPTER MODEL_PATH] root=<root>         relative mode only
     [ADAPTER PRIM] path=<p> valid=<bool>     ground / light / robot root
     [ADAPTER OBJECT] path=<p> valid=<bool> rigidbody=<bool>
+    [ADAPTER VARIANT] Physics=<selection> right_outer_finger_joint=<type>
     [ADAPTER CHASSIS] valid=<bool>           Jetbot articulation body
     [ADAPTER OK] ground=<bool> light=<bool> robot=<bool> objects=<N>
     [EXIT CLEAN]
@@ -23,7 +24,11 @@ Marker lines (the pytest layer asserts on these)::
 CLI::
 
     /isaac-sim/python.sh _build_scene_runner.py --repo-root <repo> \\
-        --robot-usd <jetbot.usd> --object-usd <nvidia_cube.usd>
+        --robot-usd <absolute-jetbot-path> --object-usd <absolute-cube-path>
+
+    /isaac-sim/python.sh _build_scene_runner.py --repo-root <repo> \\
+        --model-path-root <root> --robot-rel <relative-jetbot-path> \\
+        --object-rel <relative-cube-path>
 """
 
 import argparse
@@ -35,24 +40,42 @@ from pathlib import Path
 def _main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", required=True)
-    parser.add_argument("--robot-usd", required=True)
-    parser.add_argument("--object-usd", required=True)
+    parser.add_argument("--robot-usd")
+    parser.add_argument("--object-usd")
+    parser.add_argument("--model-path-root")
+    parser.add_argument("--robot-rel")
+    parser.add_argument("--object-rel")
     args = parser.parse_args()
+
+    # Relative model paths exercise the MODEL_PATH search. Absolute paths bypass it.
+    relative_args = (args.model_path_root, args.robot_rel, args.object_rel)
+    if any(value is not None for value in relative_args):
+        if not all(relative_args):
+            parser.error("--model-path-root, --robot-rel and --object-rel are required together")
+        if Path(args.robot_rel).is_absolute() or Path(args.object_rel).is_absolute():
+            parser.error("--robot-rel and --object-rel must be relative paths")
+        os.environ["MODEL_PATH"] = args.model_path_root
+        robot_usd = args.robot_rel
+        object_usd = args.object_rel
+        print(f"[ADAPTER MODEL_PATH] root={args.model_path_root}", flush=True)
+    else:
+        if not args.robot_usd or not args.object_usd:
+            parser.error("--robot-usd and --object-usd are required in absolute mode")
+        robot_usd = str(Path(args.robot_usd).resolve())
+        object_usd = str(Path(args.object_usd).resolve())
 
     repo_root = Path(args.repo_root).resolve()
     framework_dir = repo_root / "framework"
     if str(framework_dir) not in sys.path:
         sys.path.insert(0, str(framework_dir))
-    robot_usd = str(Path(args.robot_usd).resolve())
-    object_usd = str(Path(args.object_usd).resolve())
 
-    # Headless, no livestream (ROS 2 bridge + livestream in one Kit process
-    # segfaults randomly, IsaacSim#228); this runner does no ROS 2 anyway.
+    # Disable livestreaming for the headless scene check.
     os.environ["ISAAC_LIVESTREAM"] = "0"
 
-    from isaacsim import SimulationApp
+    from _kit_boot import time_kit_boot
 
-    app = SimulationApp({"headless": True})
+    with time_kit_boot() as SimulationApp:
+        app = SimulationApp({"headless": True})
     # Default to failure so any escape that skips both branches below still
     # exits non-zero (the pytest layer asserts returncode == 0).
     exit_code = 1
@@ -62,7 +85,6 @@ def _main() -> None:
 
         from isaac_devkit.scene import build_scene
 
-        # Absolute model paths bypass the MODEL_PATH search.
         scene = {
             "environment": {"ground_plane": True},
             "robot": {
@@ -75,7 +97,15 @@ def _main() -> None:
                     "model": object_usd,
                     "pose": {"xyz": [1.0, 0.0, 0.5], "rpy": [0.0, 0.0, 0.0]},
                     "mobility": "dynamic",
-                }
+                },
+                {
+                    "model": (
+                        "/isaac-sim/exts/isaacsim.asset.transformer.rules/data/tests/"
+                        "ur10e/Robotiq/2F-85/Robotiq_2F_85.usda"
+                    ),
+                    "pose": {"xyz": [2.0, 0.0, 0.5], "rpy": [0.0, 0.0, 0.0]},
+                    "variant": {"Physics": "Physx_Loop"},
+                },
             ],
         }
 
@@ -87,6 +117,14 @@ def _main() -> None:
 
         build_scene(scene, stage, repo_root)
 
+        gripper = stage.GetPrimAtPath("/World/Objects/Robotiq_2F_85_1_0")
+        selected = gripper.GetVariantSet("Physics").GetVariantSelection()
+        finger_joint = gripper.GetChild("Joints").GetChild("right_outer_finger_joint")
+        print(
+            f"[ADAPTER VARIANT] Physics={selected} right_outer_finger_joint={finger_joint.GetTypeName()}",
+            flush=True,
+        )
+
         def _valid(path: str) -> bool:
             return bool(stage.GetPrimAtPath(path).IsValid())
 
@@ -97,7 +135,7 @@ def _main() -> None:
             print(f"[ADAPTER PRIM] path={path} valid={_valid(path)}", flush=True)
 
         # The Jetbot USD has a defaultPrim (/jetbot), so the adapter's
-        # UsdFileCfg reference brings in the referenced content and its
+        # USD reference brings in the referenced content and its
         # articulation body lands at /World/Robot/chassis (the Jetbot has no
         # base_link). Asserted strictly by the test.
         chassis = _valid("/World/Robot/chassis")
@@ -132,6 +170,13 @@ def _main() -> None:
             has_rb = bool(prim.HasAPI(UsdPhysics.RigidBodyAPI))
             print(
                 f"[ADAPTER OBJECT] path={p} valid=True rigidbody={has_rb}",
+                flush=True,
+            )
+
+        ground_mesh = stage.GetPrimAtPath("/World/ground/geometry/mesh")
+        for prim in [ground_mesh, *obj_children]:
+            print(
+                f"[ADAPTER COLLIDER] path={prim.GetPath()} schemas={','.join(prim.GetAppliedSchemas())}",
                 flush=True,
             )
 

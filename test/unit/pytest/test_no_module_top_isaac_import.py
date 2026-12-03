@@ -18,6 +18,7 @@ where ruff is not invoked. Isaac imports nested inside function bodies
 """
 
 import ast
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -27,7 +28,7 @@ pytestmark = pytest.mark.core
 _PACKAGE_DIR = (
     Path(__file__).resolve().parents[3] / "framework" / "isaac_devkit"
 )
-_BANNED_TOP_LEVEL = ("omni", "pxr", "isaacsim", "isaaclab")
+_BANNED_TOP_LEVEL = ("omni", "pxr", "isaacsim")
 
 
 def _module_files():
@@ -70,3 +71,29 @@ def test_no_module_top_isaac_import(module_file):
         f"{offenders}; every omni/pxr/isaacsim import must be "
         "function-local (ADR-0017 section 8 / PRD A1)"
     )
+
+
+def test_no_deprecated_lidar_api_in_framework_or_config():
+    root = Path(__file__).resolve().parents[3]
+    result = subprocess.run(
+        ["grep", "-rnIE", "--exclude-dir=__pycache__",
+         r"isaacsim\.sensors\.rtx\b|IsaacSensorCreateRtxLidar", "framework", "src/config"],
+        cwd=root, capture_output=True, text=True,
+    )
+    # grep exits 1 for no matches, 0 for matches, and 2 on error.
+    assert result.returncode == 1, result.stdout + result.stderr
+
+
+def test_no_deprecated_core_utils_import_in_framework():
+    offenders = []
+    for path in _module_files():
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = []
+            if isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            elif isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            for name in names:
+                if name.startswith("isaacsim.core.utils"):
+                    offenders.append(f"{path.name}:{node.lineno} {name}")
+    assert offenders == []

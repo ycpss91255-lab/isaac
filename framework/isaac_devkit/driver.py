@@ -5,11 +5,10 @@ Subclass contract:
     from isaac_devkit.driver import IsaacDriver
 
     class MyDriver(IsaacDriver):
-        USD = "model/usd/robot/openbase/openbase.usd"  # repo-relative
+        USD = "/path/in/container/to/robot.usda"  # absolute, e.g. under the sim_asset mount
 
         def setup(self, stage):
-            self.init_rclpy()                          # optional
-            # create publishers, attach OmniGraph, etc.
+            self.stage = stage
 
         def main(self):
             while not self._should_quit and self._app.is_running():
@@ -17,33 +16,27 @@ Subclass contract:
                 self._app.update()
 
         def shutdown(self):
-            # release rclpy node, close files, etc.
+            # close files and release application resources
             pass
 
     if __name__ == "__main__":
         MyDriver().run()
 
-The base class owns the Kit init (Isaac Lab ``AppLauncher``) / signal
-handling / stage open / scene defaults / timeline play / shutdown
-lifecycle. The subclass owns the main loop -- this matches the IsaacLab /
-Isaac Sim standalone / Gymnasium / PyBullet pattern (ADR-0009), launched
-on Isaac Lab's ``AppLauncher`` (ADR-0018). The ``SimulationContext`` loop
-manager is adopted with the example rework (#154), where the new
-spawn-backend scene flow handles its shutdown cleanly.
+The base class starts Kit with ``isaacsim.SimulationApp``, installs signal
+handlers, opens the stage, applies scene defaults, starts the timeline,
+and closes the app. The subclass owns the main loop (ADR-0009).
 
-This module is import-safe without Isaac Sim available: the pure-Python
-helpers (``parse_livestream_env``, ``parse_livestream_applauncher``,
-``resolve_repo_relative_usd``) can be unit-tested on the host. The
-Kit-side imports (``isaaclab``, ``isaacsim``, ``omni.*``, ``pxr``) are
-deferred into the ``IsaacDriver.run`` body and friends so that
-constructing the class outside Kit does not raise.
+Launch configuration and path resolution can be tested on the host.
+Kit imports are local to the methods that use them.
 """
 
 from __future__ import annotations
 
 import importlib
 import os
+import re
 import signal
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -94,9 +87,7 @@ def parse_livestream_env(env_value: Optional[str]) -> Dict[str, Any]:
       ``headless`` Docker stage where Kit boots without a window or
       WebRTC publisher.
     - ``"1"`` -> native streaming. Kit's legacy streaming protocol.
-    - ``"2"`` -> WebRTC streaming, raytraced lighting. Pairs with the
-      ``headless-stream`` Docker stage and ADR-0007's custom Kit
-      experience (`isaacsim.exp.base.python.streaming.kit`).
+    - ``"2"`` -> WebRTC streaming with raytraced lighting.
 
     Raising on unknown values rather than silently defaulting catches
     typos in compose / .env files at boot time instead of producing a
@@ -118,48 +109,134 @@ def parse_livestream_env(env_value: Optional[str]) -> Dict[str, Any]:
     )
 
 
-def parse_livestream_applauncher(env_value: Optional[str]) -> Dict[str, Any]:
-    """Translate ``ISAAC_LIVESTREAM`` into Isaac Lab ``AppLauncher`` args.
-
-    ADR-0018: the driver launches via Isaac Lab ``AppLauncher`` instead of
-    a raw ``SimulationApp``. ``AppLauncher`` takes ``headless`` /
-    ``livestream`` / ``enable_cameras`` (its ``HEADLESS`` / ``LIVESTREAM``
-    env-var convention), so the existing ``ISAAC_LIVESTREAM`` (0/1/2)
-    mapping is preserved through this helper:
-
-    - unset / empty / ``"0"`` -> headless, no streaming.
-    - ``"1"`` -> native streaming (livestream supersedes + forces headless).
-    - ``"2"`` -> WebRTC streaming.
-
-    ``enable_cameras=True`` is set in every mode so cameras render even
-    headless -- the ROS 2 camera publish chain needs rendered frames (the
-    headless+enable_cameras path the GPU integration relies on; cf. Isaac
-    Lab issue #3250). Unknown values raise, same as ``parse_livestream_env``.
-    """
-    if env_value is None or env_value == "" or env_value == "0":
-        return {"headless": True, "enable_cameras": True}
-    if env_value == "1":
-        return {"headless": True, "livestream": 1, "enable_cameras": True}
-    if env_value == "2":
-        return {"headless": True, "livestream": 2, "enable_cameras": True}
-    raise ValueError(
-        f"unsupported ISAAC_LIVESTREAM value {env_value!r}; "
-        "expected one of '', '0', '1', '2'"
+def _host_setting(name: str) -> Optional[str]:
+    """Read a launch setting from the caller, then from the host handoff."""
+    if name in os.environ:
+        return os.environ[name]
+    path = (
+        os.environ.get("ISAAC_PORTS_ENV_FILE") or "/etc/isaac/livestream-ports.env"
     )
+    try:
+        with open(path, encoding="utf-8") as settings:
+            for line in settings:
+                if line.startswith(f"{name}="):
+                    return line.rstrip("\n").partition("=")[2]
+    except FileNotFoundError:
+        pass
+    return None
+
+
+def resolve_stream_hide_ui() -> bool:
+    """Resolve SimulationApp's hide_ui from the caller or the host handoff.
+
+    Raises:
+        ValueError: If the selected stream picture is unknown.
+    """
+    value = _host_setting("ISAAC_STREAM_UI")
+    if value in (None, "", "scene"):
+        return True
+    if value == "ui":
+        return False
+    raise ValueError(f"invalid ISAAC_STREAM_UI {value!r} (expected scene, ui)")
+
+
+def _validate_physics_engine(engine: str) -> str:
+    if engine not in ("physx", "newton"):
+        raise ValueError(
+            f"invalid ISAAC_PHYSICS_ENGINE {engine!r} (expected physx, newton)"
+        )
+    return engine
+
+
+def resolve_physics_engine() -> str:
+    """Resolve the configured physics engine, defaulting to PhysX."""
+    engine = _host_setting("ISAAC_PHYSICS_ENGINE") or "physx"
+    return _validate_physics_engine(engine)
+
+
+def physics_engine_kit_args(engine: str) -> list[str]:
+    """Build the Kit arguments that select the engine at startup."""
+    _validate_physics_engine(engine)
+    args = [f"--/exts/isaacsim.core.simulation_manager/default_engine={engine}"]
+    if engine == "newton":
+        args.extend(["--enable", "isaacsim.physics.newton"])
+    return args
+
+
+def verify_active_physics_engine(configured: str, active: str) -> None:
+    """Raise RuntimeError if Kit started with a different physics engine."""
+    if active != configured:
+        raise RuntimeError(
+            f"Configured physics engine {configured!r}, but Kit started {active!r}"
+        )
+
+
+def parse_livestream_simulation_app(
+    env_value: Optional[str], *, extra_args: Optional[list[str]] = None,
+) -> tuple[Dict[str, Any], Optional[str]]:
+    """Return the headless launch config and optional streaming Kit experience.
+
+    Modes 1 and 2 both select NVIDIA's bundled WebRTC experience,
+    ``isaacsim.exp.full.streaming.kit``. Mode 1 formerly used native streaming.
+    An endpoint in extra_args takes precedence over PUBLIC_IP and host.yaml.
+    """
+    if env_value not in (None, "", "0", "1", "2"):
+        raise ValueError(
+            f"unsupported ISAAC_LIVESTREAM value {env_value!r}; "
+            "expected one of '', '0', '1', '2'"
+        )
+    config: Dict[str, Any] = {"headless": True}
+    if env_value in ("1", "2"):
+        config["hide_ui"] = resolve_stream_hide_ui()
+        args = extra_args or []
+        config["extra_args"] = args + livestream_public_endpoint_args(
+            env_value, user_args=args
+        )
+        return config, "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
+    if extra_args is not None:
+        config["extra_args"] = extra_args
+    return config, None
+
+
+def livestream_public_endpoint_args(
+    env_value: Optional[str], environ=None, host_yaml_file=None, user_args=()
+) -> list[str]:
+    """Resolve a streaming endpoint from PUBLIC_IP or the shared host.yaml resolver."""
+    # Kit defines primaryStream/publicIp in
+    # /isaac-sim/extscache/omni.kit.livestream.app-*/config/extension.toml:70,76.
+    # An explicit ISAAC_KIT_EXTRA_ARGS endpoint under either name takes precedence.
+    endpoint = "--/exts/omni.kit.livestream.app/primaryStream/publicIp"
+    legacy_endpoint = "--/app/livestream/publicEndpointAddress"
+    if env_value not in ("1", "2") or any(
+        arg.partition("=")[0] in (endpoint, legacy_endpoint) for arg in user_args
+    ):
+        return []
+
+    env = os.environ if environ is None else environ
+    public_ip = env.get("PUBLIC_IP")
+    if not public_ip:
+        path = Path(host_yaml_file or env.get("HOST_YAML_FILE") or "/etc/host.yaml")
+        if not path.is_file():
+            return []
+        library = env.get("HOST_YAML_LIB") or "/usr/local/lib/host_yaml.sh"
+        result = subprocess.run(
+            ["bash", "-c", '. "$1" && resolve_public_ip "$2"', "bash", library, path],
+            env=env,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        if result.returncode:
+            raise ValueError(
+                f"Could not resolve public_ip from {path} (exit {result.returncode})"
+            )
+        public_ip = result.stdout.strip()
+    elif not re.fullmatch(r"[A-Za-z0-9.-]+", public_ip):
+        raise ValueError(f"Invalid PUBLIC_IP value {public_ip!r} (expected A-Za-z0-9.-)")
+    return [f"{endpoint}={public_ip}"] if public_ip else []
 
 
 def boot_extension_kit_args(extensions) -> list:
-    """Build the Kit ``--enable <ext>`` argv for boot-time extension loads.
-
-    Isaac Lab's ``AppLauncher`` forwards leftover ``sys.argv`` tokens to
-    the underlying Kit process, so appending ``--enable <ext>`` pairs
-    before constructing the launcher makes Kit enable those extensions
-    during boot. See ``IsaacDriver.BOOT_EXTENSIONS`` for what loads there
-    and why it is an optimisation, not a requirement (isaac#248).
-
-    Pure (host-runnable): returns the flat argv list; the caller splices
-    it into ``sys.argv``. Empty / falsy input yields ``[]`` (no-op).
-    """
+    """Build ordered Kit ``--enable <ext>`` pairs for SimulationApp's extra_args."""
     args: list = []
     for ext in extensions or ():
         args += ["--enable", ext]
@@ -167,32 +244,20 @@ def boot_extension_kit_args(extensions) -> list:
 
 
 def resolve_repo_relative_usd(usd_path: str, *, module_file: str) -> Path:
-    """Resolve a repo-relative USD path to an absolute ``Path``.
+    """Resolve the driver's USD path to an absolute ``Path``.
 
-    Subclasses declare ``USD = "model/usd/robot/openbase/openbase.usd"``
-    so that the path travels with the repo and does not bake in a
-    container mount point. The resolution uses the module's filesystem
-    location: ``framework/isaac_devkit/driver.py`` lives two levels under
-    the repo root, so ``parents[2]`` of that module's file is the repo
-    root. Models live under ``<repo_root>/src`` (e.g. ``src/model/usd/``),
-    so resolution anchors at ``<repo_root>/src`` -- the same directory the
-    pre-extraction ``src/script/isaac_driver.py`` resolved against via its
-    ``parents[1]``, keeping the repo-relative ``USD`` convention intact
-    across the move.
-
-    Absolute paths are returned unchanged so that ad-hoc tests can point
-    at a fixture USD outside the repo without subclassing the resolver.
+    Set ``USD`` to an absolute path inside the container, for example under
+    the sim_asset mount. Relative paths resolve under ``<repo_root>/src``,
+    so use one only when the asset exists there.
     """
     if not usd_path:
         raise ValueError(
-            "USD class attribute is required; subclass must set it to a "
-            "repo-relative path (e.g. 'model/usd/robot/openbase/openbase.usd')"
+            "Set the USD class attribute to an absolute path inside the container."
         )
     p = Path(usd_path)
     if p.is_absolute():
         return p
-    # framework/isaac_devkit/driver.py -> parents[2] = repo root; models
-    # live under <repo_root>/src (the old anchor directory).
+    # framework/isaac_devkit/driver.py -> parents[2] = repo root.
     repo_root = Path(module_file).resolve().parents[2]
     return repo_root / "src" / usd_path
 
@@ -206,26 +271,18 @@ class IsaacDriver:
     """Lifecycle-only base class for Isaac Sim standalone drivers (ADR-0009).
 
     Class attributes:
-        ``USD`` -- repo-relative path to the USD that ``run()`` opens
+        ``USD`` -- path inside the container to the USD that ``run()`` opens
         after Kit boots. Deprecated in favor of ``SCENE`` (ADR-0017
-        section 9); kept functional for the existing drivers until the
-        forklift migration (#136). Subclass must set this for now.
+        section 9). Set this for drivers that open a USD directly.
         ``SCENE`` -- repo-relative path to a scene YAML (ADR-0017 A7
-        contract surface). Declared for the new contract shape; ``run()``
-        is rewired to the ``load_scene -> build_scene -> setup_sensors ->
-        setup_ros2_io`` lifecycle with the example (#131).
+        contract surface). Used by scene-based drivers.
 
     Override surface:
-        ``setup(stage)`` -- post-stage-open init (rclpy, publishers, OG).
+        ``setup(stage)`` -- post-stage-open initialization.
         ``main()``        -- the loop. Default: ``app.update()`` until
                              ``_should_quit`` flips or Kit reports
                              ``is_running()`` is False.
-        ``shutdown()``    -- pre-close cleanup (destroy rclpy node, etc.).
-
-    Helpers:
-        ``init_rclpy()``  -- safe rclpy init that suppresses rclpy's own
-                             signal handler so it does not race Kit's +
-                             ours into a 3-way SIGINT segfault.
+        ``shutdown()``    -- pre-close cleanup.
 
     Internals (subclass should not override):
         ``_on_signal``, ``_open_stage``, ``_ensure_scene_defaults``,
@@ -235,66 +292,49 @@ class IsaacDriver:
     USD: str = ""
     SCENE: str = ""
 
-    # Extensions enabled at Kit BOOT (via ``--enable`` kit args). The base
-    # driver is the ROS 2 sim driver (``init_rclpy`` + the ros_io
-    # contract), so it loads the ROS 2 bridge up front; ``setup_camera`` /
-    # the sensor setups then find it enabled and skip their own enable.
-    # This is an optimisation, not a requirement: runtime enable through
-    # the ``omni.kit.app`` extension manager works under the Isaac Lab
-    # ``AppLauncher`` experience too. (isaac#248: the "runtime enable
-    # closes Kit" theory recorded here before was wrong -- the real failure
-    # was a ``ModuleNotFoundError`` on the deprecated
-    # ``isaacsim.core.utils``, which that experience does not load, hidden
-    # by ``close()`` in ``run()``'s ``finally``.) Subclasses may override,
-    # including with ``()``.
-    BOOT_EXTENSIONS: tuple = ("isaacsim.core.nodes", "isaacsim.ros2.bridge")
+    # External plugins can specify additional Kit extensions via ISAAC_KIT_EXTRA_ARGS.
+    BOOT_EXTENSIONS: tuple = ("isaacsim.core.nodes",)
 
     def __init__(self) -> None:
         self._should_quit: bool = False
         self._app: Any = None
-        self._app_launcher: Any = None
-        self._rclpy_inited: bool = False
 
     # -- Entry point ---------------------------------------------------------
 
     def run(self) -> None:
         """Walk the lifecycle: init Kit, open stage, set up, loop, shut down.
 
-        Order matters (ADR-0018): Isaac Lab ``AppLauncher`` must be the
-        *first* Isaac Sim construction, before any ``omni.*`` / ``pxr`` /
-        ``isaaclab.sim`` import resolves; the signal handler override must
-        come *after* it because Kit installs its own SIGINT trap during
-        construction. ``AppLauncher.app`` is the ``SimulationApp`` instance,
-        so ``is_running`` / ``update`` / ``close`` keep working.
+        Construct SimulationApp before importing stage APIs. Kit installs
+        signal handlers during startup, so register ours after construction.
         """
-        from isaaclab.app import AppLauncher
-
-        launcher_args = parse_livestream_applauncher(
-            os.environ.get("ISAAC_LIVESTREAM")
+        livestream = os.environ.get("ISAAC_LIVESTREAM")
+        user_args = os.environ.get("ISAAC_KIT_EXTRA_ARGS", "").split()
+        engine = resolve_physics_engine()
+        config, experience = parse_livestream_simulation_app(
+            livestream,
+            extra_args=(
+                boot_extension_kit_args(self.BOOT_EXTENSIONS)
+                + physics_engine_kit_args(engine)
+                + user_args
+            ),
         )
-        # Enable the boot-time extensions (ros2.bridge et al.) via Kit
-        # ``--enable`` args, which AppLauncher forwards from leftover
-        # sys.argv to the Kit process it constructs (see BOOT_EXTENSIONS).
-        # AppLauncher reads sys.argv only during construction, so restore
-        # it immediately afterwards to avoid leaking the flags to anything
-        # else parsing argv.
-        _saved_argv = list(sys.argv)
-        sys.argv += boot_extension_kit_args(self.BOOT_EXTENSIONS)
-        # ISAAC_KIT_EXTRA_ARGS: extra Kit args (whitespace-split) appended
-        # after the boot args, inside the same restore window (isaac#422).
-        sys.argv += os.environ.get("ISAAC_KIT_EXTRA_ARGS", "").split()
-        try:
-            self._app_launcher = AppLauncher(launcher_args)
-        finally:
-            sys.argv[:] = _saved_argv
-        self._app = self._app_launcher.app
 
-        # Override Kit's SIGINT (which swallows Ctrl+C) so the loop can
-        # observe ``_should_quit`` and break out cleanly.
-        signal.signal(signal.SIGINT, self._on_signal)
-        signal.signal(signal.SIGTERM, self._on_signal)
+        from isaacsim import SimulationApp
+
+        if experience is None:
+            self._app = SimulationApp(config)
+        else:
+            self._app = SimulationApp(config, experience)
 
         try:
+            from isaacsim.core.simulation_manager import SimulationManager
+
+            verify_active_physics_engine(
+                engine, SimulationManager.get_active_physics_engine()
+            )
+            # Kit installs its own handlers during startup.
+            signal.signal(signal.SIGINT, self._on_signal)
+            signal.signal(signal.SIGTERM, self._on_signal)
             stage = self._open_stage()
             self._ensure_scene_defaults(stage)
             self._run_io_plugin(stage)
@@ -303,18 +343,14 @@ class IsaacDriver:
             self.main()
             self.shutdown()
         finally:
-            # SimulationApp.close() (via AppLauncher.app) forces process
-            # _exit(0) on its way out and overrides any sys.exit(N)
-            # downstream, so an exception in flight here would never reach
-            # the caller. Print it first, or a setup()/main() failure exits
-            # rc 0 with no trace (isaac#248). Subclasses that want to signal
-            # failure must do so before calling super().run() or via stdout
-            # markers.
-            if sys.exc_info()[0] is not None:
+            # SimulationApp.close(exit_code=...) preserves the status and can
+            # terminate the process, so print and flush the traceback first.
+            failed = sys.exc_info()[0] is not None
+            if failed:
                 traceback.print_exc()
             sys.stdout.flush()
             sys.stderr.flush()
-            self._app.close()
+            self._app.close(exit_code=1 if failed else 0)
 
     # -- Subclass hooks ------------------------------------------------------
 
@@ -329,25 +365,6 @@ class IsaacDriver:
     def shutdown(self) -> None:
         """Pre-close cleanup hook. Default is a no-op."""
 
-    # -- ROS 2 helper --------------------------------------------------------
-
-    def init_rclpy(self) -> None:
-        """Initialise rclpy without registering its signal handlers.
-
-        Isaac Sim's Kit installs SIGINT/SIGTERM during SimulationApp
-        construction; we then install our own. rclpy.init() also wants
-        to install handlers by default, and the 3-way race triggers
-        segfaults during driver shutdown. ``SignalHandlerOptions.NO``
-        keeps rclpy clean and lets Kit + our handler co-exist.
-        """
-        if self._rclpy_inited:
-            return
-        import rclpy
-        from rclpy.signals import SignalHandlerOptions
-
-        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-        self._rclpy_inited = True
-
     # -- Internals -----------------------------------------------------------
 
     def _on_signal(self, signum: int, _frame: Any) -> None:
@@ -358,24 +375,34 @@ class IsaacDriver:
         self._should_quit = True
 
     def _open_stage(self) -> Any:
+        """Open the USD stage and wait for its sublayers to load."""
         import omni.usd
+        from isaacsim.core.experimental.utils.stage import is_stage_loading, open_stage
 
         abs_path = resolve_repo_relative_usd(self.USD, module_file=__file__)
+        open_error = (
+            f"open_stage failed for {abs_path}; check the path "
+            "is reachable from inside the container"
+        )
+        try:
+            opened, stage = open_stage(str(abs_path))
+        except ValueError as exc:
+            raise RuntimeError(open_error) from exc
+        if not opened or stage is None:
+            raise RuntimeError(open_error)
+
+        # open_stage doesn't wait, and is_stage_loading only counts pending files.
         ctx = omni.usd.get_context()
-        if not ctx.open_stage(str(abs_path)):
-            raise RuntimeError(
-                f"open_stage returned False for {abs_path}; check the path "
-                "is reachable from inside the container"
-            )
-        # Wait for the open to settle. 600 ticks ~= 10 s at 60 Hz which
-        # covers Asset Structure 3.0 imports with sublayer chains.
-        for _ in range(600):
-            if ctx.get_stage_state() == omni.usd.StageState.OPENED:
+        update_limit = 600
+        for updates in range(update_limit + 1):
+            loading = is_stage_loading()
+            if not loading and ctx.get_stage_state() == omni.usd.StageState.OPENED:
+                return stage
+            if updates == update_limit:
                 break
             self._app.update()
-        else:
-            raise RuntimeError(f"stage at {abs_path} never reached OPENED")
-        return ctx.get_stage()
+        reason = "still loading" if loading else "never reached OPENED"
+        raise RuntimeError(f"stage at {abs_path} {reason} after {update_limit} updates")
 
     def _run_io_plugin(self, stage: Any) -> None:
         """Call the ``ISAAC_IO_PLUGIN`` hook once, before the timeline plays.
@@ -420,14 +447,35 @@ class IsaacDriver:
         UsdLux.DistantLight.Define(stage, "/World/SunLight")
 
     def _play_timeline(self) -> None:
-        """Set an effectively-infinite end time and start the timeline."""
+        """Enable warm start, start playback at 60 Hz, and warm up ten steps (#447)."""
+        import carb.settings
         import omni.timeline
+        from isaacsim.core.experimental.utils.app import play, update_app
+
+        # A physics backend can replace the package-level SimulationManager.
+        # /isaac-sim/exts/isaacsim.core.simulation_manager/isaacsim/core/simulation_manager/impl/simulation_manager.py
+        package = "isaacsim.core.simulation_manager"
+        for module_name in (f"{package}.impl.simulation_manager", package):
+            try:
+                module = importlib.import_module(module_name)
+            except ImportError:
+                continue
+            manager = getattr(module, "SimulationManager", None)
+            if hasattr(manager, "enable_default_callbacks"):
+                manager.enable_default_callbacks(enable_warm_start=True)
+                break
+        else:
+            print("[isaac_driver] Warning: warm-start callback unavailable", flush=True)
+
+        settings = carb.settings.get_settings()
+        settings.set("/app/runLoops/main/rateLimitEnabled", True)
+        settings.set("/app/runLoops/main/rateLimitFrequency", 60)
+        settings.set("/app/player/useFixedTimeStepping", True)
 
         timeline = omni.timeline.get_timeline_interface()
+        timeline.set_looping(False)
         # 1e10 seconds is effectively infinite for any drive scenario.
         timeline.set_end_time(1e10)
-        timeline.play()
-        # A handful of warmup ticks lets physx settle so subclass.setup()
-        # sees a stable stage.
-        for _ in range(10):
-            self._app.update()
+        # /isaac-sim/exts/isaacsim.core.experimental.utils/isaacsim/core/experimental/utils/impl/app.py
+        play()
+        update_app(steps=10)
