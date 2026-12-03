@@ -30,22 +30,14 @@ def _main() -> None:
 
     os.environ["ISAAC_LIVESTREAM"] = "0"
 
-    # Self-resolve the sibling framework from the repo root so
-    # ``import isaac_devkit`` (which isaac_driver re-exports from) works
-    # regardless of the container mount layout. The base env_8 sets
-    # PYTHONPATH=~/work/framework, but that does not resolve when the repo
-    # is mounted as a NESTED worktree (its framework/ is not at
-    # ~/work/framework) -- isaac#134. ``--script-dir`` is <repo>/src/script,
-    # so its parents[1] is the repo root; mirror the #132 example runner's
-    # self-resolution. The driver path stays first on sys.path.
+    # Resolve the framework relative to <repo>/src/script for nested worktree mounts.
     script_dir = Path(args.script_dir).resolve()
     framework_dir = script_dir.parents[1] / "framework"
     if framework_dir.is_dir() and str(framework_dir) not in sys.path:
         sys.path.insert(0, str(framework_dir))
-    sys.path.insert(0, str(script_dir))
 
     try:
-        from isaac_driver import IsaacDriver  # noqa: E402
+        from isaac_devkit.driver import IsaacDriver
 
         usd_path = args.usd_path
 

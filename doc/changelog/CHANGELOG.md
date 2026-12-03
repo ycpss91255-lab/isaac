@@ -49,6 +49,7 @@
 
 ### Removed
 - **移除 standalone 腳本已無呼叫端的 `run_and_exit`（isaac#587）。** 最後兩個 ROS 2 腳本已在 #429 移除。以一項防止重新匯出此函式的測試取代四項舊測試。
+- **移除 `src/script/isaac_driver.py` 相容層（isaac#645）。** 無頭相機整合測試改從 `isaac_devkit.driver` 匯入 `IsaacDriver`。原本使用 `parse_livestream_env` 或 `resolve_repo_relative_usd` 的呼叫端也可從同一模組匯入。
 - **移除從場景 YAML 建立感測器的設定、腳本與公開入口（isaac#612）。** 先前透過 `RtxCamera` 建立自訂相機與 RealSense D455 的 YAML 流程（isaac#584）也已移除。請在 sim_asset TOML 中定義感測器，由 asset_converter 寫入 USD。場景、機器人或物件若仍宣告 `sensors`，載入時會拋出 `ValueError`。GPU 整合測試從光達的預設 GMO 輸出驗證距離與仰角。新增一項 core 回歸測試，確認缺少掃描完成旗標時仍可驗證有效距離。Hosted 測試共 1187 項（core 997 項），GPU 整合測試共 49 項。
 - **移除未使用的自訂例外類別（isaac#593）。** 移除 `SceneError`、`SensorConfigError`、`SensorNotFoundError`、`LinkNotFoundError` 與 `OutputModeError`。USD 感測器分派無法判定光達類型時仍會拋出 `SensorTypeError`，呼叫端可透過其基底 `IsaacDevkitError` 或 `ValueError` 捕捉（isaac#615）。新增 7 項 core 回歸測試並移除 1 項舊測試，hosted 基準由 1216 增至 1222（core 1034 → 1040）。
 - **移除場景材質設定與生成物件時的材質綁定（isaac#567）。** 請在 URDF/sim_asset 中設定材質，由 asset_converter 寫入 USD。載入場景時，若場景頂層、`robot`、`environment`、`environment.light`、`objects` 的項目或生成時的覆寫設定含有材質欄位，就會回報錯誤。場景仍支援 USD 結構變體。
