@@ -10,7 +10,6 @@ import hashlib
 import json
 import os
 import sys
-import time
 from pathlib import Path
 
 from _output_hub_runner import (
@@ -149,6 +148,7 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
     import omni.timeline
     import omni.usd
     from isaac_devkit.output_hub import OutputHub
+    from isaacsim.core.simulation_manager import SimulationManager
 
     images = {kind: {} for kind in _IMAGE_KINDS}
     physics = {"joint_state": {}, "imu": {}}
@@ -166,7 +166,10 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
         if tick >= compare_from:
             products = _check_capture_aa(stage, settings)
         frames.clear()
-        hub.emit(time.monotonic(), sources)
+        # The frozen legacy readers only provide payloads. Use readout time
+        # for those frames; parity compares payloads at each polled tick.
+        hub.emit(SimulationManager.get_simulation_time(), sources,
+                 physics_step=SimulationManager.get_num_physics_steps())
         for kind, data in frames.items():
             if kind in images:
                 images[kind][tick] = {

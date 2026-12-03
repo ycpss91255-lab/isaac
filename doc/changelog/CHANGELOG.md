@@ -30,6 +30,10 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- **Python 感測器 callback 的時間來源與 `Frame` 解包方式變更（isaac#607）。**
+  - 內建 reader 忽略 `Output.step(stamp)` 傳入的時間，呼叫端請改用 `out.step()`，從 callback 的 `frame.stamp` 與 `frame.physics_step` 取得該筆讀值的時間和步號。自訂未附時間的 reader 請改用 `out.step(stamp, physics_step=step)`。
+  - `Frame` 由四欄增為六欄。原本的 `name, kind, stamp, data = frame` 會拋出 `ValueError`，請改用 `frame.name`、`frame.kind`、`frame.stamp`、`frame.data` 屬性。
+  - IMU 與關節採用官方讀值。相機與 RTX 光達標記 `stamp_estimated=True`。60 Hz 實測中，相機落後 1–3 步，新光達掃描落後 4–6 步，補償取合併樣本的中位數 2、5 步。各主機的分布不同，單筆估計依主機與驅動方式可能偏差 ±1 步或更多。重讀同一光達掃描沿用首次估計。待 IsaacSim#960 提供逐影格或逐掃描的代表時間或步號後移除估算。
 - **引用場景資產時套用 YAML 的 USD 變體選項（isaac#650）。** `robot` 與 `objects` 項目可以透過 `variant` 同時指定多個變體集。若 USD 未定義指定的變體集或選項，場景建立會拋出 `ValueError`，顯示 prim 路徑、YAML 鍵與可用選項。
 - **`IsaacDriver._open_stage` 會等到 stage 進入 `OPENED` 且待載入檔案數歸零才回傳（isaac#588）。** 不支援的副檔名原本會拋出 `ValueError`，現在會拋出 `RuntimeError`，原本的 `ValueError` 保留在 `__cause__`。`TestOpenStage` 的 7 個 hosted core mock 案例涵蓋以絕對路徑呼叫官方 `open_stage`、等待 sublayer 載入、等待 `OPENED`、狀態逾時、載入逾時、開啟失敗及不支援的副檔名。另有 1 個 GPU 整合測試，在同一次 Kit 啟動中檢查本機 sublayer 鏈與不支援副檔名的錯誤，並確認 driver 回傳時 HTTP payload 已完成組合。
 - **Python 回呼的 3D 光達點雲改用 OmniLidar 官方的 `CARTESIAN` 輸出（isaac#591）。** 每個 XYZ 點均以感測器本地座標系（`SENSOR`）表示，已移除 Python 端的球座標換算。3D 回呼會濾除距離為零的點。新增 6 個 core 測試，hosted 基準 1287 -> 1293（core 1095 -> 1101）。新增 GPU 逐點幾何斷言，檢查感測器本地距離與世界座標中的地面高度誤差，GPU 基準 51 -> 52。

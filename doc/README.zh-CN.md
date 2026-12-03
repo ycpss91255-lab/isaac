@@ -255,6 +255,8 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 
 深度值按官方 API 的返回值原样传递。没有物体的像素值为 `+inf`（请用 `np.isfinite` 判断有效深度，不要用 `== 0`）。
 
+每个回调都带有 `stamp`（模拟秒数，`float`）、`physics_step`（物理步号，`int`）和 `stamp_estimated`（`bool`）。IMU 和关节状态使用各自读数的时间和步号。默认的 `SimulationApp.update()` 循环用读取时的模拟时钟减去实测延迟，估算相机和 RTX 激光雷达的时间和步号，两者都标为估计值。60 Hz 移动墙实验中，相机滞后 1–3 个物理步，首次读到的新激光雷达扫描滞后 4–6 步。估算采用合并样本的中位数 2 步和 5 步。两台主机的延迟分布不同，单条时间戳的误差随主机和驱动方式可达 ±1 步或更大。重复读取的扫描可能更早。hub 逐条发送，不做跨传感器对齐。待 IsaacSim#960 官方 API 提供每帧或每次扫描所对应的时间或步号后移除此临时修补。
+
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
 
@@ -262,9 +264,10 @@ out = setup_output(
     cameras=[CameraOutput("rgb", "/World/Robot/cam", 640, 480)],
     joint=JointOutput("/World/Robot"),
 )
-out.register(lambda frame: print(frame.kind, frame.stamp), kinds=["rgb", "joint_state"])
+out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated),
+             kinds=["rgb", "joint_state"])
 # per app.update():
-out.step(sim_time_seconds)
+out.step()
 ```
 
 ## Cache 路径

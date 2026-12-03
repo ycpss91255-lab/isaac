@@ -3,7 +3,7 @@
 import importlib.util
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -34,3 +34,13 @@ def stub_module(monkeypatch):
         return modules[name]
 
     return install
+
+
+@pytest.fixture
+def simulation_clock(monkeypatch):
+    """A 60 Hz readout clock for hosted sensor readers."""
+    manager = SimpleNamespace(get_simulation_time=lambda: 1.0, get_num_physics_steps=lambda: 60,
+                              get_physics_dt=lambda: 1 / 60)
+    monkeypatch.setitem(sys.modules, "isaacsim.core.simulation_manager",
+                        SimpleNamespace(SimulationManager=manager))
+    return manager

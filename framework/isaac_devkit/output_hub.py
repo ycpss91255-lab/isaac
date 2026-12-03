@@ -23,11 +23,29 @@ Pure: no Isaac or ROS import at module top (ADR-0017 section 8 /
 ADR-0023); numpy is imported inside the normalisers.
 """
 
-from collections import namedtuple
+from typing import NamedTuple
 
 KINDS = ("rgb", "depth", "joint_state", "imu", "lidar_3d", "lidar_2d")
 
-Frame = namedtuple("Frame", "name kind stamp data")
+
+class Reading(NamedTuple):
+    """One source payload and its represented time in simulation seconds."""
+
+    data: object
+    stamp: float
+    physics_step: int
+    stamp_estimated: bool
+
+
+class Frame(NamedTuple):
+    """Callback payload. The estimate flag applies to both time and step."""
+
+    name: str
+    kind: str
+    stamp: float
+    data: object
+    physics_step: int
+    stamp_estimated: bool
 
 
 def _normalize_rgb(data):
@@ -143,12 +161,15 @@ class OutputHub:
         """Remove every registration of *callback* (no-op if absent)."""
         self._subs = [(cb, ks) for cb, ks in self._subs if cb != callback]
 
-    def emit(self, stamp, sources):
+    def emit(self, stamp, sources, *, physics_step=None):
         """Deliver one tick.
 
         Args:
-            stamp: Time in seconds attached to every frame of this tick.
-            sources: Iterable of ``(name, kind, reader)``.
+            stamp: Readout simulation seconds for custom, untimed readers.
+            sources: Iterable of ``(name, kind, reader)``. Built-in readers
+                return a Reading and supply their own timing.
+            physics_step: Readout step paired with stamp for untimed readers.
+                Their represented time is marked as an estimate.
 
         Raises:
             ValueError: A wanted source has an unknown kind or a
@@ -167,6 +188,13 @@ class OutputHub:
             raw = reader()
             if raw is None:
                 continue
-            frame = Frame(name, kind, stamp, _NORMALIZERS[kind](raw))
+            if not isinstance(raw, Reading):
+                if physics_step is None or stamp is None:
+                    raise ValueError("An untimed reader needs a readout stamp and physics_step")
+                raw = Reading(raw, float(stamp), int(physics_step), True)
+            frame = Frame(
+                name, kind, raw.stamp, _NORMALIZERS[kind](raw.data),
+                raw.physics_step, raw.stamp_estimated,
+            )
             for cb in callbacks:
                 cb(frame)

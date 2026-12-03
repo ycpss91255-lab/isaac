@@ -255,6 +255,8 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 
 深度値は公式 API が返す値のまま渡されます。物体がない画素の値は `+inf` です（有効な深度の判定には `== 0` ではなく `np.isfinite` を使用してください）。
 
+各コールバックは `stamp`（シミュレーション秒、`float`）、`physics_step`（物理ステップ番号、`int`）、`stamp_estimated`（`bool`）を返します。IMU と関節状態には各センサーの読み取り値に含まれる時刻とステップを使います。標準の `SimulationApp.update()` ループでは、カメラと RTX LiDAR の時刻とステップを読み取り時点から実測遅延を引いて推定し、推定フラグを立てます。60 Hz の移動壁実験で観測した遅延は、カメラで 1–3 物理ステップ、新たに観測した LiDAR スキャンで 4–6 ステップでした。推定には全測定の中央値である 2 ステップと 5 ステップを使います。遅延の分布はホストごとに異なり、ホストや駆動方法によって各タイムスタンプには ±1 ステップ以上の誤差が生じ得ます。同じスキャンを再取得すると遅延はさらに大きくなります。hub はセンサー間の再同期を行いません。IsaacSim#960 の公式 API で各フレームまたはスキャンに対応する時刻かステップを取得できるようになった時点で、この暫定処置を削除します。
+
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
 
@@ -262,9 +264,10 @@ out = setup_output(
     cameras=[CameraOutput("rgb", "/World/Robot/cam", 640, 480)],
     joint=JointOutput("/World/Robot"),
 )
-out.register(lambda frame: print(frame.kind, frame.stamp), kinds=["rgb", "joint_state"])
+out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated),
+             kinds=["rgb", "joint_state"])
 # per app.update():
-out.step(sim_time_seconds)
+out.step()
 ```
 
 ## Cache レイアウト

@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1215 tests**.
+**275 tests** total (bats). Hosted pytest collects **1220 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,13 +8,42 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1025 | 55 | 1221 |
+| core | 141 | 1030 | 55 | 1226 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 127 | 0 | 127 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `gui` group has no runtime tests. The `headless` group has the boot check (#461). The GPU integration tests run in `core` because they boot Isaac on the shared `devel` layer.
+
+## Sensor sample time (#607)
+
+The default driver calls `SimulationApp.update()` once per iteration
+(`framework/isaac_devkit/driver.py`, lines 360–363). The 60 Hz moving-wall
+experiment decodes scene time from camera depth and lidar range independently
+of the callback stamp. A repeated GMO keeps the estimate assigned on its
+first read. An application that subscribes late can first see an older scan.
+Camera frames have no equivalent identifier in this workaround, so repeated
+camera pixels may receive successive estimated steps. The pooled median
+lag at 60 Hz was 2 steps (about 33 ms) for camera readouts and 5 steps
+(about 83 ms) on first observing a new lidar frame ID. Repeated lidar
+readouts can be older. Observed lags ranged from 1–3 steps for cameras and
+4–6 for new lidar scans, with different distributions on the two hosts.
+Both estimated fields can be off by ±1 step or more depending on the host
+and driver loop.
+
+The following files are relative to `/isaac-sim/exts/` in
+`nvcr.io/nvidia/isaac-sim:6.2.0.1`. Lag values come from measurements.
+
+| Official behavior | Source and lines |
+|---|---|
+| One application update | `isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py:755–771` |
+| Readout simulation time, step counter, physics step duration | `isaacsim.core.simulation_manager/isaacsim/core/simulation_manager/impl/simulation_manager.py:896–929,1794–1825` |
+| IMU updates time and step for valid readings and retains them between updates | `isaacsim.sensors.experimental.physics/isaacsim/sensors/experimental/physics/impl/imu_sensor.py:163–174,187–199` |
+| Joint reading validity, time and step | `isaacsim.sensors.experimental.physics/isaacsim/sensors/experimental/physics/impl/joint_state_sensor.py:244–270` |
+| Camera annotator payload and metadata | `isaacsim.sensors.experimental.rtx/isaacsim/sensors/experimental/rtx/impl/camera_sensor.py:143–168` |
+| Lidar inherits the runtime annotator interface | `isaacsim.sensors.experimental.rtx/isaacsim/sensors/experimental/rtx/impl/lidar_sensor.py:27` and `isaacsim.sensors.experimental.rtx/isaacsim/sensors/experimental/rtx/impl/_sensor_base.py:797–825` |
+| Parsed generic model output and its integer frame ID | `isaacsim.sensors.experimental.rtx/isaacsim/sensors/experimental/rtx/impl/utils.py:40–47` and `isaacsim.sensors.experimental.rtx/isaacsim/sensors/experimental/rtx/generic_model_output/_rtx_sensors_gmo.pyi:365–372` |
 
 ## Official Isaac Sim standalone tests (#437)
 
@@ -537,8 +566,8 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_output_mode_warmup.py` | 7 | Exercises the first Jetbot RGB callback before, at, and after the wall-clock deadline, including when the minimum warm-up exceeds that deadline (#636). |
 | `test_output_hub.py` | 30 | Fake sources exercise callback delivery for RGB, depth, joint state, IMU and both lidars (isaac#365, isaac#88). The float32 depth frame preserves both `+inf` and a finite input value (isaac#608). Lidar callbacks receive C-contiguous float32 `(N,3)` points or paired float32 `(N,)` ranges and angles. Tests cover filtered registration, idle readers, unregistering, a shared copy for multiple consumers, skipped `None` readings, and `ValueError` for unknown kinds or malformed data, including non-finite lidar values. |
 | `test_output_parity_rgb.py` | 8 | `core`. The RGB comparison cases cover the exact-match rule, the inclusive 3× noise and 0.10 limits for each metric, and rejection of differences that passed the former fixed limits (isaac#590). |
-| `test_output_python_readers.py` | 10 | Mock sensors check RGB and depth resolution order `(H, W)`, sensor sharing at matching prims and resolutions, separate sensors for different resolutions, contiguous pixel buffers, joint and IMU field mapping, and suppression of warm-up readings and stale IMU frames. Three AST guard cases check for legacy reader APIs (isaac#590). |
-| `test_output_python.py` | 5 | Delivers 3D and 2D callbacks separately and together through `setup_output` on a USD stage with fake RTX data. Checks direct and nested sensor paths and reports missing mounts and empty subtrees (isaac#578). |
+| `test_output_python_readers.py` | 14 | Guards the IsaacSim#960 workaround notice and its removal instructions. Physics callbacks preserve independent clocks. RGB and depth report an estimated render time and step. Mock sensors check RGB and depth resolution order `(H, W)`, sensor sharing at matching prims and resolutions, separate sensors for different resolutions, contiguous pixel buffers, joint and IMU field mapping, and suppression of warm-up readings and stale IMU frames. Three AST guard cases check for legacy reader APIs (isaac#590). |
+| `test_output_python.py` | 6 | Both lidar callbacks retain a repeated scan’s estimated time and step. Delivers 3D and 2D callbacks separately and together through `setup_output` on a USD stage with fake RTX data. Checks direct and nested sensor paths and reports missing mounts and empty subtrees (isaac#578). |
 | `test_output.py` | 7 | `isaac_devkit.output.setup_output` (isaac#365 / #366): spec defaults, python mode builds readers (monkeypatched), unset -> python, invalid mode raises, `step` / `unregister`, `ros` raises `ValueError`. |
 | `test_no_custom_exceptions.py` | 7 | Checks the public sensor error base, removal of five unused exports, and references to the removed classes in framework and test sources (isaac#593). |
 | `test_removed_modules.py` | 4 | Checks that both retired devkit helpers have no source file and cannot be found by Python’s import machinery (isaac#593). |

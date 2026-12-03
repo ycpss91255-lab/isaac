@@ -1,14 +1,22 @@
 """Experimental RTX and physics sensor readers for Python output mode.
 
+臨時修補：待 IsaacSim#960 官方 API 提供逐影格／逐掃描的代表時間或步號。
+
 Isaac imports are function-local (ADR-0017 section 8 / ADR-0023). Each reader
-returns data for OutputHub to normalize, or None when no new reading is ready.
+returns a timed Reading for OutputHub to normalize, or None during warm-up.
 """
 
-# Isaac Sim 6.2 sensor APIs: https://docs.isaacsim.omniverse.nvidia.com/6.2.0/
-# Implementations in the Isaac Sim image:
-# /isaac-sim/exts/isaacsim.sensors.experimental.rtx/**/camera_sensor.py
-# /isaac-sim/exts/isaacsim.sensors.experimental.physics/**/joint_state_sensor.py
-# /isaac-sim/exts/isaacsim.sensors.experimental.physics/**/imu_sensor.py
+from isaac_devkit.output_hub import Reading
+
+# 臨時修補：待 IsaacSim#960 官方 API
+# https://github.com/isaac-sim/IsaacSim/issues/960
+# 移除條件：支援的 Isaac Sim 版本提供逐影格／逐掃描的代表時間或步號。
+# 移除步驟：相機與光達改讀官方值，刪除延遲常數與 _render_clock 及光達估時快取。
+# 60 Hz moving-wall calibration: camera readouts lagged 1–3 steps and new
+# lidar scans 4–6. The pooled medians below can err by ±1 step or more
+# depending on the host and driver loop.
+_CAMERA_LAG_STEPS = 2
+_NEW_LIDAR_SCAN_LAG_STEPS = 5
 
 
 def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
@@ -67,6 +75,16 @@ def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
     return sources
 
 
+def _render_clock(lag_steps):
+    """Estimate the rendered state at readout in the app.update() loop."""
+    from isaacsim.core.simulation_manager import SimulationManager
+
+    step = SimulationManager.get_num_physics_steps()
+    lag = min(lag_steps, step)
+    stamp = SimulationManager.get_simulation_time() - lag * SimulationManager.get_physics_dt()
+    return max(0.0, stamp), step - lag
+
+
 def _camera_reader(sensor, annotator):
     import numpy as np
 
@@ -74,7 +92,8 @@ def _camera_reader(sensor, annotator):
         data, _ = sensor.get_data(annotator)
         if data is None:
             return None
-        return np.ascontiguousarray(data.numpy())
+        stamp, step = _render_clock(_CAMERA_LAG_STEPS)
+        return Reading(np.ascontiguousarray(data.numpy()), stamp, step, True)
 
     return read
 
@@ -84,12 +103,13 @@ def _joint_reader(sensor):
         reading = sensor.get_data()
         if not reading["is_valid"]:
             return None
-        return {
+        data = {
             "names": list(reading["dof_names"]),
             "positions": reading["positions"],
             "velocities": reading["velocities"],
             "efforts": reading["efforts"],
         }
+        return Reading(data, float(reading["time"]), int(reading["physics_step"]), False)
 
     return read
 
@@ -110,7 +130,7 @@ def _imu_reader(sensor):
             "orientation": reading["orientation"],
         }
         last_step = step
-        return data
+        return Reading(data, float(reading["time"]), int(step), False)
 
     return read
 
@@ -131,16 +151,26 @@ def _lidar_reader(sensor, kind):
     import numpy as np
     from isaacsim.sensors.experimental.rtx import parse_generic_model_output_data
 
+    last_frame = None
+    last_clock = None
+
     def read():
+        nonlocal last_frame, last_clock
         data, _info = sensor.get_data("generic-model-output")
         if data is None:
             return None
         gmo = parse_generic_model_output_data(data)
+        clock = _render_clock(_NEW_LIDAR_SCAN_LAG_STEPS)
+        if gmo.frameId != last_frame or last_clock is None or clock[1] < last_clock[1]:
+            last_frame = gmo.frameId
+            last_clock = clock
         if kind == "lidar_2d":
             azimuth = np.deg2rad(gmo.x, dtype=np.float32)
-            return {"ranges": np.array(gmo.z, dtype=np.float32), "angles": azimuth}
-        points = np.column_stack((gmo.x, gmo.y, gmo.z)).astype(np.float32, copy=False)
-        # RTX can flag a zero-range row as valid even with invalid-point dropping enabled.
-        return points[points.any(axis=1)]
+            payload = {"ranges": np.array(gmo.z, dtype=np.float32), "angles": azimuth}
+        else:
+            points = np.column_stack((gmo.x, gmo.y, gmo.z)).astype(np.float32, copy=False)
+            # RTX can flag a zero-range row as valid even with invalid-point dropping enabled.
+            payload = points[points.any(axis=1)]
+        return Reading(payload, *last_clock, True)
 
     return read
