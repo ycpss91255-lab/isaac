@@ -6,10 +6,6 @@ Import-safe on a host without Isaac Sim (no ``omni`` / ``pxr`` /
 
 Why these exist:
 
-- ``run_and_exit``: Isaac Sim 6.2 honors ``SimulationApp.close(exit_code=...)``.
-  The helper creates no ``SimulationApp``, so it has no app to close with an
-  exit code. If ``main()`` raises an unhandled exception, including one from
-  module-level code it imports, the helper prints the traceback and exits 1.
 - ``kit_config``: the ``headless`` / ``stream`` Docker stages set
   ``ISAAC_LIVESTREAM`` (0 / 2); scripts follow it instead of hard-coding
   ``livestream: 2``.
@@ -20,10 +16,7 @@ Why these exist:
 
 from __future__ import annotations
 
-import os
-import sys
 import time
-import traceback
 from typing import Any, Callable, Dict, Optional
 
 
@@ -79,31 +72,3 @@ class PeriodicTimer:
         if self._next <= now:
             self._next = now + self._period
         return True
-
-
-def run_and_exit(
-    main: Callable[[], Optional[int]],
-    exit_fn: Callable[[int], Any] = os._exit,
-) -> None:
-    """Run ``main`` and end the process with its exit code.
-
-    Args:
-        main: returns ``None`` / ``0`` on success or a non-zero code.
-        exit_fn: defaults to ``os._exit`` to preserve the exit code and skip
-            Kit's teardown, which can hang or abort in a cold container
-            (isaac#248).
-    """
-    try:
-        rc = main()
-        code = 0 if rc is None else int(rc)
-    except SystemExit as exc:
-        if isinstance(exc.code, int):
-            code = exc.code
-        else:
-            code = 0 if exc.code is None else 1
-    except BaseException:  # noqa: BLE001 - every failure must be non-zero
-        traceback.print_exc()
-        code = 1
-    sys.stdout.flush()
-    sys.stderr.flush()
-    exit_fn(code)
