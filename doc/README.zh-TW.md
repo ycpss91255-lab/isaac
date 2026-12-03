@@ -189,6 +189,8 @@ just docker stop
 ```
 
 `config/host.yaml` 是各主機獨立的設定檔，由 Git 忽略，並掛載到兩個容器。web-viewer 的進入點使用 `network.public_ip` 設定 `SIGNALING_SERVER`。Isaac 端的 `runheadless-host-config.sh` 透過 Kit 參數 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 傳入該位址。當 `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，Python 的 `IsaacDriver` 也會設定此參數。對驅動程式而言，`PUBLIC_IP` 可覆寫檔案中的值，而在 `ISAAC_KIT_EXTRA_ARGS` 中手動指定的位址優先於兩者。
+
+使用 `SimulationApp(config)` 的腳本可透過 `parse_livestream_env` 產生設定。`ISAAC_LIVESTREAM=1` 或 `2` 都會在無頭模式下啟用 WebRTC 擴充套件。`IsaacDriver` 在這兩種模式下均使用 NVIDIA 隨附的串流 experience。
 驅動程式採用 `PUBLIC_IP` 時，若值含有 `[A-Za-z0-9.-]` 以外的字元，就會拋出 `ValueError`。
 
 若要在串流畫面顯示 Isaac Sim 的選單、面板與 Stage 樹，請在啟動串流容器前，於 `config/host.yaml` 設定 `livestream.ui`。

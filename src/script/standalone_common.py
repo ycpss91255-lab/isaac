@@ -11,8 +11,7 @@ Why these exist:
   exit code. If ``main()`` raises an unhandled exception, including one from
   module-level code it imports, the helper prints the traceback and exits 1.
 - ``kit_config``: the ``headless`` / ``stream`` Docker stages set
-  ``ISAAC_LIVESTREAM`` (0 / 2); scripts follow it instead of hard-coding
-  ``livestream: 2``.
+  ``ISAAC_LIVESTREAM`` (0 / 2); scripts use the shared WebRTC launch settings.
 - ``PeriodicTimer``: Kit's update rate depends on the stage, the renderer
   and the host load (measured 200-450 updates/s headless), so "every 60
   updates" is not "every second".
@@ -40,18 +39,14 @@ def kit_config(livestream_env: Optional[str]) -> Dict[str, Any]:
     Raises:
         ValueError: for any other value, so a typo fails at boot.
     """
-    if livestream_env in (None, "", "0"):
-        return {"headless": True}
-    if livestream_env == "2":
-        return {
-            "headless": False,
-            "livestream": 2,
-            "renderer": "RaytracedLighting",
-        }
-    raise ValueError(
-        f"unsupported ISAAC_LIVESTREAM value {livestream_env!r}; "
-        "expected '', '0' or '2'"
-    )
+    from isaac_devkit.driver import parse_livestream_env
+
+    if livestream_env not in (None, "", "0", "2"):
+        raise ValueError(
+            f"unsupported ISAAC_LIVESTREAM value {livestream_env!r}; "
+            "expected '', '0' or '2'"
+        )
+    return parse_livestream_env(livestream_env)
 
 
 class PeriodicTimer:

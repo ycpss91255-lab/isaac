@@ -72,6 +72,7 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- **修正 standalone Python 串流設定（isaac#589）。** `parse_livestream_env` 與 `kit_config` 現在透過 Kit 參數啟用 WebRTC 擴充套件，並套用串流畫面與公開位址設定。移除 Isaac Sim 6.2 啟動器未使用的 `livestream` 鍵。
 - `just docker run -t <stage>` 現在也會檢查所選 stage 專屬的綁定掛載來源。若來源不存在，指令會列出缺少的路徑並在啟動容器前以狀態碼 1 結束。其他 stage 專屬的掛載不影響此次啟動（isaac#631）。
 - **修正 sensors 測試的排除範圍（isaac#637）。** 只有 `isaacsim.sensors.experimental.rtx` 會在索引 2 排除 `TestTiledCameraSensor.test_tiled_data`，並保留官方索引 0、1 的排除項目。新增一項 hosted core 回歸測試，逐一檢查 14 個 sensors 啟動腳本的參數。
 - **Python 輸出模式的 GPU 測試在暖機期間等待首張 RGB（isaac#636）。** 至少執行 30 步，以 `MODE_RGB_WAIT_SEC` 指定首幀時限（預設 300 秒），並回報首幀的步數。另增 7 個 hosted core 案例驗證時限及最少暖機步數。
