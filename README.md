@@ -4,7 +4,7 @@
 
 A reusable base repository for NVIDIA Isaac Sim 6.2.0. The Docker development environment is built on [`ycpss91255-lab/base`](https://github.com/ycpss91255-lab/base).
 
-Downstream projects pin this repository as a Git submodule and import the shared Python framework from [framework/isaac_devkit/](framework/isaac_devkit/). [src/](src/README.md) contains driver scripts outside the downstream framework contract.
+Downstream projects pin this repository as a Git submodule and import the shared Python framework from [framework/isaac_devkit/](framework/isaac_devkit/). Import the driver with `from isaac_devkit.driver import IsaacDriver`. [src/](src/README.md) contains driver scripts outside the downstream framework contract.
 
 Scene spawning and articulation drive defaults use Isaac Sim Core Experimental (`isaacsim.core.experimental`). Configure asset physics in sim_asset for asset_converter to write into USD. `IsaacDriver` starts Kit with `isaacsim.SimulationApp`. Downstream application nodes (CoreSAM, AGV bring-up) and the ROS 1 / ROS 2 bridge for Noetic interop live in sibling docker folders.
 
@@ -224,6 +224,8 @@ Notes:
 ## Driver configuration
 
 The base `IsaacDriver` enables only `isaacsim.core.nodes` at boot. To use ROS 2 with this driver, set `ISAAC_IO_PLUGIN` to the external plugin’s `module:function` and pass any Kit extensions it requires through `ISAAC_KIT_EXTRA_ARGS`. Define sensors in sim_asset TOML. asset_converter writes them into the robot or object USD that the scene loads.
+
+When a driver builds a scene from YAML with `build_scene`, use `variant` under `robot` or an `objects` entry to map USD variant set names to selections. For the Robotiq 2F-85 gripper, `variant: {Physics: Physx_Loop}` selects `Physx_Loop` when the asset is referenced. If the asset does not define the set or selection, `build_scene` raises `ValueError` with the prim path, YAML key and available choices.
 
 ### Extra Kit arguments (`ISAAC_KIT_EXTRA_ARGS`)
 
