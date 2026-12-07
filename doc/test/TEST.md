@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1215 tests**.
+**275 tests** total (bats). Hosted pytest collects **1219 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1024 | 55 | 1220 |
+| core | 141 | 1028 | 55 | 1224 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
@@ -534,7 +534,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_import_safety.py` | 9 | Hosted import of each listed `isaac_devkit.*` module (incl. `__init__`) leaves `sys.modules` free of `omni` / `pxr` / `isaacsim` (ADR-0017 section 8 / PRD A1). |
 | `test_no_module_top_isaac_import.py` | 14 | AST static guard: no module-top `import omni\|pxr\|isaacsim` in any package source (catches try/except-disguised module-top imports; mirrors the ruff TID253 config). |
 | `test_output_mode.py` | 12 | `isaac_devkit.output_mode.resolve_output_mode` (isaac#366, #514): unset -> `python`; only `python` passes through; `ros`, `ROS`, `Python`, empty, `both`, leading / trailing space raise `ValueError` naming the offending value, `ISAAC_OUTPUT_MODE` and the allowed set; unrelated variables ignored; defaults to `os.environ`; constants. |
-| `test_output_mode_warmup.py` | 7 | Exercises the first Jetbot RGB callback before, at, and after the wall-clock deadline, including when the minimum warm-up exceeds that deadline (#636). |
+| `test_output_mode_warmup.py` | 11 | Exercises the first Jetbot RGB callback before, at, and after its deadline. Covers a cold renderer, a renderer that produces color without a callback, and a callback delivered before the drawable event or before a slow update returns (#636, #651). |
 | `test_output_hub.py` | 30 | Fake sources exercise callback delivery for RGB, depth, joint state, IMU and both lidars (isaac#365, isaac#88). The float32 depth frame preserves both `+inf` and a finite input value (isaac#608). Lidar callbacks receive C-contiguous float32 `(N,3)` points or paired float32 `(N,)` ranges and angles. Tests cover filtered registration, idle readers, unregistering, a shared copy for multiple consumers, skipped `None` readings, and `ValueError` for unknown kinds or malformed data, including non-finite lidar values. |
 | `test_output_parity_rgb.py` | 8 | `core`. The RGB comparison cases cover the exact-match rule, the inclusive 3× noise and 0.10 limits for each metric, and rejection of differences that passed the former fixed limits (isaac#590). |
 | `test_output_python_readers.py` | 10 | Mock sensors check RGB and depth resolution order `(H, W)`, sensor sharing at matching prims and resolutions, separate sensors for different resolutions, contiguous pixel buffers, joint and IMU field mapping, and suppression of warm-up readings and stale IMU frames. Three AST guard cases check for legacy reader APIs (isaac#590). |
@@ -635,7 +635,17 @@ The `[FILE-TIMING]` report excludes the test files in this directory.
 |------|-------------|
 | `test_scene_default_driver.py` (1) | Opens the Jetbot USD through the launcher, checks its default prim and observes the timeline advancing over 20 updates with no ROS modules loaded. |
 | `test_io_plugin_integration.py` (2) | Boots the Jetbot with the default extensions and checks that the fake I/O plugin creates its marker only when configured. Both cases verify that no ROS client or bridge module was loaded. |
-| `test_output_mode_python_gpu.py` (3) | Requires a Jetbot RGB callback during warm-up and zero ROS 2 bridge nodes. The runner warms up for at least 30 steps and waits up to `MODE_RGB_WAIT_SEC` wall-clock seconds (default 300) for the first callback. It then measures 300 steps and requires p95 below 33.3 ms (#390, #636). |
+| `test_output_mode_python_gpu.py` (3) | Starts the first-callback deadline (`MODE_RGB_WAIT_SEC`, default 300 s) when the Jetbot camera render product first supplies `LdrColor`. Reports elapsed time to that render and to the Python RGB callback. The 900 s Kit subprocess timeout bounds cold startup. After at least 30 warm-up steps, checks that 300 steps have p95 below 33.3 ms and that the graph has zero ROS 2 bridge nodes (#390, #636, #651). |
+
+For the #651 cold-start check, run the complete Jetbot output module ten times
+in succession. Start each run in a fresh Kit process and container with empty
+writable Kit and NVIDIA compute caches. Record `[MODE STARTUP]`, RGB count,
+first tick, step p95 and pytest exit status for each run. For the reverse
+control, run `test_rgb_callback_receives_frame` twice with
+`MODE_RGB_WAIT_SEC=2`, using the same cold-start conditions. On the second
+run, have the RGB reader discard every sample. Native color must still appear,
+with zero callbacks, first tick -1 and a failing RGB assertion. Track step
+timing in #663 and cold-render latency or Vulkan allocation failures in #664.
 
 ## example/ros2/ — app-side ament package tests (colcon test, not in the counts above)
 
