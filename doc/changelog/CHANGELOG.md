@@ -76,6 +76,7 @@
 ### Fixed
 
 - **修正官方相機測試在較慢 GPU 上過早讀取資料的問題（isaac#648）。** sensors 工作在測試容器內修補 Isaac Sim 6.2.0.1 的點雲與非正方形相機測試，等到資料有效或達到更新次數上限，再執行原有斷言。測試在關閉 stage 前釋放相機資源，避免前一個測試延遲銷毀下一個測試的 render product。若映像原始碼與修補不符，CI 會報錯。上游修正後移除此修補。[IsaacSim#966](https://github.com/isaac-sim/IsaacSim/issues/966)
+- **修正 standalone Python 串流設定（isaac#589）。** `parse_livestream_env` 與 `kit_config` 現在透過 Kit 參數啟用 WebRTC 擴充套件，並套用串流畫面與公開位址設定。移除 Isaac Sim 6.2 啟動器未使用的 `livestream` 鍵。
 - **修正 Jetbot 首張 RGB 回呼的 GPU 暖機測試（isaac#651）。** 相機的 render product 第一次產出 `LdrColor` 時開始計算 300 秒回呼時限。冷啟動的 shader 編譯受既有 900 秒子程序上限約束。測試記錄首次渲染與首次 Python 回呼的牆鐘耗時。
 - 修正 rc1 驗收清單的啟動說明，保留 rc1 延後物理步進的背景，並註明後續 driver 直接以 `isaacsim.SimulationApp` 啟動 Kit（#475、#480）。
 - `just docker run -t <stage>` 現在也會檢查所選 stage 專屬的綁定掛載來源。若來源不存在，指令會列出缺少的路徑並在啟動容器前以狀態碼 1 結束。其他 stage 專屬的掛載不影響此次啟動（isaac#631）。
