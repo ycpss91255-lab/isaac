@@ -46,6 +46,12 @@ def test_action_graph_guide_is_absent():
     assert not _RETIRED_GUIDE.exists()
 
 
+def test_rc1_checklist_identifies_the_current_driver_launcher():
+    checklist = (_ROOT / "doc/v1.0.0-rc1-acceptance.md").read_text(encoding="utf-8")
+    assert "AppLauncher" not in checklist
+    assert "isaacsim.SimulationApp" in checklist
+
+
 def test_active_docs_and_readmes_do_not_reference_action_graph_guide():
     skipped_names = {".git", ".base", "node_modules"}
     skipped_dirs = {_DOCS / "adr", _ROOT / "doc/changelog"}
