@@ -13,6 +13,7 @@ pytestmark = pytest.mark.core
 
 _RUNNER = (Path(__file__).resolve().parents[2] / "integration" / "pytest"
            / "_output_cost_runner.py")
+_LIDAR_MOUNT = "/World/Robot/chassis/HubLidars"
 _CASES = {
     "cam_640_30hz": ("rgb", (640, 480), 30, 33.3),
     "cam_640_60hz": ("rgb", (640, 480), 60, 16.7),
@@ -72,8 +73,8 @@ def test_cases_define_sensor_kind_resolution_rate_and_budget(monkeypatch):
     ("depth_640", {"cameras": [("depth", "/World/HubDepth", 640, 480, True)]}, ["depth"]),
     ("jsimu", {"joint": ("/World/Robot/chassis",),
                "imu": ("imu", "/World/Robot/chassis/HubImu")}, ["joint_state", "imu"]),
-    ("lidar_3d", {"lidars_3d": [("lidar_3d", "/World/Robot/chassis/HubLidars/Cloud")]}, ["lidar_3d"]),
-    ("lidar_2d", {"lidars_2d": [("lidar_2d", "/World/Robot/chassis/HubLidars/Scan")]}, ["lidar_2d"]),
+    ("lidar_3d", {"lidars_3d": [("lidar_3d", f"{_LIDAR_MOUNT}/Cloud")]}, ["lidar_3d"]),
+    ("lidar_2d", {"lidars_2d": [("lidar_2d", f"{_LIDAR_MOUNT}/Scan")]}, ["lidar_2d"]),
 ])
 def test_case_selects_only_its_usd_outputs(monkeypatch, tmp_path, name, expected, kinds):
     from pxr import Usd, UsdGeom
@@ -90,7 +91,8 @@ def test_case_selects_only_its_usd_outputs(monkeypatch, tmp_path, name, expected
     scene_path = str(tmp_path / "scene.usda")
     _write_hub_scene(robot_path, scene_path)
 
-    options, selected_kinds = _load_runner(monkeypatch).case_outputs(Usd.Stage.Open(scene_path), name)
+    runner = _load_runner(monkeypatch)
+    options, selected_kinds = runner.case_outputs(Usd.Stage.Open(scene_path), name)
     assert options == expected
     assert selected_kinds == kinds
 

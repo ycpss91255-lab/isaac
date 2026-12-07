@@ -15,6 +15,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 import time
 from collections import defaultdict
 from functools import partial
@@ -40,10 +41,28 @@ CASES = {
     )
 }
 
-_LIDAR_CONFIGS = {
-    "lidar_3d": "ouster_os1.yaml",
-    "lidar_2d": "example_rotary_2d.yaml",
-}
+
+def case_outputs(stage, name):
+    """Select the OutputHub inputs and callback kinds for one measurement."""
+    from _output_hub_runner import _CHASSIS, hub_sensor_paths
+    from isaac_devkit.output import (
+        CameraOutput, ImuOutput, JointOutput, Lidar2dOutput, Lidar3dOutput,
+    )
+
+    paths = hub_sensor_paths(stage)
+    case = CASES[name]
+    kind = case["kind"]
+    if kind == "jsimu":
+        return {"joint": JointOutput(_CHASSIS),
+                "imu": ImuOutput("imu", paths["imu"])}, ["joint_state", "imu"]
+    if kind == "lidar_3d":
+        return {"lidars_3d": [Lidar3dOutput(name, paths["3d_lidar"])]}, [kind]
+    if kind == "lidar_2d":
+        return {"lidars_2d": [Lidar2dOutput(name, paths["2d_lidar"])]}, [kind]
+    depth = kind == "depth"
+    path = paths["depth_camera" if depth else "camera"]
+    camera = CameraOutput(kind, path, *case["resolution"], depth=depth)
+    return {"cameras": [camera]}, [kind]
 
 
 def summarize(values):
@@ -159,7 +178,7 @@ def _frame_has_output(frame):
 def _verify_output(app, out, kinds):
     """Check delivery after timing, allowing several scans for lidar returns."""
     missing = set(kinds)
-    max_ticks = 1 if missing.isdisjoint(_LIDAR_CONFIGS) else 600
+    max_ticks = 1 if missing.isdisjoint(("lidar_2d", "lidar_3d")) else 600
 
     def record(frame):
         if _frame_has_output(frame):
@@ -223,6 +242,64 @@ def _measure_blocks(steps, measure, register, unregister, noise_floor):
     return run
 
 
+def _run_repeats(app, args, name, scene_dir):
+    """Open a fresh copy of the USD fixture for each pair-block measurement run."""
+    import omni.timeline
+    import omni.usd
+    from pxr import PhysxSchema
+
+    from _output_hub_runner import _write_hub_scene
+    from isaac_devkit.output import setup_output
+
+    timeline = omni.timeline.get_timeline_interface()
+    context = omni.usd.get_context()
+    robot_usd = args.robot_usd
+    if "://" not in robot_usd:
+        robot_usd = str(Path(robot_usd).resolve())
+    hz = CASES[name]["hz"]
+    runs = []
+    for repeat in range(args.repeats):
+        scene_path = str(scene_dir / f"scene-{repeat}.usda")
+        _write_hub_scene(robot_usd, scene_path)
+        opened = context.open_stage(scene_path)
+        if not (opened[0] if isinstance(opened, tuple) else opened):
+            raise RuntimeError(f"Could not open cost scene {scene_path}: {opened}")
+        stage = context.get_stage()
+        stage.SetTimeCodesPerSecond(hz)
+        scene = stage.GetPrimAtPath("/World/PhysicsScene")
+        PhysxSchema.PhysxSceneAPI.Apply(scene).CreateTimeStepsPerSecondAttr(hz)
+        for _ in range(10):
+            app.update()
+        options, kinds = case_outputs(stage, name)
+        out = setup_output(**options)
+        timeline.play()
+        register = partial(out.register, _discard_frame, kinds=kinds)
+        unregister = partial(out.unregister, _discard_frame)
+        _warm_up(app, out, args.warmup_sec)
+        if not args.noise_floor:
+            register()
+        _warm_up(app, out, args.warmup_sec)
+        if not args.noise_floor:
+            unregister()
+
+        run = _measure_blocks(args.steps, partial(_measure_phase, app, out),
+                              register, unregister, args.noise_floor)
+        run.update(steps=args.steps, warmup_sec=args.warmup_sec,
+                   loadavg=os.getloadavg())
+
+        if not args.noise_floor:
+            _verify_output(app, out, kinds)
+        del register, unregister, out
+        timeline.stop()
+        app.update()
+
+        runs.append(run)
+        metric = "diff_ms" if args.noise_floor else "extra_ms"
+        print(f"[COST CASE] {name} run={len(runs)} "
+              f"{metric}={run[metric]:.4f}", flush=True)
+    return runs
+
+
 def _main():
     parser = build_parser()
     args = parser.parse_args()
@@ -238,10 +315,7 @@ def _main():
     if not math.isfinite(args.warmup_sec) or args.warmup_sec < 0:
         parser.error("--warmup-sec must be finite and nonnegative")
 
-    from _output_hub_runner import _build_stage, _CAMERA, _CHASSIS, _IMU
-
     name = "jsimu" if args.case == "jsimu_200hz" else args.case
-    case = CASES[name]
     os.environ["ISAAC_OUTPUT_MODE"] = "python"
     os.environ["ISAAC_LIVESTREAM"] = "0"
     sys.path.insert(0, str(args.repo_root.resolve() / "framework"))
@@ -249,87 +323,18 @@ def _main():
 
     app = None
     try:
-        from isaac_devkit.output import (
-            CameraOutput, ImuOutput, JointOutput, Lidar2dOutput, Lidar3dOutput,
-            setup_output,
-        )
-        from isaac_devkit.sensors import load_config, setup_sensor
-
         with time_kit_boot() as SimulationApp:
             app = SimulationApp({
                 "headless": True,
                 "extra_args": [
                     "--enable", "isaacsim.core.nodes",
+                    "--enable", "isaacsim.sensors.experimental.rtx",
                     "--enable", "isaacsim.sensors.experimental.physics",
                     "--/app/runLoops/main/rateLimitEnabled=false",
                 ],
             })
-        import omni.timeline
-        import omni.usd
-        from isaacsim.sensors.experimental.physics import IMU
-        from pxr import PhysxSchema
-
-        timeline = omni.timeline.get_timeline_interface()
-        runs = []
-        for _ in range(args.repeats):
-            _build_stage(args.robot_usd)
-            stage = omni.usd.get_context().get_stage()
-            stage.SetTimeCodesPerSecond(case["hz"])
-            scene = stage.GetPrimAtPath("/World/PhysicsScene")
-            physics = PhysxSchema.PhysxSceneAPI.Apply(scene)
-            physics.CreateTimeStepsPerSecondAttr(case["hz"])
-            for _ in range(10):
-                app.update()
-            IMU.create(_IMU)
-
-            kind = case["kind"]
-            if kind == "jsimu":
-                out = setup_output(joint=JointOutput(_CHASSIS),
-                                   imu=ImuOutput("imu", _IMU))
-                kinds = ["joint_state", "imu"]
-            elif kind in _LIDAR_CONFIGS:
-                cfg = load_config(args.repo_root / "src/config/lidar"
-                                  / _LIDAR_CONFIGS[kind])
-                cfg["mount"]["parent_prim"] = _CHASSIS
-                if kind == "lidar_2d":
-                    # Tilt the planar scan toward the ground for a reliable return.
-                    cfg["mount"]["pose"]["rpy"] = [0, 15, 0]
-                prim = setup_sensor(cfg, stage)
-                if kind == "lidar_3d":
-                    out = setup_output(lidars_3d=[Lidar3dOutput(name, prim)])
-                else:
-                    out = setup_output(lidars_2d=[Lidar2dOutput(name, prim)])
-                kinds = [kind]
-            else:
-                camera = CameraOutput(kind, _CAMERA, *case["resolution"],
-                                      depth=kind == "depth")
-                out = setup_output(cameras=[camera])
-                kinds = [kind]
-            timeline.play()
-            register = partial(out.register, _discard_frame, kinds=kinds)
-            unregister = partial(out.unregister, _discard_frame)
-            _warm_up(app, out, args.warmup_sec)
-            if not args.noise_floor:
-                register()
-            _warm_up(app, out, args.warmup_sec)
-            if not args.noise_floor:
-                unregister()
-
-            run = _measure_blocks(args.steps, partial(_measure_phase, app, out),
-                                  register, unregister, args.noise_floor)
-            run.update(steps=args.steps, warmup_sec=args.warmup_sec,
-                       loadavg=os.getloadavg())
-
-            if not args.noise_floor:
-                _verify_output(app, out, kinds)
-            del register, unregister, out
-            timeline.stop()
-            app.update()
-
-            runs.append(run)
-            metric = "diff_ms" if args.noise_floor else "extra_ms"
-            print(f"[COST CASE] {name} run={len(runs)} "
-                  f"{metric}={run[metric]:.4f}", flush=True)
+        with tempfile.TemporaryDirectory(prefix="output-cost-") as scene_dir:
+            runs = _run_repeats(app, args, name, Path(scene_dir))
         args.out.write_text(json.dumps({"case": name, "runs": runs}, indent=2)
                             + "\n", encoding="utf-8")
         print("[COST EXIT CLEAN]", flush=True)

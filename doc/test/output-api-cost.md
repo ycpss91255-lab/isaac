@@ -22,7 +22,7 @@ The prototype measured `cam_640` at +0.448 ms (1.3% of budget), `cam_1280` at +0
 
 ## Noise floor and contamination
 
-Every row is flagged contaminated. Other Isaac containers ran concurrently, and no isolated idle window became available within the waiting limit. The one-minute host load average was between 10 and 69 at run end (peaking near 99 while waiting for a quiet window) during measurement. The per-run table shows the readings at run end, which ranged from 10.27 to 68.96.
+The five recorded rows predate the USD sensor migration and are flagged contaminated. The USD runner and both lidar cases await measurement on an idle host. Other Isaac containers ran concurrently, and no isolated idle window became available within the waiting limit. The one-minute host load average was between 10 and 69 at run end (peaking near 99 while waiting for a quiet window) during measurement. The per-run table shows the readings at run end, which ranged from 10.27 to 68.96.
 
 No dedicated baseline-vs-baseline run was performed. The observed run-to-run spread in extra ms serves as the noise floor for each case. In the first runs of `cam_640_30hz` and `jsimu`, the with-output phase finished faster than the baseline. Those negative differences show that contention noise can exceed the API cost. Treat these means as rough upper-bound indications only. The prototype figures remain the reference pending a re-run on an idle host using the runner and steps below.
 
@@ -57,13 +57,13 @@ From the repository root on an idle single-GPU host, build the test image and op
 ./script/run.sh -t test -- bash
 ```
 
-Inside the container, work from the repository root and set `JETBOT_USD` to the container-visible path of the official Jetbot USD. Run the five cases sequentially and render the saved JSON files.
+Inside the container, work from the repository root and set `JETBOT_USD` to the container-visible path of the official Jetbot USD. The runner opens a temporary Jetbot scene with USD-authored sensors for each repeat. Run the seven cases sequentially and render the saved JSON files.
 
 ```sh
 set -e
 runner=test/integration/pytest/_output_cost_runner.py
 results=$(mktemp -d)
-for case_name in cam_1280 cam_640_30hz cam_640_60hz depth_640 jsimu
+for case_name in cam_1280 cam_640_30hz cam_640_60hz depth_640 jsimu lidar_3d lidar_2d
 do
     /isaac-sim/python.sh "$runner" --case "$case_name" \
         --robot-usd "${JETBOT_USD:?Set JETBOT_USD to the official Jetbot USD path}" \
