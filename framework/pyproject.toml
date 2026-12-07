@@ -65,23 +65,9 @@ exclude_also = [
     # Standard non-runtime lines.
     "if __name__ == .__main__.:",
     "raise NotImplementedError",
-    # materials is now fully pure (color is a spawn-time cfg param,
-    # ADR-0018 decision 7); no Isaac-side appliers to exclude.
-    # sensors: Isaac-side dispatchers / builders.
-    "def setup_sensor\\(",
-    "def _setup_camera_dispatch\\(",
-    "def _setup_lidar\\(",
-    "def _setup_imu\\(",
-    "def setup_camera\\(",
-    "def _setup_realsense\\(",
-    "def _setup_custom\\(",
-    "def _setup_zed\\(",
-    "def set_camera_intrinsics\\(",
-    "def resolve_asset_url\\(",
-    "def set_xform_pose\\(",
     # scene: Isaac-side stage build and prim authoring
     # (ADR-0018). The pure adapter (to_spawn_specs / rpy_to_quat /
-    # _usd_spec / _material_diffuse_for) stays counted.
+    # _usd_spec) stays counted.
     "def build_scene\\(",
     "def _spawn\\(",
     "def _apply_mobility\\(",

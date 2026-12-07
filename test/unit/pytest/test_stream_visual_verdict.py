@@ -57,18 +57,18 @@ def test_pixel_classifiers_use_strict_cutoffs():
 @pytest.mark.parametrize(
     "stats_change, rtc_change, passes",
     [
-        ({}, {}, True),
+        ({"brightFraction": 0.1}, {}, True),
         ({}, {"connected": False}, False),
         ({}, {"tracks": 0}, False),
         ({}, {"video_width": 0}, False),
         ({"meanLuma": 7.99}, {}, False),
         ({"maxLuma": 31.99}, {}, False),
-        ({"brightFraction": 0.0499}, {}, False),
+        ({"brightFraction": 0.0999}, {}, False),
         ({"redFraction": 0.0099}, {}, False),
     ],
     ids=["at-all-thresholds", "disconnected", "no-track", "no-video",
          "dim-mean", "dim-peak", "too-few-bright", "too-little-red"],
 )
 def test_each_gate_is_required(stats_change, rtc_change, passes):
-    stats = dict(meanLuma=8, maxLuma=32, brightFraction=0.05, redFraction=0.01)
+    stats = dict(meanLuma=8, maxLuma=32, brightFraction=0.1, redFraction=0.01)
     assert _passes(_verdict(), {**stats, **stats_change}, **rtc_change) is passes

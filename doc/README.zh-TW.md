@@ -4,7 +4,7 @@
 
 可重用的 NVIDIA Isaac Sim 6.2.0 基礎 repo，提供以 [`ycpss91255-lab/base`](https://github.com/ycpss91255-lab/base) 建置的 Docker 開發環境。
 
-下游專案將本 repo 固定為 Git submodule，從 [framework/isaac_devkit/](../framework/isaac_devkit/) 匯入共用 Python 框架。[src/](../src/README.md) 提供驅動腳本及感測器設定，位於下游框架契約之外。
+下游專案將本 repo 固定為 Git submodule，從 [framework/isaac_devkit/](../framework/isaac_devkit/) 匯入共用 Python 框架。請用 `from isaac_devkit.driver import IsaacDriver` 匯入驅動類別。[src/](../src/README.md) 提供驅動腳本，位於下游框架契約之外。
 
 場景生成與 articulation drive 預設值使用 Isaac Sim Core Experimental（`isaacsim.core.experimental`）。資產物理參數在 sim_asset 設定，由 asset_converter 寫入 USD。`IsaacDriver` 透過 `isaacsim.SimulationApp` 啟動 Kit。下游 application node（CoreSAM、AGV bring-up）以及對接 Noetic 的 ROS 1 / ROS 2 bridge 放在相鄰的 docker folder。
 
@@ -27,6 +27,8 @@ NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；為何不�
 ```
 
 > cache 目錄必須在 container mount 之**前**就存在，且 owner 是你。否則 docker daemon 會以 **root** 身份建立它們，Kit 就無法寫入自己的 cache。`init_isaac_dirs.sh` 會建立這些目錄，pre-run hook 也會在每次 `just docker run` 之前再跑一次。如果目錄已經是 root 所有，腳本會停下並印出 `chown` 修正指令。
+>
+> `just docker run -t <stage>` 會合併 `setup.toml` 與 `setup.local.toml`，檢查頂層及所選 stage 的綁定掛載。若缺少來源，指令會列出路徑並在啟動容器前中止。若來源是 `./models` 這類目錄，請在專案根目錄執行 `mkdir -p ./models`。若掛載的是檔案，請將檔案放到來源路徑。
 
 接著**只選一條**路徑。各 stage 互相獨立：只 build 你要跑的那個 stage。走 headless 路徑之前**不需要**先 build devel。
 
@@ -186,7 +188,26 @@ tail -f "$(ls -t isaac-sim/kit/logs/Kit/*/*/kit_*.log | head -1)"
 just docker stop
 ```
 
-`config/host.yaml` 是 gitignored、per-machine。它的 `network.public_ip` 會 mount 進兩個 container：Isaac 端由 `runheadless-host-config.sh` 讀取轉成 Kit `publicEndpointAddress` 參數；web-viewer 端由 entrypoint 讀取設成 `SIGNALING_SERVER`。
+`config/host.yaml` 是各主機獨立的設定檔，由 Git 忽略，並掛載到兩個容器。web-viewer 的進入點使用 `network.public_ip` 設定 `SIGNALING_SERVER`。Isaac 端的 `runheadless-host-config.sh` 透過 Kit 參數 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 傳入該位址。當 `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，Python 的 `IsaacDriver` 也會設定此參數。對驅動程式而言，`PUBLIC_IP` 可覆寫檔案中的值，而在 `ISAAC_KIT_EXTRA_ARGS` 中手動指定的位址優先於兩者。
+驅動程式採用 `PUBLIC_IP` 時，若值含有 `[A-Za-z0-9.-]` 以外的字元，就會拋出 `ValueError`。
+
+若要在串流畫面顯示 Isaac Sim 的選單、面板與 Stage 樹，請在啟動串流容器前，於 `config/host.yaml` 設定 `livestream.ui`。
+
+```yaml
+livestream:
+  ui: ui
+```
+
+省略 `ui` 或設為 `scene` 時，只會串流場景。串流啟動腳本（`runheadless-host-config.sh`）直接啟動 Kit，在 `scene` 模式下傳入 `--/app/window/hideUi=true`，在 `ui` 模式下傳入 `--/app/window/hideUi=false`。Python 的 `SimulationApp` 驅動程式在 `scene` 模式下將 `hide_ui` 設為 `True`，在 `ui` 模式下設為 `False`。 [NVIDIA SimulationApp 設定說明](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
+
+若要使用 Newton，請在啟動串流容器前，於 `config/host.yaml` 設定頂層的 `physics_engine`（放在 `livestream:` 底下的設定會被忽略）。
+
+```yaml
+physics_engine: newton
+```
+
+省略此設定或設為 `physx` 即使用 PhysX。選擇 `newton` 也會啟用 Kit 擴充套件 `isaacsim.physics.newton`。
+使用無頭容器或直接執行腳本時會略過串流的 post-run hook，請在執行環境中將環境變數 `ISAAC_PHYSICS_ENGINE` 設為 `physx` 或 `newton`。
 
 如需切換 viewer 版本，請在執行 `just docker run -t stream -d` 時，於環境變數或 `.env` 中設定 `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>`。
 
@@ -202,7 +223,9 @@ just docker stop
 
 ## 驅動程式設定
 
-`IsaacDriver` 啟動時預設只啟用 `isaacsim.core.nodes`。要接入 ROS 2，將 `ISAAC_IO_PLUGIN` 設為外部插件的 `module:function`，並透過 `ISAAC_KIT_EXTRA_ARGS` 啟用插件所需的 Kit 擴充套件。感測器設定仍接受 YAML 的 `ros:` 欄位，建立後回傳 USD prim 或掛載路徑。
+`IsaacDriver` 啟動時預設只啟用 `isaacsim.core.nodes`。要接入 ROS 2，將 `ISAAC_IO_PLUGIN` 設為外部插件的 `module:function`，並透過 `ISAAC_KIT_EXTRA_ARGS` 啟用插件所需的 Kit 擴充套件。在 sim_asset TOML 中定義感測器，由 asset_converter 寫入場景載入的機器人或物件 USD。
+
+驅動程式以 `build_scene` 從 YAML 建立場景時，可在 `robot` 或 `objects` 的項目下用 `variant` 指定 USD 變體集名稱與選項的對照。以 Robotiq 2F-85 夾爪為例，`variant: {Physics: Physx_Loop}` 會在引用資產時選用 `Physx_Loop`。若 USD 未定義該變體集或選項，`build_scene` 會拋出 `ValueError`，列出 prim 路徑、YAML 鍵與可用選項。
 
 ### 額外 Kit 參數（`ISAAC_KIT_EXTRA_ARGS`）
 
@@ -229,6 +252,8 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 ### Python 輸出 API（isaac#365）
 
 `isaac_devkit.output.setup_output` 不經 ROS，直接把模擬資料交給 Python callback。種類：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`，順序 `w, x, y, z`）、`lidar_3d`（C 連續的 float32 `(N, 3)` 陣列，每列是一組以公尺為單位的 XYZ 座標）、`lidar_2d`（`ranges` 為距離，單位為公尺，`angles` 為角度，單位為弧度，兩者皆為長度 N 的 float32 向量）。只有已註冊 consumer 的種類才會做 GPU 到 CPU 複製。`ISAAC_OUTPUT_MODE` 僅支援預設值 `python`。其他值（包括 `ros`）都會引發 `ValueError`。`isaac_ros_io` 透過 `ISAAC_IO_PLUGIN` 提供 ROS 輸出（ADR-0025 已被取代）。
+
+深度值依官方 API 的回傳值原樣傳遞。沒有物體的像素值為 `+inf`（請用 `np.isfinite` 判斷有效深度，不要用 `== 0`）。
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
@@ -308,7 +333,9 @@ cap = "MKNOD"
 
 stream 組的 `stream-visual-e2e` GPU job 會啟動 stream stage，驗證 Chromium 持續收到能看見紅色測試方塊的影格。
 
-`core-gpu` 工作依序執行 Isaac Sim 官方 `asset` 與 `deprecated` Python 測試，並將兩份 JUnit 報告上傳至 `official-tests` 產物。
+`core-gpu-pythontests-asset` 工作依序執行 Isaac Sim 官方 `asset` 與 `deprecated` Python 測試，並將兩份 JUnit 報告上傳至 `official-tests-pythontests-asset` 產物。
+
+各 Python 測試分組的預設執行時限為 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。各 job 的分組時限合計加上建置與清理所需的 600 秒，不得超過該步驟的時限（asset 與 deprecated 共用 30 分鐘，core 為 80 分鐘，sensors 為 90 分鐘）。設定 `BUCKET_TIMEOUT_SECONDS` 可讓所有分組採用相同的秒數。分組逾時時，工作會移除該分組的容器、記錄失敗，並繼續執行其餘分組。
 
 `core-official-nativepython` 工作依 core 變更範圍執行 NVIDIA 官方的 standalone Python 測試桶，以及 livestream 與 hello_world 範例。測試桶中的每個案例預設限時 1500 秒，執行步驟限時 55 分鐘，整個工作限時 60 分鐘。本機執行方式與產物請見 [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437)。
 
@@ -335,8 +362,8 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest \
     test/integration/pytest/test_camera_headless.py
 ```
 
-CI 的 `core-gpu` 工作也會執行 Isaac Sim 官方 `core` 與 `sensors` Python 測試。觸發條件、產物與已知例外見[測試指南](test/TEST.md#official-isaac-sim-python-buckets-438-440)。
+CI 的 `core-gpu-pythontests-core` 與 `core-gpu-pythontests-sensors` 工作並行執行 Isaac Sim 官方 `core` 與 `sensors` Python 測試。觸發條件、產物與已知例外見[測試指南](test/TEST.md#official-isaac-sim-python-buckets-438-440)。
 
 對 `test/integration/` 執行 pytest，即可一併執行 GPU 整合測試與 [無 ROS 驗證](../test/integration/no_ros/README.md)。
 
-判定標準是 stdout marker 行（`[BOOT OK]` / `[CAMERA PRIM]` / `[EXIT CLEAN]`），不是 return code — Kit 的 `app.close` 會呼叫 `_exit(0)`。詳見 [doc/test/TEST.md](test/TEST.md)。
+無頭相機測試會檢查 stdout 中的 `[BOOT OK]`、`[CAMERA PRIM]` 和 `[EXIT CLEAN]` 標記。Driver 成功時以結束碼 0 關閉 Kit。生命週期中若發生例外，會先印出 traceback 並寫出緩衝區中的輸出，再以結束碼 1 關閉 Kit。詳見 [doc/test/TEST.md](test/TEST.md)。

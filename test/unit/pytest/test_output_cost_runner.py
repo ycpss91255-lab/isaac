@@ -65,6 +65,36 @@ def test_cases_define_sensor_kind_resolution_rate_and_budget(monkeypatch):
                 case["budget_ms"]) == expected, name
 
 
+@pytest.mark.parametrize(("name", "expected", "kinds"), [
+    ("cam_640_30hz", {"cameras": [("rgb", "/World/HubCam", 640, 480, False)]}, ["rgb"]),
+    ("cam_640_60hz", {"cameras": [("rgb", "/World/HubCam", 640, 480, False)]}, ["rgb"]),
+    ("cam_1280", {"cameras": [("rgb", "/World/HubCam", 1280, 720, False)]}, ["rgb"]),
+    ("depth_640", {"cameras": [("depth", "/World/HubDepth", 640, 480, True)]}, ["depth"]),
+    ("jsimu", {"joint": ("/World/Robot/chassis",),
+               "imu": ("imu", "/World/Robot/chassis/HubImu")}, ["joint_state", "imu"]),
+    ("lidar_3d", {"lidars_3d": [("lidar_3d", "/World/Robot/chassis/HubLidars/Cloud")]}, ["lidar_3d"]),
+    ("lidar_2d", {"lidars_2d": [("lidar_2d", "/World/Robot/chassis/HubLidars/Scan")]}, ["lidar_2d"]),
+])
+def test_case_selects_only_its_usd_outputs(monkeypatch, tmp_path, name, expected, kinds):
+    from pxr import Usd, UsdGeom
+
+    monkeypatch.syspath_prepend(str(_RUNNER.parent))
+    monkeypatch.syspath_prepend(str(_RUNNER.parents[3] / "framework"))
+    from _output_hub_runner import _write_hub_scene
+
+    robot_path = str(tmp_path / "robot.usda")
+    robot = Usd.Stage.CreateNew(robot_path)
+    robot.SetDefaultPrim(UsdGeom.Xform.Define(robot, "/Robot").GetPrim())
+    UsdGeom.Camera.Define(robot, "/Robot/OtherCamera")
+    robot.GetRootLayer().Save()
+    scene_path = str(tmp_path / "scene.usda")
+    _write_hub_scene(robot_path, scene_path)
+
+    options, selected_kinds = _load_runner(monkeypatch).case_outputs(Usd.Stage.Open(scene_path), name)
+    assert options == expected
+    assert selected_kinds == kinds
+
+
 @pytest.mark.parametrize("kind", ["lidar_3d", "lidar_2d"])
 @pytest.mark.parametrize("size, expected", [(0, False), (3, True)])
 def test_lidar_frame_requires_returns(monkeypatch, kind, size, expected):

@@ -37,9 +37,8 @@ def _main() -> None:
             from pxr import Gf, PhysxSchema, UsdGeom, UsdPhysics
 
             if args.engine == "newton":
+                # IsaacDriver.run() already enabled isaacsim.physics.newton (#594).
                 extensions = omni.kit.app.get_app().get_extension_manager()
-                extensions.set_extension_enabled_immediate("isaacsim.physics.newton", True)
-                self._app.update()
                 from isaacsim.physics.newton import (
                     MuJoCoSolverConfig, NewtonConfig, configure_newton,
                 )

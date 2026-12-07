@@ -1,12 +1,13 @@
 """Unit tests for isaac_devkit.scene — host-runnable, no Isaac Sim required.
 
-Tests cover: YAML loading, validation, model path resolution,
-multi-instance generation, and sensor config reference resolution.
+Tests cover: YAML loading, validation, model path resolution and multi-instance generation.
 """
 
 import math
 import sys
+from contextlib import nullcontext
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 import yaml
@@ -42,25 +43,6 @@ def repo_root(tmp_path, model_root):
     root = tmp_path / "isaac"
     # Material YAML paths are relative to the scene repository.
     (root / "model" / "usd" / "object" / "pallet").mkdir(parents=True)
-    sensor_dir = root / "config" / "camera"
-    sensor_dir.mkdir(parents=True)
-    sensor_cfg = {
-        "mount": {"parent_prim": "/World/Robot/base_link", "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
-        "sensor": {"category": "camera", "type": "realsense", "asset_suffix": "x"},
-        "ros": {"topic_prefix": "/cam", "frame_id_prefix": "cam"},
-        "streams": {"color": True, "depth": True},
-    }
-    (sensor_dir / "realsense.yaml").write_text(yaml.dump(sensor_cfg))
-
-    imu_dir = root / "config" / "imu"
-    imu_dir.mkdir(parents=True)
-    imu_cfg = {
-        "mount": {"parent_prim": "/World/Robot/base_link", "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
-        "sensor": {"category": "imu", "type": "imu"},
-        "ros": {"topic_prefix": "/imu", "frame_id_prefix": "imu"},
-    }
-    (imu_dir / "default.yaml").write_text(yaml.dump(imu_cfg))
-
     return root
 
 
@@ -98,10 +80,6 @@ def full_scene(repo_root):
                 "spacing": [0, 0.2, 0],
             },
         ],
-        "sensors": [
-            "config/camera/realsense.yaml",
-            "config/imu/default.yaml",
-        ],
     }
     path = repo_root / "scene" / "full.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -126,7 +104,6 @@ class TestLoadScene:
         scene = scene_builder.load_scene(full_scene, repo_root=repo_root)
         assert "robot" in scene
         assert len(scene["objects"]) == 2
-        assert len(scene["sensors"]) == 2
 
     def test_rejects_missing_file(self, tmp_path):
         with pytest.raises(FileNotFoundError):
@@ -358,22 +335,52 @@ class TestGenerateInstances:
         assert len(instances) == 1
 
 
-class TestResolveSensorConfigs:
-    def test_resolves_sensor_paths(self, full_scene, repo_root):
-        scene = scene_builder.load_scene(full_scene, repo_root=repo_root)
-        resolved = scene_builder.resolve_sensor_configs(scene, repo_root)
-        assert len(resolved) == 2
-        assert all(Path(p).exists() for p in resolved)
+@pytest.mark.parametrize("placement", ["scene", "robot", "object"])
+def test_build_scene_rejects_sensor_config_before_resolving_models(placement):
+    scene = {"robot": {}, "objects": [{}]}
+    entry = {"scene": scene, "robot": scene["robot"], "object": scene["objects"][0]}[placement]
+    entry["sensors"] = []
+    with pytest.raises(ValueError, match="sensors must come from USD"):
+        scene_builder.build_scene(scene, stage=None, repo_root=None)
 
-    def test_rejects_missing_sensor_config(self, repo_root):
-        scene = {"sensors": ["config/lidar/nonexistent.yaml"]}
-        with pytest.raises(FileNotFoundError):
-            scene_builder.resolve_sensor_configs(scene, repo_root)
 
-    def test_empty_sensors_ok(self, repo_root):
-        scene = {}
-        resolved = scene_builder.resolve_sensor_configs(scene, repo_root)
-        assert resolved == []
+@pytest.mark.parametrize(
+    ("variant", "reason"),
+    [
+        ({"Missing": "low"}, "Invalid variant set: 'Missing'. Available sets: ['Mesh']"),
+        (
+            {"Mesh": "missing"},
+            "Invalid variant selection (variant set: 'Mesh'): 'missing'. "
+            "Available selections (variant set: 'Mesh'): ['low']",
+        ),
+    ],
+    ids=("missing-set", "missing-selection"),
+)
+def test_build_scene_reports_reference_variant_errors(repo_root, stub_module, variant, reason):
+    stage = stub_module("isaacsim.core.experimental.utils.stage")
+    stage.use_stage = nullcontext
+    stage.add_reference_to_stage = Mock(side_effect=ValueError(reason))
+    stub_module("isaacsim.core.experimental.utils.backend").use_backend = nullcontext
+    stub_module("isaacsim.core.experimental.utils.semantics")
+    stub_module("isaacsim.core.experimental.utils.prim")
+    objects = stub_module("isaacsim.core.experimental.objects")
+    objects.DistantLight = Mock()
+    objects.Cube = Mock()
+    stub_module("isaacsim.core.experimental.prims").XformPrim = Mock()
+
+    scene = _scene_dict(robot={"variant": variant})
+    with pytest.raises(ValueError) as exc:
+        scene_builder.build_scene(scene, stage=object(), repo_root=repo_root)
+
+    model = scene_builder.resolve_model_path(OPENBASE_MODEL, repo_root)
+    stage.add_reference_to_stage.assert_called_once_with(
+        str(model), "/World/Robot", variants=list(variant.items())
+    )
+    message = str(exc.value)
+    assert "/World/Robot" in message
+    assert "'variant'" in message
+    assert "USD" in message
+    assert reason in message
 
 
 class TestRpyToQuat:
@@ -435,6 +442,12 @@ def _scene_dict(robot=None, objects=None, environment=None):
 
 class TestToSpawnSpecs:
     """Pure YAML -> SpawnSpec mapping; asserted without a live stage."""
+
+    @pytest.mark.parametrize("variant", ["Mesh=low", {"Mesh": 1}, {1: "low"}])
+    def test_variant_error_for_invalid_mapping(self, variant, repo_root):
+        scene = _scene_dict(robot={"variant": variant})
+        with pytest.raises(ValueError, match=r"/World/Robot.*'variant'.*mapping"):
+            scene_builder.to_spawn_specs(scene, repo_root)
 
     def test_default_environment_emits_light_only(self, repo_root):
         # No environment block -> no ground, but a default light is emitted.
@@ -613,7 +626,7 @@ class TestToSpawnSpecs:
                     {
                         "model": "object/pallet/pallet.usd",
                         "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
-                        "variant": {"shape": "tall"},
+                        "variant": {"shape": "tall", "mesh": "simple"},
                     }
                 ]
             ),
@@ -622,7 +635,7 @@ class TestToSpawnSpecs:
         obj = next(
             s for s in specs if s.prim_path.startswith("/World/Objects/")
         )
-        assert obj.kwargs["variants"] == {"shape": "tall"}
+        assert obj.kwargs["variants"] == [("shape", "tall"), ("mesh", "simple")]
 
     def test_specs_are_json_serializable(self, repo_root):
         import json
@@ -632,55 +645,6 @@ class TestToSpawnSpecs:
         )
         # NamedTuple -> list of fields; every field is plain data.
         json.dumps([list(s) for s in specs])
-
-    def test_material_diffuse_recorded(self, repo_root, tmp_path):
-        # A material YAML referenced by an object records a diffuse color
-        # under visual_material_diffuse so build_scene can attach it.
-        material = {
-            "materials": {
-                "/Looks/Body": {
-                    "shader": "OmniPBR",
-                    "diffuse_color": [0.1, 0.2, 0.3],
-                }
-            }
-        }
-        mat_path = repo_root / "model" / "usd" / "object" / "pallet" / "mat.yaml"
-        mat_path.write_text(yaml.dump(material))
-        specs = scene_builder.to_spawn_specs(
-            _scene_dict(
-                objects=[
-                    {
-                        "model": "object/pallet/pallet.usd",
-                        "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
-                        "material": "model/usd/object/pallet/mat.yaml",
-                    }
-                ]
-            ),
-            repo_root,
-        )
-        obj = next(
-            s for s in specs if s.prim_path.startswith("/World/Objects/")
-        )
-        assert obj.kwargs["visual_material_diffuse"] == pytest.approx(
-            (0.1, 0.2, 0.3)
-        )
-
-    def test_no_material_no_diffuse_key(self, repo_root):
-        specs = scene_builder.to_spawn_specs(
-            _scene_dict(
-                objects=[
-                    {
-                        "model": "object/pallet/pallet.usd",
-                        "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
-                    }
-                ]
-            ),
-            repo_root,
-        )
-        obj = next(
-            s for s in specs if s.prim_path.startswith("/World/Objects/")
-        )
-        assert "visual_material_diffuse" not in obj.kwargs
 
 
 @pytest.mark.parametrize("key", [
@@ -724,3 +688,94 @@ def test_load_scene_rejects_asset_physics_before_resolving_models(repo_root, tmp
     path.write_text(yaml.safe_dump(scene))
     with pytest.raises(ValueError, match="physics_material.*sim_asset.*asset_converter"):
         scene_builder.load_scene(path, repo_root)
+
+
+@pytest.mark.parametrize("fields", [
+    pytest.param({"material": "paint.yaml"}, id="material"),
+    pytest.param({"materials": {}}, id="materials"),
+    pytest.param({"visual_material": None}, id="visual-material"),
+    pytest.param({"visual_material_diffuse": [1, 0, 0]}, id="visual-material-diffuse"),
+])
+def test_load_scene_rejects_object_material_before_resolving_models(tmp_path, fields):
+    scene = _scene_dict(robot={"model": "missing-robot.usd"})
+    scene["objects"] = [{
+        "model": "missing-object.usd",
+        "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
+        **fields,
+    }]
+    path = tmp_path / "scene.yaml"
+    path.write_text(yaml.safe_dump(scene))
+    with pytest.raises(ValueError, match="material.*sim_asset.*asset_converter") as exc:
+        scene_builder.load_scene(path, tmp_path)
+    assert "URDF" in str(exc.value) and "USD" in str(exc.value)
+
+
+@pytest.mark.parametrize("field", [
+    "robot.material",
+    "robot.visual_material",
+    "environment.material",
+    "environment.light.material",
+    "material",
+])
+def test_load_scene_rejects_scene_material_before_resolving_models(tmp_path, field):
+    scene = _scene_dict(robot={"model": "missing-robot.usd"}, environment={"light": {}})
+    *sections, key = field.split(".")
+    target = scene
+    for section in sections:
+        target = target[section]
+    target[key] = None
+
+    path = tmp_path / "scene.yaml"
+    path.write_text(yaml.safe_dump(scene))
+    with pytest.raises(ValueError, match="material.*sim_asset.*asset_converter") as exc:
+        scene_builder.load_scene(path, tmp_path)
+    assert "URDF" in str(exc.value) and "USD" in str(exc.value)
+
+
+@pytest.mark.parametrize(("section", "key"), [
+    ("object", "visual_material"),
+    ("light", "material_path"),
+    ("ground", "visual_material_diffuse"),
+])
+def test_load_scene_rejects_material_overrides_before_resolving_models(tmp_path, section, key):
+    overrides = {key: None}
+    scene = _scene_dict(robot={"model": "missing-robot.usd"})
+    if section == "object":
+        scene["objects"] = [dict(scene["robot"], spawn_overrides=overrides)]
+    elif section == "light":
+        scene["environment"] = {"light": {"spawn_overrides": overrides}}
+    else:
+        scene["environment"] = {"ground_plane": True, "ground_overrides": overrides}
+
+    path = tmp_path / "scene.yaml"
+    path.write_text(yaml.safe_dump(scene))
+    with pytest.raises(ValueError, match="material.*sim_asset.*asset_converter") as exc:
+        scene_builder.load_scene(path, tmp_path)
+    assert "URDF" in str(exc.value) and "USD" in str(exc.value)
+
+
+def test_load_scene_distinguishes_physics_and_material_overrides(tmp_path):
+    path = tmp_path / "scene.yaml"
+    for key, guidance in (
+        ("physics_material", r"physics_material.*physics.*sim_asset.*asset_converter"),
+        ("material", r"material.*sim_asset.*asset_converter"),
+    ):
+        scene = _scene_dict(robot={"model": "missing.usd", "spawn_overrides": {key: None}})
+        path.write_text(yaml.safe_dump(scene))
+        with pytest.raises(ValueError, match=guidance):
+            scene_builder.load_scene(path, tmp_path)
+
+
+def test_generate_instances_drops_material_and_preserves_structural_variant():
+    entry = {
+        "model": "crate.usd",
+        "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
+        "count": 2,
+        "variant": {"shape": "tall"},
+        "material": "paint.yaml",
+    }
+    instances = scene_builder.generate_instances(entry)
+    assert len(instances) == 2
+    for instance in instances:
+        assert "material" not in instance
+        assert instance["variant"] == {"shape": "tall"}

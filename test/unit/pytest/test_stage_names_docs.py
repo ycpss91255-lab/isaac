@@ -14,15 +14,8 @@ def test_driver_has_no_retired_stream_stage():
     assert "headless-stream" not in driver.read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize(
-    "guide_path",
-    (
-        "src/doc/standalone_livestream_workflow.md",
-        "src/doc/zed_install.md",
-    ),
-)
-def test_docs_use_current_stage_names(guide_path):
-    guide = _REPO_ROOT / guide_path
+def test_docs_use_current_stage_names():
+    guide = _REPO_ROOT / "src/doc/standalone_livestream_workflow.md"
     forbidden_phrases = (
         "-t standalone",
         "headless-stream",

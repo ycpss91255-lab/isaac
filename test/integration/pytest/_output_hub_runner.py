@@ -3,18 +3,20 @@
 Run with Isaac's python:
 
     /isaac-sim/python.sh _output_hub_runner.py \\
-        --repo-root <repo> --robot-usd <official jetbot.usd>
+        --repo-root <repo> --robot-usd <official jetbot.usd> --scene-usd <temporary scene.usda>
 
-Builds a ground + the official Jetbot, adds a camera, IMU and two lidars,
-calls ``setup_output`` in python mode, registers one callback per kind,
-steps the app and prints marker lines (Kit's ``app.close`` calls
+Builds a ground + the official Jetbot, adds a sky-facing camera, IMU and
+two lidars, calls ``setup_output`` in python mode, registers one callback
+per kind, steps the app and prints marker lines (Kit's ``app.close`` calls
 ``_exit(0)``, so the test asserts on markers, not the exit code):
 
     [HUB RGB] count=N dtype=... shape=...
     [HUB DEPTH] count=N dtype=... shape=...
+    [HUB DEPTH_EMPTY] count=N total=T finite=F inf=K zero=Z nan=M
     [HUB JOINT] count=N names=K
     [HUB IMU] count=N orientation_len=4
     [HUB LIDAR3D] count=N dtype=... shape=...
+    [HUB LIDAR3D_GEOM] points=N finite=F ground=G ground_z_mean_abs=... ground_z_max_abs=... ground_z_rms=... range_min=... range_max=...
     [HUB LIDAR2D] count=N dtype=... shape=... angles_dtype=... angles_shape=...
     [HUB EXIT CLEAN]
     [HUB RAISED] <exception>
@@ -30,18 +32,21 @@ from pathlib import Path
 
 _ROBOT = "/World/Robot"
 _CHASSIS = f"{_ROBOT}/chassis"
-_CAMERA = f"{_CHASSIS}/HubCam"
+_CAMERA = "/World/HubCam"
 _IMU = f"{_CHASSIS}/HubImu"
 _WIDTH, _HEIGHT = 640, 480
 _STEPS = 300
 
 
-def _build_stage(robot_usd):
-    import omni.usd
+def _build_stage(robot_usd, stage=None):
     from pxr import Gf, UsdGeom, UsdLux, UsdPhysics
 
-    omni.usd.get_context().new_stage()
-    stage = omni.usd.get_context().get_stage()
+    if stage is None:
+        import omni.usd
+
+        omni.usd.get_context().new_stage()
+        stage = omni.usd.get_context().get_stage()
+    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
     UsdGeom.Xform.Define(stage, "/World")
     UsdPhysics.Scene.Define(stage, "/World/PhysicsScene")
     UsdLux.DistantLight.Define(stage, "/World/Sun").GetIntensityAttr().Set(
@@ -55,20 +60,66 @@ def _build_stage(robot_usd):
     UsdPhysics.CollisionAPI.Apply(ground.GetPrim())
     stage.DefinePrim(_ROBOT).GetReferences().AddReference(robot_usd)
     cam = UsdGeom.Camera.Define(stage, _CAMERA)
-    UsdGeom.Xformable(cam.GetPrim()).AddTranslateOp().Set(
-        Gf.Vec3d(0.0, 0.0, 0.5)
-    )
+    xf = UsdGeom.Xformable(cam.GetPrim())
+    xf.AddTranslateOp().Set(Gf.Vec3d(0, 0, 5))
+    xf.AddRotateXOp().Set(180)  # Point the camera's local -Z axis up.
     return stage
+
+
+def _write_hub_scene(robot_usd, path):
+    from pxr import Usd, UsdGeom
+    from _usd_sensor_fixtures import camera, depth_product, imu, lidar
+
+    stage = Usd.Stage.CreateNew(path)
+    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+    _build_stage(robot_usd, stage)
+    depth = camera(stage, "/World/HubDepth")
+    depth.AddTranslateOp().Set((0, 0, 5))
+    depth.AddRotateXOp().Set(180)
+    depth_product(stage, depth.GetPath(), (_WIDTH, _HEIGHT))
+    imu(stage, _IMU)
+    mount = UsdGeom.Xform.Define(stage, f"{_CHASSIS}/HubLidars")
+    mount.AddTranslateOp().Set((0, 0, 0.3))
+    mount.AddRotateYOp().Set(15)  # Both scans intersect the ground.
+    lidar(stage, f"{mount.GetPath()}/Cloud", list(range(-15, 16, 2)))
+    lidar(stage, f"{mount.GetPath()}/Scan", [0])
+    stage.GetRootLayer().Save()
 
 
 def _array_shape(array):
     return "x".join(map(str, array.shape))
 
 
+def _print_lidar_3d_geometry(points, local_to_world):
+    """Report local ranges and world-space residuals from the ground plane."""
+    import numpy as np
+
+    # Gf.Matrix4d uses row vectors: [x, y, z, 1] * M translates by M[3, :3].
+    matrix = np.asarray(local_to_world)
+    world = points @ matrix[:3, :3] + matrix[3, :3]
+    # The 1–9 m annulus clears the Jetbot and lies inside the 20 m slab.
+    # Select by XY only so an incorrect height still contributes to the error.
+    radius = np.linalg.norm(world[:, :2], axis=1)
+    ground = np.abs(world[(radius >= 1.0) & (radius <= 9.0), 2])
+    mean_abs = ground.mean() if ground.size else np.nan
+    max_abs = ground.max() if ground.size else np.nan
+    rms = np.sqrt(np.mean(ground**2)) if ground.size else np.nan
+    ranges = np.linalg.norm(points, axis=1)
+    finite = np.count_nonzero(np.isfinite(points).all(axis=1))
+    print(
+        f"[HUB LIDAR3D_GEOM] points={len(points)} finite={finite} "
+        f"ground={ground.size} ground_z_mean_abs={mean_abs:.6f} "
+        f"ground_z_max_abs={max_abs:.6f} ground_z_rms={rms:.6f} "
+        f"range_min={ranges.min():.6f} range_max={ranges.max():.6f}",
+        flush=True,
+    )
+
+
 def _main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", required=True)
     parser.add_argument("--robot-usd", required=True)
+    parser.add_argument("--scene-usd", required=True)
     args = parser.parse_args()
 
     os.environ["ISAAC_LIVESTREAM"] = "0"
@@ -85,49 +136,59 @@ def _main():
             Lidar3dOutput,
             setup_output,
         )
-        from isaac_devkit.sensors import load_config, setup_sensor
+        from isaac_devkit.sensor_dispatch import classify_sensors
 
         with time_kit_boot() as SimulationApp:
             app = SimulationApp({
                 "headless": True,
                 "extra_args": [
                     "--enable", "isaacsim.core.nodes",
+                    "--enable", "isaacsim.sensors.experimental.rtx",
                     "--enable", "isaacsim.sensors.experimental.physics",
                 ],
             })
+        import numpy as np
         import omni.timeline
-        from isaacsim.sensors.experimental.physics import IMU
+        import omni.usd
+        from pxr import Usd, UsdGeom
 
-        stage = _build_stage(args.robot_usd)
+        _write_hub_scene(args.robot_usd, args.scene_usd)
+        ctx = omni.usd.get_context()
+        opened = ctx.open_stage(args.scene_usd)
+        assert (opened[0] if isinstance(opened, tuple) else opened), (args.scene_usd, opened)
         for _ in range(10):
             app.update()
-        IMU.create(_IMU)
-        config_dir = Path(args.repo_root) / "src/config/lidar"
-        cloud = load_config(config_dir / "ouster_os1.yaml")
-        scan = load_config(config_dir / "example_rotary_2d.yaml")
-        for config in (cloud, scan):
-            config["mount"]["parent_prim"] = _CHASSIS
-        # Aim part of the planar scan at the ground for a repeatable return.
-        scan["mount"]["pose"]["rpy"] = [0, 15, 0]
-
+        stage = ctx.get_stage()
+        paths = {
+            info.type: info.path for info in classify_sensors(stage)
+            if info.path in (_CAMERA, "/World/HubDepth", _IMU)
+            or info.path.startswith(f"{_CHASSIS}/HubLidars/")
+        }
+        cloud_xform = UsdGeom.Xformable(stage.GetPrimAtPath(paths["3d_lidar"]))
         out = setup_output(
             cameras=[
-                CameraOutput("hub_rgb", _CAMERA, _WIDTH, _HEIGHT),
-                CameraOutput("hub_depth", _CAMERA, _WIDTH, _HEIGHT, True),
+                CameraOutput("hub_rgb", paths["camera"], _WIDTH, _HEIGHT),
+                CameraOutput("hub_depth", paths["depth_camera"], _WIDTH, _HEIGHT, True),
             ],
             joint=JointOutput(_CHASSIS),
-            imu=ImuOutput("hub_imu", _IMU),
-            lidars_3d=[Lidar3dOutput("hub_cloud", setup_sensor(cloud, stage))],
-            lidars_2d=[Lidar2dOutput("hub_scan", setup_sensor(scan, stage))],
+            imu=ImuOutput("hub_imu", paths["imu"]),
+            lidars_3d=[Lidar3dOutput("hub_cloud", paths["3d_lidar"])],
+            lidars_2d=[Lidar2dOutput("hub_scan", paths["2d_lidar"])],
         )
         counts = Counter()
         latest = {}
+        cloud_to_world = None
 
         def record(kind, frame):
+            nonlocal cloud_to_world
             assert frame.kind == kind
             # Between scans a lidar may have no returns on this tick.
-            if kind == "lidar_3d" and frame.data.size == 0:
-                return
+            if kind == "lidar_3d":
+                if frame.data.size == 0:
+                    return
+                cloud_to_world = cloud_xform.ComputeLocalToWorldTransform(
+                    Usd.TimeCode.Default()
+                )
             if kind == "lidar_2d" and frame.data["ranges"].size == 0:
                 return
             counts[kind] += 1
@@ -150,6 +211,17 @@ def _main():
                       f"shape={_array_shape(data)}", flush=True)
             else:
                 print(f"[HUB {tag}] count=0", flush=True)
+        if counts["lidar_3d"]:
+            _print_lidar_3d_geometry(latest["lidar_3d"], cloud_to_world)
+        if counts["depth"]:
+            depth = latest["depth"]
+            print(
+                f"[HUB DEPTH_EMPTY] count={counts['depth']} "
+                f"total={depth.size} finite={np.count_nonzero(np.isfinite(depth))} "
+                f"inf={np.count_nonzero(np.isposinf(depth))} "
+                f"zero={np.count_nonzero(depth == 0)} "
+                f"nan={np.count_nonzero(np.isnan(depth))}", flush=True,
+            )
         if counts["lidar_2d"]:
             ranges = latest["lidar_2d"]["ranges"]
             angles = latest["lidar_2d"]["angles"]

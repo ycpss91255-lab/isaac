@@ -1,4 +1,4 @@
-"""Boot a headless driver and report the USD camera prims built from its YAML."""
+"""Boot a headless driver and report the cameras discovered in a generated USD."""
 
 import argparse
 import ctypes
@@ -25,37 +25,33 @@ def _cuda_device_count() -> int:
 def _main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--script-dir", required=True)
-    parser.add_argument("--camera-yaml", required=True)
     parser.add_argument("--usd-path", required=True)
     args = parser.parse_args()
 
     os.environ["ISAAC_LIVESTREAM"] = "0"
 
-    # Self-resolve the sibling framework from the repo root so
-    # ``import isaac_devkit`` (which isaac_driver re-exports from) works
-    # regardless of the container mount layout. The base env_8 sets
-    # PYTHONPATH=~/work/framework, but that does not resolve when the repo
-    # is mounted as a NESTED worktree (its framework/ is not at
-    # ~/work/framework) -- isaac#134. ``--script-dir`` is <repo>/src/script,
-    # so its parents[1] is the repo root; mirror the #132 example runner's
-    # self-resolution. The driver path stays first on sys.path.
+    # Resolve the framework relative to <repo>/src/script for nested worktree mounts.
     script_dir = Path(args.script_dir).resolve()
     framework_dir = script_dir.parents[1] / "framework"
     if framework_dir.is_dir() and str(framework_dir) not in sys.path:
         sys.path.insert(0, str(framework_dir))
-    sys.path.insert(0, str(script_dir))
 
     try:
-        from isaac_driver import IsaacDriver  # noqa: E402
+        from isaac_devkit.driver import IsaacDriver
 
         usd_path = args.usd_path
-        camera_yaml = args.camera_yaml
 
         class _CameraSmokeDriver(IsaacDriver):
             USD = usd_path
 
-            # Exercise camera creation without boot-time extensions.
+            # USD camera discovery needs no boot extensions.
             BOOT_EXTENSIONS = ()
+
+            def _open_stage(self):
+                from _usd_sensor_fixtures import write_sensor_scene
+
+                write_sensor_scene(self.USD, cameras_only=True)
+                return super()._open_stage()
 
             def setup(self, stage) -> None:
                 import carb.settings
@@ -65,16 +61,11 @@ def _main() -> None:
                 print(f"[CUDA OK] devices={_cuda_device_count()}", flush=True)
                 print("[BOOT OK]", flush=True)
 
-                from camera_setup import load_config, setup_camera
-                from pxr import UsdGeom
+                from isaac_devkit.sensor_dispatch import classify_sensors
 
-                cfg = load_config(camera_yaml)
-                mount = setup_camera(cfg, stage)
-                for sensor in cfg["sensors"]:
-                    camera = stage.GetPrimAtPath(f"{mount}/{sensor['name']}")
-                    if not camera or not camera.IsA(UsdGeom.Camera):
-                        raise AssertionError(f"Missing camera {sensor['name']} under {mount}")
-                    print(f"[CAMERA PRIM] {camera.GetPath()}", flush=True)
+                for sensor in classify_sensors(stage):
+                    if sensor.path.startswith("/World/Robot/") and sensor.type in ("camera", "depth_camera"):
+                        print(f"[CAMERA PRIM] {sensor.path}", flush=True)
                 assert not stage.GetPrimAtPath("/World/CameraGraphs").IsValid()
 
             def main(self) -> None:

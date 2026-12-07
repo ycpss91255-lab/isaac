@@ -190,3 +190,7 @@ This replaces the two required checks recorded in the 2026-11-10 update above:
 
 When the merge queue sends `merge_group` with activity type `checks_requested`, `main.yaml` runs every scope group so the required `gate` reports a result for the queued commit. The owner enables the queue through `rulesets.yaml` in the organization's `.github` repository.
 
+
+## Update (2026-11-30) -- `core-gpu` split into five jobs (isaac#626)
+
+The single `core-gpu` job (103 to 121 minutes) is split into five parallel jobs that all run after `core-unit`: `core-gpu` (GPU pytest and the UID matrix), `core-gpu-startuptests`, `core-gpu-pythontests-asset` (the `asset` and `deprecated` buckets), `core-gpu-pythontests-core` and `core-gpu-pythontests-sensors`. Each declares its own `vram-gb-<N>` label from a measured peak (peak x 1.25, rounded up to 1/2/4/8/16/32 GiB), has its own Compose project so teardown on a shared host reaps only that job's containers, and builds the test image on its own host from the runner's Docker layer cache rather than moving the 31 GB image through artifacts. `gate` lists all five. The job list in the 2026-11-21 update above is therefore superseded for the GPU part: read `core-gpu / gpu` as the five `core-gpu*` jobs.

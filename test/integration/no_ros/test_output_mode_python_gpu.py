@@ -53,9 +53,16 @@ def runner_output():
 
 @requires_isaac
 def test_rgb_callback_receives_frame(runner_output):
+    diagnostics = "\n".join(
+        line for line in runner_output.splitlines() if line.startswith("[MODE ")
+    )
+    print(diagnostics)
     match = re.search(r"^\[MODE RGB\] count=(\d+)$", runner_output, re.MULTILINE)
     assert match, runner_output[-1500:]
-    assert int(match[1]) >= 1, match[0]
+    assert int(match[1]) >= 1, diagnostics
+    first = re.search(r"^\[MODE RGB_FIRST\] tick=(-?\d+)$", runner_output, re.MULTILINE)
+    assert first, runner_output[-1500:]
+    assert int(first[1]) >= 0, diagnostics
 
 
 @requires_isaac
