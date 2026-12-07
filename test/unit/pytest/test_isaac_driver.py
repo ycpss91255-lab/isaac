@@ -1,6 +1,7 @@
 """Host-side tests for the IsaacDriver launch configuration and lifecycle."""
 
 import io
+import os
 import re
 import subprocess
 import sys
@@ -11,7 +12,8 @@ from unittest.mock import Mock
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "framework"))
+REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO_ROOT / "framework"))
 
 from isaac_devkit import driver as id_mod  # noqa: E402  (path injection before import)
 
@@ -19,9 +21,28 @@ pytestmark = pytest.mark.core
 
 OMWR_MODEL = "usd/robot/custom/omwr/omwr.usd"
 STAGE_UPDATE_LIMIT = 600
-HOST_YAML_LIB = Path(__file__).resolve().parents[3] / "script" / "host_yaml.sh"
+HOST_YAML_LIB = REPO_ROOT / "script" / "host_yaml.sh"
 PUBLIC_ENDPOINT_ARG = "--/exts/omni.kit.livestream.app/primaryStream/publicIp"
 LEGACY_PUBLIC_ENDPOINT_ARG = "--/app/livestream/publicEndpointAddress"
+
+
+def test_legacy_driver_shim_is_absent():
+    shim = REPO_ROOT / "src/script/isaac_driver.py"
+    assert not os.path.lexists(shim), shim
+
+
+def test_no_imports_from_legacy_driver_shim():
+    pattern = r"\b(from[[:space:]]+isaac_driver[[:space:]]+import|import[[:space:]]+isaac_driver)\b"
+    result = subprocess.run(
+        [
+            "git", "grep", "-nIE", pattern, "--", ".",
+            ":(exclude,glob)**/CHANGELOG.md", ":(exclude,glob)**/adr/**",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1, result.stdout or result.stderr
 
 
 # ---------- parse_livestream_env ----------

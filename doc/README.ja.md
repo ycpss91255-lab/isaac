@@ -4,7 +4,7 @@
 
 再利用可能な NVIDIA Isaac Sim 6.2.0 のベースリポジトリです。Docker 開発環境は [`ycpss91255-lab/base`](https://github.com/ycpss91255-lab/base)をベースに構築しています。
 
-利用側は本リポジトリを Git サブモジュールとして固定し、[framework/isaac_devkit/](../framework/isaac_devkit/) から共通の Python フレームワークをインポートします。[src/](../src/README.md) のドライバースクリプトは、利用側とのフレームワーク契約の対象外です。
+利用側は本リポジトリを Git サブモジュールとして固定し、[framework/isaac_devkit/](../framework/isaac_devkit/) から共通の Python フレームワークをインポートします。ドライバークラスは `from isaac_devkit.driver import IsaacDriver` でインポートします。[src/](../src/README.md) のドライバースクリプトは、利用側とのフレームワーク契約の対象外です。
 
 シーン生成と articulation drive の既定値には Isaac Sim Core Experimental（`isaacsim.core.experimental`）を使用します。アセットの物理パラメータは sim_asset で設定し、asset_converter が USD に書き込みます。`IsaacDriver` は `isaacsim.SimulationApp` で Kit を起動する。下流のアプリケーションノード（CoreSAM、AGV bring-up）と Noetic 互換用の ROS 1 / ROS 2 bridge は隣接する docker folder に配置。
 
@@ -226,6 +226,8 @@ physics_engine: newton
 ## ドライバー設定
 
 `IsaacDriver` が起動時に既定で有効にする拡張は `isaacsim.core.nodes` のみ。ROS 2 を利用する場合は、外部プラグインの `module:function` を `ISAAC_IO_PLUGIN` に指定し、必要な Kit 拡張を `ISAAC_KIT_EXTRA_ARGS` で有効にする。センサーは sim_asset の TOML で定義する。asset_converter がロボットや物体の USD に書き込み、シーンがその USD を読み込む。
+
+ドライバーが `build_scene` で YAML からシーンを構築する場合は、`robot` または `objects` の各項目の `variant` で USD のバリアントセット名と選択肢の対応を指定します。例えば Robotiq 2F-85 グリッパーで `variant: {Physics: Physx_Loop}` と書くと、アセットの参照時に `Physx_Loop` が選択されます。セットまたは選択肢が USD に定義されていない場合、`build_scene` は `ValueError` を送出し、prim パス、YAML キー、利用可能な選択肢を示します。
 
 ### 追加の Kit 引数（`ISAAC_KIT_EXTRA_ARGS`）
 

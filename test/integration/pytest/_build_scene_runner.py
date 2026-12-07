@@ -15,6 +15,7 @@ Marker lines (the pytest layer asserts on these)::
     [ADAPTER MODEL_PATH] root=<root>         relative mode only
     [ADAPTER PRIM] path=<p> valid=<bool>     ground / light / robot root
     [ADAPTER OBJECT] path=<p> valid=<bool> rigidbody=<bool>
+    [ADAPTER VARIANT] Physics=<selection> right_outer_finger_joint=<type>
     [ADAPTER CHASSIS] valid=<bool>           Jetbot articulation body
     [ADAPTER OK] ground=<bool> light=<bool> robot=<bool> objects=<N>
     [EXIT CLEAN]
@@ -98,9 +99,15 @@ def _main() -> None:
                     "model": object_usd,
                     "pose": {"xyz": [1.0, 0.0, 0.5], "rpy": [0.0, 0.0, 0.0]},
                     "mobility": "dynamic",
-                    # Shared scene entries may name a variant set absent on this asset.
-                    "variant": {"shape": "tall"},
-                }
+                },
+                {
+                    "model": (
+                        "/isaac-sim/exts/isaacsim.asset.transformer.rules/data/tests/"
+                        "ur10e/Robotiq/2F-85/Robotiq_2F_85.usda"
+                    ),
+                    "pose": {"xyz": [2.0, 0.0, 0.5], "rpy": [0.0, 0.0, 0.0]},
+                    "variant": {"Physics": "Physx_Loop"},
+                },
             ],
         }
 
@@ -111,6 +118,14 @@ def _main() -> None:
             stage = ctx.get_stage()
 
         build_scene(scene, stage, repo_root)
+
+        gripper = stage.GetPrimAtPath("/World/Objects/Robotiq_2F_85_1_0")
+        selected = gripper.GetVariantSet("Physics").GetVariantSelection()
+        finger_joint = gripper.GetChild("Joints").GetChild("right_outer_finger_joint")
+        print(
+            f"[ADAPTER VARIANT] Physics={selected} right_outer_finger_joint={finger_joint.GetTypeName()}",
+            flush=True,
+        )
 
         def _valid(path: str) -> bool:
             return bool(stage.GetPrimAtPath(path).IsValid())

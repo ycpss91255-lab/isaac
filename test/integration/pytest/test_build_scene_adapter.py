@@ -155,15 +155,18 @@ def test_adapter_spawns_mobility_dynamic_object(adapter_run):
     defaultPrim, so the reference resolves and ``UsdPhysics.RigidBodyAPI``
     lands on a real prim (``rigidbody=True``).
     """
-    m = re.search(
-        r"\[ADAPTER OBJECT\] path=(\S+) valid=True rigidbody=(\w+)",
-        adapter_run.stdout,
+    assert (
+        "[ADAPTER OBJECT] path=/World/Objects/nvidia_cube_0_0 valid=True rigidbody=True"
+        in adapter_run.stdout.splitlines()
     )
-    assert m, f"no dynamic object spawned via the adapter:\n{adapter_run.stdout}"
-    assert m.group(2) == "True", (
-        f"dynamic object {m.group(1)} spawned without RigidBodyAPI; the "
-        "defaultPrim reference did not resolve the rigid-body content"
-    )
+
+
+def test_adapter_composes_selected_gripper_variant(adapter_run):
+    """The official gripper's loop variant composes a revolute outer finger joint."""
+    assert (
+        "[ADAPTER VARIANT] Physics=Physx_Loop right_outer_finger_joint=PhysicsRevoluteJoint"
+        in adapter_run.stdout.splitlines()
+    ), adapter_run.stdout
 
 
 def test_adapter_spawns_with_identity_orientation(adapter_run):
@@ -199,9 +202,6 @@ def test_adapter_preserves_collision_schemas(adapter_run):
     colliders = dict(re.findall(r"\[ADAPTER COLLIDER\] path=(\S+) schemas=(\S+)", adapter_run.stdout))
     ground = "/World/ground/GroundPlane/CollisionPlane"
     assert set(colliders[ground].split(",")) == {"PhysicsCollisionAPI"}
-    objects = [schemas for path, schemas in colliders.items() if path.startswith("/World/Objects/")]
-    assert objects
-    for schemas in objects:
-        assert set(schemas.split(",")) == {
-            "PhysicsCollisionAPI", "PhysicsMassAPI", "PhysicsRigidBodyAPI", "PhysxRigidBodyAPI",
-        }
+    assert set(colliders["/World/Objects/nvidia_cube_0_0"].split(",")) == {
+        "PhysicsCollisionAPI", "PhysicsMassAPI", "PhysicsRigidBodyAPI", "PhysxRigidBodyAPI",
+    }

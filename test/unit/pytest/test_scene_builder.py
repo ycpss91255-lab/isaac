@@ -5,7 +5,9 @@ Tests cover: YAML loading, validation, model path resolution and multi-instance 
 
 import math
 import sys
+from contextlib import nullcontext
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 import yaml
@@ -346,6 +348,45 @@ def test_build_scene_rejects_sensor_config_before_resolving_models(placement):
         scene_builder.build_scene(scene, stage=None, repo_root=None)
 
 
+@pytest.mark.parametrize(
+    ("variant", "reason"),
+    [
+        ({"Missing": "low"}, "Invalid variant set: 'Missing'. Available sets: ['Mesh']"),
+        (
+            {"Mesh": "missing"},
+            "Invalid variant selection (variant set: 'Mesh'): 'missing'. "
+            "Available selections (variant set: 'Mesh'): ['low']",
+        ),
+    ],
+    ids=("missing-set", "missing-selection"),
+)
+def test_build_scene_reports_reference_variant_errors(repo_root, stub_module, variant, reason):
+    stage = stub_module("isaacsim.core.experimental.utils.stage")
+    stage.use_stage = nullcontext
+    stage.add_reference_to_stage = Mock(side_effect=ValueError(reason))
+    stub_module("isaacsim.core.experimental.utils.backend").use_backend = nullcontext
+    stub_module("isaacsim.core.experimental.utils.semantics")
+    stub_module("isaacsim.core.experimental.utils.prim")
+    objects = stub_module("isaacsim.core.experimental.objects")
+    objects.DistantLight = Mock()
+    objects.Cube = Mock()
+    stub_module("isaacsim.core.experimental.prims").XformPrim = Mock()
+
+    scene = _scene_dict(robot={"variant": variant})
+    with pytest.raises(ValueError) as exc:
+        scene_builder.build_scene(scene, stage=object(), repo_root=repo_root)
+
+    model = scene_builder.resolve_model_path(OPENBASE_MODEL, repo_root)
+    stage.add_reference_to_stage.assert_called_once_with(
+        str(model), "/World/Robot", variants=list(variant.items())
+    )
+    message = str(exc.value)
+    assert "/World/Robot" in message
+    assert "'variant'" in message
+    assert "USD" in message
+    assert reason in message
+
+
 class TestRpyToQuat:
     """Pure rpy(deg) -> (w,x,y,z) quaternion, XYZ intrinsic order."""
 
@@ -427,6 +468,12 @@ class TestToSpawnSpecs:
         path.write_text(yaml.safe_dump(scene))
         with pytest.raises(ValueError, match=r"ground_overrides\.usd_path.*USD.*sim_asset"):
             scene_builder.load_scene(path, tmp_path)
+
+    @pytest.mark.parametrize("variant", ["Mesh=low", {"Mesh": 1}, {1: "low"}])
+    def test_variant_error_for_invalid_mapping(self, variant, repo_root):
+        scene = _scene_dict(robot={"variant": variant})
+        with pytest.raises(ValueError, match=r"/World/Robot.*'variant'.*mapping"):
+            scene_builder.to_spawn_specs(scene, repo_root)
 
     def test_default_environment_emits_light_only(self, repo_root):
         # No environment block -> no ground, but a default light is emitted.
@@ -604,7 +651,7 @@ class TestToSpawnSpecs:
                     {
                         "model": "object/pallet/pallet.usd",
                         "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
-                        "variant": {"shape": "tall"},
+                        "variant": {"shape": "tall", "mesh": "simple"},
                     }
                 ]
             ),
@@ -613,7 +660,7 @@ class TestToSpawnSpecs:
         obj = next(
             s for s in specs if s.prim_path.startswith("/World/Objects/")
         )
-        assert obj.kwargs["variants"] == {"shape": "tall"}
+        assert obj.kwargs["variants"] == [("shape", "tall"), ("mesh", "simple")]
 
     def test_specs_are_json_serializable(self, repo_root):
         import json
