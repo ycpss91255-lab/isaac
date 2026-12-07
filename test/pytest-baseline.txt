@@ -353,9 +353,14 @@
 # isaac#612 removes YAML sensor creation and the two docs cases for its retired ZED guide.
 # isaac#591 adds six core cases for Python lidar readers and USD token setup on top of the USD migration.
 # isaac#648 adds eight core cases for camera test readiness, teardown, patch application and removal instructions.
+# isaac#645 adds two core guards for the removed driver shim and its imports.
+# isaac#475 adds one docs check for the launcher in the rc1 acceptance checklist.
 # isaac#578: five hosted cases cover lidar registration, delivery and path errors.
 # isaac#631 adds five core cases for stage-specific bind mounts at startup.
-HOSTED_UNIT_BASELINE = 1218
+# isaac#650 covers malformed variant mappings, missing sets and missing selections.
+# isaac#587 replaces four cases for the retired run_and_exit helper with one removal guard.
+# isaac#651 adds four cases for renderer readiness and callback arrival time.
+HOSTED_UNIT_BASELINE = 1227
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -364,7 +369,7 @@ HOSTED_UNIT_BASELINE = 1218
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
 #   collects each group with `-m <group>` and checks it against its own floor.
-#   以下五組的測試數量下限合計為 1210。
+#   以下五組的測試數量下限合計為 1227。
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
 #   stream   -- test_stream_ui.py, test_stream_visual_*.py
@@ -416,7 +421,7 @@ HOSTED_UNIT_BASELINE = 1218
 #   isaac#576 removes the retired guide test (core 1090 -> 1089).
 #   isaac#605 adds 6 core cases (1064 -> 1070).
 #   isaac#612 replaces hosted tests for YAML sensor creation with USD migration checks.
-HOSTED_UNIT_BASELINE_CORE = 1028
+HOSTED_UNIT_BASELINE_CORE = 1036
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -428,7 +433,7 @@ HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#284 adds 8 docs cases for the published viewer image (docs 95 -> 103).
 #   isaac#576 adds ten residue checks (merged with main: docs 119 -> 129).
 #   isaac#612 removes the ZED guide from the documentation and residue checks (129 -> 127).
-HOSTED_UNIT_BASELINE_DOCS = 127
+HOSTED_UNIT_BASELINE_DOCS = 128
 
 # GPU_INTEGRATION_BASELINE -- the self-hosted GPU integration suite
 #   (test/integration/). NOT enforced at M1 (a skipped GPU job is
@@ -519,14 +524,15 @@ HOSTED_UNIT_BASELINE_DOCS = 127
 # isaac#612 replaces nine YAML-based GPU cases with seven USD sensor cases (52 -> 50).
 # isaac#591 checks 3D lidar ground returns and local ranges.
 # isaac#578: official XYZ parity, cloud coordinates and planar scan geometry.
-GPU_INTEGRATION_BASELINE = 54
+# isaac#650 selects a nondefault USD variant on an official NVIDIA asset.
+GPU_INTEGRATION_BASELINE = 55
 
 # AGGREGATE_TARGET -- the PRD parity baseline (115 unit + 11 integration =
 #   126). Enforced across the hosted and GPU legs by assert_pytest_baseline.sh --gpu.
 #   isaac#173 的兩組下限原合計 836（802 hosted-unit + 35 GPU-integration），
 #   加入容器清理範圍測試後為 837（803 hosted-unit + 35 GPU-integration）；isaac#327 移除範例後為 844（809 + 35）。
 #   isaac#625 raises the sum of the hosted and GPU floors from 1168 to 1180 (1133 + 47).
-#   The merged hosted and GPU floors sum to 1272 (1218 + 54).
+#   The hosted and GPU floors sum to 1282 (1227 + 55).
 AGGREGATE_TARGET = 126
 
 # BATS_BASELINE_<GROUP> -- floors for the devel-test bats specs, per group
