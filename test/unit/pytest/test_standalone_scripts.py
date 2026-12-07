@@ -35,15 +35,22 @@ def test_helper_exists_and_imports_without_isaac():
     assert leaked == []
 
 
-def test_kit_config_follows_isaac_livestream():
+def test_kit_config_follows_isaac_livestream(monkeypatch):
+    monkeypatch.syspath_prepend(str(_REPO_ROOT / "framework"))
+    monkeypatch.setenv("ISAAC_STREAM_UI", "ui")
+    monkeypatch.setenv("PUBLIC_IP", "192.0.2.8")
     helper = _load_helper()
     assert helper.kit_config(None) == {"headless": True}
     assert helper.kit_config("0") == {"headless": True}
     streaming = helper.kit_config("2")
-    assert streaming["livestream"] == 2
-    assert streaming["headless"] is False
-    with pytest.raises(ValueError):
-        helper.kit_config("9")
+    assert "livestream" not in streaming
+    assert streaming["headless"] is True
+    assert streaming["hide_ui"] is False
+    args = streaming["extra_args"]
+    assert args[args.index("--enable") + 1] == "omni.kit.livestream.app"
+    for unsupported in ("1", "9"):
+        with pytest.raises(ValueError, match=repr(unsupported)):
+            helper.kit_config(unsupported)
 
 
 def test_helper_has_no_openbase_attributes():
