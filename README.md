@@ -387,7 +387,7 @@ For a manual CI run, set `groups` to a comma-separated list such as `gui,stream`
 
 Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headless`, `docs`): a pytest module sets `pytestmark = pytest.mark.<group>` (run one group with `pytest -m <group>`), a bats spec carries `# bats file_tags=<group>`. A test with no group fails collection. `test/pytest-baseline.txt` keeps one floor per group. See the [test guide](doc/test/TEST.md#tests-by-group-isaac434) for the current counts and how to trace a change to a floor.
 
-The GUI runtime test uses Xvfb with GLX in Docker to trigger the Cube menu action and verify the new USD prim. See the [local test commands](doc/test/TEST.md#gui-runtime-428).
+[The GUI test image](test/gui/Dockerfile) adds Xvfb to this checkout’s `gui` image. The runtime test uses Xvfb with GLX to trigger the Cube menu action and verify the new USD prim. See the [local test commands](doc/test/TEST.md#gui-runtime-428).
 
 For GUI changes, attach a screenshot or recording showing the loaded scene and include the command, GPU model and driver version. See the [contributor guide](CONTRIBUTING.md).
 

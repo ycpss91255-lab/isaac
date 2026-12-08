@@ -387,7 +387,7 @@ cap = "MKNOD"
 
 每个测试只属于一个范围组别（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模块设置 `pytestmark = pytest.mark.<组别>`（用 `pytest -m <组别>` 只跑一组），bats spec 写 `# bats file_tags=<组别>`。没有组别的测试会让收集失败。`test/pytest-baseline.txt` 每组各有一个下限。各组当前的数量及历次门槛的查询方式见[测试指南](test/TEST.md#tests-by-group-isaac434)。
 
-GUI 运行时测试在 Docker 内使用带 GLX 的 Xvfb，触发 Cube 菜单操作并确认 USD stage 新增 Cube。参见[本地测试命令](test/TEST.md#gui-runtime-428)。
+[GUI 测试镜像](../test/gui/Dockerfile) 基于当前检出版本的 `gui` 镜像安装 Xvfb。运行时测试使用支持 GLX 的 Xvfb 触发 Cube 菜单操作，并确认 USD stage 中新增了 Cube。参见[本地测试命令](test/TEST.md#gui-runtime-428)。
 
 GUI 变更须附上场景已加载的截图或录屏，并注明运行命令、GPU 型号和驱动程序版本。详见[贡献指南](../CONTRIBUTING.md)。
 

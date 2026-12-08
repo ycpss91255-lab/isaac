@@ -387,7 +387,7 @@ CI を手動で実行する際は、`groups` に `gui,stream` のようにグル
 
 すべてのテストはちょうど 1 つの範囲グループ（`core`、`gui`、`stream`、`headless`、`docs`）に属します。pytest モジュールは `pytestmark = pytest.mark.<グループ>`（1 グループだけ実行するには `pytest -m <グループ>`）、bats spec は `# bats file_tags=<グループ>` を書きます。グループのないテストは収集時に失敗します。`test/pytest-baseline.txt` にはグループごとの下限があります。各グループの件数と下限の変更履歴を調べる方法は[テストガイド](test/TEST.md#tests-by-group-isaac434)を参照。
 
-GUI の実行時テストは Docker 内で GLX 対応の Xvfb を起動し、Cube メニューのアクションを実行し、 USD ステージに追加されたことを確認します。[ローカルでの実行手順](test/TEST.md#gui-runtime-428)を参照してください。
+[GUI テスト用イメージ](../test/gui/Dockerfile)は、このチェックアウトの `gui` イメージに Xvfb を追加します。実行時テストは GLX 対応の Xvfb 上で Cube メニューの操作を実行し、USD ステージに Cube が追加されたことを確認します。[ローカルでの実行手順](test/TEST.md#gui-runtime-428)を参照してください。
 
 GUI を変更した PR には、シーンを読み込んだ画面のスクリーンショットまたは録画を添付し、実行コマンド、GPU 型番、ドライバーのバージョンを記載してください。詳しくは[貢献ガイド](../CONTRIBUTING.md)を参照してください。
 
