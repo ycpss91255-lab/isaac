@@ -1,5 +1,3 @@
-"""Hosted checks for removal of the published stream-source producer (#432)."""
-
 import os
 import re
 import subprocess
@@ -86,7 +84,6 @@ def test_no_tracked_producer_references():
             "--", ".",
             ":(exclude)doc/changelog/CHANGELOG.md",
             ":(exclude)doc/adr/**",
-            # The workflow naming guide records the old name and its removal in #432.
             ":(exclude)doc/workflow-naming.md",
             f":(exclude){Path(__file__).resolve().relative_to(REPO_ROOT).as_posix()}",
         ],
@@ -94,5 +91,4 @@ def test_no_tracked_producer_references():
         capture_output=True,
         text=True,
     )
-    # git grep exits 1 for no matches, 0 for matches, and >1 for errors.
     assert result.returncode == 1, result.stdout + result.stderr

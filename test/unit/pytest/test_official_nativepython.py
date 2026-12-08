@@ -1,5 +1,3 @@
-"""Hosted contracts for the Isaac Sim standalone CI job."""
-
 import importlib.util
 import os
 import select
@@ -70,14 +68,16 @@ def test_watchdog_default_case_timeout(watchdog):
     inputs = workflow["jobs"][f"core-{JOB}"]["with"]
     timeout = watchdog.DEFAULT_CASE_TIMEOUT_SECONDS
     assert timeout == 1500
-    # Issue #437 recorded a 712-second Carter camera case under load.
     assert 2 * 712 <= timeout < inputs["step-timeout-minutes"] * 60
 
 
 def test_guide_states_watchdog_default_timeout(watchdog):
     text = (ROOT / "doc/test/TEST.md").read_text(encoding="utf-8")
-    assert f"{watchdog.DEFAULT_CASE_TIMEOUT_SECONDS} seconds" in text
-    assert "CASE_TIMEOUT_SECONDS" in text
+    assert any(
+        f"{watchdog.DEFAULT_CASE_TIMEOUT_SECONDS} seconds" in paragraph
+        and "`CASE_TIMEOUT_SECONDS`" in paragraph
+        for paragraph in text.split("\n\n")
+    )
 
 
 @pytest.mark.parametrize("case_status", [0, 23])
@@ -140,15 +140,12 @@ def test_watchdog_times_out_one_case_and_finishes_bucket(tmp_path):
 
     start = time.monotonic()
     try:
-        # The background sleep inherits stdout. A surviving descendant would
-        # keep the capture pipe open even after the case shell exits.
         result = subprocess.run(
             [sys.executable, WATCHDOG, runner, "--output", report], cwd=tmp_path,
             env={**os.environ, "CASE_TIMEOUT_SECONDS": "1"},
             capture_output=True, text=True, timeout=20, check=False,
         )
     except subprocess.TimeoutExpired:
-        # Clean up the fake case if the watchdog leaves the capture pipe open.
         for pid_file in tmp_path.glob("*.pid"):
             try:
                 os.kill(int(pid_file.read_text()), signal.SIGKILL)
@@ -216,7 +213,6 @@ def test_container_suite_and_examples(
         f'echo "[MARKER] {driver_marker}"\n'
     )
     python_sh.chmod(0o755)
-    # Resolve the Docker-only mount when the container script runs on the host.
     python3 = tmp_path / "python3"
     python3.write_text(
         '#!/bin/bash\nif [[ "$1" == /tmp/bucket_watchdog.py ]]; then\n'

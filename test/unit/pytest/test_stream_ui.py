@@ -1,5 +1,3 @@
-"""Host tests for the streamed picture selection and smoke script startup."""
-
 import ast
 import re
 import runpy
@@ -67,7 +65,6 @@ def test_invalid_stream_picture_lists_modes(ports_file, monkeypatch, source):
 
 def test_smoke_script_calls_shared_stream_configuration():
     tree = ast.parse(SMOKE_SCRIPT.read_text(encoding="utf-8"))
-    # The smoke script may use the resolver directly or the driver's launch config.
     helpers = {"resolve_stream_hide_ui", "parse_livestream_simulation_app"}
     imports = {}
     for node in ast.walk(tree):
@@ -91,7 +88,7 @@ def test_smoke_script_calls_shared_stream_configuration():
 @pytest.mark.parametrize("value, hide_ui", [("scene", True), ("ui", False)])
 def test_smoke_passes_picture_to_simulation_app(monkeypatch, value, hide_ui):
     class KitStartup(Exception):
-        """Stop the smoke script at the Kit boundary."""
+        pass
 
     def capture_launch(launch_config, experience=None):
         assert launch_config["hide_ui"] is hide_ui

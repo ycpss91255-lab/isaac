@@ -1,5 +1,3 @@
-"""Host-side checks for removing ROS configuration from the image (isaac#430)."""
-
 import os
 import re
 import tomllib

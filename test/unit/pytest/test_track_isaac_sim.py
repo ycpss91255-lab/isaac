@@ -1,5 +1,3 @@
-"""Offline contracts for the Isaac Sim version and test inventory tracker (#442)."""
-
 import importlib.util
 import json
 import re
@@ -72,8 +70,6 @@ def test_should_bump_rejects_year_tag(tracker):
         tracker.should_bump("6.2.0.1", "2022.2.1")
 
 
-# The image's run_tests.py matches script basenames against each suite's
-# include patterns, then assigns a matching bucket or its default bucket.
 def _suite(name, pattern):
     return {"name": name, "include": [pattern], "default_bucket": "default"}
 

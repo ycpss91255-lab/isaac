@@ -1,5 +1,3 @@
-"""Keep the official image comparison in each localized README."""
-
 import re
 from pathlib import Path
 

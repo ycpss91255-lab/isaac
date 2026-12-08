@@ -1,5 +1,3 @@
-"""檢查 GPU 作業的顯存標籤，以及重跑時的 Compose 專案與容器清理範圍。"""
-
 import json
 import pathlib
 import re

@@ -1,5 +1,3 @@
-"""Exercise the same frame verdict as the Chromium probe, in hosted stream-unit."""
-
 import runpy
 from pathlib import Path
 
@@ -25,7 +23,6 @@ def _passes(module, stats, **rtc):
     "rgba, mean, peak, bright, red, passed",
     [
         (bytes([0, 0, 0, 255]) * 100, 0, 0, 0, 0, False),
-        # The default stage can meet EVERY luma check. Only colour rejects it.
         (bytes([18, 18, 18, 255, 40, 40, 40, 255]) * 350, 29, 40, 1, 0, False),
         ((bytes([240, 0, 0, 255]) * 7 + bytes([40, 40, 40, 255]) * 693),
          (240 * 0.2126 + 99 * 40) / 100, 240 * 0.2126, 1, 0.01, True),
@@ -46,8 +43,6 @@ def test_pixel_classifiers_use_strict_cutoffs():
         (120, 0, 0), (121, 55, 0), (121, 0, 55), (121, 54, 54),
         (16, 16, 16), (17, 17, 17), (0, 0, 0),
     ]
-    # Seven copies of each colour also exercise the prototype's 1-in-7
-    # luminance sampling. Alpha is opaque even in the black pixels.
     rgba = b"".join(bytes((*rgb, 255)) * 7 for rgb in pixels)
     stats = _verdict()["pixel_stats"](rgba)
     assert stats["redFraction"] == pytest.approx(1 / 7)

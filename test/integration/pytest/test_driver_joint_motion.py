@@ -1,5 +1,3 @@
-"""Check Jetbot wheel motion and IsaacDriver timeline settings and pacing (#447)."""
-
 import os
 import re
 import subprocess
@@ -30,12 +28,10 @@ def driver_run(request):
             "ISAAC_LIVESTREAM": "0",
             "ISAAC_IO_PLUGIN": "",
             "ISAAC_KIT_EXTRA_ARGS": "",
-            # The driver turns this into the Kit arguments and verifies the engine (#594).
             "ISAAC_PHYSICS_ENGINE": engine,
         },
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900,
     )
-    # Kit can exit with status zero even when driver setup or stepping raises.
     assert result.returncode == 0, result.stdout[-4000:]
     return engine, result.stdout
 
@@ -46,7 +42,6 @@ def test_driver_applies_wheel_velocity(driver_run):
     assert match, output[-4000:]
     active, left, right = match.groups()
     assert active.lower() == engine
-    # One radian in the commanded direction on each wheel excludes startup jitter.
     assert float(left) > 1.0, match.group()
     assert float(right) > 1.0, match.group()
 
@@ -67,11 +62,6 @@ def test_driver_timeline_settings(driver_run):
 
 
 def test_driver_timeline_clock(driver_run):
-    """sim_hz measures updates per second of omni.timeline simulation time.
-
-    sim_hz is a sanity check, and the wall_hz upper bound detects removal
-    of the 60 Hz rate limit.
-    """
     _, output = driver_run
     match = re.search(
         r"^\[DRIVE CLOCK\] sim_hz=(\S+) wall_hz=(\S+) monotonic=(\w+) "
@@ -84,6 +74,4 @@ def test_driver_timeline_clock(driver_run):
     assert float(span_s) > 0, match.group()
     assert monotonic == "True", match.group()
     assert float(sim_hz) == pytest.approx(60, rel=0.15), match.group()
-    # Only an upper bound: wall rate drops under shared-host load, but removing
-    # the driver 60 Hz rate limit pushes it to ~120 Hz. Allow 15% above 60 Hz.
     assert float(wall_hz) < 69, match.group()

@@ -1,12 +1,9 @@
-"""Apply a runtime drive to a USD revolute joint and report its authored gains."""
-
 import argparse
 import sys
 from pathlib import Path
 
 
 def _read_angular_drive(stage, joint_path):
-    """Read (has_drive, stiffness, damping) from a joint's angular DriveAPI."""
     from pxr import UsdPhysics
 
     prim = stage.GetPrimAtPath(joint_path)

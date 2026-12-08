@@ -1,5 +1,3 @@
-"""Run the same official Cartpole stage through the USD launcher in each engine."""
-
 import json
 import os
 import subprocess

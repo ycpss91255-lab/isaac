@@ -1,5 +1,3 @@
-"""Formal releases reuse the last validated RC tree (isaac#674)."""
-
 import os
 import subprocess
 import sys
@@ -51,7 +49,6 @@ def candidate(tmp_path, monkeypatch):
     git(tmp_path, "commit", "-qm", "candidate")
     git(tmp_path, "tag", "-a", RC, "-m", "candidate")
 
-    # Replace only GitHub's run lookup. Tag peeling and tree reads use real Git.
     gh = tmp_path / "gh"
     gh.write_text(
         '#!/bin/sh\nprintf "%s\\n" "$@" > "$ARGS_FILE"\n'

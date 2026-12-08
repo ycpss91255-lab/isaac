@@ -33,6 +33,8 @@ just docker build -t test
 just docker run -t test -- /isaac-sim/python.sh -m pytest test/integration/pytest/test_camera_headless.py
 ```
 
+In the test container, `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` lists hosted fixtures and their descriptions.
+
 A local filesystem remote received a dry-run push of a branch with one comment
 added to `script/host_yaml.sh`. With the standard `python:3.12` image already
 present, `git -c core.hooksPath=.githooks push --dry-run origin HEAD` took

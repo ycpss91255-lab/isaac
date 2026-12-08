@@ -1,22 +1,3 @@
-"""L1 adapter GPU test (#152, ADR-0018 decisions 1 + 3).
-
-Dedicated GPU coverage for the new ``isaac_devkit.scene.build_scene``
-adapter. Core Experimental spawns the prims, which are then inspected on
-the live stage. Since #325 the scene is built in the runner around the official
-NVIDIA Jetbot (robot) and cube (``mobility: dynamic`` object) USDs,
-fetched through ``test/test_assets.py`` -- not repo-bundled scaffold
-assets. The adapter is exercised with absolute paths and with robot and
-object paths relative to a temporary ``MODEL_PATH`` root.
-
-The Kit side runs in ``_build_scene_runner.py`` (one ``SimulationApp`` per
-process -- the singleton constraint); this module owns the subprocess
-invocation and marker assertions. ``pxr`` is not importable in the bare
-pytest process, so the runner emits marker lines parsed here.
-
-Runtime: inside the Isaac Sim devel-test container
-(``/isaac-sim/python.sh -m pytest``).
-"""
-
 import re
 import shutil
 import subprocess
@@ -25,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-# ``test/`` hosts the shared asset helper (#341); make it importable.
 _TEST_DIR = Path(__file__).resolve().parents[2]
 if str(_TEST_DIR) not in sys.path:
     sys.path.insert(0, str(_TEST_DIR))
@@ -114,21 +94,12 @@ def test_mount_root_reports_model_path(mount_root_run):
 
 
 def test_adapter_runner_clean_exit(adapter_run):
-    """The adapter spawn path runs end-to-end without raising."""
     assert adapter_run.returncode == 0, "build_scene_runner exited non-zero"
     assert "[EXIT CLEAN]" in adapter_run.stdout
     assert "[RAISED]" not in adapter_run.stdout
 
 
 def test_adapter_spawns_ground_light_robot(adapter_run):
-    """environment ground + light + robot USD spawn via the cfg adapter.
-
-    Also asserts /World/Robot/chassis RESOLVES through the adapter
-    reference: the Jetbot USD carries a defaultPrim (/jetbot), so the
-    USD reference pulls in the referenced robot content and its
-    articulation body lands at /World/Robot/chassis (the Jetbot has no
-    base_link).
-    """
     m = re.search(
         r"\[ADAPTER OK\] ground=(\w+) light=(\w+) robot=(\w+) objects=(\d+)",
         adapter_run.stdout,
@@ -148,13 +119,6 @@ def test_adapter_spawns_ground_light_robot(adapter_run):
 
 
 def test_adapter_spawns_mobility_dynamic_object(adapter_run):
-    """A mobility: dynamic object spawns AND carries RigidBodyAPI.
-
-    The scene marks the official NVIDIA cube ``mobility: dynamic``; the
-    adapter references it and applies the rigid body schema via ``RigidPrim``. The cube USD has a
-    defaultPrim, so the reference resolves and ``UsdPhysics.RigidBodyAPI``
-    lands on a real prim (``rigidbody=True``).
-    """
     assert (
         "[ADAPTER OBJECT] path=/World/Objects/nvidia_cube_0_0 valid=True rigidbody=True"
         in adapter_run.stdout.splitlines()
@@ -162,7 +126,6 @@ def test_adapter_spawns_mobility_dynamic_object(adapter_run):
 
 
 def test_adapter_composes_selected_gripper_variant(adapter_run):
-    """The official gripper's loop variant composes a revolute outer finger joint."""
     assert (
         "[ADAPTER VARIANT] Physics=Physx_Loop right_outer_finger_joint=PhysicsRevoluteJoint"
         in adapter_run.stdout.splitlines()
@@ -170,17 +133,6 @@ def test_adapter_composes_selected_gripper_variant(adapter_run):
 
 
 def test_adapter_spawns_with_identity_orientation(adapter_run):
-    """rpy [0,0,0] in the scene must reach the stage as an identity orient.
-
-    Regression guard for the quaternion-order bug: ``rpy_to_quat`` returns
-    (w,x,y,z) while the ``sim_utils`` spawners document ``orientation`` as
-    (x,y,z,w). Passing it through unreordered sends identity as x=1, w=0 --
-    a 180-degree rotation about X, so every scene spawns upside-down
-    (authored z becomes -z, the robot ends up below the floor).
-
-    The existing adapter tests assert prim STRUCTURE and cannot see this;
-    a symmetric cube and a near-symmetric robot look plausible either way.
-    """
     import re
 
     found = re.findall(

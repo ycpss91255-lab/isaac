@@ -1,5 +1,3 @@
-"""Exercise the delivery and timeout conditions used by the GPU fixture."""
-
 import sys
 from collections import Counter
 from pathlib import Path
@@ -30,7 +28,6 @@ def test_warmup_finishes_when_the_last_source_delivers():
 
 def test_slow_renders_stop_at_the_deadline_with_missing_sources(monkeypatch):
     app = Mock()
-    # Each rendered frame takes two seconds. The lidar never delivers.
     clock = SimpleNamespace(monotonic=lambda: 2.0 * app.update.call_count)
     monkeypatch.setattr(runner, "time", clock)
     counts = Counter(rgb=1)

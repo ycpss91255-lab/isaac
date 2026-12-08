@@ -1,5 +1,3 @@
-"""OutputHub: per-kind callbacks, copy only when wanted (isaac#365)."""
-
 import sys
 from pathlib import Path
 
@@ -18,7 +16,6 @@ _H, _W = 4, 6
 
 
 class _Source:
-    """Fake source: counts reader() calls, returns a canned reading."""
 
     def __init__(self, name, kind, value):
         self.name = name
@@ -84,7 +81,7 @@ def test_delivery_of_all_kinds():
     assert set(got) == set(KINDS)
     rgb = got["rgb"].data
     assert rgb.dtype == np.uint8 and rgb.shape == (_H, _W, 3)
-    assert np.array_equal(rgb, _rgba()[:, :, :3])  # alpha dropped
+    assert np.array_equal(rgb, _rgba()[:, :, :3])
     assert rgb.flags["C_CONTIGUOUS"]
     depth = got["depth"].data
     assert depth.dtype == np.float32 and depth.shape == (_H, _W)
@@ -94,7 +91,7 @@ def test_delivery_of_all_kinds():
     assert joint["names"] == ["left", "right"]
     imu = got["imu"].data
     assert set(imu) == {"lin_acc", "ang_vel", "orientation"}
-    assert list(imu["orientation"]) == [1.0, 0.0, 0.0, 0.0]  # w, x, y, z
+    assert list(imu["orientation"]) == [1.0, 0.0, 0.0, 0.0]
     assert got["rgb"].stamp == 1.5 and got["rgb"].name == "cam"
 
 
@@ -174,7 +171,7 @@ def test_reader_called_once_per_emit_with_consumer():
 
     hub.unregister(cb)
     hub.emit(2.0, [s.as_tuple() for s in sources], physics_step=120)
-    assert {s.kind: s.calls for s in sources}["depth"] == 2  # flat again
+    assert {s.kind: s.calls for s in sources}["depth"] == 2
 
 
 def test_two_consumers_share_one_copy():
@@ -182,7 +179,7 @@ def test_two_consumers_share_one_copy():
     src = _Source("cam", "rgb", _rgba())
     a, b = [], []
     hub.register(a.append, ["rgb"])
-    hub.register(b.append)  # all kinds
+    hub.register(b.append)
     hub.emit(0.0, [src.as_tuple()], physics_step=0)
     assert src.calls == 1
     assert len(a) == len(b) == 1
@@ -207,7 +204,7 @@ def test_register_rejects_unknown_kind():
 
 def test_emit_rejects_unknown_source_kind_only_when_wanted():
     hub = OutputHub()
-    hub.emit(0.0, [("x", "lidar", lambda: 1)], physics_step=0)  # no consumer: not read
+    hub.emit(0.0, [("x", "lidar", lambda: 1)], physics_step=0)
     hub.register(lambda f: None)
     with pytest.raises(ValueError, match="lidar"):
         hub.emit(0.0, [("x", "lidar", lambda: 1)], physics_step=0)

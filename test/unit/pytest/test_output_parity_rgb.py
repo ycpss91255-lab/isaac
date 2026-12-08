@@ -1,5 +1,3 @@
-"""Hosted tests for Jetbot RGB parity (#590)."""
-
 from pathlib import Path
 
 import pytest

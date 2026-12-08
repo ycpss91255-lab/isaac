@@ -1,5 +1,3 @@
-"""Host-side checks for the base entrypoint and repo bringup script (isaac#249)."""
-
 import json
 import re
 import shlex

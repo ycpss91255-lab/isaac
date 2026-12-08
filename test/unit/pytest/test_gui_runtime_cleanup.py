@@ -1,5 +1,3 @@
-"""Exercise image ownership and exit status at the GUI runner's Docker CLI."""
-
 import os
 from pathlib import Path
 import subprocess
@@ -45,7 +43,6 @@ esac
     other_run = tmp_path / "cc-gui-other-1:test"
     other_run.touch()
 
-    # The stub sends a real signal to the runner and its foreground child.
     result = subprocess.run([RUNNER], start_new_session=True, timeout=10, check=False)
 
     built = (tmp_path / "built").read_text().splitlines()
