@@ -192,7 +192,7 @@ gpu_job_cache_dirs() {
 
   local dir
   for dir in "${state_dirs[@]}" test artifacts; do
-    if [[ -L "${dir}" ]]; then
+    if [[ -L "${dir}" || ! -d "${dir}" ]]; then
       continue
     fi
     if [[ "${dir}" == test || "${dir}" == artifacts ]]; then
