@@ -200,7 +200,7 @@ class TestResolveRepoRelativeUsd:
             module_file=str(fake_module),
         )
 
-        assert resolved == repo_root / "src" / OMWR_MODEL
+        assert resolved == repo_root / OMWR_MODEL
 
     def test_absolute_path_returned_unchanged(self, tmp_path):
         abs_usd = tmp_path / "anywhere" / "fixture.usda"
@@ -275,8 +275,8 @@ class TestBootExtensionKitArgs:
 
 class TestSceneAttrShape:
 
-    def test_default_scene_is_empty(self):
-        assert id_mod.IsaacDriver.SCENE == ""
+    def test_scene_attribute_is_absent(self):
+        assert not hasattr(id_mod.IsaacDriver, "SCENE")
 
 
 def _install_simulation_app(monkeypatch, calls, *, active_engine="physx"):
@@ -399,11 +399,28 @@ class TestOpenStage:
     def test_opens_absolute_usd_with_stage_utils(self, stage_env):
         driver, stage_utils, stage, usd = stage_env
         ctx = usd.get_context()
-        expected_path = Path(__file__).resolve().parents[3] / "src" / OMWR_MODEL
+        expected_path = REPO_ROOT / OMWR_MODEL
         assert driver._open_stage() is stage
         stage_utils.open_stage.assert_called_once_with(str(expected_path))
         ctx.open_stage.assert_not_called()
         stage_utils.is_stage_loading.assert_called()
+
+    def test_custom_driver_shares_repo_usd_path_with_io_plugin(self, stage_env, monkeypatch):
+        class RobotDriver(id_mod.IsaacDriver):
+            USD = "models/r.usd"
+
+        _, stage_utils, _, _ = stage_env
+        plugin = Mock()
+        monkeypatch.setenv("ISAAC_IO_PLUGIN", "robot:setup")
+        monkeypatch.setattr(id_mod, "load_io_plugin", Mock(return_value=plugin))
+
+        driver = RobotDriver()
+        driver._run_io_plugin(driver._open_stage())
+
+        expected_path = str(REPO_ROOT / "models/r.usd")
+        stage_utils.open_stage.assert_called_once_with(expected_path)
+        plugin.assert_called_once()
+        assert plugin.call_args.args[2]["usd_path"] == expected_path
 
     def test_waits_for_stage_state_opened(self, stage_env):
         driver, _, stage, usd = stage_env
