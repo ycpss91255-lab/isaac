@@ -24,7 +24,10 @@ ENV
   cat > "${FAKE}/script/run.sh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$@" > "${RUN_ARGS_FILE:?}"
-exit 0
+repo="$(dirname "${RUN_ARGS_FILE}")"
+sed -n 's/^PROJECT_NAME=//p' "${repo}/.env.generated" > "${repo}/run-project.txt"
+echo '<testsuite tests="1"/>' > "${repo}/test/.gpu-pytest-report.xml"
+exit "${RUN_RC:-0}"
 STUB
   chmod +x "${FAKE}/script/run.sh"
 }
@@ -36,6 +39,7 @@ teardown() {
 @test "assert_pytest_baseline --gpu isolates the GPU pytest run in its own compose project (PROJECT_NAME, owv#55)" {
   export BASELINE_PROJECT=isaac-baseline-run42
   run "${FAKE}/test/assert_pytest_baseline.sh" --gpu
+  [ "$status" -eq 0 ]
 
   [ -f "${RUN_ARGS_FILE}" ]
 
@@ -45,13 +49,28 @@ teardown() {
   run grep -qx -- '--instance' "${RUN_ARGS_FILE}"
   [ "$status" -ne 0 ]
 
-  grep -qE '^PROJECT_NAME=isaac-baseline-run42$' "${FAKE}/.env.generated"
+  grep -Fxq 'isaac-baseline-run42' "${FAKE}/run-project.txt"
+  grep -Fxq 'PROJECT_NAME=alice-isaac' "${FAKE}/.env.generated"
+
+  RUN_RC=23 BASELINE_PROJECT=isaac-baseline-retry run "${FAKE}/test/assert_pytest_baseline.sh" --gpu
+  [ "$status" -eq 23 ]
+  grep -Fxq 'isaac-baseline-retry' "${FAKE}/run-project.txt"
+  grep -Fxq 'PROJECT_NAME=alice-isaac' "${FAKE}/.env.generated"
 }
 
 @test "assert_pytest_baseline --gpu defaults the baseline project to <derived>-baseline when BASELINE_PROJECT is unset (owv#55)" {
   unset BASELINE_PROJECT
   run "${FAKE}/test/assert_pytest_baseline.sh" --gpu
+  [ "$status" -eq 0 ]
 
   [ -f "${RUN_ARGS_FILE}" ]
-  grep -qE '^PROJECT_NAME=alice-isaac-baseline$' "${FAKE}/.env.generated"
+  grep -Fxq 'alice-isaac-baseline' "${FAKE}/run-project.txt"
+  grep -Fxq 'PROJECT_NAME=alice-isaac' "${FAKE}/.env.generated"
+
+  sed -i '/^PROJECT_NAME=/d' "${FAKE}/.env.generated"
+  ln "${FAKE}/.env.generated" "${FAKE}/original-env"
+  run "${FAKE}/test/assert_pytest_baseline.sh" --gpu
+  [ "$status" -eq 0 ]
+  [ ! -s "${FAKE}/run-project.txt" ]
+  [ "${FAKE}/.env.generated" -ef "${FAKE}/original-env" ]
 }
