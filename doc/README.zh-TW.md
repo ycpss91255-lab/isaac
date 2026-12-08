@@ -387,7 +387,7 @@ GUI 執行時測試在 Docker 內使用含 GLX 的 Xvfb，觸發 Cube 選單動�
 
 GUI 變更須附上場景已載入的截圖或錄影，並註明執行指令、GPU 型號與驅動程式版本。詳見[貢獻指南](../CONTRIBUTING.md)。
 
-stream 組的 `stream-visual-e2e` GPU job 會啟動 stream stage，驗證 Chromium 持續收到能看見紅色測試方塊的影格。
+`stream-smoke` GPU 作業會連接用戶端，確認串流持續運作。`stream-visual-e2e` GPU 作業會驗證 Chromium 持續收到看得見紅色測試方塊的影格。
 
 `core-gpu-pythontests-asset` 工作依序執行 Isaac Sim 官方 `asset` 與 `deprecated` Python 測試，並將兩份 JUnit 報告上傳至 `official-tests-pythontests-asset` 產物。
 

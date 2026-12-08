@@ -387,7 +387,7 @@ The GUI runtime test uses Xvfb with GLX in Docker to trigger the Cube menu actio
 
 For GUI changes, attach a screenshot or recording showing the loaded scene and include the command, GPU model and driver version. See the [contributor guide](CONTRIBUTING.md).
 
-The stream group’s `stream-visual-e2e` GPU job boots the stream stage and checks that Chromium receives advancing frames showing the red test cube.
+The `stream-smoke` GPU job connects a client and checks that the stream stays alive. The `stream-visual-e2e` GPU job checks that Chromium receives advancing frames showing the red test cube.
 
 The `core-gpu-pythontests-asset` job runs the official Isaac Sim `asset` and `deprecated` Python test buckets in sequence. Both JUnit reports are included in the `official-tests-pythontests-asset` artifact.
 
