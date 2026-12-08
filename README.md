@@ -46,6 +46,8 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 When the terminal shows `app ready`, the current Kit log under `isaac-sim/kit/logs/` records `cube_cylinder.usda opened successfully`.
 
+`just run scene` plays continuously in the foreground until you press Ctrl+C in an interactive terminal and wait for the prompt to return. Ending only the host command (for example, with `timeout`) can leave the scene running in the container.
+
 ## Connecting to the WebRTC livestream
 
 <a id="stream-viewer"></a>
@@ -60,7 +62,7 @@ Open <http://localhost:5173> in Chrome or Chromium on the same host while the se
 
 ## Stop a session
 
-After Ctrl+C, run this command in a host terminal in the same checkout to stop the containers.
+To stop and remove this checkout’s containers, run the following command from the checkout on the host.
 
 ```bash
 just docker stop
@@ -78,6 +80,8 @@ just docker run -t headless -d
 just run scene "/models/my robot.usd"
 ```
 
+For USD models with `Payload/` subdirectories or several models in one mount, mount their common parent at `/models` and pass the full container path to `just run scene`, for example `/models/tb3_waffle_pi_d457/turtlebot3_waffle_pi.usda`.
+
 ## Import a model and inspect its outputs
 
 Mount the USD from `asset_converter` or `sim_asset` and start headless as above. Use this as the scene command, replacing the filename and selecting the outputs you need.
@@ -86,6 +90,8 @@ Mount the USD from `asset_converter` or `sim_asset` and start headless as above.
 just run scene "/models/my robot.usd" --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
-Each source prints one JSON line per second with its kind, prim path, simulation timestamp, shape and values or range. Compare `names` and `positions` across lines to see joint motion. `無此輸出` means the model has no source of that kind. Stop playback from a second terminal with `just docker stop`.
+Each source prints one JSON line per second with its kind, prim path, simulation timestamp, shape and values or range. Compare `names` and `positions` across lines to see joint motion. `無此輸出` means the model has no source of that kind.
+
+To disable the optional OmniHub cache and its `Hub failed to launch` warnings, run `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` before the `just docker setup apply` step above.
 
 [Operations and driver reference](doc/operations.md)
