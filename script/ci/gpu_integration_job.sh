@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Each core GPU job builds the test image and runs the suite selected by
-# ISAAC_GPU_PART. The pytest part includes the UID matrix and GPU baseline.
-# With ISAAC_GPU_PART unset or set to all, run every suite in its original order.
-# Guard: test/bats/smoke/gpu_job_scripts_spec.bats.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -33,7 +29,6 @@ if [[ "${part}" == all || "${part}" == pytest ]]; then
 fi
 gpu_job_cache_dirs "${part_suffix}"
 
-# Scope Compose cleanup to this job on a shared GPU host.
 export BASELINE_PROJECT="isaac-baseline-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}${part_suffix}"
 if [[ "${part}" == all || "${part}" == pytest ]]; then
   gpu_job_group "GPU integration pytest"

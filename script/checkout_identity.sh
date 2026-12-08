@@ -1,32 +1,9 @@
 #!/usr/bin/env bash
-#
-# checkout_identity.sh - give this checkout its own image tag and compose
-# project, and refuse build/run/stop while it still uses the shared ones.
-#
-# Why this exists (stopgap until base#1550 / base#1551 land):
-#   The committed setup.toml pins `[[image.rules]] rule = "string:isaac"`, so every
-#   checkout of this repo on one host resolves the same image tag
-#   (<DOCKER_HUB_USER>/isaac:<stage>) and, because base derives the compose
-#   project as <DOCKER_HUB_USER>-<IMAGE_NAME>, the same project
-#   (<DOCKER_HUB_USER>-isaac). base's build then prunes the image the shared
-#   tag pointed at -- often another checkout's -- and `stop` / `run` tear
-#   down the whole project, including another checkout's containers.
-#
-#   base already supports a per-checkout, gitignored `setup.local.toml`
-#   layer (base ADR-00000025; base rc6 moved it from `.setup.conf.local`).
-#   `isolate` writes a per-checkout `[[image.rules]]` rule there; the image
-#   name then moves the tag, the derived project name
-#   and the container names together. The pre build/run/stop hooks call
-#   `guard` so a checkout that was never isolated fails loudly instead of
-#   touching another checkout's images or containers.
 
 set -euo pipefail
 
-# The image name every checkout resolved before isolation: the committed
-# `setup.toml` `[[image.rules]] rule = "string:isaac"`.
 _ISAAC_SHARED_IMAGE="isaac"
 
-# _identity_repo_root [path] -> prints the absolute repo root.
 _identity_repo_root() {
   local _root="${1:-${FILE_PATH:-}}"
   if [[ -z "${_root}" ]]; then
@@ -35,12 +12,6 @@ _identity_repo_root() {
   (cd -- "${_root}" && pwd -P)
 }
 
-# isaac_checkout_slug <repo_root>
-#
-# Prints `isaac-<basename>-<hash>`: a readable part from the directory name
-# and a hash of the full real path, so two checkouts that share a basename
-# (~/a/isaac, ~/b/isaac) still differ. Lowercase [a-z0-9-] only, valid as a
-# docker image path component and as a compose project name.
 isaac_checkout_slug() {
   local _root
   _root="$(_identity_repo_root "${1:-}")"
@@ -51,7 +22,6 @@ isaac_checkout_slug() {
     | tr -c 'a-z0-9' '-' | tr -s '-')"
   _base="${_base#-}"
   _base="${_base%-}"
-  # Drop a leading "isaac" so ~/x/isaac gives isaac-<hash>, not isaac-isaac.
   _base="${_base#isaac}"
   _base="${_base#-}"
   _base="${_base:0:24}"
@@ -63,15 +33,6 @@ isaac_checkout_slug() {
   fi
 }
 
-# isaac_isolate_checkout <repo_root>
-#
-# Appends `[[image.rules]] rule = "string:<slug>"` to
-# <repo_root>/setup.local.toml unless that file already defines an image
-# section (an operator's own choice wins). Idempotent. The local layer
-# replaces the committed `[[image.rules]]` array whole (base README, "Three
-# layers"), so the slug rule is the one that names the image. The next base
-# wrapper call (or `./script/setup.sh apply`) regenerates .env.generated
-# and compose.yaml.
 isaac_isolate_checkout() {
   local _root
   _root="$(_identity_repo_root "${1:-}")"
@@ -100,9 +61,6 @@ isaac_isolate_checkout() {
     printf '# apart from every other checkout on this host (base#1550, base#1551).\n'
     printf '[[image.rules]]\n'
     printf 'rule = "string:%s"\n' "${_slug}"
-    # base keeps a project name the checkout already recorded and only
-    # carries the newly derived one as PROJECT_NAME_PENDING; a configured
-    # [project] name is taken at once, which the run/stop guard needs.
     if (( ! _has_project )); then
       printf '\n[project]\n'
       printf 'name = "%s"\n' "${_slug}"
@@ -112,10 +70,6 @@ isaac_isolate_checkout() {
   printf '[checkout_identity] (written to %s)\n' "${_local}"
 }
 
-# _identity_load <repo_root>
-#
-# Reads IMAGE_NAME / PROJECT_NAME / DOCKER_HUB_USER from .env.generated into
-# the _id_* globals. Returns 1 when there is no .env.generated yet.
 _identity_load() {
   local _env="${1}/.env.generated"
   _id_image=""
@@ -134,12 +88,6 @@ _identity_load() {
   return 0
 }
 
-# isaac_identity_guard <build|run|stop> <repo_root>
-#
-# build: refuses the shared image name (the tag base would prune).
-# run / stop: refuse the shared default project (the project base tears
-#   down). A distinct PROJECT_NAME pinned in .env.generated -- what CI does
-#   per run -- is already isolated and passes.
 isaac_identity_guard() {
   local _verb="${1:?guard: missing verb (build|run|stop)}"
   local _root
@@ -187,7 +135,6 @@ isaac_identity_guard() {
   return 3
 }
 
-# isaac_identity_show <repo_root>
 isaac_identity_show() {
   local _root
   _root="$(_identity_repo_root "${1:-}")"

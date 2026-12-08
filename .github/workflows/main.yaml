@@ -109,6 +109,8 @@ jobs:
         run: python3 script/ci/check_forbidden_names.py --allow-unset
       - name: Check framework purity
         run: bash script/ci/check_framework_purity.sh
+      - name: Verify hosted core environment and pytest reporting
+        run: ./test/check_hosted_core.sh
       - name: Check generated Compose build targets
         shell: bash
         run: |

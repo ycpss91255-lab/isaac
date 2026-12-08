@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run the GUI functional test with a private X server and disposable Kit state.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."

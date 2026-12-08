@@ -139,6 +139,10 @@ just run scene "../models/sim_asset/my robot.usd"
 
 可在主机执行 `./script/test --changed` 验证更改。缓存与权限设置、多实例、driver 插件和 Python 输出 API 请见以下参考。
 
+要在测试镜像中单独运行一组 Bats，可执行 `bats --filter-tags core /smoke_test/`，将 `core` 换成目标组名。
+
+运行 hosted core 测试前，可用 `export FORBIDDEN_NAMES` 传入以逗号分隔的名称列表，扫描 Git 跟踪的文件。未设置时，扫描程序会显示 `SKIPPED`，测试继续运行。
+
 [运维与 driver 参考](operations.zh-CN.md) · [测试数量与基准变更记录](test/TEST.md#tests-by-group-isaac434)
 
 版本 bot 所需权限与 GPU 工作流的升级步骤见[贡献指南](../CONTRIBUTING.md#維護-ci)。
