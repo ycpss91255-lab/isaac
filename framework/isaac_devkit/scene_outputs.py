@@ -1,4 +1,5 @@
 import json
+from collections import deque
 from time import monotonic
 
 from isaac_devkit.default_driver import DefaultSceneDriver
@@ -80,7 +81,7 @@ class OutputSceneDriver(DefaultSceneDriver):
         available = set()
         for kinds, path, config in _scene_sources(stage, self.kinds):
             output = setup_output(**config)
-            frames_by_kind = {kind: [] for kind in kinds}
+            frames_by_kind = {kind: deque(maxlen=1) for kind in kinds}
             for kind, frames in frames_by_kind.items():
                 output.register(frames.append, [kind])
             self.outputs.append((path, output, frames_by_kind))

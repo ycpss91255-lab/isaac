@@ -133,6 +133,9 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- `just run scene --outputs` 每種輸出只保留最新一筆樣本。取樣後若未收到新資料，下一輪會顯示 `waiting for sample`（#754）。
+- 場景啟用地面時，`ground_overrides.usd_path` 現在與機器人及物件使用相同的模型搜尋路徑。找不到相對路徑指定的 USD 時，錯誤訊息會列出搜尋目錄（#754）。
+- `OutputHub.register` 支援用一次性迭代器指定輸出種類，回呼可收到訂閱的影格（#754）。
 - 四語 README 的先決條件補列 `just run scene` 所需的主機端 Python 3（`python3`），並註明 Ubuntu 預設已安裝（#761）。
 - Ubuntu 映像建置會將傳統 `sources.list` 與 deb822 `*.sources` 的 archive URI 指向設定的 APT 鏡像站，並保留 `security.ubuntu.com`（#754）。
 - PR 變更 `script/local/run/` 下的檔案時，CI 會執行 core、headless 與 stream 測試，涵蓋場景與串流兩種啟動方式（#754）。
