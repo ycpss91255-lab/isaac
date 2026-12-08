@@ -94,7 +94,7 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 运行多个 instance
 
-本 repo 默认每个 checkout 只运行一个 instance，这是有意的设计。原先在同一 checkout 内管理多个 instance 的机制已移除（[ADR-0019](../src/doc/adr/0019-remove-same-repo-multi-instance.md)）。要运行 N 个 instance，请通过 multi_run 用本 repo 的 `compose.yaml` 启动 N 次。设计记录见 [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15)。
+本 repo 默认每个 checkout 只运行一个 instance，这是有意的设计。原先在同一 checkout 内管理多个 instance 的机制已移除（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)）。要运行 N 个 instance，请通过 multi_run 用本 repo 的 `compose.yaml` 启动 N 次。设计记录见 [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15)。
 
 - 用 `-p <name>` 为每个 instance 指定不同的 compose project 名称，这样 `just docker stop` 只会停止自己的 instance，启动时也不会接管上次遗留的 instance。
 - 每个 instance 都必须有独立的 `isaac-sim/` 缓存和数据目录树。共享可写的缓存目录会损坏正在运行的 instance 的 Kit 缓存，而且不会出现警告。详见 [Cache 路径](#cache-路径)。

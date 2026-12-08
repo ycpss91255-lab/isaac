@@ -2,7 +2,7 @@
 
 **[English](README.md)** | **[繁體中文](doc/README.zh-TW.md)** | **[简体中文](doc/README.zh-CN.md)** | **[日本語](doc/README.ja.md)**
 
-See the [base contract](src/doc/adr/0017-isaac-base-repo-convergence-contract.md) for the driver, USD input and Python I/O interfaces. The [decision records](src/doc/adr/) link historical designs to their current implementations and maintainers.
+See the [base contract](doc/adr/0017-isaac-base-repo-convergence-contract.md) for the driver, USD input and Python I/O interfaces. The [decision records](doc/adr/) explain the choices behind these interfaces.
 
 ## Prerequisites
 

@@ -2,7 +2,7 @@
 
 **[English](../README.md)** | **[繁體中文](README.zh-TW.md)** | **[简体中文](README.zh-CN.md)** | **[日本語](README.ja.md)**
 
-[Base 契約](../src/doc/adr/0017-isaac-base-repo-convergence-contract.md) 列出 driver、USD 輸入與 Python I/O 介面。[架構決策紀錄](../src/doc/adr/) 可回溯舊設計，並找到現行實作與維護端。
+[Base 契約](adr/0017-isaac-base-repo-convergence-contract.md) 列出 driver、USD 輸入與 Python I/O 介面。[架構決策紀錄](adr/) 說明這些介面的設計理由。
 
 ## 前置需求
 

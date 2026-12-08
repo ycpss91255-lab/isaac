@@ -60,13 +60,13 @@ def test_dispatch_rejects_an_unknown_group(cg):
     [
         "doc/changelog/CHANGELOG.md",
         "doc/test/TEST.md",
-        "src/doc/adr/0011-ci-architecture-with-self-hosted-gpu-runner.md",
+        "doc/adr/0017-isaac-base-repo-convergence-contract.md",
         "README.md",
         "README.zh-TW.md",
         "doc/README.zh-TW.md",
         "doc/README.ja.md",
         "doc/arch/overview.html",
-        "src/doc/adr/figure.png",
+        "doc/adr/figure.png",
     ],
 )
 def test_docs_only_pr_touches_only_docs(cg, path):
@@ -82,7 +82,7 @@ def test_docs_only_pr_touches_only_docs(cg, path):
     [
         pytest.param(
             [
-                "src/doc/adr/0011-ci-architecture-with-self-hosted-gpu-runner.md",
+                "doc/adr/0017-isaac-base-repo-convergence-contract.md",
                 "README.md",
                 "doc/changelog/CHANGELOG.md",
             ],

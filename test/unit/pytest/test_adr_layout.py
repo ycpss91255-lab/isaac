@@ -16,7 +16,7 @@ def test_only_scripts_remain_in_nested_workspace():
         path.relative_to(src)
         for path in src.rglob("*")
         if (path.is_file() or path.is_symlink())
-        and path.relative_to(src).parts[:1] != ("script",)
+        and src / "script" not in path.parents
     )
     assert not unexpected, unexpected
 

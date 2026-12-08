@@ -2,7 +2,7 @@
 
 **[English](../README.md)** | **[繁體中文](README.zh-TW.md)** | **[简体中文](README.zh-CN.md)** | **[日本語](README.ja.md)**
 
-ドライバー、USD 入力、Python I/O のインターフェースは[ベースの契約](../src/doc/adr/0017-isaac-base-repo-convergence-contract.md)を参照してください。[設計判断の記録](../src/doc/adr/)から、過去の設計と現在の実装・保守先をたどれます。
+ドライバー、USD 入力、Python I/O のインターフェースは[ベースの契約](adr/0017-isaac-base-repo-convergence-contract.md)を参照してください。[設計判断の記録](adr/)には、これらのインターフェースを採用した理由が記載されています。
 
 ## 前提条件
 
