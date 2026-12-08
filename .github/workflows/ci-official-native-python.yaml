@@ -2,6 +2,11 @@ name: "CI: Official Native Python"
 
 on:
   workflow_call:
+    inputs:
+      cold_cache:
+        description: Request empty Isaac GPU caches (1 for RC and patch tag pushes).
+        type: string
+        default: '0'
   workflow_dispatch:
 
 permissions:
@@ -12,6 +17,7 @@ jobs:
   core-official-nativepython:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
+      script-env: ${{ inputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
       # RTX 5090 peak 10630 MiB × 1.25 ≈ 13288 MiB, so request 16 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'
       run-script: ./script/ci/official_nativepython_job.sh

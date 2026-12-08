@@ -329,6 +329,8 @@ out.step()
 
 通常のジョブは同じ階層の `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>` にシードをコピーします。成功時にロックを取得してシードを置き換え、失敗時やキャンセル時にはコピーを破棄します。リリースタグ、手動実行の **final_acceptance**、または `ISAAC_CI_COLD_CACHE=1` を指定した場合は空のキャッシュで開始し、終了時に破棄します。ランナーは 1 日を過ぎた未使用の実行ディレクトリを削除し、最近使った 2 つのキーを保持します。
 
+RC タグ（`vX.Y.Z-rcN`）またはパッチタグ（`vX.Y.Z`、Z > 0）を push すると、全 CI グループが実行され、GPU ジョブに `ISAAC_CI_COLD_CACHE=1` が渡されます。公開には `stream-visual-e2e` を含む `gate` の全ジョブの成功が必要です。結果の欠落やスキップがあれば公開を停止します。
+
 2026-05-21 以前の layout（`cache/{kit,ov,pip,glcache,computecache}`、flat `logs/`、flat `data/`）はアップグレード後の初回 `./script/init_isaac_dirs.sh` 実行で新しい namespaced path に自動 migrate されます（issue #21 fix-A）。既存の shader / pip / compute cache は mv で保持されます。
 
 Kit は `isaac-sim/documents/Kit/shared/screenshots` がまだ存在しない場合、mode 000 で作成する。`init_isaac_dirs.sh` はこれを 0755 で事前作成し、mode 000 になっているものは修復する。

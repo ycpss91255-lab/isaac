@@ -11,8 +11,8 @@ Reads the event from the environment and prints ``key=value`` lines for
 
 Rules:
 
-* formal X/Y tags reuse the validated RC and select no test groups;
-* main, RC and patch tag pushes run every group;
+* RC and patch tag pushes run all groups with cold GPU caches;
+* formal X/Y tag pushes select no groups and verify the validated RC tree;
 * a pull request runs the groups its changed paths belong to, plus ``docs``
   (cheap lint, always on);
 * a shared layer (Dockerfile, compose, setup conf, config, the base subtree,
@@ -190,19 +190,37 @@ def _git_paths(base, head):
     return proc.stdout.splitlines()
 
 
+def release_lane(event, ref):
+    """Return the release lane for a tag push, or none for other events."""
+    if event != "push" or not ref.startswith("refs/tags/"):
+        return "none"
+    tag = ref.removeprefix("refs/tags/")
+    number = r"(?:0|[1-9][0-9]*)"
+    match = re.fullmatch(rf"v{number}\.{number}\.(?P<patch>{number})(?P<rc>-rc[0-9]+)?", tag)
+    if not match:
+        raise ValueError(f"unsupported release tag {tag!r}: expected vX.Y.Z or vX.Y.Z-rcN")
+    return "full" if match["rc"] or match["patch"] != "0" else "formal"
+
+
 def main():
     event = os.environ.get("EVENT_NAME", "")
     paths = []
     if event == "pull_request":
         paths = _git_paths(os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
-    promotion = re.fullmatch(r"refs/tags/v[0-9]+\.[0-9]+\.0", os.environ.get("GITHUB_REF", ""))
     try:
-        groups = [] if promotion else select(event, paths, os.environ.get("DISPATCH_GROUPS", ""))
+        lane = release_lane(event, os.environ.get("GITHUB_REF", ""))
+        groups = (
+            [] if lane == "formal"
+            else select(event, paths, os.environ.get("DISPATCH_GROUPS", ""))
+        )
     except ValueError as err:
         print(f"error: {err}", file=sys.stderr)
         return 2
-    print(f"promotion={'true' if promotion else 'false'}")
-    for key, value in outputs(groups).items():
+    result = outputs(groups)
+    result["release_lane"] = lane
+    result["promotion"] = "true" if lane == "formal" else "false"
+    result["cold_cache"] = "1" if lane == "full" else "0"
+    for key, value in result.items():
         print(f"{key}={value}")
     return 0
 

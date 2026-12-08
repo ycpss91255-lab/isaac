@@ -7,6 +7,7 @@ job and reads their results from ``NEEDS_JSON`` (``toJSON(needs)``):
 * ``success`` and ``skipped`` pass -- a path-filtered job that did not need to
   run must not hold the required check (GitHub's own guidance);
 * ``failure`` / ``cancelled`` fail the gate;
+* on RC and patch tag pushes, every required job must report success;
 * ``changes`` must have succeeded, or every downstream job was skipped
   because nothing was selected and the gate would pass having checked nothing.
 
@@ -18,6 +19,15 @@ import os
 import sys
 
 _PASS = ("success", "skipped")
+
+# Minimum evidence for publishing an RC or patch. Also judge every new job
+# present in needs, so adding a dependency cannot weaken the release gate.
+_RELEASE_JOBS = {
+    "changes", "docs-unit", "core-unit", "gui-unit", "gui-runtime", "stream-unit",
+    "core-build", "core-gpu", "core-gpu-startuptests", "core-gpu-pythontests-asset",
+    "core-gpu-pythontests-core", "core-gpu-pythontests-sensors",
+    "core-official-nativepython", "headless-smoke", "stream-smoke", "stream-visual-e2e",
+}
 
 
 def evaluate(needs):
@@ -33,9 +43,12 @@ def evaluate(needs):
             f"{needs.get('changes', {}).get('result', 'missing')} "
             "(scope selection must succeed or nothing was checked)"
         )
-    for name in sorted(needs):
-        result = needs[name].get("result", "missing")
-        if result in _PASS:
+    full = needs.get("changes", {}).get("outputs", {}).get("release_lane") == "full"
+    jobs = needs.keys() | _RELEASE_JOBS if full else needs.keys()
+    passing = ("success",) if full else _PASS
+    for name in sorted(jobs):
+        result = needs.get(name, {}).get("result", "missing")
+        if result in passing:
             lines.append(f"ok   {name}: {result}")
         elif name != "changes":
             ok = False

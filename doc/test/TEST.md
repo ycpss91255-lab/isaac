@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1305 tests**.
+**275 tests** total (bats). Hosted pytest collects **1332 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,13 +8,22 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1098 | 58 | 1297 |
+| core | 141 | 1125 | 58 | 1324 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 136 | 0 | 136 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
+
+## RC and patch release checks (#673)
+
+On a tag push such as `v1.2.0-rc1` or `v1.2.3`, inspect the following results before release:
+
+- `changes` selects all five groups. The docs, core, GUI and stream hosted jobs and the full stage build with Bats succeed.
+- GUI runtime, headless smoke, GPU pytest and the UID matrix succeed. The official startup, asset/deprecated, core, sensors and native Python suites succeed.
+- Both `stream-smoke` and `stream-visual-e2e` succeed. Each GPU caller receives `ISAAC_CI_COLD_CACHE=1`. Jobs using the shared cache helper log `cache mode: cold`, start empty and preserve the seed. GUI already uses disposable container state.
+- `gate` reports success for every required result before `release` can run. A missing, skipped, cancelled or failed job blocks publication.
 
 ## Same USD on PhysX and Newton (#420)
 
@@ -87,7 +96,7 @@ The following files are relative to `/isaac-sim/exts/` in
 
 ## Official Isaac Sim standalone tests (#437)
 
-`core-official-nativepython` shares the GPU runner with `core-gpu` and `stream-smoke`. It runs on same-repository PRs that select `core`, on main pushes and release tags, on merge queue checks, and on manual dispatch. In Main CI/CD, the job reports to the required `gate`. The job builds the repository's `headless` stage and runs NVIDIA's `nativepythontests:testing` bucket (41 cases) and the official livestream and hello_world examples. The examples check process exit status. The stream jobs verify client connectivity and video separately.
+`core-official-nativepython` shares the GPU runner with `core-gpu` and `stream-smoke`. It runs on same-repository PRs that select `core`, on main pushes and RC or patch tags, on merge queue checks, and on manual dispatch. In Main CI/CD, the job reports to the required `gate`. The job builds the repository's `headless` stage and runs NVIDIA's `nativepythontests:testing` bucket (41 cases) and the official livestream and hello_world examples. The examples check process exit status. The stream jobs verify client connectivity and video separately.
 
 ```sh
 GITHUB_WORKSPACE="$PWD" GITHUB_RUN_ID=local437 GITHUB_RUN_ATTEMPT=1 \
@@ -122,7 +131,7 @@ runner label, timeouts, artifact (`official-tests-<part>`) and run-scoped teardo
 and `gate` needs all five, so a failed part can be re-run alone. Every job builds the test
 image on its own host from the runner's Docker layer cache; shipping the 31 GB image
 through an artifact or registry costs more than a cached build. Core PR changes select the
-jobs. Pushes to main and release tags run all groups. Manual dispatch defaults to all
+jobs. Pushes to main and RC or patch tags run all groups. Manual dispatch defaults to all
 groups. Each `official-tests-<part>` artifact retains each bucket's JUnit XML and
 per-extension Kit logs on success and failure. All buckets of a job are attempted when an
 earlier bucket fails. The gate checks JUnit and prints each bucket's script pass rate and
@@ -635,6 +644,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_test_groups.py` | 27 | Test-group contract (isaac#434), `core`: every pytest module has exactly one `pytestmark` group (static AST check over `test/unit/pytest`, `test/integration/pytest`, and `test/integration/no_ros`, with unmarked / two-group / unknown-group / function-level-marker detector self-tests on temp trees); every bats spec has exactly one `# bats file_tags=<group>` (non-group tags allowed, `test_tags` may not name a group) plus per-group bats counts; the collection-time plugin `test/group_markers.py` aborts a subprocess pytest run for an ungrouped or two-group test, accepts a grouped one, and `-m <other group>` collects nothing without an unknown-marker warning; the plugin and `script/ci/scope_groups.py` agree on the five groups; `test/pytest-baseline.txt` has a floor per group that sums to the total, the bats counts meet the `BATS_BASELINE_*` floors, and the 'Tests by group' table above matches the specs and the baseline. |
 | `test_changed_groups.py` | 67 | `core`. Scope selection for CI (isaac#434), `script/ci/changed_groups.py`: push / dispatch / tag run every group; a PR runs the groups its paths belong to plus `docs`; docs-only paths touch only `docs`; a shared layer (Dockerfile, compose, `setup.toml`, config, `.base`, `main.yaml`, the CI scripts and baseline) runs all five; a test file follows the group it declares (not a path pattern); `ci-<group>-*` workflow files follow the group in their name; an unknown or deleted path is `core`, never nothing; dispatch group list validated; outputs (`build`, `stages`, `bats_skip`) per scenario; the CLI prints `$GITHUB_OUTPUT` lines and reads the PR diff with `git diff --name-only base...head` (stub `git`). Each stream smoke input must select `stream` on its own, with the shared entrypoint and pre-hooks selecting all five groups (isaac#459). A merge group selects all five groups and the CLI enables every flag without PR SHAs (isaac#453). An `apps/` path is no longer a stream path and falls back to `core` (isaac#484). |
 | `test_ci_gate.py` | 10 | `core`. The required-check summary job (isaac#434), `script/ci/gate_result.py`: success and skipped jobs pass; failure or cancelled fails; `changes` not succeeding fails even when everything else is skipped (nothing was checked); empty needs fails; CLI exit codes 0 / 1 / 2. |
+| `test_release_gate.py` | 27 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility, follow the cold-cache input through all direct and nested GPU calls, and require successful results from the entire release gate including stream visual E2E (#673). |
 | `test_physics_engine.py` | 22 | `core`. Checks the `physics_engine` example, the Kit arguments for `physx` and `newton`, caller-over-file precedence, the default, invalid values listing both choices, the post-boot readback check, and the standalone livestream script boot arguments. Also checks that the standalone smoke script reads back the active engine and fails on a mismatch. |
 | `test_stream_ui.py` | 15 | `stream`. Checks the default scene, both picture modes, caller precedence including an empty override, env-file fallback, and invalid-value diagnostics. Checks that the smoke script calls shared configuration code and passes the resolved `hide_ui` value to a hosted stand-in for `SimulationApp`. |
 | `test_stream_visual_job.py` | 11 | Per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
