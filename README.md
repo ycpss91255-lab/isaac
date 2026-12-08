@@ -122,15 +122,14 @@ just docker stop
 
 ## Mounting local USD models
 
-Merge the volume and `MODEL_PATH` settings from `setup.isaac_sample.toml` into the existing `setup.local.toml`. Keep your image and project settings. The local `[[volumes]]` list replaces the entire repository list, so include every existing mount. Set the model source to an existing directory, retain the read-only target `~/models/sim_asset` in the container, and add any other model directories to `MODEL_PATH` separated by colons. [USD assets](https://github.com/ycpss91255-lab/sim_asset)
-
-Apply the updated mounts and restart headless. Replace the example filename with your USD. For a custom driver, append `--driver drivers/my_driver.py`.
+Build the headless image with `just docker build -t headless`. If this checkout is running, stop it with `just docker stop`. Replace `/path/to/models` with the absolute path to your [USD assets](https://github.com/ycpss91255-lab/sim_asset) (no spaces). Add the mount once. Replace `my robot.usd` with a filename in that directory.
 
 ```bash
-just docker stop
+just docker setup add --local volumes.mount "/path/to/models:/models:ro"
+just docker setup set --local environment.env_10 "MODEL_PATH=/models"
 just docker setup apply
 just docker run -t headless -d
-just run scene "../models/sim_asset/my robot.usd"
+just run scene "/models/my robot.usd"
 ```
 
 ## Tests
