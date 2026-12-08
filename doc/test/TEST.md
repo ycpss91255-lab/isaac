@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1343 tests**.
+**250 tests** total (bats). Hosted pytest collects **1345 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,7 +16,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1115 | 57 | 1288 |
+| core | 116 | 1117 | 57 | 1290 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
@@ -59,7 +59,7 @@ On a tag push such as `v1.2.0-rc1` or `v1.2.3`, inspect the following results be
 
 ## Formal release promotion (#674)
 
-`test_release_promotion.py` adds 12 hosted core cases. Offline Git fixtures cover distinct commits with the same tree, one changed file, numeric RC ordering and missing RC tags. A GitHub CLI stand-in covers successful, failed, missing and unavailable validation. The scope and workflow checks cover major/minor promotions, RC and patch tags, and a similarly named branch.
+`test_release_promotion.py` contains 14 hosted core cases. Offline Git fixtures cover distinct commits with the same tree, one changed file, numeric RC ordering and missing RC tags. When `rc10` and `rc011` have different trees, only the `rc011` tree can pass, and validation looks up the original `rc011` tag. A GitHub CLI stand-in covers successful, failed, missing and unavailable validation. The scope and workflow checks cover major/minor promotions, RC and patch tags, and a similarly named branch.
 
 ## Plugin installer (#669)
 

@@ -93,6 +93,23 @@ def test_one_changed_file_blocks_release_even_if_an_older_rc_matches(candidate):
     assert RC in result.stderr and "tree" in result.stderr.lower()
 
 
+@pytest.mark.parametrize("matches_latest", [True, False], ids=["latest-tree", "older-tree"])
+def test_promotion_uses_highest_numeric_rc_even_with_leading_zero(candidate, matches_latest):
+    latest = f"{FINAL}-rc011"
+    (candidate / "payload").write_text("new candidate\n")
+    git(candidate, "commit", "-qam", "next candidate")
+    git(candidate, "tag", latest)
+    git(candidate, "tag", FINAL, latest if matches_latest else f"{RC}^{{commit}}")
+
+    result = check(candidate)
+    if matches_latest:
+        assert result.returncode == 0, result.stderr
+        assert latest in (candidate / "gh-args").read_text().splitlines()
+    else:
+        assert result.returncode != 0, result.stdout
+        assert latest in result.stderr
+
+
 @pytest.mark.parametrize(("conclusion", "gh_rc"), [("failure", "0"), ("", "0"), ("success", "1")])
 def test_missing_or_unsuccessful_validation_blocks_same_tree(
     candidate, monkeypatch, conclusion, gh_rc

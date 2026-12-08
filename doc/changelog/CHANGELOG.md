@@ -133,6 +133,7 @@
 
 ### Fixed
 - CI 在選取 headless 群組時執行 6 個 hosted 測試並逐項列出結果。GPU smoke 與 gate 均須等待這個 job；RC 與修補版缺少其結果時會阻擋發版（#716）。
+- 正式版依十進位編號選取同版本最新的 RC。若同時有 `rc10` 與 `rc011`，發布時比對 `rc011` 的 Git tree 並查驗該標籤的 CI 紀錄（#674）。
 - `just run scene --outputs rgb,depth` 可從同一台深度相機讀取彩色與深度影格，並共用該相機的 RenderProduct。
 - 2D 光達收到沒有回波的新掃描時，回傳固定角度網格與全為 -1 的距離。終端可用時間戳及命中數 0 區別空掃描與等待資料。
 - 修正工作區的 `PYTHONPATH`，移除會印出 hello 的本機腳本範例，並恢復對 checkout 身分腳本和 ADR-0014 的舊名稱掃描。
