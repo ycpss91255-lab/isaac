@@ -109,6 +109,8 @@ def test_pointcloud_at_both_attachments(source, monkeypatch, ready):
     else:
         with pytest.raises(AssertionError, match="shape mismatch"):
             asyncio.run(run)
+        assert attached[1] - attached[0] == 30
+        assert clock.frame - attached[1] == 30 + 1
     assert clock.closed == ["camera", "stage"]
 
 
@@ -138,4 +140,5 @@ def test_non_square_view_waits_for_both_channels(source, ready):
     else:
         with pytest.raises(AssertionError, match="RGB batched shape"):
             asyncio.run(run)
+        assert clock.frame - started[0] == 30 + 1
     assert clock.closed == ["camera view", "stage"]
