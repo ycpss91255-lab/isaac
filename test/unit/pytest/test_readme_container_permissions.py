@@ -4,7 +4,6 @@ import re
 from pathlib import Path
 
 import pytest
-
 from test_readme_multi_instance import _headings
 
 pytestmark = pytest.mark.docs
