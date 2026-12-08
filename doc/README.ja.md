@@ -77,6 +77,8 @@ just docker build -t headless
 just docker run -t headless -d
 ```
 
+リポジトリのルートで `just --list --list-submodules` を実行すると、`run scene` の引数と説明を確認できます。
+
 ホストで `just run scene <usd>` を実行し、コンテナ内から読める USD のパスを指定します。相対パスの起点はリポジトリのルート（`~/work`）です。既定のドライバーは USD を開いてタイムラインを再生し、終了するまで更新を続けます。動作を変えるには、`IsaacDriver` のサブクラスを 1 つ定義した Python ファイルを指定します。クラスに `USD` を設定すると、そのパスが優先されます。
 
 ```bash
@@ -169,7 +171,7 @@ Kit は起動のたびに、実行に影響しない警告をいくつか出力�
 
 USD アセットの検証には Isaac Sim 公式の [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html) ツールを使用してください。
 
-1. `cp setup.isaac_sample.toml setup.local.toml` を実行して、Git の管理対象外のローカル設定ファイルを作成します。すでにファイルがある場合は、このチェックアウトの設定を保持するため、既存のファイルにサンプルの設定を統合してください。
+1. `setup.local.toml` がある場合は、チェックアウトの識別情報と既存のマウントを残し、サンプルの `environment.env_10` とマウント項目を統合してください。新規作成時は `cp setup.isaac_sample.toml setup.local.toml` を実行します。
 2. モデルのマウント設定の `source` を、モデルがあるディレクトリに変更します。どのマシンでもシーンから同じパスを参照できるように、読み取り専用のマウント先は `/home/${USER_NAME}/models/sim_asset` のままにします。モデルのマウントを追加する場合は、対応するコンテナ内のパスをコロン区切りで `MODEL_PATH` に追加します。
 3. `just docker run -t headless -d` でコンテナを起動します。
 
@@ -187,10 +189,10 @@ Isaac Sim 6.2.0 は NVCF（`omni.services.livestream.nvcf`）livestream プロ�
 
 [`omniverse_web_viewer`](https://github.com/ycpss91255-lab/omniverse_web_viewer) リポジトリが、サイドカーコンテナとしてブラウザベースの client を提供。post-run hook は、固定バージョンの公開イメージ `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0` がローカルにない場合に取得する。
 
+初回はホスト設定のサンプルをコピーします。既定のループバックアドレスで同じホストのブラウザーから接続できます。別の端末から接続する場合は、`network.public_ip` にクライアントから到達できるアドレスを設定してください。
+
 ```bash
-# 初回はホスト用の設定ファイルを作成
 cp config/host.yaml.example config/host.yaml
-# config/host.yaml を編集：network.public_ip にこのマシンの LAN IP を設定
 
 # idle な stream コンテナ + host.yaml + web-viewer を起動。
 # post-run hook（base #440）が host.yaml をコピーし viewer を起動する。
@@ -218,12 +220,19 @@ just docker stop
 `SimulationApp(config)` を使うスクリプトでは、`ISAAC_LIVESTREAM=1` または `2` を指定すると `parse_livestream_env` がヘッドレスで WebRTC 拡張を有効にします。`IsaacDriver` はどちらの値でも NVIDIA 同梱のストリーミング experience を読み込みます。
 ドライバーが `PUBLIC_IP` を使用する場合、値に `[A-Za-z0-9.-]` 以外の文字が含まれていると `ValueError` が発生する。
 
-Isaac Sim のメニュー、パネル、Stage ツリーを配信するには、ストリームコンテナを起動する前に `config/host.yaml` の `livestream.ui` を設定します。
+`config/host.yaml` の `livestream.ui` でメニュー、パネル、Stage ツリーも配信できます。次の例では四つのポートも指定しています。ストリームコンテナの起動前に必要な項目だけをコピーしてください。
 
 ```yaml
 livestream:
   ui: ui
+  ports:
+    signal: 49200
+    media: 48000
+    serve: 5174
+    api: 8222
 ```
+
+ポートには 1 ～ 65535 の整数を指定します。省略時は WebRTC シグナリング（`signal`）が 49100、ブラウザービューアー（`serve`）が 5173 を使います。メディアポート（`media`）は SDP でネゴシエートし、HTTP API ポート（`api`）は Kit の既定値を使います。
 
 `ui` を省略するか `scene` を指定すると、シーンだけを配信します。配信用の起動スクリプト（`runheadless-host-config.sh`）は Kit を直接起動し、`scene` では `--/app/window/hideUi=true` を、`ui` では `--/app/window/hideUi=false` を渡します。Python の `SimulationApp` ドライバーは、設定キー `hide_ui` を `scene` では `True` に、`ui` では `False` に設定します。 [NVIDIA SimulationApp 設定リファレンス](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
 
@@ -443,3 +452,5 @@ CI の `core-gpu-pythontests-core` と `core-gpu-pythontests-sensors` ジョブ�
 メジャーまたはマイナーバージョン（`vX.Y.0`）の公開時、CI は正式タグと同じバージョンで番号が最大の `vX.Y.0-rcN` を比較します。Git tree が一致し、その RC タグとコミットに対する直近の push で `main.yaml` が成功した場合に公開します。正式タグではテストとイメージビルドを省略します。ローカルでは全タグを取得し、Actions の読み取り権限で `gh` にログインしてから、`script/ci/check_release_tree.sh v1.2.0` のバージョンを公開対象に置き換えて実行してください。
 
 昇格前に、[リリース候補とパッチ版の検証項目](test/TEST.md#rc-and-patch-release-checks-673)に沿って RC の CI 結果を確認してください。
+
+バージョン更新 bot に必要な権限と GPU ワークフローの更新手順は、[貢献ガイド](../CONTRIBUTING.md#維護-ci)を参照してください。
