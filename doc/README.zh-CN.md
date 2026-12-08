@@ -27,7 +27,7 @@ NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；为何不�
 | Kit 启动（`devel`） | 在 `/isaac-sim` 下预建 `extsUser`、`kit/exts` 和 `kit/extsPhysics`，让 Kit 能找到扩展目录，避免扫描工作目录。 |
 | 运行模式 | 官方入口执行 `runheadless.sh`。`gui`、`headless` 和 `stream` 三个阶段启动后待命，用户通过 `just docker exec` 启动驱动程序。只有 `gui` 挂载 X11。串流驱动程序使用官方的 `isaacsim.exp.full.streaming.kit`，可从 `config/host.yaml` 读取提供给客户端的连接地址。 |
 | 驱动程序扩展点 | `ISAAC_KIT_EXTRA_ARGS` 传入额外的 Kit 参数。`ISAAC_IO_PLUGIN` 在模拟时间轴开始前加载应用程序的插件。 |
-| 开发与测试 | `sys` 设置语言环境和时区，`devel-base` 加入 Git、Vim、tmux 等工具。`devel-test` 另提供 pytest、Bats、ShellCheck 和 Hadolint。 |
+| 开发与测试 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 软件包镜像站，并设置语言环境和时区。`devel-base` 加入 Git、Vim、tmux 等工具。`devel-test` 另提供 pytest、Bats、ShellCheck 和 Hadolint。 |
 
 `devel` 停用官方通过 Kit 日志判断健康状态的检查，因为容器等候驱动程序时，Kit 尚未启动也属于正常情况。
 
@@ -83,6 +83,8 @@ just run scene "models/my robot.usd" --driver "drivers/my driver.py"
 ```
 
 需要 ROS I/O 时，在容器环境中设置 `ISAAC_IO_PLUGIN=module:function`。driver 会在开始播放前调用插件。未设置或值为空时，默认 driver 不会加载 ROS 模块。
+
+要在 RViz 中查看 D455 彩色和深度图像，请按机器人的 ROS bring-up 设置话题和固定坐标系。 [原配置与交接记录](https://github.com/ycpss91255-lab/isaac_ros_io/issues/20)
 
 如需运行独立的 Python 示例，请从 [Isaac Sim 官方示例](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/introduction/examples.html#standalone-examples)中选择可在 headless 模式下运行的脚本。将 `path/to/your_scene.py` 换成容器内的脚本路径。相对路径从项目根目录（`~/work`）算起。
 
@@ -144,6 +146,8 @@ Kit 每次启动都会打印几种不影响运行的警告：
 - 有一个 image 仍然共用：每次 build 也会 build lint/bats 工具 image `test-tools:<base 版本>`，名称只由 pin 住的 base 版本决定。host 上所有 pin 同一个 base 版本的 checkout 与 repo 都写同一个 tag，所以别的 checkout 可能正在 build 时不要删它。`just docker build --clean-tools` 会替所有人把它删掉。它来自 base 的 `build.sh`，上游追踪在 [base#1551](https://github.com/ycpss91255-lab/base/issues/1551)。
 - isolate 之前启动的 container 还留在共用 project 里。用 `docker compose -p <hub>-isaac ps -a` 列出，按名称停掉自己的。`ISAAC_ALLOW_SHARED_IDENTITY=1 just docker stop` 会停掉整个共用 project，包含别的 checkout 的 container。
 
+要预览可清理的 worktree，请在 [software_factory 的 worktree-tools](https://github.com/ycpss91255-lab/software_factory/tree/agent/worktree-tools) 中运行 `scripts/worktree-prune.sh <workspace> --dry-run`。原有的 `just cleanup-merged` 和合并流程由[移交议题](https://github.com/ycpss91255-lab/software_factory/issues/618)跟踪。
+
 ### 运行多个 instance
 
 本 repo 默认每个 checkout 只运行一个 instance，这是有意的设计。原先在同一 checkout 内管理多个 instance 的机制已移除（[ADR-0019](../src/doc/adr/0019-remove-same-repo-multi-instance.md)）。要运行 N 个 instance，请通过 multi_run 用本 repo 的 `compose.yaml` 启动 N 次。设计记录见 [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15)。
@@ -156,7 +160,8 @@ Kit 每次启动都会打印几种不影响运行的警告：
 
 ## 挂载本地 USD 模型
 
-Isaac 不附带示例模型。请使用 `sim_asset` 中的 USD 模型或 `asset_converter` 的转换输出。
+挂载存放 USD 模型的目录，例如 [sim_asset](https://github.com/ycpss91255-lab/sim_asset) 或 `asset_converter` 的输出目录。场景 YAML 中的相对模型路径会按 `MODEL_PATH` 从左到右依次在容器内的目录中查找。
+请将场景 YAML 放在自己的项目中，并将 `robot.model` 设为机器人 USD 相对于 `MODEL_PATH` 中某个目录的路径。
 
 如果场景 YAML 设置了 `environment.ground_plane: true`，请在 `environment.ground_overrides.usd_path` 中填写地面的 USD 路径。例如，可以转换 `sim_asset` 的 `env/room/ground` 模型，再填入导出的 USD 路径。省略路径会引发 `ValueError`。请移除旧的 `ground_overrides.size` 设置，改在资产中定义尺寸。
 
@@ -229,6 +234,8 @@ physics_engine: newton
 省略此设置或将其设为 `physx` 即使用 PhysX。选择 `newton` 也会启用 Kit 扩展 `isaacsim.physics.newton`。
 使用无头容器或直接运行脚本时会跳过串流的 post-run hook，请在运行环境中将环境变量 `ISAAC_PHYSICS_ENGINE` 设为 `physx` 或 `newton`。
 
+运行[双引擎 GPU 测试](test/TEST.md#same-usd-on-physx-and-newton-420)，即可用同一份 NVIDIA Cartpole USD 检查十秒仿真期间的关节运动。每个引擎的测试各输出一条标记为 `[REFERENCE_PHYSICS]` 的本次测量 JSON 记录。
+
 如需切换 viewer 版本，请在运行 `just docker run -t stream -d` 时，在环境变量或 `.env` 中设置 `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>`。
 
 要求：Chrome 或 Chromium（Firefox 不兼容）。每个运行中的 Isaac Sim 只能有一个交互式 client。
@@ -258,6 +265,21 @@ export ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1'
 ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1' /isaac-sim/python.sh my_driver.py
 ```
 
+### 供构建使用的插件源码安装工具
+
+使用 Python 3.11 及以上版本和 Git，将 TOML 测试配置及新的或空的目标目录传给脚本。下例将标签 `v1.0` 的内容安装到 `/opt/isaac/plugins/camera`。
+
+```toml
+[plugins]
+"example/camera" = { version = "v1.0" }
+```
+
+```sh
+python3 script/docker/install_plugins.py fixture.toml /opt/isaac/plugins
+```
+
+每个键可使用 GitHub 的 `owner/repo` 简写、HTTPS 或本地 `file://` 仓库地址。各仓库的目录名须不同，并须指定确切的 Git 标签。`[plugins]` 缺省或为空时不安装任何插件。缺少版本、找不到标签或下载失败时，脚本会指出插件并以非零状态退出，整批插件都不会写入目标目录。镜像构建接入有待 base#2021。
+
 ### 启动插件（`ISAAC_IO_PLUGIN`）
 
 `IsaacDriver.run` 会读取 `ISAAC_IO_PLUGIN`（`module:function`）。在 stage 建好之后、timeline play 之前，import 该 module 并调用一次 `function(stage, robot_prim, config)`。`config` 是 opaque dict（目前含 `usd_path` 与 `robot_prim`，即 stage 的 default prim 路径）。未设置或空字符串时不调用，也不 import 任何 ROS 模块。格式错误、module 无法 import、找不到 function，各自在启动时失败并指出原因。只有 `IsaacDriver.run` 支持；`src/script/` 下的脚本不支持。
@@ -268,6 +290,8 @@ export ISAAC_IO_PLUGIN='my_pkg.io:setup_io'
 # 或写成同一行：
 ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 ```
+
+基础仓库已移除 ROS 2 应用模板。原始 Python、C++ 软件包及接手讨论见[下游跟踪单](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18)。
 
 ### Python 输出 API（isaac#365）
 
@@ -291,6 +315,8 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 out.step()
 ```
 
+每步开销的测量方法与复现步骤见 [OutputHub benchmark 交接记录](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)。
+
 ## Cache 路径
 
 所有 Isaac Sim runtime state 都持久化在 host 端的 `${WS_PATH}/isaac-sim/`。`WS_PATH` 解析为 repo root，所以就是你 checkout 里的 `isaac-sim/`。该目录已 gitignored，并由 `.dockerignore` 排除在 docker build context 之外：
@@ -311,6 +337,8 @@ out.step()
 自托管 GPU CI 会为每次运行挂载独立的 Kit 和 CUDA 计算缓存。Runner 将缓存种子保存在 `${ISAAC_CI_CACHE_ROOT:-$HOME/isaac-ci-cache}/<key>/seed`。缓存键由 Dockerfile 的 `BASE_IMAGE` 标签（可用 `ISAAC_CI_CACHE_KEY` 覆盖）和 NVIDIA 驱动版本组成，无法获取驱动版本时使用 `nodriver`。
 
 常规作业会将种子复制到同级的 `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>`。作业成功时加锁并替换种子，失败或取消时丢弃副本。发布标签、手动勾选 **final_acceptance** 或设置 `ISAAC_CI_COLD_CACHE=1` 都会使用空缓存，结束后直接丢弃。Runner 会清理超过一天的残留运行目录，并保留最近使用的两组缓存键。
+
+推送 RC 标签（`vX.Y.Z-rcN`）或补丁标签（`vX.Y.Z`，Z > 0）会执行所有 CI 分组，并将 `ISAAC_CI_COLD_CACHE=1` 传给 GPU 作业。`gate` 中每个作业都须成功，包括 `stream-visual-e2e`；缺少结果或跳过作业都会阻止发布。
 
 2026-05-21 以前的 layout（`cache/{kit,ov,pip,glcache,computecache}`、flat `logs/`、flat `data/`)会在升版后第一次跑 `./script/init_isaac_dirs.sh` 自动 migrate 到新的 namespaced path(issue #21 fix-A）。已累积的 shader / pip / compute cache 透过 mv 保留。
 
@@ -351,13 +379,21 @@ cap = "MKNOD"
 
 ## Smoke Tests
 
+运行 `./script/test --changed` 会执行本地 lint 和受变更影响的 hosted pytest 组，每次都包含 docs。`./script/test --all` 会运行完整的 hosted 套件。变更范围以 `HEAD` 和 `origin/main` 的共同祖先对比工作树，包括未被忽略的新增路径。可用 `ISAAC_TEST_BASE` 指定其他基准。两种模式都需要 Docker。
+
+每个克隆执行一次 `git config --local core.hooksPath .githooks` 即可启用 pre-push。钩子会在临时工作树中检查每个要推送的分支提交。现有分支以远程分支顶端为基准，新分支使用 `<remote>/main`，两者均可用 `ISAAC_TEST_BASE` 覆盖。lint 或测试失败即停止推送。
+
 详见 [doc/test/TEST.md](test/TEST.md)。
+
+手动运行 CI 时，可在 `groups` 中输入以逗号分隔的组别，例如 `gui,stream`。CI 会自动加入 `docs` 组。
 
 每个测试只属于一个范围组别（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模块设置 `pytestmark = pytest.mark.<组别>`（用 `pytest -m <组别>` 只跑一组），bats spec 写 `# bats file_tags=<组别>`。没有组别的测试会让收集失败。`test/pytest-baseline.txt` 每组各有一个下限。各组数量见 TEST.md 的组别表。
 
 GUI 运行时测试在 Docker 内使用带 GLX 的 Xvfb，触发 Cube 菜单操作并确认 USD stage 新增 Cube。参见[本地测试命令](test/TEST.md#gui-runtime-428)。
 
-stream 组的 `stream-visual-e2e` GPU job 会启动 stream stage，验证 Chromium 持续收到能看到红色测试方块的视频帧。
+GUI 变更须附上场景已加载的截图或录屏，并注明运行命令、GPU 型号和驱动程序版本。详见[贡献指南](../CONTRIBUTING.md)。
+
+`stream-smoke` GPU 作业会连接客户端，确认串流持续运行。`stream-visual-e2e` GPU 作业会验证 Chromium 持续收到能看到红色测试方块的视频帧。
 
 `core-gpu-pythontests-asset` 作业依次运行 Isaac Sim 官方 `asset` 和 `deprecated` Python 测试，并将两份 JUnit 报告上传至 `official-tests-pythontests-asset` 制品。
 
@@ -379,6 +415,8 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest test/unit/
 just docker run -t test -- /isaac-sim/python.sh -m pytest --cov=<pkg> test/
 ```
 
+在主机的仓库根目录运行 `./test/assert_pytest_baseline.sh`，即可在 Docker 中按 `framework/pyproject.toml` 的排除规则测量 `isaac_devkit` 覆盖率。
+
 系统的 `python3` 无法安装这些套件（Isaac base image 的 PEP 668 拦截 `pip`）— 一律走 `/isaac-sim/python.sh -m pytest ...`，不要用 `pytest ...`。
 
 GPU integration test（需要 Isaac Sim 真正启动，例如 headless 相机 prim 测试，#127）走 `test` compose service；该 service 的 NVIDIA GPU reservation 来自 `setup.toml` 的 `["stage:devel-test"]` override（`"deploy.gpu_mode" = "force"`，base #493）：
@@ -392,4 +430,12 @@ CI 的 `core-gpu-pythontests-core` 与 `core-gpu-pythontests-sensors` 作业并�
 
 对 `test/integration/` 运行 pytest，即可执行 GPU 集成测试与 [无 ROS 验证](../test/integration/no_ros/README.md)。
 
+`./test/assert_pytest_baseline.sh --gpu` 会单独检查 GPU 的 JUnit 报告。收集数须达到 `GPU_INTEGRATION_BASELINE`，至少一项通过，失败与错误数均须为零。
+
 无头相机测试会检查 stdout 中的 `[BOOT OK]`、`[CAMERA PRIM]` 和 `[EXIT CLEAN]` 标记。Driver 成功时以退出码 0 关闭 Kit。生命周期中若发生异常，会先打印 traceback 并刷新输出缓冲区，再以退出码 1 关闭 Kit。详见 [doc/test/TEST.md](test/TEST.md)。
+
+## 将候选版升为正式版
+
+发布主版本或次版本（`vX.Y.0`）时，CI 会比较正式标签与同版本编号最大的 `vX.Y.0-rcN`。只有两者的 Git tree 相同，且该 RC 标签与提交最近一次 push 的 `main.yaml` 运行成功，才会发布。正式版跳过测试与镜像构建。本地可先获取所有标签，使用具有 Actions 读取权限的身份登录 `gh`，再运行 `script/ci/check_release_tree.sh v1.2.0`，将版本号替换为要发布的版本。
+
+发布正式版前，请按[候选版与补丁版本检查项](test/TEST.md#rc-and-patch-release-checks-673)确认 RC 的 CI 结果。

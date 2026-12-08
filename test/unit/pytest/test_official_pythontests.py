@@ -11,7 +11,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-
 from test_workflow_pins import _run_gpu_job
 
 pytestmark = pytest.mark.core
@@ -239,7 +238,7 @@ def test_only_experimental_rtx_receives_tiled_data_exclusion(tmp_path, monkeypat
         )
         script.chmod(0o755)
 
-    result = subprocess.run(["bash", HELPER, "sensors"], cwd=tmp_path, capture_output=True, text=True)
+    result = subprocess.run(["bash", HELPER, "sensors"], check=False, cwd=tmp_path, capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
 
     kit = "--/exts/omni.kit.test/"
@@ -279,7 +278,7 @@ def test_runs_buckets_serially_and_checks_reports(
 ):
     reports = _prepare_bucket_runner(tmp_path, monkeypatch, mode)
     result = subprocess.run(
-        ["bash", HELPER], cwd=tmp_path, capture_output=True, text=True,
+        ["bash", HELPER], check=False, cwd=tmp_path, capture_output=True, text=True,
     )
 
     assert (result.returncode == 0) == success, result.stdout + result.stderr
@@ -301,7 +300,7 @@ def test_bucket_timeout_removes_container_and_finishes_suite(
     monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
     start = time.monotonic()
     result = subprocess.run(
-        ["bash", HELPER], cwd=tmp_path, capture_output=True, text=True, timeout=15,
+        ["bash", HELPER], check=False, cwd=tmp_path, capture_output=True, text=True, timeout=15,
     )
     # Allow time for the healthy buckets and cleanup, but less than the fake hang.
     assert time.monotonic() - start < 8, f"{bucket} exceeded its wall-clock limit"
@@ -334,7 +333,7 @@ def test_requested_bucket_times_out_and_removes_container(tmp_path, monkeypatch)
     monkeypatch.setenv("MODE_BUCKET", "deprecated")
     monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
     result = subprocess.run(
-        ["bash", HELPER, "deprecated"], cwd=tmp_path, capture_output=True, text=True, timeout=15,
+        ["bash", HELPER, "deprecated"], check=False, cwd=tmp_path, capture_output=True, text=True, timeout=15,
     )
 
     assert result.returncode != 0
@@ -353,7 +352,7 @@ def test_bucket_timeout_warns_when_container_cleanup_fails(tmp_path, monkeypatch
     monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
     monkeypatch.setenv("RM_FAILS", "1")
     result = subprocess.run(
-        ["bash", HELPER], cwd=tmp_path, capture_output=True, text=True, timeout=15,
+        ["bash", HELPER], check=False, cwd=tmp_path, capture_output=True, text=True, timeout=15,
     )
 
     assert result.returncode != 0, result.stdout + result.stderr
@@ -372,7 +371,7 @@ def test_bucket_timeout_appends_failure_to_valid_failing_report(tmp_path, monkey
     monkeypatch.setenv("MODE_BUCKET", "deprecated")
     monkeypatch.setenv("BUCKET_TIMEOUT_SECONDS", "2")
     result = subprocess.run(
-        ["bash", HELPER], cwd=tmp_path, capture_output=True, text=True, timeout=15,
+        ["bash", HELPER], check=False, cwd=tmp_path, capture_output=True, text=True, timeout=15,
     )
     output = result.stdout + result.stderr
     assert result.returncode != 0, output
@@ -389,7 +388,7 @@ def test_bucket_timeout_appends_failure_to_valid_failing_report(tmp_path, monkey
 
 def test_documented_bucket_timeouts_fit_step_budget(tmp_path):
     expected = {"asset": 900, "deprecated": 300, "core": 2700, "sensors": 4500}
-    declaration = re.search(r"^declare -A bucket_limits=\(([^)\n]*)\)", HELPER.read_text(), re.M)
+    declaration = re.search(r"^declare -A bucket_limits=\(([^)\n]*)\)", HELPER.read_text(), re.MULTILINE)
     assert declaration, f"{HELPER.name} should declare bucket_limits"
     defaults = {
         bucket: int(seconds)
@@ -414,7 +413,7 @@ def test_documented_bucket_timeouts_fit_step_budget(tmp_path):
     for job_id, buckets in job_buckets.items():
         inputs = jobs[job_id]["with"]
         part = job_id.removeprefix("core-gpu-")
-        assert inputs["script-env"] == f"ISAAC_GPU_PART={part}"
+        assert f"ISAAC_GPU_PART={part}" in inputs["script-env"].splitlines()
         _, calls = _run_gpu_job(tmp_path / part, inputs["script-env"])
         assert [call[1:] for call in calls if call[0] == HELPER.name] == [buckets]
         bucket_seconds = sum(defaults[bucket] for bucket in buckets)

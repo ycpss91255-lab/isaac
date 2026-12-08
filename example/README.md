@@ -1,6 +1,6 @@
 # Examples
 
-The [ROS 2 packages](ros2/README.md) subscribe to camera images and publish velocity commands on `/cmd_vel`.
+For ROS 2 I/O, see the [isaac_ros_io plugin](https://github.com/ycpss91255-lab/isaac_ros_io). The original Python and C++ app templates are linked from the [downstream tracking issue](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18).
 
 This repository does not ship a simulation example. See the [official Isaac Sim examples](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/introduction/examples.html#standalone-examples).
 

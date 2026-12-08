@@ -12,13 +12,13 @@ NVIDIA Isaac Sim の workspace コンテンツ（scripts、ドキュメント）
 src/
 ├── README.md      # メイン README（英語）
 ├── LICENSE
-├── config/        # RViz 設定
 ├── doc/           # ドキュメント、ADR、SOP
 │   ├── readme/    # README 翻訳版
 │   └── adr/       # アーキテクチャ決定記録（ADR）
-├── script/        # Driver scripts（Isaac Sim Kit / standalone Python 内で実行）
-└── model/         # sim_asset 内のモデルの場所（model/README.md を参照）
+└── script/        # Driver scripts（Isaac Sim Kit / standalone Python 内で実行）
 ```
+
+外部モデルの設定は[ローカルの USD モデルをマウントする](../../../doc/README.ja.md#ローカルの-usd-モデルをマウントする)を参照してください。
 
 ## はじめに
 

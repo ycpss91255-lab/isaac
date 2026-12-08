@@ -27,7 +27,7 @@ NGC イメージ（`nvcr.io/nvidia/isaac-sim:6.2.0.1`、6.2.0 GA ビルド；`:6
 | Kit の起動（`devel`） | `/isaac-sim` 配下に `extsUser`、`kit/exts`、`kit/extsPhysics` をあらかじめ作成します。Kit は作業ディレクトリを走査せずに拡張機能のディレクトリを見つけられます。 |
 | 実行モード | 公式イメージのエントリーポイントは `runheadless.sh` を実行します。`gui`、`headless`、`stream` の各ステージは起動後に待機し、`just docker exec` でドライバーを起動できます。X11 をマウントするのは `gui` だけです。配信用ドライバーは公式の `isaacsim.exp.full.streaming.kit` を使用し、クライアントに通知するアドレスを `config/host.yaml` から読み取れます。 |
 | ドライバーの拡張 | `ISAAC_KIT_EXTRA_ARGS` で Kit に追加の引数を渡せます。`ISAAC_IO_PLUGIN` で指定したプラグインはシミュレーションのタイムライン開始前に読み込まれます。 |
-| 開発・テスト環境 | `sys` でロケールとタイムゾーンを設定し、`devel-base` で Git、Vim、tmux などを追加します。`devel-test` には pytest、Bats、ShellCheck、Hadolint も含まれます。 |
+| 開発・テスト環境 | `sys` は `setup.toml` の `APT_MIRROR_UBUNTU` で指定した Ubuntu パッケージミラーを使い、ロケールとタイムゾーンを設定します。`devel-base` で Git、Vim、tmux などを追加します。`devel-test` には pytest、Bats、ShellCheck、Hadolint も含まれます。 |
 
 ドライバーの起動を待っている間は Kit が動作していなくても正常なため、`devel` では Kit ログを参照する公式のヘルスチェックを無効にしています。
 
@@ -83,6 +83,8 @@ just run scene "models/my robot.usd" --driver "drivers/my driver.py"
 ```
 
 ROS I/O を使うには、コンテナの環境変数に `ISAAC_IO_PLUGIN=module:function` を設定します。ドライバーは再生前にプラグインを呼び出します。未設定または空の場合、既定のドライバーは ROS モジュールを読み込みません。
+
+D455 のカラー画像と深度画像を RViz で表示するには、ロボットの ROS bring-up に合わせてトピックと固定フレームを設定してください。 [元の設定と引き継ぎ記録](https://github.com/ycpss91255-lab/isaac_ros_io/issues/20)
 
 単体の Python サンプルを実行する場合は、[Isaac Sim 公式サンプル](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/introduction/examples.html#standalone-examples)からヘッドレスで実行できるスクリプトを選び、`path/to/your_scene.py` をコンテナ内のパスに置き換えてください。相対パスの起点はリポジトリのルート（`~/work`）です。
 
@@ -144,6 +146,8 @@ Kit は起動のたびに、実行に影響しない警告をいくつか出力�
 - 1 つの image はまだ共有される：毎回の build で lint/bats 用ツール image `test-tools:<base バージョン>`も build され、その名前は pin した base バージョンだけで決まる。同じ base バージョンを pin する host 上のすべての checkout と repo が同じ tag を書き込むため、別の checkout が build 中かもしれないときは削除しないこと。`just docker build --clean-tools` は全員の分をまとめて削除する。これは base の `build.sh` に由来し、上流では [base#1551](https://github.com/ycpss91255-lab/base/issues/1551) で追跡している。
 - isolate 前に起動した container は共有 project に残る。`docker compose -p <hub>-isaac ps -a` で一覧し、自分のものを名前で停止する。`ISAAC_ALLOW_SHARED_IDENTITY=1 just docker stop` は共有 project 全体（別の checkout の container を含む）を停止する。
 
+削除対象の worktree を確認するには、[software_factory の worktree-tools](https://github.com/ycpss91255-lab/software_factory/tree/agent/worktree-tools) で `scripts/worktree-prune.sh <workspace> --dry-run` を実行します。従来の `just cleanup-merged` とマージ手順の移管状況は[引き継ぎの issue](https://github.com/ycpss91255-lab/software_factory/issues/618)で確認できます。
+
 ### 複数 instance の並列実行
 
 この repo は checkout ごとに 1 つの instance を起動する設計を採用し、同じ checkout で複数の instance を管理する独自の仕組みを削除した（[ADR-0019](../src/doc/adr/0019-remove-same-repo-multi-instance.md)）。N 個の instance を実行するには、multi_run からこの repo の `compose.yaml` を使って N 回起動する。設計の詳細は [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15) を参照。
@@ -156,7 +160,8 @@ Kit は起動のたびに、実行に影響しない警告をいくつか出力�
 
 ## ローカルの USD モデルをマウントする
 
-Isaac にはサンプルモデルが同梱されていません。`sim_asset` の USD モデル、または `asset_converter` で変換した USD モデルを使ってください。
+[sim_asset](https://github.com/ycpss91255-lab/sim_asset) や `asset_converter` の出力先など、USD モデルを格納したディレクトリをマウントします。シーン YAML 内の相対モデルパスは、`MODEL_PATH` に列挙したコンテナ内のディレクトリを左から順に検索して解決します。
+シーン YAML は利用側のプロジェクトに置き、`robot.model` には `MODEL_PATH` に含まれるディレクトリを起点としたロボット USD の相対パスを指定してください。
 
 シーン YAML で `environment.ground_plane: true` を指定する場合は、地面の USD ファイルのパスを `environment.ground_overrides.usd_path` に設定してください。例えば、`sim_asset` の `env/room/ground` モデルを変換し、出力した USD のパスを指定できます。パスを省略すると `ValueError` が発生します。従来の `ground_overrides.size` 設定は削除し、寸法はアセット側で指定してください。
 
@@ -229,6 +234,8 @@ physics_engine: newton
 この設定を省略するか `physx` を指定すると、PhysX を使います。`newton` を指定すると、Kit 拡張機能 `isaacsim.physics.newton` も有効になります。
 ヘッドレスコンテナを使う場合やスクリプトを直接実行する場合は配信用の post-run フックが実行されないため、実行環境で環境変数 `ISAAC_PHYSICS_ENGINE` を `physx` または `newton` に設定してください。
 
+[両エンジンの GPU テスト](test/TEST.md#same-usd-on-physx-and-newton-420)を実行すると、同じ NVIDIA Cartpole USD でシミュレーション時間 10 秒間の関節の動きを検証できます。各エンジンのテストは、その回の計測結果を `[REFERENCE_PHYSICS]` 付きの JSON として 1 件ずつ出力します。
+
 別のバージョンを使うには、`just docker run -t stream -d` の実行時に、環境変数または `.env` で `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` を設定する。
 
 要件：Chrome または Chromium（Firefox 非互換）。稼働中の Isaac Sim ごとに 1 つのインタラクティブ client のみ接続可能。
@@ -258,6 +265,21 @@ export ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1'
 ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1' /isaac-sim/python.sh my_driver.py
 ```
 
+### ビルド用プラグインソースのインストール
+
+Python 3.11 以降と Git を用意し、テスト用 TOML と新規または空のディレクトリをスクリプトに渡します。次の例ではタグ `v1.0` の内容が `/opt/isaac/plugins/camera` に配置されます。
+
+```toml
+[plugins]
+"example/camera" = { version = "v1.0" }
+```
+
+```sh
+python3 script/docker/install_plugins.py fixture.toml /opt/isaac/plugins
+```
+
+キーには GitHub の `owner/repo` 形式、HTTPS またはローカルの `file://` リポジトリ URL を指定できます。リポジトリごとに異なるディレクトリ名と正確な Git タグが必要です。`[plugins]` が未指定または空なら何もインストールしません。バージョンが未指定の場合、タグが存在しない場合、取得に失敗した場合は、対象プラグインを表示して非ゼロで終了します。その際、インストール先にはどのプラグインも配置されません。イメージビルドへの組み込みは base#2021 の対応後に行います。
+
 ### 起動プラグイン（`ISAAC_IO_PLUGIN`）
 
 `IsaacDriver.run` は `ISAAC_IO_PLUGIN`（`module:function`）を読む。stage の構築後、timeline の play 前に、その module を import し `function(stage, robot_prim, config)` を 1 回呼ぶ。`config` は opaque な dict（現在は `usd_path` と、stage の default prim パスである `robot_prim`）。未設定または空文字列なら何も呼ばず、ROS モジュールも import しない。形式の誤り、module を import できない、function が見つからない場合は、それぞれ原因を示して起動時に失敗する。対応するのは `IsaacDriver.run` だけで、`src/script/` 配下のスクリプトは非対応。
@@ -268,6 +290,8 @@ export ISAAC_IO_PLUGIN='my_pkg.io:setup_io'
 # 1 行で書く場合：
 ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 ```
+
+ベースリポジトリから ROS 2 アプリのテンプレートを削除しました。以前の Python と C++ のパッケージおよび移管の検討状況は[下流の Issue](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18)を参照してください。
 
 ### Python 出力 API（isaac#365）
 
@@ -291,6 +315,8 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 out.step()
 ```
 
+1 ステップあたりのコストの測定方法と再現手順は、[OutputHub ベンチマークの引き継ぎ記録](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)を参照してください。
+
 ## Cache レイアウト
 
 すべての Isaac Sim runtime state は host 側の `${WS_PATH}/isaac-sim/` に永続化される。`WS_PATH` は repo root に解決されるため、checkout 内の `isaac-sim/` がこれに当たる。gitignore 済みで、`.dockerignore` により docker build context からも除外されている：
@@ -311,6 +337,8 @@ out.step()
 セルフホスト GPU CI では、ジョブごとに Kit と CUDA 計算キャッシュのコピーをマウントします。キャッシュのコピー元は `${ISAAC_CI_CACHE_ROOT:-$HOME/isaac-ci-cache}/<key>/seed` です。キーには Dockerfile の `BASE_IMAGE` タグ（`ISAAC_CI_CACHE_KEY` で上書き可能）と NVIDIA ドライバーのバージョンを使います。ドライバーのバージョンを取得できない場合は `nodriver` を使います。
 
 通常のジョブは同じ階層の `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>` にシードをコピーします。成功時にロックを取得してシードを置き換え、失敗時やキャンセル時にはコピーを破棄します。リリースタグ、手動実行の **final_acceptance**、または `ISAAC_CI_COLD_CACHE=1` を指定した場合は空のキャッシュで開始し、終了時に破棄します。ランナーは 1 日を過ぎた未使用の実行ディレクトリを削除し、最近使った 2 つのキーを保持します。
+
+RC タグ（`vX.Y.Z-rcN`）またはパッチタグ（`vX.Y.Z`、Z > 0）を push すると、全 CI グループが実行され、GPU ジョブに `ISAAC_CI_COLD_CACHE=1` が渡されます。公開には `stream-visual-e2e` を含む `gate` の全ジョブの成功が必要です。結果の欠落やスキップがあれば公開を停止します。
 
 2026-05-21 以前の layout（`cache/{kit,ov,pip,glcache,computecache}`、flat `logs/`、flat `data/`）はアップグレード後の初回 `./script/init_isaac_dirs.sh` 実行で新しい namespaced path に自動 migrate されます（issue #21 fix-A）。既存の shader / pip / compute cache は mv で保持されます。
 
@@ -351,13 +379,21 @@ cap = "MKNOD"
 
 ## Smoke Tests
 
+`./script/test --changed` はローカルの lint と変更に対応する hosted pytest のグループを実行します。docs は毎回実行します。`./script/test --all` は hosted テストをすべて実行します。変更範囲は `HEAD` と `origin/main` の共通祖先から作業ツリーまでで、無視対象外の新規パスも含みます。基準は `ISAAC_TEST_BASE` で変更できます。どちらも Docker が必要です。
+
+クローンごとに `git config --local core.hooksPath .githooks` を一度実行すると pre-push が有効になります。フックは送信する各ブランチのコミットを一時 worktree で検査します。既存ブランチではリモート側の先端、新規ブランチでは `<remote>/main` を基準とし、どちらも `ISAAC_TEST_BASE` で上書きできます。lint またはテストに失敗すると push は中止されます。
+
 詳細は [doc/test/TEST.md](test/TEST.md) を参照。
+
+CI を手動で実行する際は、`groups` に `gui,stream` のようにグループ名をカンマで区切って指定できます。`docs` グループは自動的に追加されます。
 
 すべてのテストはちょうど 1 つの範囲グループ（`core`、`gui`、`stream`、`headless`、`docs`）に属します。pytest モジュールは `pytestmark = pytest.mark.<グループ>`（1 グループだけ実行するには `pytest -m <グループ>`）、bats spec は `# bats file_tags=<グループ>` を書きます。グループのないテストは収集時に失敗します。`test/pytest-baseline.txt` にはグループごとの下限があります。件数は TEST.md のグループ表を参照。
 
 GUI の実行時テストは Docker 内で GLX 対応の Xvfb を起動し、Cube メニューのアクションを実行し、 USD ステージに追加されたことを確認します。[ローカルでの実行手順](test/TEST.md#gui-runtime-428)を参照してください。
 
-stream グループの GPU ジョブ `stream-visual-e2e` は stream ステージを起動し、赤いテスト用キューブが映ったフレームを Chromium が継続して受信できることを確認します。
+GUI を変更した PR には、シーンを読み込んだ画面のスクリーンショットまたは録画を添付し、実行コマンド、GPU 型番、ドライバーのバージョンを記載してください。詳しくは[貢献ガイド](../CONTRIBUTING.md)を参照してください。
+
+GPU ジョブ `stream-smoke` はクライアントを接続し、ストリームが動作し続けることを確認します。`stream-visual-e2e` は、赤いテスト用キューブが映ったフレームを Chromium が継続して受信できることを確認します。
 
 `core-gpu-pythontests-asset` ジョブは Isaac Sim 公式の `asset` と `deprecated` の Python テストを順に実行し、両方の JUnit レポートを `official-tests-pythontests-asset` アーティファクトに保存します。
 
@@ -379,6 +415,8 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest test/unit/
 just docker run -t test -- /isaac-sim/python.sh -m pytest --cov=<pkg> test/
 ```
 
+ホストのリポジトリルートで `./test/assert_pytest_baseline.sh` を実行すると、Docker 内で `framework/pyproject.toml` の除外設定を使って `isaac_devkit` のカバレッジを測定できます。
+
 システムの `python3` ではこれらのパッケージはインストールできない（Isaac base image の PEP 668 が `pip` をブロック）— 必ず `/isaac-sim/python.sh -m pytest ...` を使い、`pytest ...` は使わない。
 
 GPU integration test（Isaac Sim の実起動が必要なもの、例: ヘッドレスでのカメラ prim のテスト、#127）は `test` compose service で実行する。この service の NVIDIA GPU reservation は `setup.toml` の `["stage:devel-test"]` override（`"deploy.gpu_mode" = "force"`、base #493）に由来する:
@@ -392,4 +430,12 @@ CI の `core-gpu-pythontests-core` と `core-gpu-pythontests-sensors` ジョブ�
 
 `test/integration/` を指定すると、GPU 統合テストと [ROS 非依存の検証](../test/integration/no_ros/README.md) の両方を実行できます。
 
+`./test/assert_pytest_baseline.sh --gpu` は GPU の JUnit レポートを単独で検証します。収集件数が `GPU_INTEGRATION_BASELINE` 以上で、少なくとも 1 件が合格し、失敗とエラーがいずれも 0 件であることが条件です。
+
 ヘッドレスカメラのテストでは、stdout の `[BOOT OK]`、`[CAMERA PRIM]`、`[EXIT CLEAN]` を確認する。ドライバーは正常終了時に終了コード 0 で Kit を閉じる。ライフサイクル中に例外が発生した場合は、トレースバックを表示し、出力をフラッシュしてから終了コード 1 で Kit を閉じる。詳細は [doc/test/TEST.md](test/TEST.md) を参照。
+
+## リリース候補から正式版を公開する
+
+メジャーまたはマイナーバージョン（`vX.Y.0`）の公開時、CI は正式タグと同じバージョンで番号が最大の `vX.Y.0-rcN` を比較します。Git tree が一致し、その RC タグとコミットに対する直近の push で `main.yaml` が成功した場合に公開します。正式タグではテストとイメージビルドを省略します。ローカルでは全タグを取得し、Actions の読み取り権限で `gh` にログインしてから、`script/ci/check_release_tree.sh v1.2.0` のバージョンを公開対象に置き換えて実行してください。
+
+昇格前に、[リリース候補とパッチ版の検証項目](test/TEST.md#rc-and-patch-release-checks-673)に沿って RC の CI 結果を確認してください。

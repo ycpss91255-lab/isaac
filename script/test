@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Run the local hosted checks from the checkout being tested.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+container=(docker run -i --rm --user "$(id -u):$(id -g)" -e HOME=/tmp
+           -v "${PWD}:/w:ro" -w /w "${PY_IMAGE:-python:3.12}")
+if [[ $# != 1 ]]; then
+  echo "usage: script/test --changed | --all" >&2
+  exit 2
+fi
+
+case "$1" in
+  --changed)
+    base=$(git merge-base "${ISAAC_TEST_BASE:-origin/main}" HEAD)
+    git diff --check "$base" --
+    # Include both sides of renames and new, untracked files in manual runs.
+    selected=$(
+      { git diff --no-renames --name-only -z "$base" -- &&
+        git ls-files --others --exclude-standard -z; } |
+        "${container[@]}" python -c '
+import os
+import sys
+from script.ci.changed_groups import GROUPS, select
+
+paths = os.fsdecode(sys.stdin.buffer.read()).split("\0")
+groups = select("pull_request", paths)
+print("all" if groups == list(GROUPS) else " ".join(groups))
+'
+    )
+    ;;
+  --all) selected=all ;;
+  *) echo "usage: script/test --changed | --all" >&2; exit 2 ;;
+esac
+
+echo "Local hosted checks: $selected"
+read -ra groups <<< "$selected"
+for group in "${groups[@]}"; do
+  if [[ $group == core || $group == all ]]; then
+    "${container[@]}" bash script/ci/check_framework_purity.sh
+  fi
+  if [[ $group == all ]]; then
+    exec ./test/assert_pytest_baseline.sh
+  fi
+  ./test/assert_pytest_baseline.sh --group "$group"
+done

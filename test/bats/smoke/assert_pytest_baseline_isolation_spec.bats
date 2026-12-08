@@ -57,11 +57,7 @@ ENV
 
   # Minimal baseline file so --gpu mode gets past its key lookups and
   # reaches the run.sh -t test invocation.
-  cat > "${FAKE}/test/pytest-baseline.txt" <<'BASE'
-HOSTED_UNIT_BASELINE = 100
-GPU_INTEGRATION_BASELINE = 1
-AGGREGATE_TARGET = 101
-BASE
+  echo 'GPU_INTEGRATION_BASELINE = 1' > "${FAKE}/test/pytest-baseline.txt"
 
   # Stub run.sh: record the argv it is called with, then succeed without
   # touching docker. It writes no JUnit report, so assert_pytest_baseline.sh

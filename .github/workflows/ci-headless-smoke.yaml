@@ -8,11 +8,16 @@ name: "CI: Headless Smoke"
 # container restarting forever while every other check stayed green.
 #
 # Runs as the headless group's job from main.yaml's `headless-smoke` (when
-# headless files or a shared layer change, and on push to main / a release
-# tag). It can also be started by hand (workflow_dispatch).
+# headless files or a shared layer change, and on push to main / an RC or
+# patch tag). It can also be started by hand (workflow_dispatch).
 
 on:
   workflow_call:
+    inputs:
+      cold_cache:
+        description: Request empty Isaac GPU caches (1 for RC and patch tag pushes).
+        type: string
+        default: '0'
   workflow_dispatch:
 
 permissions:
@@ -26,6 +31,7 @@ jobs:
   headless-smoke:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
+      script-env: ${{ inputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
       # RTX 5090 settle-window peak 0 MiB × 1.25 = 0 MiB, so request the minimum 1 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-1"]'
       run-script: ./script/ci/headless_smoke_job.sh

@@ -8,11 +8,7 @@ setup() {
   mkdir -p "${baseline}" "${BATS_TEST_TMPDIR}/script"
   cp "${BATS_TEST_DIRNAME}/assert_pytest_baseline.sh" "${baseline}/"
 
-  cat > "${baseline}/pytest-baseline.txt" <<'BASE'
-HOSTED_UNIT_BASELINE = 1
-GPU_INTEGRATION_BASELINE = 3
-AGGREGATE_TARGET = 4
-BASE
+  echo 'GPU_INTEGRATION_BASELINE = 3' > "${baseline}/pytest-baseline.txt"
 
   # Simulate the container writing its JUnit report to the bind mount.
   cat > "${BATS_TEST_TMPDIR}/script/run.sh" <<'STUB'
@@ -44,9 +40,23 @@ STUB
   [[ "$output" == *"collected 2 < baseline"* ]]
 }
 
-@test "GPU baseline counts the container report once in the aggregate" {
+@test "GPU baseline accepts a partially skipped suite at its collection floor" {
   run env GPU_TEST_REPORT='<testsuites><testsuite tests="3" skipped="1"/></testsuites>' \
     "${baseline}/assert_pytest_baseline.sh" --gpu
   [ "$status" -eq 0 ]
-  [[ "$output" == *"2 passed, "*"aggregate 4 >= target 4"* ]]
+  [[ "$output" == *"collected=3 passed=2 "* ]]
+}
+
+@test "GPU baseline rejects test failures even when other tests pass" {
+  run env GPU_TEST_REPORT='<testsuite tests="3" failures="1"/>' \
+    "${baseline}/assert_pytest_baseline.sh" --gpu
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"has failures/errors"* ]]
+}
+
+@test "GPU baseline rejects test errors even when other tests pass" {
+  run env GPU_TEST_REPORT='<testsuite tests="3" errors="1"/>' \
+    "${baseline}/assert_pytest_baseline.sh" --gpu
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"has failures/errors"* ]]
 }

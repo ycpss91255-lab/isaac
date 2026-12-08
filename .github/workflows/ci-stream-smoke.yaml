@@ -12,13 +12,18 @@ name: "CI: Stream Smoke"
 #
 # Heavy (minutes), so it runs as the stream group's GPU job (isaac#434): from
 # main.yaml's `stream-smoke` job when stream files change in a PR, and on
-# every push to main and release tag. There is no nightly run: over its last
+# pushes to main and RC or patch tags. There is no nightly run: over its last
 # 100 scheduled runs it failed 86 times and nobody acted on it. It can still
 # be started by hand (workflow_dispatch). Tier B (browser frames) builds on
 # this: isaac#173 + omniverse_web_viewer#48.
 
 on:
   workflow_call:
+    inputs:
+      cold_cache:
+        description: Request empty Isaac GPU caches (1 for RC and patch tag pushes).
+        type: string
+        default: '0'
   workflow_dispatch:
 
 permissions:
@@ -44,6 +49,7 @@ jobs:
   stream-smoke:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
+      script-env: ${{ inputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
       # RTX 5090 peak 3438 MiB × 1.25 ≈ 4297 MiB, so request 8 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       run-script: ./script/ci/stream_smoke_job.sh

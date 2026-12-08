@@ -6,9 +6,10 @@ name: Main CI/CD
 #
 #   - a change to a shared layer (Dockerfile, compose, setup.toml, config,
 #     the base subtree, this file) runs every group;
-#   - pushes to main, release tags and merge groups run every group;
+#   - main, RC and patch tag pushes and merge groups run every group;
+#     formal X/Y tags reuse the validated RC tree;
 #     manual dispatch runs every group by default;
-#   - docs always runs (cheap lint), so a docs-only PR never reaches the
+#   - every PR runs docs (cheap lint), so a docs-only PR never reaches the
 #     build or the GPU runner.
 #
 # The filtering is done in the `changes` job, NOT with `paths:` on the
@@ -61,8 +62,10 @@ jobs:
   # Scope selection. Every other job reads its flag from here.
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      groups: ${{ steps.scope.outputs.groups }}
       core: ${{ steps.scope.outputs.core }}
       gui: ${{ steps.scope.outputs.gui }}
       stream: ${{ steps.scope.outputs.stream }}
@@ -71,6 +74,8 @@ jobs:
       build: ${{ steps.scope.outputs.build }}
       stages: ${{ steps.scope.outputs.stages }}
       bats_skip: ${{ steps.scope.outputs.bats_skip }}
+      release_lane: ${{ steps.scope.outputs.release_lane }}
+      cold_cache: ${{ steps.scope.outputs.cold_cache }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -79,16 +84,23 @@ jobs:
           fetch-depth: 0
       - name: Select the scope groups
         id: scope
+        shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           DISPATCH_GROUPS: ${{ inputs.groups }}
         run: python3 script/ci/changed_groups.py | tee -a "${GITHUB_OUTPUT}"
+      - name: Verify the formal tag against the validated RC
+        if: steps.scope.outputs.promotion == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: script/ci/check_release_tree.sh "$GITHUB_REF_NAME"
 
-  # docs group: commit lint + documentation checks. Always runs, it is cheap.
+  # Every test run selects docs. Formal tags reuse the RC results.
   docs-unit:
     needs: changes
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -179,6 +191,7 @@ jobs:
     with:
       runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       run-script: ./script/ci/gui_runtime.sh
+      script-env: ${{ needs.changes.outputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
       timeout-minutes: 40
       step-timeout-minutes: 35
       reap-container-filter: label=com.docker.compose.project=cc-gui-${{ github.run_id }}-${{ github.run_attempt }}
@@ -256,7 +269,9 @@ jobs:
       runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       timeout-minutes: 60
       step-timeout-minutes: 50
-      script-env: ISAAC_GPU_PART=pytest
+      script-env: |
+        ISAAC_GPU_PART=pytest
+        ${{ needs.changes.outputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
       reap-container-filter: label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}-pytest
 
   core-gpu-startuptests:
@@ -272,7 +287,9 @@ jobs:
       runner-labels: '["self-hosted", "gpu", "vram-gb-2"]'
       timeout-minutes: 30
       step-timeout-minutes: 20
-      script-env: ISAAC_GPU_PART=startuptests
+      script-env: |
+        ISAAC_GPU_PART=startuptests
+        ${{ needs.changes.outputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
       artifact-name: official-tests-startuptests
       artifact-path: artifacts/startuptests
       artifact-when: always
@@ -291,7 +308,9 @@ jobs:
       runner-labels: '["self-hosted", "gpu", "vram-gb-2"]'
       timeout-minutes: 40
       step-timeout-minutes: 30
-      script-env: ISAAC_GPU_PART=pythontests-asset
+      script-env: |
+        ISAAC_GPU_PART=pythontests-asset
+        ${{ needs.changes.outputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
       artifact-name: official-tests-pythontests-asset
       artifact-path: artifacts/pythontests
       artifact-when: always
@@ -310,7 +329,9 @@ jobs:
       runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       timeout-minutes: 90
       step-timeout-minutes: 80
-      script-env: ISAAC_GPU_PART=pythontests-core
+      script-env: |
+        ISAAC_GPU_PART=pythontests-core
+        ${{ needs.changes.outputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
       artifact-name: official-tests-pythontests-core
       artifact-path: artifacts/pythontests
       artifact-when: always
@@ -329,7 +350,9 @@ jobs:
       runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'
       timeout-minutes: 100
       step-timeout-minutes: 90
-      script-env: ISAAC_GPU_PART=pythontests-sensors
+      script-env: |
+        ISAAC_GPU_PART=pythontests-sensors
+        ${{ needs.changes.outputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
       artifact-name: official-tests-pythontests-sensors
       artifact-path: artifacts/pythontests
       artifact-when: always
@@ -339,7 +362,7 @@ jobs:
   # schedule): boots the stream stage on the GPU runner and asserts the WebRTC
   # livestream serves a client (isaac#172 / #233). Runs when the stream group
   # is selected -- stream files changed, a shared layer changed, or push to
-  # main / a release tag. Same fork guard as core-gpu. `workflow_dispatch` with
+  # main / an RC or patch tag. Same fork guard as core-gpu. `workflow_dispatch` with
   # groups=stream (or running ci-stream-smoke.yaml itself) starts it by hand.
   stream-smoke:
     needs: [changes, stream-unit]
@@ -348,6 +371,8 @@ jobs:
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository)
     uses: ./.github/workflows/ci-stream-smoke.yaml
+    with:
+      cold_cache: ${{ needs.changes.outputs.cold_cache }}
 
   stream-visual-e2e:
     needs: [changes, stream-unit]
@@ -356,6 +381,8 @@ jobs:
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository)
     uses: ./.github/workflows/ci-stream-visual-e2e.yaml
+    with:
+      cold_cache: ${{ needs.changes.outputs.cold_cache }}
 
   # Headless group GPU job (isaac#461): starts the headless stage and requires
   # it to stay running with RestartCount 0. The stage was only ever built, so
@@ -368,6 +395,8 @@ jobs:
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository)
     uses: ./.github/workflows/ci-headless-smoke.yaml
+    with:
+      cold_cache: ${{ needs.changes.outputs.cold_cache }}
 
   # Standalone SimulationApp tests exercise the shared Isaac runtime.
   core-official-nativepython:
@@ -377,6 +406,8 @@ jobs:
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository)
     uses: ./.github/workflows/ci-official-native-python.yaml
+    with:
+      cold_cache: ${{ needs.changes.outputs.cold_cache }}
 
   # The single required check. Runs always() so a skipped scope cannot hold
   # it pending, and fails when any job failed or was cancelled, or when
@@ -409,11 +440,12 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: python3 script/ci/gate_result.py
 
-  # Release waits for the gate: every group ran (a tag selects them all) and
-  # passed.
+  # The gate requires a successful tree check for a promotion or the suite for other tags.
   release:
-    needs: gate
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [changes, gate]
+    if: >-
+      !cancelled() && needs.gate.result == 'success' &&
+      (needs.changes.outputs.release_lane == 'full' || needs.changes.outputs.release_lane == 'formal')
     uses: ycpss91255-lab/base/.github/workflows/release-worker.yaml@v0.43.0-rc9
     with:
       archive_name_prefix: docker
