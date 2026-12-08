@@ -94,9 +94,9 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 複数 instance の並列実行
 
-この repo は checkout ごとに 1 つの instance を起動する設計を採用し、同じ checkout で複数の instance を管理する独自の仕組みを削除した（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)）。N 個の instance を実行するには、multi_run からこの repo の `compose.yaml` を使って N 回起動する。設計の詳細は [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15) を参照。
+1 つの checkout につき 1 つの instance を実行するため、並列実行には別々の checkout を用意し、それぞれで `just setup slug` を実行します（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)、[multi_run#15 の設計案](https://github.com/ycpss91255-lab/multi_run/issues/15)）。
 
-- `-p <name>` で instance ごとに異なる compose project 名を指定する。これで `just docker stop` が停止するのは対象の instance だけになり、起動時に前回の instance を誤って引き継ぐことも防げる。
+- Compose で手動起動したプロジェクトは、`docker compose -p <name> down` で停止します。`<name>` には起動時と同じプロジェクト名を指定します。
 - 各 instance にはキャッシュとデータを格納する専用の `isaac-sim/` ディレクトリツリーが必要になる。書き込み可能なキャッシュディレクトリを共有すると、実行中の instance の Kit キャッシュが警告なしに破損する。[Cache レイアウト](#cache-レイアウト)を参照。
 - headless で並列実行する場合、ポートの上書きは不要。ポートの上書きが必要なのはストリーミング時のみ。
 
@@ -204,7 +204,7 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 
 ### Python 出力 API（isaac#365）
 
-`isaac_devkit.output.setup_output` は常に ROS を介さずにシミュレーションデータを Python コールバックへ渡します。出力方式を選ぶために環境変数を読み取ることはありません。種別：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`、順序 `w, x, y, z`）、`lidar_3d`（C 連続の float32 `(N, 3)` 配列。各行はメートル単位の XYZ 座標）、`lidar_2d`（`ranges` は距離［メートル］、`angles` は角度［ラジアン］。どちらも長さ N の float32 ベクトルで、USD の LiDAR 設定に基づく固定グリッドを方位角の昇順に並べる。未検出のビンには `-1`、同じビンに複数の反射がある場合は最後の GMO の距離を格納する）。コンシューマが登録された種別だけ GPU から CPU へコピーします。ROS 出力は `isaac_ros_io` が `ISAAC_IO_PLUGIN` を通じて提供します（ADR-0025 は新しい決定に置き換えられました）。
+`isaac_devkit.output.setup_output` は常に ROS を介さずにシミュレーションデータを Python コールバックへ渡します。出力方式を選ぶために環境変数を読み取ることはありません。種別：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`、順序 `w, x, y, z`）、`lidar_3d`（C 連続の float32 `(N, 3)` 配列。各行はメートル単位の XYZ 座標）、`lidar_2d`（`ranges` は距離［メートル］、`angles` は角度［ラジアン］。どちらも長さ N の float32 ベクトルで、USD の LiDAR 設定に基づく固定グリッドを方位角の昇順に並べる。未検出のビンには `-1`、同じビンに複数の反射がある場合は最後の GMO の距離を格納する）。コンシューマが登録された種別だけ GPU から CPU へコピーします。ROS 出力は `isaac_ros_io` が `ISAAC_IO_PLUGIN` を通じて提供します。
 RGB、深度、2D・3D LiDAR のコールバックは、それぞれ同じサンプルを一度だけ渡します。レンダリング後に物理ステップだけを進めると、新しいサンプルが届くまでこれらのコールバックは呼ばれません。
 
 深度値は公式 API が返す値のまま渡されます。物体がない画素の値は `+inf` です（有効な深度の判定には `== 0` ではなく `np.isfinite` を使用してください）。
@@ -259,7 +259,7 @@ container は health status を報告しない（`HEALTHCHECK NONE`）。NGC bas
 
 ## コンテナ User
 
-コンテナは host UID と整合した非 root ユーザーで実行（`USER_NAME` は `.env` から読み取り、デフォルト UID 1000）。このユーザーは base イメージの公式アカウント（`USER` から検出、固定値なし）の group に数値 gid で追加され、`/isaac-sim/*`（mode `0750`）が読み取り可能。MJCF インポーターとその UI の `data` ディレクトリ、およびインポーターの `data/mjcf` にはこのグループの書き込み権限があり、UI は入力 XML と同じ場所に USD を出力できる。`~/work`（host 側 `${WS_PATH}` に mount）経由で書いたファイルは host 側 owner を保持、`chown` 不要。
+コンテナは host UID と整合した非 root ユーザーで実行（`USER_NAME` は `.env.generated` から読み取り、デフォルト UID 1000）。このユーザーは base イメージの公式アカウント（`USER` から検出、固定値なし）の group に数値 gid で追加され、`/isaac-sim/*`（mode `0750`）が読み取り可能。MJCF インポーターとその UI の `data` ディレクトリ、およびインポーターの `data/mjcf` にはこのグループの書き込み権限があり、UI は入力 XML と同じ場所に USD を出力できる。`~/work`（host 側 `${WS_PATH}` に mount）経由で書いたファイルは host 側 owner を保持、`chown` 不要。
 
 対話型 Bash は上流の設定を使って `~/.bashrc.d/*.sh` を読み込みます。旧 ROS ワークスペース用の `swc` コマンドは削除されました。
 

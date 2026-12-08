@@ -98,9 +98,9 @@ a single repo-wide rule.
   clause narrowed here).
 - ADR-0019 -- remove same-repo multi-instance (the `--instance` ->
   `PROJECT_NAME` axis of the same v0.42.0 migration; unrelated to layout).
-- `ycpss91255-docker/isaac#246` -- the base v0.42.0 subtree upgrade PR
+- `ycpss91255-lab/isaac#246` -- the base v0.42.0 subtree upgrade PR
   carrying this move ("base is upstream, we conform").
-- `ycpss91255-docker/base` ADR-00000012 -- base's tool-first canonical
+- `ycpss91255-lab/base` ADR-00000012 -- base's tool-first canonical
   test layout.
-- `ycpss91255-docker/base#650` / `#835` -- base's shipped smoke templates
+- `ycpss91255-lab/base#650` / `#835` -- base's shipped smoke templates
   under `test/bats/smoke/` + `.setup.conf` relocation.

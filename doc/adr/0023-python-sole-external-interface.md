@@ -7,7 +7,7 @@ Accepted (2026-09-07).
 The dependency rule still applies. See the [base contract](0017-isaac-base-repo-convergence-contract.md) for the current driver and import guarantees and the [output API](../../framework/isaac_devkit/output.py) for callback registration. The module names and migration steps below describe the original proposal.
 
 The global output-mode switch was removed in [isaac#593](https://github.com/ycpss91255-lab/isaac/issues/593).
-proposed a native ROS output mode. The devkit delivers Python callbacks,
+The devkit delivers Python callbacks,
 and `isaac_ros_io` provides ROS I/O through `ISAAC_IO_PLUGIN`.
 
 ## Context
@@ -75,11 +75,9 @@ belong to Module 2.
 
 ## Consequences
 
-- **`ros_io.py` currently lives in Module 1.** As of this writing,
-  `framework/isaac_devkit/ros_io.py` is inside the `isaac_devkit` package. The
-  physical file move and the creation of an `isaac_ros2` package are tracked as
-  implementation work in a follow-up issue. This ADR records the decision; the
-  PR carrying it does not move code.
+- **ROS I/O moved to `isaac_ros_io`.** When this ADR was accepted,
+  `ros_io.py` lived in `framework/isaac_devkit/`. The external
+  `isaac_ros_io` plugin now provides that functionality.
 - **`sensors.py` requires a split.** The ROS 2 publish wiring portion of
   `sensors.py` must be extracted to Module 2. The pure catalog/placement
   resolution and the Isaac-side sensor creation (which do not depend on

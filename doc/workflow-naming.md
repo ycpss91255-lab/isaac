@@ -43,7 +43,7 @@ This follows the org's existing habit: base names its files by function
    `stream-smoke`, `docs-unit`.
 5. **Required check**: only `gate`. It summarizes every other job and passes
    when each one succeeded or was skipped, so renaming a job never touches
-   branch protection (see ADR-0011, 2026-11-21 update).
+   branch protection. See the [RC and patch release checks](test/TEST.md#rc-and-patch-release-checks-673) for tag-specific requirements.
 
 ## Exemptions
 
