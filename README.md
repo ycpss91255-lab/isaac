@@ -1,47 +1,49 @@
 # isaac
 
+[![CI](https://github.com/ycpss91255-lab/isaac/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/isaac/actions/workflows/main.yaml)
+
+![Language](https://img.shields.io/badge/Language-Python%20%7C%20Bash-blue?style=flat-square)
+![Testing](https://img.shields.io/badge/Testing-pytest%20%7C%20Bats-orange?style=flat-square)
+![ShellCheck](https://img.shields.io/badge/ShellCheck-Compliant-brightgreen?style=flat-square)
+![Coverage](doc/badge/coverage.svg)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](LICENSE)
+
 **[English](README.md)** | **[繁體中文](doc/README.zh-TW.md)** | **[简体中文](doc/README.zh-CN.md)** | **[日本語](doc/README.ja.md)**
 
-See the [base contract](doc/adr/0017-isaac-base-repo-convergence-contract.md) for the driver, USD input and Python I/O interfaces. The [decision records](doc/adr/) explain the choices behind these interfaces.
+Run a USD scene in NVIDIA Isaac Sim and read its joint and sensor data through Python.
 
-## Prerequisites
+Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/). `setup.toml` sets `ACCEPT_EULA=Y` by default.
 
-- NVIDIA Linux x86_64 driver `595.58.03` or newer. [Official requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
-- GPU `>= RTX 4080` (or equivalent), VRAM `>= 16 GB`
-- ~50 GB of free disk space
+## Table of contents
 
-Install Docker Engine with Compose v2 or later and NVIDIA Container Toolkit. Your user needs Docker access and pull access to NGC and GHCR.
+- [Quick start (headless)](#quick-start-headless)
+- [Desktop GUI](#desktop-gui)
+- [WebRTC streaming](#webrtc-streaming)
+- [Import a model and read its outputs](#import-a-model-and-read-its-outputs)
+- [ROS 2](#ros-2)
+- [Physics experiments](#physics-experiments)
+- [Development and tests](#development-and-tests)
+- [Differences from the NVIDIA container](#differences-from-the-nvidia-container)
+- [Related repositories](#related-repositories)
 
-Clone [this repository](https://github.com/ycpss91255-lab/isaac) outside any directory ending in `_ws` and open a terminal in the checkout. This mounts the checkout at `~/work` in the container.
+## Quick start (headless)
 
-Before running the recipes, install the pinned version of just into `~/.local/bin` and ensure that directory is on your `PATH`.
+Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+
+Clone [isaac](https://github.com/ycpss91255-lab/isaac) outside directories ending in `_ws` so the checkout mounts at `~/work`. Open a terminal at the checkout root. Install the project’s pinned just version and include `~/.local/bin` in your `PATH`.
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
-## Start NVIDIA Isaac Sim
-
-If you accept the NVIDIA Isaac Sim EULA (`ACCEPT_EULA=Y`), configure this checkout.
+Configure this checkout once for all launch modes.
 
 ```bash
 just setup slug
 just docker setup apply
 ```
 
-Choose one of the sessions below. Each builds on `nvcr.io/nvidia/isaac-sim:6.2.0.1` with your host UID/GID.
-
-### Development shell
-
-```bash
-just docker build
-just docker run -d
-just docker exec bash
-```
-
-### Headless simulation
-
-Play the USD scene bundled with Isaac Sim.
+Play the USD bundled with Isaac Sim.
 
 ```bash
 just docker build -t headless
@@ -49,11 +51,27 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
-When the terminal shows `app ready`, the current Kit log under `isaac-sim/kit/logs/` records `cube_cylinder.usda opened successfully`.
+When the terminal shows `app ready`, look for `cube_cylinder.usda opened successfully` in the current Kit log under `isaac-sim/kit/logs/`.
 
 Press Ctrl+C to stop playback. Terminating the foreground `just run scene` command also shuts down that scene and leaves the headless container ready for the next run.
 
-## Connecting to the WebRTC livestream
+Before switching modes, stop this checkout’s containers from the host.
+
+```bash
+just docker stop
+```
+
+## Desktop GUI
+
+From a local X11 desktop with `DISPLAY` set, start the GUI container and open the Isaac Sim window.
+
+```bash
+just docker build -t gui
+just docker run -t gui -d
+just docker exec -t gui /isaac-sim/isaac-sim.sh
+```
+
+## WebRTC streaming
 
 <a id="stream-viewer"></a>
 
@@ -62,42 +80,71 @@ just docker build -t stream
 just run stream
 ```
 
-Open <http://localhost:5173> in Chrome or Chromium on the same host while the session is running.
+This launches Isaac Sim and the browser viewer supplied by [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). While the session runs, open <http://localhost:5173> in Chrome or Chromium on the same host.
 
-## Stop a session
+## Import a model and read its outputs
 
-To stop and remove this checkout’s containers, run the following command from the checkout on the host.
-
-```bash
-just docker stop
-```
-
-## Mounting local USD models
-
-Build the headless image with `just docker build -t headless`. If this checkout is running, stop it with `just docker stop`. Replace `/path/to/models` with the absolute path to the directory containing your USD models from [sim_asset](https://github.com/ycpss91255-lab/sim_asset) (no spaces). Add the mount once. Replace `my robot.usd` with a filename in that directory.
+Convert URDF or scene TOML to USD with [asset_converter](https://github.com/ycpss91255-lab/asset_converter), or use a model from [sim_asset](https://github.com/ycpss91255-lab/sim_asset) (private). Stop the current session. Replace `/path/to/models` with an absolute host path without spaces. Mount the common parent of the USD and its `Payload/` directories once so references resolve. Replace `my robot.usd` with the model’s path relative to that parent.
 
 ```bash
 just docker setup add --local volumes.mount "/path/to/models:/models:ro"
 just docker setup set --local environment.env_10 "MODEL_PATH=/models"
 just docker setup apply
+just docker build -t headless
 just docker run -t headless -d
-just run scene "/models/my robot.usd"
-```
-
-For USD models with `Payload/` subdirectories or several models in one mount, mount their common parent at `/models` and pass the full container path to `just run scene`, for example `/models/tb3_waffle_pi_d457/turtlebot3_waffle_pi.usda`.
-
-## Import a model and inspect its outputs
-
-Mount the USD from `asset_converter` or `sim_asset` and start headless as above. Use this as the scene command, replacing the filename and selecting the outputs you need.
-
-```bash
 just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
-An empty scene gives depth cameras and lidar nothing to hit, so `--ground` adds a floor and three boxes in front of the robot.
+`--ground` adds a floor and three boxes in front of the robot so depth cameras and lidar have surfaces to detect. Each active source prints a JSON summary once per second. Compare `names` and `positions` across joint samples, or inspect the shape and range of sensor data. `無此輸出` means the USD has no source of the requested kind.
 
-Each source prints one JSON line per second with its kind, prim path, simulation timestamp, shape and values or range. Compare `names` and `positions` across lines to see joint motion. `無此輸出` means the model has no source of that kind.
+To suppress `Hub failed to launch` warnings, disable the optional OmniHub cache with `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` before applying the mount.
 
-To disable the optional OmniHub cache and its `Hub failed to launch` warnings, run `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` before the `just docker setup apply` step above.
+## ROS 2
 
-[Operations and driver reference](doc/operations.md)
+For `/clock`, joint states, commands and sensor topics, see [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io). The driver loads the optional `ISAAC_IO_PLUGIN` before playback. The ROS 2 Humble plugin is in pre-release. Its README tracks integration and dependencies.
+
+## Physics experiments
+
+For PhysX and Newton experiments, use [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test). Its [reproduction guide](https://github.com/ycpss91255-lab/isaac_physics_test/blob/main/doc/experiments/REPRODUCE.md) lists the drivers, inputs and acceptance checks.
+
+## Development and tests
+
+Open a development shell with the default image.
+
+```bash
+just docker build
+just docker run -d
+just docker exec bash
+```
+
+Leave the shell with Ctrl+D. From the host, run the hosted pytest suite in Docker. At release time, regenerate the badge with `just test coverage-badge v1.0.0` using the version being measured.
+
+```bash
+just test hosted
+```
+
+[Test suites and GPU checks](doc/test/TEST.md) · [Operations and driver reference](doc/operations.md)
+
+## Differences from the NVIDIA container
+
+| Change | Reason and source |
+| --- | --- |
+| Pinned image | `nvcr.io/nvidia/isaac-sim:6.2.0.1` fixes the Kit and sensor versions for repeatable runs. Matching the host UID/GID keeps bind-mounted files writable. [Dockerfile](Dockerfile) |
+| Launch commands | NVIDIA documents direct container launches. The `just` recipes select the stage and reuse the checkout’s Compose settings. [NVIDIA installation](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html) · [Recipes](script/docker/justfile.docker) |
+| Checkout isolation | `just setup slug` derives the image and Compose project names from the checkout path so stopping one clone leaves another clone running. [Slug recipe](script/local/setup/justfile.setup) · [ADR-0019](doc/adr/0019-remove-same-repo-multi-instance.md) |
+| Test scene | `--ground` adds collision geometry at runtime so a robot-only USD can produce depth and lidar returns. [Scene change](https://github.com/ycpss91255-lab/isaac/pull/747) |
+| Python output API | `setup_output` delivers joint and sensor samples to callbacks so downstream code can consume them without ROS. [Base contract](doc/adr/0017-isaac-base-repo-convergence-contract.md) · [ADR-0023](doc/adr/0023-python-sole-external-interface.md) |
+| Camera tests | CI waits for data readiness and releases cameras before closing the stage to avoid intermittent upstream test failures. [#732](https://github.com/ycpss91255-lab/isaac/issues/732) |
+| Camera and lidar timestamps | The readers estimate each sample’s simulation time because 6.2 does not expose it. [#679](https://github.com/ycpss91255-lab/isaac/issues/679) |
+| 2D lidar | The reader bins returns onto a fixed angular grid because 6.2 lacks a supported replacement for the deprecated flat scan. [#680](https://github.com/ycpss91255-lab/isaac/issues/680) |
+
+## Related repositories
+
+| Repository | Role |
+| --- | --- |
+| [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) | Browser-based WebRTC viewer |
+| [asset_converter](https://github.com/ycpss91255-lab/asset_converter) | URDF and scene TOML conversion to USD |
+| [sim_asset](https://github.com/ycpss91255-lab/sim_asset) | Robot model sources (private) |
+| [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) | ROS 2 I/O plugin |
+| [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test) | Physics experiment drivers and results |
+| [base](https://github.com/ycpss91255-lab/base) | Shared Docker recipes and CI workflows |

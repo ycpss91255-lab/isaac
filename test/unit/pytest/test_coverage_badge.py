@@ -1,0 +1,36 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+import pytest
+
+pytestmark = pytest.mark.core
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_release_badge_displays_pytest_coverage_and_version(tmp_path):
+    report = tmp_path / "coverage.json"
+    report.write_text(json.dumps({"totals": {"percent_covered": 87.654}}))
+    badge = tmp_path / "coverage.svg"
+
+    subprocess.run(
+        [sys.executable, ROOT / "script/ci/coverage_badge.py",
+         report, "v1.2.3", badge],
+        check=True,
+    )
+
+    svg = ET.parse(badge).getroot()
+    assert svg.attrib["aria-label"] == "coverage: 87.65% (v1.2.3)"
+    assert "87.65% (v1.2.3)" in svg.itertext()
+
+
+@pytest.mark.parametrize("selector", [["--group", "core"], ["--gpu"]])
+def test_badge_requires_full_hosted_measurement(selector):
+    result = subprocess.run(
+        [ROOT / "test/assert_pytest_baseline.sh", "--coverage-badge", "v1.2.3", *selector],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 2
+    assert "requires the full hosted suite" in result.stderr
