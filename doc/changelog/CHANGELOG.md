@@ -116,6 +116,7 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- 移除舊 ROS 工作區的 `swc` 與 Isaac 自帶的 bashrc。互動式 Bash 現在沿用上游設定，會載入 `~/.bashrc.d/*.sh`，包括容器內處理群組名稱的腳本。
 
 - **修正 standalone Python 串流設定（isaac#589）。** `parse_livestream_env` 與 `kit_config` 現在透過 Kit 參數啟用 WebRTC 擴充套件，並套用串流畫面與公開位址設定。移除 Isaac Sim 6.2 啟動器未使用的 `livestream` 鍵。
 - **修正 Jetbot 首張 RGB 回呼的 GPU 暖機測試（isaac#651）。** 相機的 render product 第一次產出 `LdrColor` 時開始計算 300 秒回呼時限。冷啟動的 shader 編譯受既有 900 秒子程序上限約束。測試記錄首次渲染與首次 Python 回呼的牆鐘耗時。
