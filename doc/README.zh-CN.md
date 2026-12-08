@@ -258,6 +258,21 @@ export ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1'
 ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1' /isaac-sim/python.sh my_driver.py
 ```
 
+### 供构建使用的插件源码安装工具
+
+使用 Python 3.11 及以上版本和 Git，将 TOML 测试配置及新的或空的目标目录传给脚本。下例将标签 `v1.0` 的内容安装到 `/opt/isaac/plugins/camera`。
+
+```toml
+[plugins]
+"example/camera" = { version = "v1.0" }
+```
+
+```sh
+python3 script/docker/install_plugins.py fixture.toml /opt/isaac/plugins
+```
+
+每个键可使用 GitHub 的 `owner/repo` 简写、HTTPS 或本地 `file://` 仓库地址。各仓库的目录名须不同，并须指定确切的 Git 标签。`[plugins]` 缺省或为空时不安装任何插件。缺少版本、找不到标签或下载失败时，脚本会指出插件并以非零状态退出，整批插件都不会写入目标目录。镜像构建接入有待 base#2021。
+
 ### 启动插件（`ISAAC_IO_PLUGIN`）
 
 `IsaacDriver.run` 会读取 `ISAAC_IO_PLUGIN`（`module:function`）。在 stage 建好之后、timeline play 之前，import 该 module 并调用一次 `function(stage, robot_prim, config)`。`config` 是 opaque dict（目前含 `usd_path` 与 `robot_prim`，即 stage 的 default prim 路径）。未设置或空字符串时不调用，也不 import 任何 ROS 模块。格式错误、module 无法 import、找不到 function，各自在启动时失败并指出原因。只有 `IsaacDriver.run` 支持；`src/script/` 下的脚本不支持。

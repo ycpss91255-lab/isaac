@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1297 tests**.
+**275 tests** total (bats). Hosted pytest collects **1304 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1090 | 56 | 1287 |
+| core | 141 | 1097 | 56 | 1294 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
@@ -19,6 +19,14 @@ The total above counts Bats tests. The GUI configuration and PR policy checks (#
 ## Formal release promotion (#674)
 
 `test_release_promotion.py` adds 12 hosted core cases. Offline Git fixtures cover distinct commits with the same tree, one changed file, numeric RC ordering and missing RC tags. A GitHub CLI stand-in covers successful, failed, missing and unavailable validation. The scope and workflow checks cover major/minor promotions, RC and patch tags, and a similarly named branch.
+
+## Plugin installer (#669)
+
+`test/unit/pytest/test_install_plugins.py` runs the build helper against local
+Git repositories. Seven cases cover absent and empty plugin tables, one and two
+tagged checkouts whose default branches have advanced, a missing version, a
+branch without a matching tag, and a failed download. Failures must identify
+the plugin and leave the destination free of partial installs.
 
 ## GUI runtime (#428)
 
