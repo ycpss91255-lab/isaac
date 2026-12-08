@@ -5,7 +5,6 @@ from dataclasses import dataclass
 
 from .exceptions import SensorTypeError
 
-
 _RTX = "isaacsim.sensors.experimental.rtx"
 OFFICIAL_API = {
     "camera": f"{_RTX}.CameraSensor",

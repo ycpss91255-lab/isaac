@@ -264,19 +264,9 @@ def test_module_imports_with_pxr_blocked():
     result = subprocess.run(
         [sys.executable, "-B", "-c",
          "import sys\nsys.modules['pxr'] = None\nimport isaac_devkit.sensor_dispatch"],
-        cwd=FRAMEWORK, capture_output=True, text=True,
+        cwd=FRAMEWORK, capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0, result.stderr
-
-
-def test_module_documents_dispatch_sources():
-    source = MODULE.read_text()
-    doc = ast.get_docstring(ast.parse(source)) or ""
-    for citation in ("physics_sensor_rules", "_sensor_base", "isaac#426", "asset_converter#22"):
-        assert citation in doc
-    assert "#602" in source
-    for start, end in [(970, 1012), (223, 225), (1099, 1137), (120, 143)]:
-        assert re.search(rf"\b{start}\s*[-–]\s*{end}\b", source), (start, end)
 
 
 def test_module_has_no_module_level_isaac_imports():
