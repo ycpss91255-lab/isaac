@@ -27,7 +27,7 @@ The default `BASE_IMAGE` is `nvcr.io/nvidia/isaac-sim:6.2.0.1`. Its Isaac Sim Py
 | Kit startup (`devel`) | The build creates `extsUser`, `kit/exts` and `kit/extsPhysics` under `/isaac-sim` so Kit finds its extension directories without scanning the working directory. |
 | Launch modes | The official entrypoint runs `runheadless.sh`. Our `gui`, `headless` and `stream` stages start idle so you can launch the driver with `just docker exec`. Only `gui` mounts X11. The stream driver uses NVIDIA’s `isaacsim.exp.full.streaming.kit` and can read the advertised address from `config/host.yaml`. |
 | Driver hooks | `ISAAC_KIT_EXTRA_ARGS` passes extra arguments to Kit. `ISAAC_IO_PLUGIN` loads an application hook before the simulation timeline starts. |
-| Development and tests | `sys` uses the Ubuntu package mirror selected by `APT_MIRROR_UBUNTU` in `setup.toml` and configures locale and time zone. `devel-base` adds Git, Vim, tmux and other shell tools. `devel-test` adds pytest, Bats, ShellCheck and Hadolint. |
+| Development and tests | `sys` uses the Ubuntu package mirror selected by `APT_MIRROR_UBUNTU` in `setup.toml` and configures locale and time zone. `devel-base` adds Git, Vim, tmux and other shell tools. The Compose service `test` builds `devel-test`, which adds pytest, Bats, ShellCheck and Hadolint. |
 
 The `devel` stage disables the official Kit log health check because the container can be healthy while it waits for a driver.
 
