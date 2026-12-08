@@ -42,12 +42,8 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
-<<<<<<< HEAD
 - 四語維運指南將舊版遷移紀錄移至此處（#782）。升級後首次執行 `./script/init_isaac_dirs.sh` 時，腳本會將 2026-05-21 以前的 `cache/{kit,ov,pip,glcache,computecache}` 與平鋪的 `logs/`、`data/` 移入各自的命名空間，保留既有的 shader、pip 與 compute 快取（#21 fix-A）。多 instance 的[設計討論（multi_run#15）](https://github.com/ycpss91255-lab/multi_run/issues/15)與[歷史顯存量測（multi_run#44）](https://github.com/ycpss91255-lab/multi_run/issues/44)保留供查考。
-||||||| 7e1c62c4
-=======
 - 四語 README 補上首次啟動的前置條件與預期行為：安裝 just 需要 `curl`、已有不同版本時加 `--force`、`~/.local/bin` 須在 `PATH`；首次建置會從 NGC 拉取基底映像（下載約 10.7 GB、磁碟約 31.9 GB，無快取主機實測首次建置 729 秒，不需 NGC 憑證）；沒有 `DISPLAY` 時 GUI 不會開窗；5173 被佔用時 viewer 改用隨機連接埠；不帶參數的 `just test` 會跑完整 hosted pytest；Ctrl+C 停止 `just run scene` 的結束碼 130 與 `recipe scene failed` 屬預期。新增 4 個 docs 測試，hosted 基準由 1379 增至 1383，docs 由 167 增至 171（#775）。
->>>>>>> origin/main
 - 四語 README 的首次啟動流程統一使用 `just` 設定 checkout 名稱、開啟開發 shell、播放無頭場景或連線本機 WebRTC viewer。串流快速開始只啟動一個互動工作階段。
 - 串流檢查腳本搬至 `script/standalone_livestream_smoke.py`。四語操作文件和 CI 的 stream 分組均使用新路徑。
 - 將 7 份現行[架構決策](../adr/)移至根文件目錄。四語入口與架構總覽直接連至現行文件，舊工作區的轉址、重複 README 與授權檔均已移除。
@@ -140,6 +136,7 @@
 
 ### Fixed
 - Setup 預設只同意 EULA，遙測由使用者自行啟用。四語維運文件已補上設定方式，Dockerfile 也已移除未使用的 SSH 連接埠宣告 `EXPOSE 22`（#780）。
+- 修正自訂 WebRTC 串流連接埠的傳遞方式。啟動腳本將信令埠與媒體埠分別傳給 Kit 的 `primaryStream/signalPort` 與 `primaryStream/streamPort`，串流畫面 E2E 也透過同一腳本套用這兩個環境變數（#781）。
 - 統一 checkout 的映像與 Compose 專案名稱，以 `isaac-` 接上 checkout 根目錄的 `pwd -P` 輸出（含結尾換行）的 SHA-256 前 12 碼。guard 偵測到共用名稱時會提示執行 `just setup slug`，`./script/checkout_identity.sh isolate` 也會在 checkout 根目錄執行同一個指令（#779）。
 - 直接執行 `just docker run -t stream -d` 時，post-run hook 依 Compose 專案與服務標籤找到執行中的 stream 容器，再複製主機設定。明確指定的 `ISAAC_STREAM_CONTAINER` 優先；查無容器或使用 dry-run 時沿用原本的名稱（#754）。
 - `host.yaml` 依完整鍵路徑讀取 `network.public_ip` 與 `livestream.ports`，其他區塊的同名鍵不再覆蓋設定。純量可以使用單引號或雙引號。連接埠僅接受 1 到 65535 的十進位整數，超長數字及含前導零的值（如 `00080`）都會回傳錯誤碼 1（#754）。

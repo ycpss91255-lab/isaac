@@ -82,17 +82,19 @@ teardown() {
   export ISAAC_SIGNAL_PORT=49200 ISAAC_MEDIA_PORT=48098 ISAAC_API_PORT=8012
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
-  echo "${output}" | grep -qx -- '--/app/livestream/port=49200'
-  echo "${output}" | grep -qx -- '--/app/livestream/fixedHostPort=48098'
-  echo "${output}" | grep -qx -- '--/exts/omni.services.transport.server.http/port=8012'
+  grep -Fxq -- '--/exts/omni.kit.livestream.app/primaryStream/signalPort=49200' <<< "${output}"
+  grep -Fxq -- '--/exts/omni.kit.livestream.app/primaryStream/streamPort=48098' <<< "${output}"
+  grep -Fxq -- '--/exts/omni.services.transport.server.http/port=8012' <<< "${output}"
+  [[ "${output}" != *'--/app/livestream/port='* ]]
+  [[ "${output}" != *'fixedHostPort'* ]]
 }
 
 @test "runheadless: no port env -> no port kit-args (default instance)" {
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
-  ! echo "${output}" | grep -q -- '--/app/livestream/port='
-  ! echo "${output}" | grep -q -- '--/app/livestream/fixedHostPort='
-  ! echo "${output}" | grep -q -- 'transport.server.http/port='
+  [[ "${output}" != *'--/exts/omni.kit.livestream.app/primaryStream/signalPort='* ]]
+  [[ "${output}" != *'--/exts/omni.kit.livestream.app/primaryStream/streamPort='* ]]
+  [[ "${output}" != *'transport.server.http/port='* ]]
 }
 
 @test "runheadless: ports env file -> livestream port kit-args (#234)" {
@@ -101,17 +103,17 @@ teardown() {
   export ISAAC_PORTS_ENV_FILE="${PORTS_ENV}"
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
-  echo "${output}" | grep -qx -- '--/app/livestream/port=49300'
-  echo "${output}" | grep -qx -- '--/app/livestream/fixedHostPort=48099'
-  echo "${output}" | grep -qx -- '--/exts/omni.services.transport.server.http/port=8013'
+  grep -Fxq -- '--/exts/omni.kit.livestream.app/primaryStream/signalPort=49300' <<< "${output}"
+  grep -Fxq -- '--/exts/omni.kit.livestream.app/primaryStream/streamPort=48099' <<< "${output}"
+  grep -Fxq -- '--/exts/omni.services.transport.server.http/port=8013' <<< "${output}"
 }
 
 @test "runheadless: absent ports env file -> no port kit-args (#234)" {
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
-  ! echo "${output}" | grep -q -- '--/app/livestream/port='
-  ! echo "${output}" | grep -q -- '--/app/livestream/fixedHostPort='
-  ! echo "${output}" | grep -q -- 'transport.server.http/port='
+  [[ "${output}" != *'--/exts/omni.kit.livestream.app/primaryStream/signalPort='* ]]
+  [[ "${output}" != *'--/exts/omni.kit.livestream.app/primaryStream/streamPort='* ]]
+  [[ "${output}" != *'transport.server.http/port='* ]]
 }
 
 @test "runheadless: caller env wins over the ports env file (#234)" {
@@ -121,10 +123,10 @@ teardown() {
   export ISAAC_SIGNAL_PORT=49400
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
-  echo "${output}" | grep -qx -- '--/app/livestream/port=49400'
-  ! echo "${output}" | grep -q -- '--/app/livestream/port=49300'
-  echo "${output}" | grep -qx -- '--/app/livestream/fixedHostPort=48099'
-  echo "${output}" | grep -qx -- '--/exts/omni.services.transport.server.http/port=8013'
+  grep -Fxq -- '--/exts/omni.kit.livestream.app/primaryStream/signalPort=49400' <<< "${output}"
+  [[ "${output}" != *'--/exts/omni.kit.livestream.app/primaryStream/signalPort=49300'* ]]
+  grep -Fxq -- '--/exts/omni.kit.livestream.app/primaryStream/streamPort=48099' <<< "${output}"
+  grep -Fxq -- '--/exts/omni.services.transport.server.http/port=8013' <<< "${output}"
 }
 
 @test "runheadless: ignores unrelated keys in the ports env file (#234)" {
@@ -133,8 +135,8 @@ teardown() {
   export ISAAC_PORTS_ENV_FILE="${PORTS_ENV}"
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
-  echo "${output}" | grep -qx -- '--/app/livestream/port=49300'
-  ! echo "${output}" | grep -q -- 'fixedHostPort='
+  grep -Fxq -- '--/exts/omni.kit.livestream.app/primaryStream/signalPort=49300' <<< "${output}"
+  [[ "${output}" != *'/primaryStream/streamPort='* ]]
 }
 
 @test "runheadless: default, empty and scene stream picture -> hideUi=true" {

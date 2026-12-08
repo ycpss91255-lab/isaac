@@ -44,10 +44,10 @@ case "${ISAAC_STREAM_UI:-}" in
 esac
 
 if [ -n "${ISAAC_SIGNAL_PORT:-}" ]; then
-  kit_args+=("--/app/livestream/port=${ISAAC_SIGNAL_PORT}")
+  kit_args+=("--/exts/omni.kit.livestream.app/primaryStream/signalPort=${ISAAC_SIGNAL_PORT}")
 fi
 if [ -n "${ISAAC_MEDIA_PORT:-}" ]; then
-  kit_args+=("--/app/livestream/fixedHostPort=${ISAAC_MEDIA_PORT}")
+  kit_args+=("--/exts/omni.kit.livestream.app/primaryStream/streamPort=${ISAAC_MEDIA_PORT}")
 fi
 if [ -n "${ISAAC_API_PORT:-}" ]; then
   kit_args+=("--/exts/omni.services.transport.server.http/port=${ISAAC_API_PORT}")
