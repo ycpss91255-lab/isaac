@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1283 tests**.
+**250 tests** total (bats). Hosted pytest collects **1287 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -10,9 +10,9 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 |-------|-----:|--------------:|-----------:|------:|
 | core | 116 | 1088 | 58 | 1262 |
 | gui | 0 | 8 | 1 | 9 |
-| stream | 121 | 57 | 0 | 178 |
+| stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
-| docs | 0 | 124 | 0 | 124 |
+| docs | 0 | 126 | 0 | 126 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
 
@@ -574,7 +574,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_operator_volumes.py` | 20 | `core`. Checks the pre-run hook’s advisory volume coverage against base’s TOML merge rules (isaac#528). Checks that missing bind sources are reported after cache initialization with resolved paths and a mkdir hint. Covers existing files and directories, relative operator mounts, home-directory expansion, named volumes, undefined variables, multiple missing sources and TOML parse warnings (isaac#603). Checks mounts for the selected stage, the `test` service alias, and command arguments resembling a target flag. A missing source in an inactive stage allows startup (isaac#631). |
 | `test_dockerfile_sim_dependencies.py` | 2 | `core`. The Dockerfile omits optional training and URDF packages and uses the NumPy bundled by NVIDIA (isaac#480). |
 | `test_setup_isaac_sample.py` | 16 | `core`. Checks the documented TOML sample, model search path, read-only model mount, repo mounts after merging, absence of personal paths and URDF references, and documentation of the sample and the `just run scene` recipe in all four READMEs (isaac#338, #336). |
-| `test_stage_names_docs.py` | 3 | `docs` (isaac#86). Checks the driver for `headless-stream` and the standalone livestream SOP for retired stage names, the `isaac-headless` container name and stale headless prose. Requires the SOP to include both `run -t stream -d` (start the idle container) and `exec -t stream /isaac-sim/runheadless.sh` (start Kit inside it). |
+| `test_stage_names_docs.py` | 5 | `docs` (isaac#86). Checks the driver stage name and all four viewer guides for stream build, idle startup, workload commands, browser address and shutdown. |
 | `test_arch_overview.py` | 8 | `docs` (isaac#274). Checks the [architecture overview](../arch/overview.html), ADR rows and links, numbered sections, SVG labels and captions, dark mode, and restrictions on scripts, disclosures and external images. |
 | `test_check_stale_naming.py` | 14 | `core`. Checks retired-name boundaries, path exclusions, and one allowed occurrence per phrase per line. Covers working-tree edits, file and line diagnostics, missing Git or checkout, and the move from Bats to a `core-unit` step after checkout (isaac#458). |
 | `test_cli_help.py` | 8 | `core`. Each Python CLI prints its command description and exits successfully under `python -OO`. |
@@ -614,7 +614,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_ci_gate.py` | 10 | `core`. The required-check summary job (isaac#434), `script/ci/gate_result.py`: success and skipped jobs pass; failure or cancelled fails; `changes` not succeeding fails even when everything else is skipped (nothing was checked); empty needs fails; CLI exit codes 0 / 1 / 2. |
 | `test_release_gate.py` | 27 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility, follow the cold-cache input through all direct and nested GPU calls, and require successful results from the entire release gate including stream visual E2E (#673). |
 | `test_physics_engine.py` | 22 | `core`. Checks the `physics_engine` example, the Kit arguments for `physx` and `newton`, caller-over-file precedence, the default, invalid values listing both choices, the post-boot readback check, and the standalone livestream script boot arguments. Also checks that the standalone smoke script reads back the active engine and fails on a mismatch. |
-| `test_stream_ui.py` | 15 | `stream`. Checks the default scene, both picture modes, caller precedence including an empty override, env-file fallback, and invalid-value diagnostics. Checks that the smoke script calls shared configuration code and passes the resolved `hide_ui` value to a hosted stand-in for `SimulationApp`. |
+| `test_stream_ui.py` | 17 | `stream`. Covers both picture modes, caller precedence, host-file fallback and invalid settings. Launches the smoke script against a Kit stand-in to check the picture selection, advertised endpoint and browser URL for default and per-host settings. |
 | `test_stream_visual_job.py` | 11 | Per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
 | `test_stream_visual_scene.py` | 3 | Kit startup, known scene content and recovery after a stage replacement. |
 | `test_stream_visual_probe.py` | 11 | Browser frame sampling, Chromium flags, session and timeout limits, Tier B alignment, and failure diagnostics. |
