@@ -191,6 +191,8 @@ just docker stop
 ```
 
 `config/host.yaml` は Git の管理対象外のホスト別設定ファイルで、両方のコンテナにマウントされる。web-viewer のエントリーポイントは `network.public_ip` を `SIGNALING_SERVER` に設定する。Isaac 側では `runheadless-host-config.sh` が Kit 引数 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` にこのアドレスを渡す。`ISAAC_LIVESTREAM` が `1` または `2` の場合、Python の `IsaacDriver` もこの引数を設定する。ドライバーでは `PUBLIC_IP` がファイルの値より優先され、`ISAAC_KIT_EXTRA_ARGS` で明示したアドレスが最優先となる。
+
+`SimulationApp(config)` を使うスクリプトでは、`ISAAC_LIVESTREAM=1` または `2` を指定すると `parse_livestream_env` がヘッドレスで WebRTC 拡張を有効にします。`IsaacDriver` はどちらの値でも NVIDIA 同梱のストリーミング experience を読み込みます。
 ドライバーが `PUBLIC_IP` を使用する場合、値に `[A-Za-z0-9.-]` 以外の文字が含まれていると `ValueError` が発生する。
 
 Isaac Sim のメニュー、パネル、Stage ツリーを配信するには、ストリームコンテナを起動する前に `config/host.yaml` の `livestream.ui` を設定します。
