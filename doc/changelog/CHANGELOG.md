@@ -5,6 +5,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- `just run scene <usd> --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d` 可在終端查看場景的 Python output API。每秒顯示各來源的讀值摘要，關節列出名稱與位置，缺少指定來源時顯示「無此輸出」。
 - 新增 hosted core 的 Docker 回歸測試，以合成名稱和未設定清單驗證名稱掃描，並檢查逐項報告與略過 pytest 案例時的失敗結果。原先依賴 shell 分隔註解的兩項斷言已移除。
 - 新增 `./script/test --changed` 與 `--all`。啟用 pre-push 後會對推送的分支 commit 執行 lint 與對應的 hosted pytest，失敗時攔下推送（#672）。
 - 新增 PhysX 與 Newton 的成對 GPU 驗收（#420）。兩個引擎各自開啟映像內附的同一份 Cartpole USD，檢查十秒物理模擬期間的關節運動與非有限值。首次量測已歸檔於 [#686](https://github.com/ycpss91255-lab/isaac/issues/686)，並移除讀取固定紀錄的 hosted 測試。
@@ -37,6 +38,8 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- 四語 README 的首次啟動流程統一使用 `just` 設定 checkout 名稱、開啟開發 shell、播放無頭場景或連線本機 WebRTC viewer。串流快速開始只啟動一個互動工作階段。
+- 串流檢查腳本搬至 `script/standalone_livestream_smoke.py`。四語操作文件和 CI 的 stream 分組均使用新路徑。
 - 將 7 份現行[架構決策](../adr/)移至根文件目錄。四語入口與架構總覽直接連至現行文件，舊工作區的轉址、重複 README 與授權檔均已移除。
 - 四語 README 改用 `just docker setup add --local volumes.mount` 保留既有掛載並追加唯讀模型目錄，再以 `just` 設定 `MODEL_PATH`、啟動 headless 並播放 USD。
 - 舊 ADR 保留原網址，提供原決策永久連結與現行 API、CI 或下游維護入口。ADR-0017 改列掛載框架、USD 輸入、Python I/O 與測試契約。
@@ -81,6 +84,7 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
+- 移除 `src/script/` 的場景相容入口及獨立腳本輔助模組（#718、#719）。場景函式由 `isaac_devkit.scene` 提供。
 - 移除 Shell 腳本與 Bats 測試中解釋實作、舊版行為及測試安排的註解。Bats 分組標籤與 ShellCheck 指令保留。
 - 移除 PR 合併、單筆與批次 worktree 清理腳本、`just cleanup-merged` 及 28 個專屬 Bats。原始實作與測試已交 [software_factory#618](https://github.com/ycpss91255-lab/software_factory/issues/618) 評估接手。
 - 移除沒有案例的 `src/script/test/standalone_smoke.sh`、四語專用說明、Docker lint 的 `COPY` 與 13 項專屬測試。串流連線與畫面分別由 `stream-smoke` 和 `stream-visual-e2e` 驗證（#687）。
@@ -123,6 +127,9 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- 修正工作區的 `PYTHONPATH`，移除會印出 hello 的本機腳本範例，並恢復對 checkout 身分腳本和 ADR-0014 的舊名稱掃描。
+- 相機回歸測試改走 CI 的校驗與套用流程，涵蓋兩份官方原檔被修改時的拒絕行為。修補退場條件見 isaac#732。
+- 同步四語工作區說明，移除已退役的棋盤產生器，並更新 ADR-0014 與 ADR-0019 的模擬模式、啟停指令與掛載檢查。
 - 移除舊 ROS 工作區的 `swc` 與 Isaac 自帶的 bashrc。互動式 Bash 現在沿用上游設定，會載入 `~/.bashrc.d/*.sh`，包括容器內處理群組名稱的腳本。
 
 - **修正官方相機測試在較慢 GPU 上過早讀取資料的問題（isaac#648）。** sensors 工作在測試容器內修補 Isaac Sim 6.2.0.1 的點雲與非正方形相機測試，等到資料有效或達到更新次數上限，再執行原有斷言。測試在關閉 stage 前釋放相機資源，避免前一個測試延遲銷毀下一個測試的 render product。若映像原始碼與修補不符，CI 會報錯。上游修正後移除此修補。[IsaacSim#966](https://github.com/isaac-sim/IsaacSim/issues/966)

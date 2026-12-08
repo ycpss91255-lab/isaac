@@ -46,6 +46,16 @@ def test_readme_has_no_producer_version_block(path):
     assert "<!-- producer-versions:end -->" not in readme
 
 
+@pytest.mark.parametrize("path", [
+    "src/README.md", "src/doc/readme/README.zh-TW.md",
+    "src/doc/readme/README.zh-CN.md", "src/doc/readme/README.ja.md",
+])
+def test_workspace_readme_omits_retired_checkerboard(path):
+    text = (REPO_ROOT / path).read_text(encoding="utf-8")
+    assert "12×12" not in text
+    assert "ViewportManager.set_camera_view" not in text
+
+
 def test_setup_has_no_producer_stage():
     assert "stage:producer" not in (REPO_ROOT / "setup.toml").read_text(encoding="utf-8")
 

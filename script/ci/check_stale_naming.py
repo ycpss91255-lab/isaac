@@ -27,7 +27,6 @@ NEGATIVE_ASSERTIONS = (
 )
 
 ALLOWED_PHRASES = {
-    "script/checkout_identity.sh": ("base rc6 moved it from `.setup.conf.local`",),
     "test/bats/smoke/checkout_identity_spec.bats": ('[ ! -e "${REPO}/.setup.conf.local" ]',),
     "test/bats/smoke/init_isaac_dirs_spec.bats": NEGATIVE_ASSERTIONS,
     "doc/test/TEST.md": NEGATIVE_ASSERTIONS,

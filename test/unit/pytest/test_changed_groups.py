@@ -142,7 +142,7 @@ def test_stream_script_change_is_stream(cg):
 @pytest.mark.parametrize(
     "path, groups",
     [
-        ("src/script/standalone_livestream_smoke.py", {"stream"}),
+        ("script/standalone_livestream_smoke.py", {"stream"}),
         ("script/entrypoint.sh", set(ALL)),
         ("script/hooks/pre/run.sh", set(ALL)),
         ("script/hooks/post/run.sh", {"stream"}),

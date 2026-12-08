@@ -82,15 +82,15 @@
 <main>
 <section id="modules">
   <h2><span class="num">1.</span> 模組邊界與依賴方向</h2>
-  <p>下游可以用 Git submodule 引入 isaac。<code>framework/isaac_devkit/</code> 封裝可重用的場景、感測器與 driver 邏輯；<code>src/script/</code> 放可執行腳本與相容入口。例如舊腳本仍可匯入 <code>scene_builder</code>，它從 <code>isaac_devkit.scene</code> 重新匯出函式。</p>
+  <p>下游可以用 Git submodule 引入 isaac。<code>framework/isaac_devkit/</code> 封裝可重用的場景、感測器與 driver 邏輯。下游可直接從 <code>isaac_devkit.scene</code> 匯入場景函式。根目錄的串流檢查腳本從 <code>isaac_devkit.driver</code> 讀取啟動設定。</p>
   <figure>
     <div class="diagram">
-      <svg viewBox="0 0 820 148" role="img" aria-label="下游應用與 src 腳本匯入 isaac_devkit，框架在操作 stage 時才載入 Isaac Sim">
+      <svg viewBox="0 0 820 148" role="img" aria-label="下游應用與串流檢查腳本匯入 isaac_devkit，框架在操作 stage 時才載入 Isaac Sim">
         <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--arrow)"/></marker></defs>
         <rect class="overlay" x="20" y="18" width="212" height="44"/>
         <text x="126" y="46">下游 Python 應用</text>
         <rect class="overlay" x="20" y="85" width="212" height="44"/>
-        <text x="126" y="113">src/script/ 相容入口</text>
+        <text x="126" y="113">串流檢查腳本</text>
         <path class="edge" d="M232 40 H259 V61 H287"/>
         <path class="edge" d="M232 107 H259 V86 H287"/>
         <rect class="svc" x="290" y="38" width="240" height="72"/>
@@ -103,7 +103,7 @@
       </svg>
     </div>
     <figcaption>箭頭從呼叫端指向依賴。框架把 Isaac API 的匯入留在函式內，hosted 測試可直接匯入 Python 模組並驗證設定。
-      <span class="source">來源　<a href="../../src/script/scene_builder.py">src/script/scene_builder.py</a> · <a href="../../framework/isaac_devkit/__init__.py">framework/isaac_devkit/__init__.py</a> · <a href="#adr-0017">ADR-0017</a></span>
+      <span class="source">來源　<a href="../../script/standalone_livestream_smoke.py">script/standalone_livestream_smoke.py</a> · <a href="../../framework/isaac_devkit/__init__.py">framework/isaac_devkit/__init__.py</a> · <a href="#adr-0017">ADR-0017</a></span>
     </figcaption>
   </figure>
   <p><code>scene</code> 組合環境與模型，<code>usd_model</code> 處理 USD 結構摘要與關節 drive。<code>sensor_dispatch.classify_sensors()</code> 辨識 USD 中的相機、深度相機、IMU 與二維或三維 LiDAR，並列出對應的 Isaac Sim API。容器啟動與 viewer 的生命週期由頂層 <code>script/</code> 管理。</p>

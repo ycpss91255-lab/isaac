@@ -33,7 +33,6 @@ case "$1" in
         ;;
     exec)
         if [[ "$*" == *runheadless-host-config.sh* ]]; then
-            # Same host mount used by Tier A when Kit redirects its stdout.
             if [[ "$*" =~ /isaac-sim/kit/logs/([a-zA-Z0-9._-]+\.log) ]]; then
                 cat "$KIT" > "isaac-sim/kit/logs/${BASH_REMATCH[1]}"
             fi
@@ -42,9 +41,7 @@ case "$1" in
     logs) cat "$KIT" ;;
     run)
         if [[ "$*" == *mcr.microsoft.com/playwright:* ]]; then
-            # The test starts the job in its own process group, like the runner.
             if [[ "$CASE" == terminate ]]; then kill -TERM 0; fi
-            # The prototype writes OUT_DIR=/out through this bind mount.
             for arg do
                 case "$arg" in *:/out|*:/out:rw) out="${arg%:/out*}" ;; esac
             done

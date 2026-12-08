@@ -56,7 +56,6 @@ NEGATIVE_ASSERTIONS = (
 
 
 @pytest.mark.parametrize(("path", "phrases"), [
-    ("script/checkout_identity.sh", ("base rc6 moved it from `.setup.conf.local`",)),
     ("test/bats/smoke/checkout_identity_spec.bats", ('[ ! -e "${REPO}/.setup.conf.local" ]',)),
     ("test/bats/smoke/init_isaac_dirs_spec.bats", NEGATIVE_ASSERTIONS),
     ("doc/test/TEST.md", NEGATIVE_ASSERTIONS),
@@ -75,12 +74,19 @@ def test_removes_only_one_copy_of_each_allowed_phrase_in_its_own_file(scanner, p
 
 @pytest.mark.parametrize(("number", "line"), [
     ("0014", "make run"),
+    ("0014", "./run.sh"),
     ("0017", "compose, `.setup.conf`, config, the base subtree"),
     ("0019", "`.setup.conf.local`)."),
 ])
 def test_retired_commands_are_reported_in_current_decisions(scanner, number, line):
     decision, = (ROOT / "doc/adr").glob(f"{number}-*.md")
     path = decision.relative_to(ROOT).as_posix()
+    assert scanner.find_stale({path: line}) == [f"{path}:1:{line}"]
+
+
+def test_reports_retired_config_in_checkout_identity(scanner):
+    path = "script/checkout_identity.sh"
+    line = "base rc6 moved it from `.setup.conf.local`"
     assert scanner.find_stale({path: line}) == [f"{path}:1:{line}"]
 
 
