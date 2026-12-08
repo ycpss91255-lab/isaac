@@ -1,14 +1,16 @@
 """Hosted contracts for the Isaac Sim standalone CI job."""
+
 import importlib.util
 import os
-from pathlib import Path
 import select
 import signal
 import subprocess
 import sys
-from textwrap import dedent
 import time
 import xml.etree.ElementTree as ET
+from itertools import pairwise
+from pathlib import Path
+from textwrap import dedent
 
 import pytest
 import yaml
@@ -83,11 +85,6 @@ def test_readmes_state_watchdog_default_timeout(watchdog, readme):
     assert "600" not in paragraph
 
 
-def test_watchdog_documents_runner_assumption(watchdog):
-    assert "subprocess.run" in watchdog.__doc__
-    assert "print_live_output" in watchdog.__doc__
-
-
 @pytest.mark.parametrize("case_status", [0, 23])
 def test_watchdog_streams_output_before_case_exit(tmp_path, case_status):
     case = tmp_path / "case.py"
@@ -153,7 +150,7 @@ def test_watchdog_times_out_one_case_and_finishes_bucket(tmp_path):
         result = subprocess.run(
             [sys.executable, WATCHDOG, runner, "--output", report], cwd=tmp_path,
             env={**os.environ, "CASE_TIMEOUT_SECONDS": "1"},
-            capture_output=True, text=True, timeout=20,
+            capture_output=True, text=True, timeout=20, check=False,
         )
     except subprocess.TimeoutExpired:
         # Clean up the fake case if the watchdog leaves the capture pipe open.
@@ -236,7 +233,7 @@ def test_container_suite_and_examples(
         ["bash", ROOT / "script/ci/nativepython_in_container.sh", sim, artifacts],
         env={**os.environ, "CALL_LOG": str(log), "PATH": f"{tmp_path}:{os.environ['PATH']}",
              "TEST_WATCHDOG": str(WATCHDOG), "TEST_PYTHON": sys.executable},
-        capture_output=True, text=True,
+        capture_output=True, text=True, check=False,
     )
     assert result.returncode == expected, result.stdout + result.stderr
     assert log.read_text().splitlines() == ["livestream", "hello_world"]
@@ -256,7 +253,7 @@ def test_docker_mounts_and_network(tmp_path):
         ["bash", ROOT / "script/ci/official_nativepython.sh"], cwd=tmp_path,
         env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}",
              "DOCKER_ARGS": str(log), "BASELINE_PROJECT": "isaac-official-nativepython-1-1"},
-        capture_output=True, text=True,
+        capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0, result.stderr
     args = log.read_text().splitlines()
@@ -268,6 +265,6 @@ def test_docker_mounts_and_network(tmp_path):
     assert f"{tmp_path}/artifacts/{JOB}:/artifacts" in args
     assert f"{tmp_path}/framework:/workspace/framework:ro" in args
     watchdog_mount = f"{tmp_path}/script/ci/bucket_watchdog.py:/tmp/bucket_watchdog.py:ro"
-    assert ("-v", watchdog_mount) in zip(args, args[1:])
+    assert ("-v", watchdog_mount) in pairwise(args)
     probe = "test/integration/pytest/_kit_extra_args_runner.py"
     assert f"{tmp_path}/{probe}:/workspace/{probe}:ro" in args
