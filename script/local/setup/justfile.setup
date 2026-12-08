@@ -1,0 +1,9 @@
+set working-directory := '../../..'
+
+[doc('Set the local image and Compose project names for this checkout.')]
+slug:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    slug="isaac-$(pwd -P | sha256sum | cut -c1-12)"
+    just docker setup set --local image.rule_1 "string:${slug}"
+    just docker setup set --local project.name "${slug}"

@@ -4,3 +4,12 @@ set positional-arguments
 [doc('Play a USD in the running headless container.')]
 scene usd *args:
     @./script/exec.sh -t headless /isaac-sim/python.sh framework/isaac_devkit/run_scene.py "$@"
+
+[doc('Start the WebRTC session for this checkout.')]
+stream:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
+    : "${project:?Run just docker setup apply first}"
+    ISAAC_STREAM_CONTAINER="${project}-stream-1" ./script/run.sh -t stream -d
+    exec ./script/exec.sh -t stream /usr/local/bin/runheadless-host-config.sh
