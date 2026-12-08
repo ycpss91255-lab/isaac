@@ -30,6 +30,7 @@ _PYTEST_DIRS = (
     _REPO_ROOT / "test" / "unit" / "pytest",
     _REPO_ROOT / "test" / "integration" / "pytest",
     _REPO_ROOT / "test" / "integration" / "no_ros",
+    _REPO_ROOT / "test" / "gui",
 )
 
 _FILE_TAGS_RE = re.compile(r"^#\s*bats\s+file_tags\s*=\s*(.*?)\s*$")

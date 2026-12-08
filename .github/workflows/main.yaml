@@ -160,6 +160,29 @@ jobs:
       - name: Check host UID and GID matrix without a GPU
         run: script/ci/uid_matrix.sh --no-gpu
 
+  gui-unit:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Hosted GUI readiness tests and group floor
+        run: ./test/assert_pytest_baseline.sh --group gui
+
+  gui-runtime:
+    needs: [changes, gui-unit]
+    if: >-
+      needs.changes.outputs.gui == 'true' &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
+      run-script: ./script/ci/gui_runtime.sh
+      timeout-minutes: 40
+      step-timeout-minutes: 35
+      reap-container-filter: label=com.docker.compose.project=cc-gui-${{ github.run_id }}-${{ github.run_attempt }}
+
   stream-unit:
     needs: changes
     if: needs.changes.outputs.stream == 'true'
@@ -363,6 +386,8 @@ jobs:
       - changes
       - docs-unit
       - core-unit
+      - gui-unit
+      - gui-runtime
       - stream-unit
       - core-build
       - core-gpu

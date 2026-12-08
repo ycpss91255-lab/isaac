@@ -32,6 +32,7 @@ _PYTEST_DIRS = (
     _REPO_ROOT / "test" / "unit" / "pytest",
     _REPO_ROOT / "test" / "integration" / "pytest",
     _REPO_ROOT / "test" / "integration" / "no_ros",
+    _REPO_ROOT / "test" / "gui",
 )
 _BASELINE = _REPO_ROOT / "test" / "pytest-baseline.txt"
 _TEST_MD = _REPO_ROOT / "doc" / "test" / "TEST.md"
@@ -302,9 +303,9 @@ def test_test_md_pytest_counts_match_the_baseline(tg):
         assert table[group]["hosted"] == baseline[
             f"HOSTED_UNIT_BASELINE_{group.upper()}"
         ], group
-    # Every GPU integration test is core: it boots Isaac on the shared layer.
     assert table["core"]["gpu"] == baseline["GPU_INTEGRATION_BASELINE"]
-    assert all(table[g]["gpu"] == 0 for g in tg.GROUPS if g != "core")
+    assert table["gui"]["gpu"] == baseline["GUI_GPU_BASELINE"]
+    assert all(table[g]["gpu"] == 0 for g in ("stream", "headless", "docs"))
 
 
 def test_cleanup_merged_changelog_avoids_stale_bats_counts():

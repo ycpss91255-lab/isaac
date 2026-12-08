@@ -1,18 +1,17 @@
 """Exercise Kit readiness with recorded menu and window observations."""
 
-import sys
 from pathlib import Path
 
 import pytest
 
 pytestmark = pytest.mark.gui
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "integration/gui"))
-from gui_probe import wait_for_gui
-
 
 @pytest.fixture
-def desktop():
+def desktop(monkeypatch):
+    monkeypatch.syspath_prepend(Path(__file__).resolve().parents[2] / "gui")
+    from gui_probe import wait_for_gui
+
     class Desktop:
         frames = 0
         rebuilds = 0
@@ -27,8 +26,10 @@ def desktop():
             def sample():
                 return states[min(self.frames, len(states) - 1)]
 
-            return wait_for_gui(sample, self.advance, self.rebuild, timeout=timeout,
-                                clock=lambda: self.frames)
+            return wait_for_gui(
+                sample, self.advance, self.rebuild, timeout=timeout,
+                clock=lambda: self.frames,
+            )
 
     return Desktop()
 

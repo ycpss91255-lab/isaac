@@ -1,0 +1,82 @@
+"""Observe the full Kit desktop during the GUI runtime test."""
+
+import json
+from pathlib import Path
+import sys
+import time
+
+CUBE_MENU = "Create/Shape/Cube"
+
+
+def wait_for_gui(sample, advance, rebuild_menus, *, timeout=600, clock=time.monotonic):
+    """Wait until the Cube menu, Stage and Viewport are available together."""
+    start = clock()
+    state = (False, False, False)
+    while clock() - start < timeout:
+        state = sample()
+        if all(state):
+            return clock() - start
+        if not state[0]:
+            rebuild_menus()
+        advance()
+    raise TimeoutError(f"就緒逾時 after {timeout}s (Cube menu, Stage, Viewport)={state}")
+
+
+def exercise_desktop(app, ready, result, menu, started):
+    """Record stage observations on either side of the actual menu action."""
+    import omni.kit.app
+    import omni.usd
+    from omni.kit.async_engine import run_coroutine
+
+    manager = omni.kit.app.get_app().get_extension_manager()
+    for extension in ("omni.kit.ui_test", "isaacsim.test.utils"):
+        manager.set_extension_enabled_immediate(extension, True)
+
+    import omni.kit.menu.utils as kit_menus
+    import omni.kit.ui_test as ui_test
+    from isaacsim.test.utils import menu_utils
+    from pxr import UsdGeom
+
+    context = omni.usd.get_context()
+
+    def sample():
+        return (
+            CUBE_MENU in menu_utils.list_menu_paths(max_depth=3),
+            ui_test.find("Stage") is not None and context.get_stage() is not None,
+            ui_test.find("Viewport") is not None,
+        )
+
+    def advance():
+        for _ in range(10):
+            app.update()
+
+    wait_for_gui(sample, advance, kit_menus.rebuild_menus)
+    elapsed = round(time.monotonic() - started, 2)
+    ready.write_text(json.dumps(elapsed))
+    print(f"GUI ready in {elapsed}s; clicking {menu}", flush=True)
+    stage = context.get_stage()
+    before = [str(prim.GetPath()) for prim in stage.Traverse()]
+    click = run_coroutine(menu_utils.menu_click_with_retry(menu))
+    while not click.done():
+        app.update()
+    click.result()
+    after = [str(prim.GetPath()) for prim in stage.Traverse() if prim.IsA(UsdGeom.Cube)]
+    result.write_text(json.dumps({"prim_paths_before": before, "cube_paths_after": after}))
+
+
+def main():
+    from isaacsim import SimulationApp
+
+    ready, result, menu = sys.argv[1:]
+    del sys.argv[1:]
+    started = time.monotonic()
+    app = SimulationApp(
+        {"headless": True, "hide_ui": False},
+        experience="/isaac-sim/apps/isaacsim.exp.full.kit",
+    )
+    exercise_desktop(app, Path(ready), Path(result), menu, started)
+    app.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -28,6 +28,8 @@ SCOPED = {
     "docs-unit": None,
     "core-unit": "core",
     "stream-unit": "stream",
+    "gui-unit": "gui",
+    "gui-runtime": "gui",
     **dict.fromkeys(CORE_GPU_PARTS, "core"),
     "core-official-nativepython": "core",
     "core-build": "build",
@@ -159,7 +161,7 @@ def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
     expected = f"needs.changes.outputs.{SCOPED[job]} == 'true'"
     if job in {
         *CORE_GPU_PARTS, "core-official-nativepython", "stream-smoke",
-        "stream-visual-e2e", "headless-smoke",
+        "stream-visual-e2e", "headless-smoke", "gui-runtime",
     }:
         expected += (
             " && (github.event_name != 'pull_request' || "
