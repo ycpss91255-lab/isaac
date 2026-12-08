@@ -5,6 +5,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- `just run scene <usd> --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d` 可在終端查看場景的 Python output API。每秒顯示各來源的讀值摘要，關節列出名稱與位置，缺少指定來源時顯示「無此輸出」。
 - 新增 hosted core 的 Docker 回歸測試，以合成名稱和未設定清單驗證名稱掃描，並檢查逐項報告與略過 pytest 案例時的失敗結果。原先依賴 shell 分隔註解的兩項斷言已移除。
 - 新增 `./script/test --changed` 與 `--all`。啟用 pre-push 後會對推送的分支 commit 執行 lint 與對應的 hosted pytest，失敗時攔下推送（#672）。
 - 新增 PhysX 與 Newton 的成對 GPU 驗收（#420）。兩個引擎各自開啟映像內附的同一份 Cartpole USD，檢查十秒物理模擬期間的關節運動與非有限值。首次量測已歸檔於 [#686](https://github.com/ycpss91255-lab/isaac/issues/686)，並移除讀取固定紀錄的 hosted 測試。
@@ -37,6 +38,9 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- 四語 README 的首次啟動流程統一使用 `just` 設定 checkout 名稱、開啟開發 shell、播放無頭場景或連線本機 WebRTC viewer。串流快速開始只啟動一個互動工作階段。
+- 串流檢查腳本搬至 `script/standalone_livestream_smoke.py`。四語操作文件和 CI 的 stream 分組均使用新路徑。
+- 將 7 份現行[架構決策](../adr/)移至根文件目錄。四語入口與架構總覽直接連至現行文件，舊工作區的轉址、重複 README 與授權檔均已移除。
 - 四語 README 改用 `just docker setup add --local volumes.mount` 保留既有掛載並追加唯讀模型目錄，再以 `just` 設定 `MODEL_PATH`、啟動 headless 並播放 USD。
 - 舊 ADR 保留原網址，提供原決策永久連結與現行 API、CI 或下游維護入口。ADR-0017 改列掛載框架、USD 輸入、Python I/O 與測試契約。
 - 清除 Python 測試及輔助程式中的敘述性註解與 docstring。保留 pytest 會列出的 fixture 說明，並在測試指南補上查詢指令。
@@ -80,6 +84,7 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
+- 移除 `src/script/` 的場景相容入口及獨立腳本輔助模組（#718、#719）。場景函式由 `isaac_devkit.scene` 提供。
 - 移除根目錄的 `example` 與其中四份 README。四語 README 的 USD 掛載步驟指向模型來源 `sim_asset`。
 - 移除 Shell 腳本與 Bats 測試中解釋實作、舊版行為及測試安排的註解。Bats 分組標籤與 ShellCheck 指令保留。
 - 移除 PR 合併、單筆與批次 worktree 清理腳本、`just cleanup-merged` 及 28 個專屬 Bats。原始實作與測試已交 [software_factory#618](https://github.com/ycpss91255-lab/software_factory/issues/618) 評估接手。
@@ -123,6 +128,9 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- 修正工作區的 `PYTHONPATH`，移除會印出 hello 的本機腳本範例，並恢復對 checkout 身分腳本和 ADR-0014 的舊名稱掃描。
+- 相機回歸測試改走 CI 的校驗與套用流程，涵蓋兩份官方原檔被修改時的拒絕行為。修補退場條件見 isaac#732。
+- 同步四語工作區說明，移除已退役的棋盤產生器，並更新 ADR-0014 與 ADR-0019 的模擬模式、啟停指令與掛載檢查。
 - 移除舊 ROS 工作區的 `swc` 與 Isaac 自帶的 bashrc。互動式 Bash 現在沿用上游設定，會載入 `~/.bashrc.d/*.sh`，包括容器內處理群組名稱的腳本。
 
 - **修正官方相機測試在較慢 GPU 上過早讀取資料的問題（isaac#648）。** sensors 工作在測試容器內修補 Isaac Sim 6.2.0.1 的點雲與非正方形相機測試，等到資料有效或達到更新次數上限，再執行原有斷言。測試在關閉 stage 前釋放相機資源，避免前一個測試延遲銷毀下一個測試的 render product。若映像原始碼與修補不符，CI 會報錯。上游修正後移除此修補。[IsaacSim#966](https://github.com/isaac-sim/IsaacSim/issues/966)
@@ -254,7 +262,7 @@
 - **URDF import verification scripts and results removed; they live in ycpss91255-docker/isaac_physics_test (isaac#342).** `verify_collision_import.py`, `verify_import_fidelity.py`, `verify_urdf_mesh_collision_path.py` and their `.verify-*.json` results. ADR-0020 references now link there; `test/fixtures/urdf/` stays.
 - **`src/scene/warehouse_pushback.yaml` removed; it lives in ycpss91255-docker/isaac_physics_test (isaac#342).** The `scene.py` usage docstring now uses `scene/sensor_test_bench.yaml`.
 - **Planar-move scripts removed; they live in ycpss91255-docker/isaac_physics_test (isaac#342).** `cmd_vel_planar_move.py`, `cmd_vel_planar_standalone.py`, `cmd_vel_planar_standalone_l2.py`, `move_openbase_planar.py`, `move_openbase_planar_standalone.py`, their README rows, smoke cases and hosted guards. Hosted-unit baseline 427 -> 417.
-- **`src/doc/CONTEXT.md` and ADR-0001 / 0002 / 0006 / 0010 removed; they live in ycpss91255-docker/isaac_physics_test (isaac#342).** References in remaining docs now point there.
+- **The nested workspace’s `CONTEXT.md` and ADR-0001 / 0002 / 0006 / 0010 removed; they live in ycpss91255-docker/isaac_physics_test (isaac#342).** References in remaining docs now point there.
 - **Stale `forklift_blocky_driver_wip.py` references removed (isaac#329).** The driver moved to isaac_physics_test in #309/#320; docstrings and comments in `isaac_driver.py`, `scene_builder.py`, `camera_setup.py`, `config/camera/{realsense,custom}.yaml`, `zed_install.md` and `standalone_livestream_workflow.md` now point at isaac_physics_test or use a `<your_driver>` placeholder. Comment and doc changes only; no behaviour change.
 - **`src/.github_research_legacy/` removed (isaac#329).** The directory held two inert workflow files from the research/isaac merge (#78). Their jobs were folded into `.github/workflows/main.yaml` long ago; the leftover directory is now deleted. ADR-0011 and the CHANGELOG history entry updated to reflect the removal.
 - **Physics experiments and forklift content extracted to ycpss91255-docker/isaac_physics_test (isaac#309).** 15 experiment drivers (`src/script/exp_*.py`), `forklift_blocky_driver_wip.py`, `poc59_articulation_bypass_wip.py`, `viz_render.py`, `repro_artic_kinematic_loopjoint_sigsegv.py`, `velocity_test.py`, 4 ADRs (0003/0004/0008/0021), `doc/experiments/REPRODUCE.md`, `test/gen_review_pdf.py`, L2 integration tests, pallet/collision verify scripts, and all experiment result JSON/log/PNG files moved to the new public repo. `standalone_common.py` retained (a copy lives in the new repo). Hosted-unit baseline adjusted 399 -> 386 (the 13 `test_render_settings.py` tests moved with `viz_render.py`). `_capture_noise_runner.py` inlines the converged-render recipe it previously imported from `viz_render`. GPU-integration baseline unchanged (35). ADR cross-references in remaining ADRs updated to point to the new repo.
@@ -324,7 +332,7 @@
     - The stale `isaac_ws/...` paths, the "1.1.5 client" wording and the jazzy "expected smooth on 6.0" claim are gone.
     - The producer example uses `0.0.2`, and the README says no 6.2.0 producer image is published yet.
     - The test command is `just docker run -t test`.
-    - `src/README.md` no longer points at `ycpss91255-research/isaac` and a `docker/` submodule.
+    - The nested workspace README no longer points at `ycpss91255-research/isaac` and a `docker/` submodule.
   - **Quoted exec commands.** They use `./script/exec.sh`, because base v0.42.0's `just docker exec` re-splits quoted arguments onto the host (fixed upstream in v0.43.0-rc5, base PR #1298).
   - **Guards.** `init_isaac_dirs_spec.bats` +5 (11), `docker_env.bats` +1 (5), `test_standalone_scripts.py` (28), `test_repo_config.py` (2); the hosted floor goes 358 -> 388.
 - **The nightly Stream Smoke (GPU) is green again; it had not passed since 2026-08-03 (isaac#291).** Three independent faults stacked on top of each other. (1) The client probe never reached Kit: it sent a WebSocket upgrade to `/`, which Kit's signaling server answers with `501 Not Implemented`, and a bare handshake cannot answer Kit's SDP offer anyway -- so no attach marker was ever logged and every run from 08-04 (when the probe landed) failed `streams did not start within 120s`. The default client is now a real WebRTC peer: headless Chromium (pinned `mcr.microsoft.com/playwright:v1.62.1-noble`) loading a per-run stream-only viewer (pinned `ghcr.io/ycpss91255-docker/omniverse_web_viewer:0.3.0`) on a free port, so a co-hosted viewer holding 5173 cannot capture it. (2) After the Isaac Sim 6.0.1 upgrade (Kit 110) the ready line `Streaming server started.` no longer exists, so runs timed out at 600 s; the markers are now the Kit 110 lines `Started primary stream server` -> `App is loaded.`, attach `signaling headers` -> `Client connected to WebRTC server`, drop `Client disconnected from WebRTC server` (checked present in the 6.2.0 plugins too). (3) Teardown leaked the stream container on every run: `compose down` skips the `profiles: [stream]` service unless `COMPOSE_PROFILES='*'` is set, and base v0.42.0's fixed `container_name` then made the next run fail `Conflict. The container name "/<user>-isaac-stream" is already in use`. Teardown now activates all profiles; the smoke renames its own stream container per run in the derived `compose.yaml` (restored on exit; the post-run hook follows via the new `ISAAC_STREAM_CONTAINER` override), so a developer stack holding the fixed name no longer blocks it; and in CI (`SMOKE_REAP_PROJECT_PREFIX=isaac-smoke-`) leftovers of earlier smoke projects are removed before bring-up. Developer projects are never touched.
@@ -441,7 +449,7 @@
 - `setup.conf [environment]`: removed `env_8 = PUBLIC_IP=`. Aligns with ros1_bridge's separation: `setup.conf` = image-level defaults; per-host deployment = separate gitignored config.
 
 ### Added
-- **`src/` workspace tree imported from `ycpss91255-research/isaac`** (closes #78). The two repos used to be split: env (Dockerfile + base subtree) here, workspace content (driver scripts, USD/URDF models, ADRs, pytest suites) under `ycpss91255-research/isaac` with this repo wrapped as a `docker/` submodule. Conceptually mis-split — workspace content was standardized env material, not application-specific research, and `#62` was already tracking the resulting cross-repo CI coordination pain. `git filter-repo` rewrote research history under `src/` (with `test/integration/`, `test/unit/` lifted to root as siblings of `test/smoke/`), and `git merge --allow-unrelated-histories` brought all 32 post-filter commits in with author + blame preserved. Research's `docker/` submodule pointer + `.gitmodules` entry self-referenced this repo and were dropped during filter. ADR-0001~0015 land at `src/doc/adr/` with numbering preserved; future ADRs continue from 0016. Research's `.github/workflows/` were parked under `src/.github_research_legacy/` (inert there -- GitHub only fires `.github/workflows/` at repo root); the jobs were folded into `.github/workflows/main.yaml` and the legacy directory removed in #329.
+- **`src/` workspace tree imported from `ycpss91255-research/isaac`** (closes #78). The two repos used to be split: env (Dockerfile + base subtree) here, workspace content (driver scripts, USD/URDF models, ADRs, pytest suites) under `ycpss91255-research/isaac` with this repo wrapped as a `docker/` submodule. Conceptually mis-split — workspace content was standardized env material, not application-specific research, and `#62` was already tracking the resulting cross-repo CI coordination pain. `git filter-repo` rewrote research history under `src/` (with `test/integration/`, `test/unit/` lifted to root as siblings of `test/smoke/`), and `git merge --allow-unrelated-histories` brought all 32 post-filter commits in with author + blame preserved. Research's `docker/` submodule pointer + `.gitmodules` entry self-referenced this repo and were dropped during filter. ADR-0001~0015 land in the nested workspace’s decision directory with numbering preserved; future ADRs continue from 0016. Research's `.github/workflows/` were parked under `src/.github_research_legacy/` (inert there -- GitHub only fires `.github/workflows/` at repo root); the jobs were folded into `.github/workflows/main.yaml` and the legacy directory removed in #329.
 - `.github/workflows/main.yaml`: new `python-tests` job runs `pytest` inside the freshly built `devel-test` image on a self-hosted GPU runner (`runs-on: [self-hosted, gpu]`), parallel with `call-docker-build`. Skip-check inspects `test/<category>/pytest/` (Layout B from #64) so the job only runs once Python tests land; bats files under `test/smoke/bats/` are exercised by `call-docker-build`'s `RUN bats /smoke_test/`. Per `ycpss91255/isaac` ADR-0011 split (Unit + Lint on hosted; Smoke + Integration on self-hosted GPU). Refs #61, #62, #64.
 - `.github/actionlint.yaml`: declares custom `gpu` / `isaac-sim` self-hosted runner labels so actionlint stops warning on the new job's `runs-on`.
 - `devel-test` stage: pytest + pyyaml + pytest-cov installed into Isaac Sim's Python (`/isaac-sim/python.sh -m pip install`). Enables in-container Python unit / integration testing for consumer repos. Stage-scoped to avoid bloating the `devel` runtime image. Closes #59.

@@ -33,7 +33,7 @@ def test_no_references_to_yaml_sensor_creation():
     pattern = "|".join(("setup_" + "sensor", "sensor_" + "prim", r"isaac_devkit[.]sensors"))
     result = subprocess.run(
         ["git", "grep", "-nIE", pattern, "--", ".", ":!.base",
-         ":!doc/changelog/CHANGELOG.md", ":!src/doc/adr", ":!doc/adr"],
+         ":!doc/changelog/CHANGELOG.md", ":!doc/adr"],
         cwd=ROOT, capture_output=True, text=True,
     )
     assert result.returncode == 1, result.stdout or result.stderr

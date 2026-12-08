@@ -23,5 +23,11 @@ def test_readme_compares_the_current_nvidia_image(path):
     lines = (_ROOT / path).read_text(encoding="utf-8").splitlines()
     start, end = _section_bounds(lines, "NVIDIA")
     section = "\n".join(lines[start:end])
-    for term in (base_image[1], "UID", "GID", "gui", "stream", "headless"):
+    for term in (base_image[1], "UID", "GID"):
         assert term in section, f"{path} image comparison is missing {term}"
+    stages = set(re.findall(r"^FROM devel AS (\S+)$", dockerfile, re.MULTILINE))
+    documented = set(re.findall(r"^just docker build -t (\S+)$", "\n".join(lines), re.MULTILINE))
+    assert documented and documented <= stages
+    for stage in stages:
+        if f"`{stage}`" in section:
+            assert stage in documented

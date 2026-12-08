@@ -45,3 +45,15 @@ env.local.toml
 setup.toml.bak
 .setup.conf.local.bak
 setup.local.toml
+
+.claude/
+OpenBase/
+usd_model/
+build/
+install/
+log/
+.vscode/
+.idea/
+.DS_Store
+/script/**/*.log
+/src/script/**/*.log

@@ -4,9 +4,9 @@
 
 Accepted (2026-09-07).
 
-The dependency rule still applies. See the [base contract](0017-isaac-base-repo-convergence-contract.md) for the current driver and import guarantees and the [output API](../../../framework/isaac_devkit/output.py) for callback registration. The module names and migration steps below describe the original proposal.
+The dependency rule still applies. See the [base contract](0017-isaac-base-repo-convergence-contract.md) for the current driver and import guarantees and the [output API](../../framework/isaac_devkit/output.py) for callback registration. The module names and migration steps below describe the original proposal.
 
-Related: [ADR-0025](0025-output-mode-ros-or-python.md) (Superseded, 2026-11-27)
+The global output-mode switch was removed in [isaac#593](https://github.com/ycpss91255-lab/isaac/issues/593).
 proposed a native ROS output mode. The devkit delivers Python callbacks,
 and `isaac_ros_io` provides ROS I/O through `ISAAC_IO_PLUGIN`.
 

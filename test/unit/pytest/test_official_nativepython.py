@@ -54,7 +54,6 @@ def test_gpu_workflow_step_timeout_leaves_time_for_artifacts():
 
 @pytest.fixture(scope="module")
 def watchdog():
-    """Load the watchdog from the script used by the workflow."""
     spec = importlib.util.spec_from_file_location("bucket_watchdog", WATCHDOG)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
