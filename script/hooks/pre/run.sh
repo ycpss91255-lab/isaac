@@ -1,18 +1,4 @@
 #!/usr/bin/env bash
-# pre-run hook: host-side, runs before run.sh main logic.
-# Receives the same "$@" as run.sh. Non-zero exit aborts the wrapper.
-# Skipped when just docker run runs with --dry-run.
-#
-# 1. Refuses to run while this checkout still uses the image tag / compose
-#    project that every checkout on this host shares (stopgap for
-#    base#1550 / base#1551; see script/checkout_identity.sh). Fix once per
-#    checkout with ./script/checkout_identity.sh isolate, or opt out
-#    explicitly with ISAAC_ALLOW_SHARED_IDENTITY=1.
-# 2. Warns when the operator layer drops repo mounts.
-# 3. Creates the Isaac Sim cache mount sources as the host user before
-#    compose mounts them (script/init_isaac_dirs.sh). Otherwise the daemon
-#    creates them root-owned and Kit cannot write its caches.
-# 4. Refuses to run if an effective bind-mount source is still missing.
 set -euo pipefail
 
 repo_root="${FILE_PATH:-$(pwd -P)}"
@@ -31,15 +17,12 @@ check_operator_volumes() {
   [[ -f "${repo_conf}" && -f "${operator_conf}" ]] || return 0
 
   local repo_kv effective_kv
-  # Use base's merge so an omitted list inherits and an empty list clears.
   if ! repo_kv="$(merged_kv "${repo_conf}")" ||
      ! effective_kv="$(merged_kv "${repo_conf}" "${operator_conf}")"; then
     printf '[run] WARNING: could not check setup.local.toml volume coverage.\n' >&2
     return 0
   fi
 
-  # The bridge serializes volumes as source[:target[:mode]]. Match the
-  # source and target so local mount options can differ.
   awk -F '\t' '
     $1 == "volumes" && $2 ~ /^mount_[0-9]+$/ && $3 != "" {
       split($3, fields, ":")
@@ -56,7 +39,6 @@ check_operator_volumes() {
 }
 
 selected_stage_section() {
-  # The base wrapper passes its original argv. Stop at the container command.
   local target=devel
   while (( $# )); do
     case "$1" in
@@ -68,7 +50,6 @@ selected_stage_section() {
     esac
   done
 
-  # Base configures devel at the top level and publishes devel-test as test.
   case "${target}" in
     devel) return 0 ;;
     test) target=devel-test ;;
@@ -108,7 +89,6 @@ check_bind_sources() {
     [[ "${key}" =~ ^mount_[0-9]+$ && "${mount}" == *:* ]] || continue
     rest="${mount%%:*}"
     path=''
-    # Consume each reference once and treat generated values as literal data.
     while [[ "${rest}" =~ ${variable_re} ]]; do
       token="${BASH_REMATCH[0]}"
       name="${BASH_REMATCH[1]}"
@@ -122,7 +102,7 @@ check_bind_sources() {
       /*) ;;
       \~/*) path="${HOME}/${path#*/}" ;;
       .|..|*/*) path="${repo_root}/${path#./}" ;;
-      *) continue ;;  # Named volume.
+      *) continue ;;
     esac
     [[ -e "${path}" ]] || missing+=("${path}")
   done <<< "${effective_kv}"

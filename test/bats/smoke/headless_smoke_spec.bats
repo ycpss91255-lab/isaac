@@ -1,26 +1,5 @@
 #!/usr/bin/env bats
 # bats file_tags=headless
-#
-# Behavioral guard for script/ci/headless_smoke.sh (isaac#461).
-#
-# The headless stage was never started by any test: CI only built it, and the
-# GPU jobs ran the `test` and `stream` stages. base's compose gives headless
-# `restart: unless-stopped`, so a broken start command or environment shows up
-# as a container that restarts forever, while the hosted pytest, the bats and
-# both GPU jobs stay green (reproduced by changing the stage CMD to `false`).
-#
-# headless_smoke.sh starts the stage with `./script/run.sh -t headless -d`
-# under its own compose project, waits a settle window, and requires
-# State.Status == running AND RestartCount == 0 (a restarting container is
-# also "Running" between two restarts, so Running alone is not enough). It
-# tears the project down on every exit.
-#
-# The real script runs against a stub run.sh and a stub docker that record
-# their argv. The stub docker answers `inspect` from the HEADLESS_STATE
-# fixture ("<status> <restarts>"). The settle-window tests count inspections
-# and can switch to HEADLESS_STATE_LATE after two healthy checks.
-#
-# Baked into /smoke_test/ next to the script by the devel-test stage.
 
 bats_require_minimum_version 1.5.0
 
@@ -73,7 +52,6 @@ STUB
   chmod +x "${FAKE}/bin/docker"
   export PATH="${FAKE}/bin:${PATH}"
 
-  # Short windows: the stub answers instantly.
   export HEADLESS_SETTLE=2 HEADLESS_POLL=1
   unset SMOKE_PROJECT STUB_RUN_RC STUB_NO_CONTAINER HEADLESS_STATE
 }
@@ -105,7 +83,6 @@ teardown() {
 }
 
 @test "headless_smoke: a container that restarted but is running now still fails" {
-  # Between two restarts a crash-looping container reports running.
   export HEADLESS_STATE="running 3"
   run "${FAKE}/script/ci/headless_smoke.sh"
   [ "${status}" -ne 0 ]
@@ -151,7 +128,6 @@ teardown() {
   [ "${status}" -ne 0 ]
   grep -qx 'PROJECT_NAME=alice-isaac-hl-demo' "${FAKE}/.env.generated"
   grep -q "profiles=\\*\\] compose -p alice-isaac-hl-demo .* down" "${DOCKER_ARGS_FILE}"
-  # Never the default project a developer's stack lives in.
   ! grep -q "compose -p alice-isaac " "${DOCKER_ARGS_FILE}"
 }
 
@@ -161,7 +137,6 @@ teardown() {
   grep -qx 'PROJECT_NAME=alice-isaac-headless-smoke' "${FAKE}/.env.generated"
 }
 
-# --- the GPU job script (headless_smoke_job.sh) --------------------------
 
 job_setup() {
   JFAKE="$(mktemp -d)"

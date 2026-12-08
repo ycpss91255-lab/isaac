@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# gpu_integration_job.sh runs from the checkout where setup wrote the image tag.
 # shellcheck source=/dev/null
 . ./.env.generated
 
 artifacts="${PWD}/artifacts/startuptests"
 mkdir -p "${artifacts}/kit-logs"
-# Pre-create writable binds for the image's non-root user on rootless Docker.
 : > "${artifacts}/r.xml"
 chmod a+rw "${artifacts}/r.xml"
 chmod a+rwx "${artifacts}/kit-logs"
@@ -22,7 +20,6 @@ docker run --rm --gpus all \
   "${DOCKER_HUB_USER:?}/${IMAGE_NAME:?}:test" \
   bash /tmp/startuptests_in_container.sh
 
-# run_tests.py can exit zero even when a startup test failed.
 python3 - "${artifacts}/r.xml" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
@@ -39,7 +36,6 @@ try:
         if suite.tag not in ("testsuite", "testsuites"):
             continue
         for field in ("failures", "errors"):
-            # Wrapper totals are optional. The official suite reports both counts.
             if suite.tag == "testsuites" and field not in suite.attrib:
                 continue
             count = int(suite.attrib[field])

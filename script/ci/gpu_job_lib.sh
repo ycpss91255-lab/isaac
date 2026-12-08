@@ -1,26 +1,8 @@
 #!/usr/bin/env bash
-# gpu_job_lib.sh -- steps shared by the self-hosted GPU job scripts
-# Sourced by the integration, stream and headless job entry points.
-# GPU jobs added by PR #541 (issue #437) must use gpu_job_cache_dirs too.
-#
-# Those jobs run through the org reusable workflow
-# ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml, which
-# reclaims the workspace, checks out, and then runs ONE repo script. The
-# steps below used to be inline workflow steps; they keep their old names
-# as log groups.
 
-# Log group helpers (collapsible sections in the Actions log).
 gpu_job_group() { echo "::group::$*"; }
 gpu_job_endgroup() { echo "::endgroup::"; }
 
-# base detect_ws_path mis-detects the self-CI _work/<repo>/<repo> layout:
-# none of its strategies (docker_* sibling, *_ws ancestor) match, so the
-# parent-dir fallback returns _work/<repo> -- one level too high, leaving the
-# repo at ~/work/<repo>/ inside the container. The workspace [[volumes]] entry
-# in setup.toml uses source = "${WS_PATH}", so apply re-detects WS_PATH and ignores a
-# job-env override. Pin it in the derived .env.generated cache AFTER apply
-# (the --env-file the wrappers pass to compose) so the compose mounts the
-# repo root at ~/work. base follow-up: base#586.
 gpu_job_apply_and_pin_ws_path() {
   gpu_job_group "Generate .env + compose.yaml (pin WS_PATH)"
   ./script/setup.sh apply
@@ -28,11 +10,6 @@ gpu_job_apply_and_pin_ws_path() {
   gpu_job_endgroup
 }
 
-# CI keeps the shared image name `isaac` (the GPU tests resolve
-# <hub>/isaac:test) and each suite pins its own per-run PROJECT_NAME, so only
-# the build opts out of the pre-build shared-identity guard
-# (script/checkout_identity.sh, base#1551). The opt-out is scoped to this one
-# command, as the old step-level env was.
 gpu_job_build() {
   local stage="$1"
   gpu_job_group "Build ${stage} stage (cached if unchanged)"
@@ -78,7 +55,6 @@ sys.exit(0 if value in (True, "true") else 1)' < "${GITHUB_EVENT_PATH}"
   fi
 }
 
-# A provisioned seed (or a partial copy of it) may have read-only directories.
 gpu_job_remove_cache_tree() {
   local dir="$1"
   if ! rm -rf -- "${dir}" 2>/dev/null; then
@@ -87,8 +63,6 @@ gpu_job_remove_cache_tree() {
   fi
 }
 
-# The caller holds seed.lock exclusively. Keep the previous seed recoverable
-# if a rename fails or a runner stops between the two renames.
 gpu_job_promote_cache() {
   local seed="${gpu_cache_key_dir}/seed" old="${gpu_cache_key_dir}/seed.old"
   if [[ -d "${seed}" ]]; then
@@ -104,8 +78,6 @@ gpu_job_promote_cache() {
   gpu_job_remove_cache_tree "${old}"
 }
 
-# The root lock serializes key registration with retention. A shared lock on
-# the key directory pins it until the job finishes, even across driver changes.
 gpu_job_prune_cache() {
   local root="${gpu_cache_key_dir%/*}" entry dir kept=false
   while IFS= read -r -d '' entry; do
@@ -114,7 +86,6 @@ gpu_job_prune_cache() {
     if [[ "${kept}" == false ]]; then
       kept=true
     elif flock -n "${dir}" true; then
-      # The root lock prevents a new job from acquiring this idle key.
       gpu_job_remove_cache_tree "${dir}"
     fi
   done < <(find "${root}" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\0' | sort -zrn)
@@ -128,7 +99,6 @@ gpu_job_finish_cache() {
     {
       flock -x 9
       if (( rc == 0 )); then
-        # Finish the rename pair once publication has started.
         trap '' INT TERM
         gpu_job_promote_cache || rc=$?
       fi
@@ -142,7 +112,6 @@ gpu_job_finish_cache() {
     flock -u "${gpu_cache_run_fd}"
     flock -u "${gpu_cache_key_fd}"
     exec {gpu_cache_run_fd}>&- {gpu_cache_key_fd}<&-
-    # Remove identity locks once there are no active jobs or waiters.
     flock -n -E 0 "${gpu_cache_key_dir}" find "${gpu_cache_key_dir}" \
       -maxdepth 1 -name 'run-*.lock' -type f -delete
     gpu_job_prune_cache
@@ -174,8 +143,6 @@ gpu_job_cache_dirs() {
     flock -s "${gpu_cache_key_fd}"
   } 9<"${cache_root}"
 
-  # Sibling jobs in a workflow share the run ID and attempt. Serialize only
-  # jobs that would otherwise mount the same run directory.
   exec {gpu_cache_run_fd}>>"${gpu_cache_run}.lock"
   flock -x "${gpu_cache_run_fd}"
   trap 'gpu_job_finish_cache "$?"' EXIT
@@ -209,7 +176,6 @@ gpu_job_cache_dirs() {
     } 9>>"${gpu_cache_key_dir}/seed.lock"
   fi
   chmod -R a+rwX "${gpu_cache_run}"
-  # Let the runner clean up nested directories created by a rootless subuid.
   if command -v setfacl >/dev/null; then
     find "${gpu_cache_run}" -type d -exec setfacl -m "d:u:$(id -u):rwx" {} +
   fi
@@ -222,14 +188,6 @@ gpu_job_cache_dirs() {
   ln -sr -- "${gpu_cache_run}/kit-cache" isaac-sim/kit/cache
   ln -sr -- "${gpu_cache_run}/computecache" isaac-sim/nvidia/computecache
 
-  # Rootless Docker: the container's non-root user maps to a subuid on the
-  # host, so files owned by the runner are not writable inside the container.
-  # chmod a+rwX makes the workspace (repo root, cache dirs, test-report dir)
-  # accessible for any uid.  The runner user keeps ownership, so host-side
-  # steps (setup.sh apply, git) still work.  Harmless on a rootful daemon.
-  # See ycpss91255-lab/.github#38, isaac#314.
-  # An overridden cache root may be inside the checkout. Only its run copy
-  # should have its permissions widened.
   find "${GITHUB_WORKSPACE:?}" -samefile "${cache_root}" -prune -o \
     ! -type l -exec chmod a+rwX -- {} +
   gpu_job_endgroup
