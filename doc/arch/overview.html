@@ -111,24 +111,25 @@
 
 <section id="interface">
   <h2><span class="num">2.</span> Python 對外介面與 I/O 外掛</h2>
-  <p>ADR-0023 將 Python 定為框架唯一的對外程式介面。應用以 <code>setup_output()</code> 建立輸出，註冊 callback，並在每次 <code>app.update()</code> 後呼叫 <code>Output.step(stamp)</code>。</p>
+  <p>ADR-0023 將 Python 定為框架唯一的對外程式介面。應用以 <code>setup_output()</code> 建立輸出，註冊 callback，並在每次 <code>app.update()</code> 後呼叫 <code>Output.step()</code>。</p>
   <figure>
     <div class="diagram">
       <svg viewBox="0 0 820 106" role="img" aria-label="資料從 Isaac 讀取器經 OutputHub 傳至訂閱指定資料類型的 Python callback">
         <rect class="infra" x="20" y="20" width="224" height="66"/>
         <text x="132" y="48">output_python</text>
-        <text class="note" x="132" y="70">相機、關節與 IMU 讀取器</text>
+        <text class="note" x="132" y="70">相機、關節、IMU 與 LiDAR 讀取器</text>
         <path class="edge" d="M244 53 H293"/>
         <rect class="svc" x="297" y="20" width="225" height="66"/>
         <text x="409" y="48">OutputHub.emit()</text>
         <text class="note" x="409" y="70">依 kind 讀取並整理資料</text>
         <path class="edge" d="M522 53 H571"/>
         <rect class="overlay" x="575" y="20" width="225" height="66"/>
-        <text x="687" y="48">callback(frame)</text>
-        <text class="note" x="687" y="70">name · kind · stamp · data</text>
+        <text x="687" y="40">callback(frame)</text>
+        <text class="note" x="687" y="59">name · kind · stamp · data</text>
+        <text class="note" x="687" y="77">physics_step · stamp_estimated</text>
       </svg>
     </div>
-    <figcaption>箭頭表示每一個模擬步驟的資料流。只有該類型有訂閱者時，hub 才呼叫讀取器，將 RGB、深度、關節狀態或 IMU 資料交給訂閱者。
+    <figcaption>箭頭表示每一個模擬步驟的資料流。只有該類型有訂閱者時，hub 才呼叫讀取器，將資料交給訂閱該類型的 callback。支援的 kind 有 <code>rgb</code>、<code>depth</code>、<code>joint_state</code>、<code>imu</code>、<code>lidar_3d</code> 與 <code>lidar_2d</code>。
       <span class="source">來源　<a href="../../framework/isaac_devkit/output.py">output.py</a> · <a href="../../framework/isaac_devkit/output_hub.py">output_hub.py</a> · <a href="#adr-0023">ADR-0023</a></span>
     </figcaption>
   </figure>
@@ -288,7 +289,7 @@
       <span class="source">來源　<a href="../../.github/workflows/main.yaml">.github/workflows/main.yaml</a> · <a href="../../script/ci/changed_groups.py">changed_groups.py</a> · <a href="../../script/ci/scope_groups.py">scope_groups.py</a> · <a href="../../script/ci/gate_result.py">gate_result.py</a> · <a href="../test/TEST.md">doc/test/TEST.md</a></span>
     </figcaption>
   </figure>
-  <p>Hosted 的 <code>docs-unit</code> 每次執行；<code>core-unit</code> 與 <code>stream-unit</code> 依範圍執行。<code>core-build</code> 建置選定的 stage 並執行對應 Bats。<code>gui</code> 目前只有建置範圍，尚無專屬 runtime 測試。</p>
+  <p>Hosted 的 <code>docs-unit</code> 每次執行；<code>core-unit</code> 與 <code>stream-unit</code> 依範圍執行。<code>core-build</code> 建置選定的 stage 並執行對應 Bats。<code>gui</code> 的 <code>gui-runtime</code> 在私有 Xvfb 下觸發 Cube 選單動作，並驗證場景中新增的 Cube prim。</p>
   <p>來自同一儲存庫的 PR 可依範圍觸發 GPU 工作。核心 GPU 驗證拆成五個可並行的工作（<code>core-gpu</code> 的 pytest 與 UID 矩陣、<code>core-gpu-startuptests</code>、<code>core-gpu-pythontests-asset</code>、<code>core-gpu-pythontests-core</code>、<code>core-gpu-pythontests-sensors</code>），各自依實測宣告 <code>vram-gb</code> 標籤；<code>core-official-nativepython</code> 驗證 standalone Python；這些都先等 <code>core-unit</code>。<code>stream-smoke</code> 與 <code>stream-visual-e2e</code> 在 <code>stream-unit</code> 後檢查連線與畫面；<code>headless-smoke</code> 確認容器能持續執行。</p>
 </section>
 

@@ -52,13 +52,13 @@
 - 清除根目錄與 GUI 測試用 Dockerfile 的敘述性註解，保留六行 Hadolint 指令。
 - 將 Python runtime 內的說明註解與 docstring 從原始碼移至提交紀錄，四語維運與 driver 參考補上自訂 `IsaacDriver` 的啟動與 hook 呼叫順序。互動式 `help()` 不再顯示已移除的說明文字。
 - 清除 CI 工作流程、工具設定、忽略規則及測試基線中的歷史註解。現行門檻仍列在 `test/pytest-baseline.txt`，四語 README 連到測試指南的分組數量與歷史查詢方式。
-- 四語 README 整合 standalone 串流操作與 6.2 瀏覽器 viewer 指南。手動 smoke 現在會印出依主機設定解析的 viewer 網址，並將公開位址與物理引擎設定一併傳給 Kit。
+- [操作指南](../operations.md) 說明 standalone 串流操作與 6.2 瀏覽器 viewer 設定。手動 smoke 現在會印出依主機設定解析的 viewer 網址，並將公開位址與物理引擎設定一併傳給 Kit。
 - CI 測試改讀 GPU 作業的 `uses` 與 `runner-labels`、Dependabot 排程及版本 bot 的有效權限。升版與授權步驟移至貢獻指南。
-- 精簡模型掛載與主機設定樣板。四語 README 說明如何保留既有掛載，並提供可直接複製的串流連接埠、介面及物理引擎設定。測試會解析樣板與文件範例，並驗證 TOML 合併後的掛載與環境值。
+- 精簡模型掛載與主機設定樣板。保留既有掛載的步驟見四語 README。串流連接埠、介面及物理引擎的設定範例見[操作指南](../operations.md)。測試會解析樣板與文件範例，並驗證 TOML 合併後的掛載與環境值。
 - `just run scene` 的說明改由 recipe 的 `doc` 屬性提供，移除註解後仍可在 `just --list --list-submodules` 查到。
 - 官方 native Python 測試桶的 hosted 測試改為讀取執行中案例的輸出，再讓案例結束並核對成功與失敗的結束碼。移除依賴 watchdog 說明文字的斷言（#558）。
 - Dockerfile 移除未啟用的 builder、colcon、runtime 與建置 helper 範本。Hosted 測試改驗九個實際 stage 的繼承關係，CI 另驗產生的六組 Compose service 與 build target。通用範本由 [base#2593](https://github.com/ycpss91255-lab/base/issues/2593) 評估接手。
-- 容器入口的 hosted 測試改為執行 base orchestrator，驗證它載入下游 hook 後，watchdog 與工作命令都收到 hook 匯出的值。hook 的使用說明移至四語 README。
+- 容器入口的 hosted 測試改為執行 base orchestrator，驗證它載入下游 hook 後，watchdog 與工作命令都收到 hook 匯出的值。hook 的使用說明移至[操作指南](../operations.md)。
 - 感測器測試改驗 USD 深度產品指定多個相機目標時的分類，以及 RGB、深度相機在 50 Hz 與 60 Hz 的 callback 時間與步號。時間戳估算的量測與退場條件可回溯至 isaac-sim/IsaacSim#960 與 `a15529e6`。
 - 八個 Python CLI 在 `python -OO` 下也能顯示完整的 `--help`；`checkout_identity.sh` 直接輸出用法，無需從腳本註解擷取。
 - GUI 貢獻指南改列現行 `gui-runtime` 指令與人工畫面驗收所需的 GPU 型號、驅動版本。舊版 Xvfb 試跑讀數歸檔於 isaac#428。
@@ -133,6 +133,7 @@
 
 ### Fixed
 - `just run scene` 載入 USD 時，會針對有 `Physics` 變體集但尚未選取變體的 prim 發出警告，列出該 prim 的可用變體名稱（#734）。
+- 四語操作指南說明平行執行所需的獨立 checkout、手動 Compose 專案的停止方式與 `USER_NAME` 來源。同步校正架構總覽的輸出介面與 GUI 測試說明，以及 ADR 與工作流程指南的過時引用（#754）。
 - 修正中斷前景的 `just run scene` 後播放程序仍留在容器內的問題。按 Ctrl+C 或終止該指令都會關閉該次播放，headless 容器可繼續使用（#729）。
 - CI 在選取 headless 群組時執行 6 個 hosted 測試並逐項列出結果。GPU smoke 與 gate 均須等待這個 job；RC 與修補版缺少其結果時會阻擋發版（#716）。
 - 正式版依十進位編號選取同版本最新的 RC。若同時有 `rc10` 與 `rc011`，發布時比對 `rc011` 的 Git tree 並查驗該標籤的 CI 紀錄（#674）。
@@ -487,7 +488,7 @@
   - `script/run_instance.sh <id> [stage]` — start a named instance with isolated cache + unique ports.
   - `script/stop_instance.sh <id>` — stop a named instance.
 - `config/instances/` directory for per-instance env files (committed to git).
-- `web_viewer/` submodule ([`omniverse_web_viewer`](https://github.com/ycpss91255-docker/omniverse_web_viewer)) — browser-based WebRTC viewer sidecar. `run_instance.sh` auto-builds and starts a paired web-viewer per instance; `stop_instance.sh` stops both Isaac Sim and web-viewer containers.
+- `web_viewer/` submodule ([`omniverse_web_viewer`](https://github.com/ycpss91255-lab/omniverse_web_viewer)) — browser-based WebRTC viewer sidecar. `run_instance.sh` auto-builds and starts a paired web-viewer per instance; `stop_instance.sh` stops both Isaac Sim and web-viewer containers.
 
 ### Changed
 - `.base/` subtree upgraded **v0.34.1 → v0.35.0**. Key upstream changes:
@@ -507,7 +508,7 @@
 ### Removed
 - `gui` Docker stage — replaced by `headless-stream` + WebRTC Streaming Client / `omniverse_web_viewer`.
 - `standalone` Docker stage — absorbed by `headless` (both idle + exec pattern).
-- `web-viewer/` sidecar extracted to independent repo [`ycpss91255-docker/omniverse_web_viewer`](https://github.com/ycpss91255-docker/omniverse_web_viewer) — reusable across any Omniverse Kit streaming app, not Isaac-specific. Headless `quitOnSessionEnded` + `publicEndpointAddress` flags remain in this repo.
+- `web-viewer/` sidecar extracted to independent repo [`ycpss91255-lab/omniverse_web_viewer`](https://github.com/ycpss91255-lab/omniverse_web_viewer) — reusable across any Omniverse Kit streaming app, not Isaac-specific. Headless `quitOnSessionEnded` + `publicEndpointAddress` flags remain in this repo.
 
 ### Added
 - `setup.conf [environment] env_8 = PUBLIC_IP=` — host LAN IP for WebRTC ICE candidates. Read by `isaac-ros-env-wrapper.sh` to inject `--/app/livestream/publicEndpointAddress` into headless/gui CMD at runtime. Empty = skip (localhost-only).
