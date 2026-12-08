@@ -1,47 +1,49 @@
 # isaac
 
+[![CI](https://github.com/ycpss91255-lab/isaac/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/isaac/actions/workflows/main.yaml)
+
+![Language](https://img.shields.io/badge/Language-Python%20%7C%20Bash-blue?style=flat-square)
+![Testing](https://img.shields.io/badge/Testing-pytest%20%7C%20Bats-orange?style=flat-square)
+![ShellCheck](https://img.shields.io/badge/ShellCheck-Compliant-brightgreen?style=flat-square)
+![Coverage](badge/coverage.svg)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](../LICENSE)
+
 **[English](../README.md)** | **[繁體中文](README.zh-TW.md)** | **[简体中文](README.zh-CN.md)** | **[日本語](README.ja.md)**
 
-[Base 契約](adr/0017-isaac-base-repo-convergence-contract.md) 列出 driver、USD 輸入與 Python I/O 介面。[架構決策紀錄](adr/) 說明這些介面的設計理由。
+在 NVIDIA Isaac Sim 中播放 USD 場景，透過 Python 讀取關節與感測器資料。
 
-## 前置需求
+使用本儲存庫即表示接受 [NVIDIA Isaac Sim EULA](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/)。`setup.toml` 已預設 `ACCEPT_EULA=Y`。
 
-- NVIDIA Linux x86_64 驅動程式 `595.58.03` 或更新版本。 [官方需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
-- GPU `>= RTX 4080`（或同等級），VRAM `>= 16 GB`
-- 約 50 GB 可用磁碟空間
+## 目錄
 
-主機需安裝 Docker Engine、Compose v2 以上版本與 NVIDIA Container Toolkit。使用者需有 Docker 執行權限，並能從 NGC 和 GHCR 拉取映像。
+- [快速開始（無頭模式）](#快速開始無頭模式)
+- [桌面 GUI](#桌面-gui)
+- [WebRTC 串流](#webrtc-串流)
+- [匯入模型與讀取輸出](#匯入模型與讀取輸出)
+- [ROS 2](#ros-2)
+- [物理實驗](#物理實驗)
+- [開發與測試](#開發與測試)
+- [與 NVIDIA 官方容器的差異](#與-nvidia-官方容器的差異)
+- [相關儲存庫](#相關儲存庫)
 
-將[此儲存庫](https://github.com/ycpss91255-lab/isaac) 複製到名稱以 `_ws` 結尾的目錄之外，並在儲存庫根目錄開啟終端機。容器會將此目錄掛載到 `~/work`。
+## 快速開始（無頭模式）
 
-執行 recipe 前，先將專案指定版本的 just 安裝到 `~/.local/bin`，並確認此目錄在 `PATH` 中。
+Linux x86_64 主機需要 NVIDIA 驅動程式 595.58.03 以上、RTX 4080 或同等級 GPU、至少 16 GB 顯示記憶體，以及約 50 GB 可用磁碟空間。請安裝 Docker Engine、Compose v2 與 NVIDIA Container Toolkit。使用者須能執行 Docker，並從 NGC 和 GHCR 拉取映像。[NVIDIA 硬體需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+
+將 [isaac](https://github.com/ycpss91255-lab/isaac) 複製到名稱以 `_ws` 結尾的目錄之外，讓容器將這份 checkout 掛載到 `~/work`。在儲存庫根目錄開啟終端機，安裝專案指定版本的 just，並確認 `~/.local/bin` 在 `PATH` 中。
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
-## 啟動 NVIDIA Isaac Sim
-
-若接受 NVIDIA Isaac Sim EULA（`ACCEPT_EULA=Y`），請設定此 checkout。
+所有啟動模式共用以下設定，每份 checkout 執行一次。
 
 ```bash
 just setup slug
 just docker setup apply
 ```
 
-從下列工作階段擇一啟動。映像以 `nvcr.io/nvidia/isaac-sim:6.2.0.1` 和主機的 UID/GID 建置。
-
-### 開發用 shell
-
-```bash
-just docker build
-just docker run -d
-just docker exec bash
-```
-
-### 無頭模擬
-
-播放 Isaac Sim 內附的 USD 場景。
+播放 Isaac Sim 內附的 USD。
 
 ```bash
 just docker build -t headless
@@ -49,11 +51,25 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
-終端機顯示 `app ready` 後，可在 `isaac-sim/kit/logs/` 的本次 Kit 日誌確認 `cube_cylinder.usda opened successfully`。
+終端機顯示 `app ready` 後，在 `isaac-sim/kit/logs/` 的本次 Kit 日誌確認 `cube_cylinder.usda opened successfully`。
 
-`just run scene` 會在前景持續播放，可在互動終端機按 Ctrl+C 並等待命令提示字元再次出現。若只終止主機端指令（例如使用 `timeout`），場景可能仍在容器內執行。
+在互動終端機按 Ctrl+C，等待命令提示字元出現。若容器內仍在播放，或準備切換模式，請在主機停止這份 checkout 的容器。
 
-## 連接 WebRTC livestream
+```bash
+just docker stop
+```
+
+## 桌面 GUI
+
+在設有 `DISPLAY` 的本機 X11 桌面啟動 GUI 容器，開啟 Isaac Sim 視窗。
+
+```bash
+just docker build -t gui
+just docker run -t gui -d
+just docker exec -t gui /isaac-sim/isaac-sim.sh
+```
+
+## WebRTC 串流
 
 <a id="stream-viewer"></a>
 
@@ -62,44 +78,73 @@ just docker build -t stream
 just run stream
 ```
 
-工作階段執行期間，在同一台主機以 Chrome 或 Chromium 開啟 <http://localhost:5173>。
+此流程會啟動 Isaac Sim 和由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供的瀏覽器 viewer。串流期間，在同一台主機用 Chrome 或 Chromium 開啟 <http://localhost:5173>。
 
-## 停止工作階段
+## 匯入模型與讀取輸出
 
-若要停止並移除這份 checkout 的容器，請在主機上從該目錄執行下列指令。
-
-```bash
-just docker stop
-```
-
-## 掛載本機 USD 模型
-
-用 `just docker build -t headless` 建置 headless 映像。若此 checkout 的容器正在執行，先用 `just docker stop` 停止。將 `/path/to/models` 換成存放 [sim_asset](https://github.com/ycpss91255-lab/sim_asset) 模型的目錄絕對路徑（不可含空白）。掛載只需新增一次。`my robot.usd` 請換成該目錄下的檔名。
+用 [asset_converter](https://github.com/ycpss91255-lab/asset_converter) 將 URDF 或場景 TOML 轉為 USD，或使用 [sim_asset](https://github.com/ycpss91255-lab/sim_asset)（私人儲存庫）的模型。先停止目前的工作階段。將 `/path/to/models` 換成不含空白的主機絕對路徑。一次掛載 USD 與 `Payload/` 的共同上層目錄，讓相對參照可正常解析。將 `my robot.usd` 換成模型在該目錄下的路徑。
 
 ```bash
 just docker setup add --local volumes.mount "/path/to/models:/models:ro"
 just docker setup set --local environment.env_10 "MODEL_PATH=/models"
 just docker setup apply
+just docker build -t headless
 just docker run -t headless -d
-just run scene "/models/my robot.usd"
-```
-
-若 USD 模型帶有 `Payload/` 子目錄，或要一次掛載多個模型，請將共同的上層目錄掛載到 `/models`，再將容器內的完整路徑傳給 `just run scene`，例如 `/models/tb3_waffle_pi_d457/turtlebot3_waffle_pi.usda`。
-
-載入模型時，若 prim 有 `Physics` 變體集但尚未選取變體，`just run scene` 會針對該 prim 發出警告，列出可用的變體名稱。請在 USD 中選取需要的變體，再重新載入場景。
-
-## 匯入模型並看到輸出
-
-依上一節掛載來自 `asset_converter` 或 `sim_asset` 的 USD 並啟動 headless。將播放指令換成下列指令，替換檔名並保留要看的輸出種類。
-
-```bash
 just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
-空場景沒有可命中的物體，深度相機和光達就沒有有效讀值；`--ground` 會加入地面，並在機器人前方放置三個方塊。
+`--ground` 會加入地面，並在機器人前方放置三個方塊，供深度相機和光達偵測。每個有資料的來源每秒印一行 JSON 摘要。比較不同時間的 `names` 與 `positions` 可觀察關節運動，也可查看感測資料的形狀與數值範圍。「無此輸出」表示 USD 中沒有該種類的來源。
 
-每個來源每秒印一行 JSON，包含種類、prim 路徑、模擬時間戳、形狀與數值或範圍。比對相鄰兩行關節資料的 `names` 和 `positions` 即可觀察關節運動。模型缺少指定來源時會印出「無此輸出」。
+載入模型時，若 prim 有 `Physics` 變體集但尚未選取變體，`just run scene` 會針對該 prim 發出警告，列出可用的變體名稱。請在 USD 中選取需要的變體，再重新載入場景。
 
-若要停用選用的 OmniHub 快取並關閉 `Hub failed to launch` 警告，請在上述 `just docker setup apply` 步驟前執行 `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"`。
+如要停用選用的 OmniHub 快取並關閉 `Hub failed to launch` 警告，請在套用掛載設定前執行 `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"`。
 
-[維運與 driver 參考](operations.zh-TW.md)
+## ROS 2
+
+需要 `/clock`、關節狀態、控制命令或感測器 topic 時，請參閱 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。Driver 會在播放前載入選用的 `ISAAC_IO_PLUGIN`。ROS 2 Humble 插件目前為預發行版，其 README 列出相依套件與整合進度。
+
+## 物理實驗
+
+PhysX 與 Newton 的實驗收錄於 [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test)。[重現指南](https://github.com/ycpss91255-lab/isaac_physics_test/blob/main/doc/experiments/REPRODUCE.md) 列出各實驗的 driver、輸入與驗收條件。
+
+## 開發與測試
+
+使用預設映像開啟開發用 shell。
+
+```bash
+just docker build
+just docker run -d
+just docker exec bash
+```
+
+按 Ctrl+D 離開 shell，回到主機執行 Docker 內的 hosted pytest。發布時以 `just test coverage-badge v1.0.0` 重新量測並產生 badge，版本參數填入本次量測的版本。
+
+```bash
+just test hosted
+```
+
+[測試與 GPU 驗證](test/TEST.md) · [維運與 driver 參考](operations.zh-TW.md)
+
+## 與 NVIDIA 官方容器的差異
+
+| 差異 | 原因與出處 |
+| --- | --- |
+| 映像版本 | 固定 `nvcr.io/nvidia/isaac-sim:6.2.0.1`，讓重複執行使用相同的 Kit 與感測器版本。建置時對齊主機 UID/GID，保留掛載檔案的寫入權限。[Dockerfile](../Dockerfile) |
+| 啟動指令 | NVIDIA 文件直接啟動容器。本專案以 `just` 選擇執行階段，並重用這份 checkout 的 Compose 設定。[NVIDIA 安裝文件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html) · [Recipes](../script/docker/justfile.docker) |
+| Checkout 隔離 | `just setup slug` 依 checkout 路徑產生映像與 Compose 專案名稱，停止其中一份時，其他 checkout 可繼續執行。[Slug recipe](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
+| 測試場景 | `--ground` 在執行時加入碰撞幾何，只有機器人的 USD 也能取得深度與光達讀值。[場景變更](https://github.com/ycpss91255-lab/isaac/pull/747) |
+| Python 輸出 API | `setup_output` 將關節與感測器樣本交給回呼函式，讓下游程式能直接讀取資料，無須 ROS。[Base 契約](adr/0017-isaac-base-repo-convergence-contract.md) · [ADR-0023](adr/0023-python-sole-external-interface.md) |
+| 相機測試 | CI 等待資料就緒，並在關閉 stage 前釋放相機，避免上游測試間歇性失敗。[#732](https://github.com/ycpss91255-lab/isaac/issues/732) |
+| 相機與光達時間戳 | 6.2 未提供逐筆樣本的模擬時間，讀取器會估算該時間。[#679](https://github.com/ycpss91255-lab/isaac/issues/679) |
+| 2D 光達 | 6.2 缺少能取代舊版平面掃描的受支援 API，讀取器會自行將回波分入固定角度格網。[#680](https://github.com/ycpss91255-lab/isaac/issues/680) |
+
+## 相關儲存庫
+
+| 儲存庫 | 用途 |
+| --- | --- |
+| [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) | 瀏覽器 WebRTC viewer |
+| [asset_converter](https://github.com/ycpss91255-lab/asset_converter) | 將 URDF 與場景 TOML 轉為 USD |
+| [sim_asset](https://github.com/ycpss91255-lab/sim_asset) | 機器人模型來源（私人） |
+| [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) | ROS 2 I/O 插件 |
+| [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test) | 物理實驗 driver 與結果 |
+| [base](https://github.com/ycpss91255-lab/base) | 共用 Docker recipes 與 CI workflows |
