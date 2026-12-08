@@ -190,18 +190,15 @@ gpu_job_cache_dirs() {
   ln -sr -- "${gpu_cache_run}/kit-cache" isaac-sim/kit/cache
   ln -sr -- "${gpu_cache_run}/computecache" isaac-sim/nvidia/computecache
 
-  local workspace cache_path dir path
-  workspace="$(pwd -P)"
-  cache_path="$(realpath -- "${cache_root}")"
+  local dir
   for dir in "${state_dirs[@]}" test artifacts; do
-    path="${workspace}/${dir}"
-    if [[ "$(realpath -- "${path}")" != "${path}" || "${path}/" == "${cache_path%/}/"* ]]; then
+    if [[ -L "${dir}" ]]; then
       continue
     fi
     if [[ "${dir}" == test || "${dir}" == artifacts ]]; then
-      chmod a+rwX -- "${path}"
+      chmod a+rwX -- "${dir}"
     else
-      find "${path}" -samefile "${cache_root}" -prune -o ! -type l -exec chmod a+rwX -- {} +
+      find "${dir}" -samefile "${cache_root}" -prune -o ! -type l -exec chmod a+rwX -- {} +
     fi
   done
   gpu_job_endgroup
