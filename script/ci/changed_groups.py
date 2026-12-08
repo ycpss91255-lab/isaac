@@ -5,14 +5,14 @@ Reads the event from the environment and prints ``key=value`` lines for
 ``$GITHUB_OUTPUT``:
 
   EVENT_NAME        github.event_name
+  GITHUB_REF        fully qualified ref (formal release tags select promotion)
   BASE_SHA/HEAD_SHA the PR's base and head (pull_request only)
   DISPATCH_GROUPS   workflow_dispatch input: ``all`` / empty, or a comma list
-  GITHUB_REF        full ref (for release tag pushes)
 
 Rules:
 
-* RC and patch (Z) tag pushes run all groups with cold GPU caches. Formal
-  major/minor tags run only docs pending their release gate (#674);
+* RC and patch tag pushes run all groups with cold GPU caches;
+* formal X/Y tag pushes select no groups and verify the validated RC tree;
 * a pull request runs the groups its changed paths belong to, plus ``docs``
   (cheap lint, always on);
 * a shared layer (Dockerfile, compose, setup conf, config, the base subtree,
@@ -21,7 +21,7 @@ Rules:
   moving a test between groups needs no edit here;
 * a path matching no rule is ``core`` -- never "nothing".
 
-Outputs: ``groups`` (csv), one ``true``/``false`` flag per group, ``build``
+Outputs: ``promotion`` (verify the RC tree), ``groups`` (csv), one flag per group, ``build``
 (any non-docs group: the image build job runs), ``stages`` (csv of the
 gui/stream/headless stages to build as extra stages) and ``bats_skip`` (csv of
 groups NOT selected, fed to run_bats.sh so those specs do not run).
@@ -191,7 +191,7 @@ def _git_paths(base, head):
 
 
 def release_lane(event, ref):
-    """Classify tag pushes. Only the full lane may publish through this gate."""
+    """Return the release lane for a tag push, or none for other events."""
     if event != "push" or not ref.startswith("refs/tags/"):
         return "none"
     tag = ref.removeprefix("refs/tags/")
@@ -209,15 +209,16 @@ def main():
         paths = _git_paths(os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
     try:
         lane = release_lane(event, os.environ.get("GITHUB_REF", ""))
-        if lane == "formal":
-            groups = ["docs"]
-        else:
-            groups = select(event, paths, os.environ.get("DISPATCH_GROUPS", ""))
+        groups = (
+            [] if lane == "formal"
+            else select(event, paths, os.environ.get("DISPATCH_GROUPS", ""))
+        )
     except ValueError as err:
         print(f"error: {err}", file=sys.stderr)
         return 2
     result = outputs(groups)
     result["release_lane"] = lane
+    result["promotion"] = "true" if lane == "formal" else "false"
     result["cold_cache"] = "1" if lane == "full" else "0"
     for key, value in result.items():
         print(f"{key}={value}")

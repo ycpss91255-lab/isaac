@@ -229,6 +229,8 @@ physics_engine: newton
 省略此設定或設為 `physx` 即使用 PhysX。選擇 `newton` 也會啟用 Kit 擴充套件 `isaacsim.physics.newton`。
 使用無頭容器或直接執行腳本時會略過串流的 post-run hook，請在執行環境中將環境變數 `ISAAC_PHYSICS_ENGINE` 設為 `physx` 或 `newton`。
 
+[雙引擎 GPU 測試](test/TEST.md#same-usd-on-physx-and-newton-420) 分別以兩個引擎開啟同一份 NVIDIA Cartpole USD，檢查十秒模擬期間的關節運動。
+
 如需切換 viewer 版本，請在執行 `just docker run -t stream -d` 時，於環境變數或 `.env` 中設定 `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>`。
 
 需求：Chrome 或 Chromium（Firefox 不相容）。每個正在跑的 Isaac Sim 只能同時連一個互動 client。
@@ -257,6 +259,21 @@ export ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1'
 # 或寫成同一行：
 ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1' /isaac-sim/python.sh my_driver.py
 ```
+
+### 供建置使用的插件原始碼安裝工具
+
+使用 Python 3.11 以上與 Git，將 TOML 測試設定及新的或空的目的目錄傳給腳本。下例會將 `v1.0` 標籤的內容安裝至 `/opt/isaac/plugins/camera`。
+
+```toml
+[plugins]
+"example/camera" = { version = "v1.0" }
+```
+
+```sh
+python3 script/docker/install_plugins.py fixture.toml /opt/isaac/plugins
+```
+
+每個鍵可用 GitHub 的 `owner/repo` 簡寫、HTTPS 或本地 `file://` 儲存庫網址。各儲存庫的目錄名稱須相異，且須指定確切的 Git 標籤。`[plugins]` 缺省或為空時不安裝任何插件。缺少版本、找不到標籤或下載失敗時，腳本會指出插件並以非零結束，這批插件都不會寫入目的目錄。映像建置串接待 base#2021。
 
 ### 啟動插件（`ISAAC_IO_PLUGIN`）
 
@@ -312,7 +329,7 @@ out.step()
 
 一般作業會將種子複製到同層的 `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>`。作業成功時取得鎖並替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 **final_acceptance** 或設定 `ISAAC_CI_COLD_CACHE=1` 都會使用空快取，結束後直接丟棄。Runner 會清理超過一天的殘留執行目錄，並保留最近使用的兩組鍵值。
 
-推送 RC 標籤（`vX.Y.Z-rcN`）或修補標籤（`vX.Y.Z`，Z > 0）會執行所有 CI 群組，並將 `ISAAC_CI_COLD_CACHE=1` 傳給 GPU 工作。`gate` 中每個工作都須成功，包括 `stream-visual-e2e`；缺少結果或略過工作都會擋下發布。正式主版與次版標籤（`vX.Y.0`）只跑文件檢查，待 #674 完成 RC 同樹檢查後才開放自動發布。
+推送 RC 標籤（`vX.Y.Z-rcN`）或修補標籤（`vX.Y.Z`，Z > 0）會執行所有 CI 群組，並將 `ISAAC_CI_COLD_CACHE=1` 傳給 GPU 工作。`gate` 中每個工作都須成功，包括 `stream-visual-e2e`；缺少結果或略過工作都會擋下發布。
 
 2026-05-21 以前的 layout（`cache/{kit,ov,pip,glcache,computecache}`、flat `logs/`、flat `data/`)會在升版後第一次跑 `./script/init_isaac_dirs.sh` 自動 migrate 到新的 namespaced path(issue #21 fix-A）。已累積的 shader / pip / compute cache 透過 mv 保留。
 
@@ -395,3 +412,7 @@ CI 的 `core-gpu-pythontests-core` 與 `core-gpu-pythontests-sensors` 工作並�
 對 `test/integration/` 執行 pytest，即可一併執行 GPU 整合測試與 [無 ROS 驗證](../test/integration/no_ros/README.md)。
 
 無頭相機測試會檢查 stdout 中的 `[BOOT OK]`、`[CAMERA PRIM]` 和 `[EXIT CLEAN]` 標記。Driver 成功時以結束碼 0 關閉 Kit。生命週期中若發生例外，會先印出 traceback 並寫出緩衝區中的輸出，再以結束碼 1 關閉 Kit。詳見 [doc/test/TEST.md](test/TEST.md)。
+
+## 將候選版升為正式版
+
+發布主要或次要版本（`vX.Y.0`）時，CI 會比對正式標籤與同版本編號最大的 `vX.Y.0-rcN`。兩者的 Git tree 相同，且該 RC 標籤與 commit 最近一次 push 的 `main.yaml` 執行成功，才會發布。正式版略過測試與映像建置。本機可先取得所有標籤，用有 Actions 讀取權限的身分登入 `gh`，再執行 `script/ci/check_release_tree.sh v1.2.0`，將版號換成要發布的版本。

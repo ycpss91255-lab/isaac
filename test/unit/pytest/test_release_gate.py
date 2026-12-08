@@ -39,6 +39,7 @@ def scope(event, ref):
     ("push", "refs/tags/v2.0.0", "formal", "0"),
     ("push", "refs/heads/v1.2.0-rc1", "none", "0"),
     ("workflow_dispatch", "refs/tags/v1.2.0-rc1", "none", "0"),
+    ("workflow_dispatch", "refs/tags/v1.2.0", "none", "0"),
 ])
 def test_tag_selects_release_lane_and_gpu_cache(event, ref, lane, cold):
     result = scope(event, ref)
@@ -46,12 +47,14 @@ def test_tag_selects_release_lane_and_gpu_cache(event, ref, lane, cold):
     outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
     assert outputs.get("release_lane") == lane, outputs
     assert outputs.get("cold_cache") == cold, outputs
+    assert outputs["promotion"] == ("true" if lane == "formal" else "false")
     if lane == "full":
         assert outputs["groups"] == "core,gui,stream,headless,docs"
         assert outputs["build"] == "true"
         assert outputs["bats_skip"] == ""
     if lane == "formal":
-        assert outputs["build"] == outputs["stream"] == outputs["core"] == "false"
+        assert outputs["groups"] == ""
+        assert outputs["build"] == outputs["docs"] == outputs["stream"] == outputs["core"] == "false"
 
 
 def test_invalid_release_tag_stops_selection():
@@ -63,7 +66,10 @@ def test_invalid_release_tag_stops_selection():
 def test_release_reads_the_selected_lane_and_waits_for_a_green_gate(jobs):
     assert jobs["changes"]["outputs"].get("release_lane") == "${{ steps.scope.outputs.release_lane }}"
     assert set(jobs["release"]["needs"]) == {"changes", "gate"}
-    assert jobs["release"]["if"] == "needs.changes.outputs.release_lane == 'full'"
+    assert jobs["release"]["if"] == (
+        "!cancelled() && needs.gate.result == 'success' && "
+        "(needs.changes.outputs.release_lane == 'full' || needs.changes.outputs.release_lane == 'formal')"
+    )
 
 
 @pytest.mark.parametrize("name", [

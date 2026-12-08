@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1311 tests**.
+**275 tests** total (bats). Hosted pytest collects **1332 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1104 | 56 | 1301 |
+| core | 141 | 1125 | 58 | 1324 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
@@ -24,6 +24,34 @@ On a tag push such as `v1.2.0-rc1` or `v1.2.3`, inspect the following results be
 - GUI runtime, headless smoke, GPU pytest and the UID matrix succeed. The official startup, asset/deprecated, core, sensors and native Python suites succeed.
 - Both `stream-smoke` and `stream-visual-e2e` succeed. Each GPU caller receives `ISAAC_CI_COLD_CACHE=1`. Jobs using the shared cache helper log `cache mode: cold`, start empty and preserve the seed. GUI already uses disposable container state.
 - `gate` reports success for every required result before `release` can run. A missing, skipped, cancelled or failed job blocks publication.
+
+## Same USD on PhysX and Newton (#420)
+
+In the GPU test container, run the following from the checkout root.
+
+```sh
+/isaac-sim/python.sh -m pytest -q -s test/integration/no_ros/test_reference_physics.py
+```
+
+Each case launches a fresh Kit process through `isaac_devkit.run_scene` with
+the image's `cartpole_mjc.usda`. The probe tilts the pole in memory, then reads
+joint positions and velocities after every application update for at least ten
+seconds of physics time. Both cases require finite samples and hinge movement.
+Newton enables its tensor extension to read joint state. Each successful case
+prints a `[REFERENCE_PHYSICS]` JSON record. The hosted suite checks the
+[recorded pair](reference-physics.json) against the same acceptance criteria.
+
+## Formal release promotion (#674)
+
+`test_release_promotion.py` adds 12 hosted core cases. Offline Git fixtures cover distinct commits with the same tree, one changed file, numeric RC ordering and missing RC tags. A GitHub CLI stand-in covers successful, failed, missing and unavailable validation. The scope and workflow checks cover major/minor promotions, RC and patch tags, and a similarly named branch.
+
+## Plugin installer (#669)
+
+`test/unit/pytest/test_install_plugins.py` runs the build helper against local
+Git repositories. Seven cases cover absent and empty plugin tables, one and two
+tagged checkouts whose default branches have advanced, a missing version, a
+branch without a matching tag, and a failed download. Failures must identify
+the plugin and leave the destination free of partial installs.
 
 ## GUI runtime (#428)
 
@@ -616,7 +644,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_test_groups.py` | 27 | Test-group contract (isaac#434), `core`: every pytest module has exactly one `pytestmark` group (static AST check over `test/unit/pytest`, `test/integration/pytest`, and `test/integration/no_ros`, with unmarked / two-group / unknown-group / function-level-marker detector self-tests on temp trees); every bats spec has exactly one `# bats file_tags=<group>` (non-group tags allowed, `test_tags` may not name a group) plus per-group bats counts; the collection-time plugin `test/group_markers.py` aborts a subprocess pytest run for an ungrouped or two-group test, accepts a grouped one, and `-m <other group>` collects nothing without an unknown-marker warning; the plugin and `script/ci/scope_groups.py` agree on the five groups; `test/pytest-baseline.txt` has a floor per group that sums to the total, the bats counts meet the `BATS_BASELINE_*` floors, and the 'Tests by group' table above matches the specs and the baseline. |
 | `test_changed_groups.py` | 67 | `core`. Scope selection for CI (isaac#434), `script/ci/changed_groups.py`: push / dispatch / tag run every group; a PR runs the groups its paths belong to plus `docs`; docs-only paths touch only `docs`; a shared layer (Dockerfile, compose, `setup.toml`, config, `.base`, `main.yaml`, the CI scripts and baseline) runs all five; a test file follows the group it declares (not a path pattern); `ci-<group>-*` workflow files follow the group in their name; an unknown or deleted path is `core`, never nothing; dispatch group list validated; outputs (`build`, `stages`, `bats_skip`) per scenario; the CLI prints `$GITHUB_OUTPUT` lines and reads the PR diff with `git diff --name-only base...head` (stub `git`). Each stream smoke input must select `stream` on its own, with the shared entrypoint and pre-hooks selecting all five groups (isaac#459). A merge group selects all five groups and the CLI enables every flag without PR SHAs (isaac#453). An `apps/` path is no longer a stream path and falls back to `core` (isaac#484). |
 | `test_ci_gate.py` | 10 | `core`. The required-check summary job (isaac#434), `script/ci/gate_result.py`: success and skipped jobs pass; failure or cancelled fails; `changes` not succeeding fails even when everything else is skipped (nothing was checked); empty needs fails; CLI exit codes 0 / 1 / 2. |
-| `test_release_gate.py` | 26 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility, follow the cold-cache input through all direct and nested GPU calls, and require successful results from the entire release gate including stream visual E2E (#673). |
+| `test_release_gate.py` | 27 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility, follow the cold-cache input through all direct and nested GPU calls, and require successful results from the entire release gate including stream visual E2E (#673). |
 | `test_physics_engine.py` | 22 | `core`. Checks the `physics_engine` example, the Kit arguments for `physx` and `newton`, caller-over-file precedence, the default, invalid values listing both choices, the post-boot readback check, and the standalone livestream script boot arguments. Also checks that the standalone smoke script reads back the active engine and fails on a mismatch. |
 | `test_stream_ui.py` | 15 | `stream`. Checks the default scene, both picture modes, caller precedence including an empty override, env-file fallback, and invalid-value diagnostics. Checks that the smoke script calls shared configuration code and passes the resolved `hide_ui` value to a hosted stand-in for `SimulationApp`. |
 | `test_stream_visual_job.py` | 11 | Per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
@@ -624,7 +652,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_stream_visual_probe.py` | 11 | Browser frame sampling, Chromium flags, session and timeout limits, Tier B alignment, and failure diagnostics. |
 | `test_stream_visual_verdict.py` | 12 | Pixel statistics, known-colour thresholds and WebRTC requirements. |
 | `test_stream_visual_wiring.py` | 5 | 驗證 stream 組觸發條件、GPU 工作流程、失敗時的產物上傳、必要檢查，以及容器清理篩選器只命中同一次執行與嘗試的容器。 |
-| `test_main_workflow_scope.py` | 39 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and calls `gate_result.py` with `toJSON(needs)`; each scoped job needs `changes` and checks its own flag; `docs-unit` has no condition; all five core GPU jobs keep the fork guard and need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml`, needs `stream-unit` and has the same fork guard; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks, and the job conditions admit every job through `gate` while reserving `release` for tags (isaac#453). |
+| `test_main_workflow_scope.py` | 39 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and calls `gate_result.py` with `toJSON(needs)`; each scoped job needs `changes` and checks its own flag; `docs-unit` checks the docs flag; all five core GPU jobs keep the fork guard and need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml`, needs `stream-unit` and has the same fork guard; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks, and the job conditions admit every job through `gate` while reserving `release` for tags (isaac#453). |
 | `test_official_nativepython.py` | 18 | `core`. Scoped and manual GPU workflow, required CI gate, artifact upload, Docker network and mounts, the complete NVIDIA bucket, and failure propagation for JUnit, both examples and the driver launch probe (#437). Checks the step timeout and verifies that a timed-out case and its children are killed while the next case completes. Pins the 1500 s watchdog default in code and all four READMEs and checks that the watchdog docstring identifies the runner's dependency on `subprocess.run` in the live-output path (#558). |
 | `test_official_pythontests.py` | 20 | `core`. Checks per-part GPU workflow and artifact wiring, sequential bucket execution within a job, bucket selection by argument, and failure on Docker errors or failed, skipped, missing, malformed, or incomplete JUnit results. Also checks retained Kit logs, RTX regression coverage, and the actuator skip allowlist (isaac#438, #440). Exercises timeouts for a single requested bucket and for a bucket in a sequence, including container removal, cleanup warnings, and completion of later buckets. Checks that an empty or truncated JUnit report is replaced and that a valid failing report retains its cases when the timeout failure is appended. Verifies the defaults in all four READMEs and the 600-second build and cleanup allowance for each job (#611). Checks all 14 sensor launchers to verify that only experimental RTX receives the tiled-data exclusion (isaac#637). |
 | `test_core_gpu_split.py` | 23 | `core`. The five core GPU jobs of `main.yaml` (isaac#626): all exist and `gate` needs them, each runs its own `ISAAC_GPU_PART` with a step timeout below the job timeout, each selects exactly one `vram-gb-<N>` label from the allowed set, artifacts and reap filters are distinct and an artifact name always comes with a path, each part runs only its own suites (stubbed), an unknown part and an unknown bucket fail. |

@@ -6,9 +6,10 @@ name: Main CI/CD
 #
 #   - a change to a shared layer (Dockerfile, compose, setup.toml, config,
 #     the base subtree, this file) runs every group;
-#   - pushes to main, RC / patch tags and merge groups run every group;
+#   - main, RC and patch tag pushes and merge groups run every group;
+#     formal X/Y tags reuse the validated RC tree;
 #     manual dispatch runs every group by default;
-#   - docs always runs (cheap lint), so a docs-only PR never reaches the
+#   - every PR runs docs (cheap lint), so a docs-only PR never reaches the
 #     build or the GPU runner.
 #
 # The filtering is done in the `changes` job, NOT with `paths:` on the
@@ -61,6 +62,9 @@ jobs:
   # Scope selection. Every other job reads its flag from here.
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       groups: ${{ steps.scope.outputs.groups }}
       core: ${{ steps.scope.outputs.core }}
@@ -81,17 +85,23 @@ jobs:
           fetch-depth: 0
       - name: Select the scope groups
         id: scope
+        shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           DISPATCH_GROUPS: ${{ inputs.groups }}
-        shell: bash
         run: python3 script/ci/changed_groups.py | tee -a "${GITHUB_OUTPUT}"
+      - name: Verify the formal tag against the validated RC
+        if: steps.scope.outputs.promotion == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: script/ci/check_release_tree.sh "$GITHUB_REF_NAME"
 
-  # docs group: commit lint + documentation checks. Always runs, it is cheap.
+  # Every test run selects docs. Formal tags reuse the RC results.
   docs-unit:
     needs: changes
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -431,10 +441,12 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: python3 script/ci/gate_result.py
 
-  # Only RC and patch pushes publish here. Formal X/Y promotion belongs to #674.
+  # The gate requires a successful tree check for a promotion or the suite for other tags.
   release:
     needs: [changes, gate]
-    if: needs.changes.outputs.release_lane == 'full'
+    if: >-
+      !cancelled() && needs.gate.result == 'success' &&
+      (needs.changes.outputs.release_lane == 'full' || needs.changes.outputs.release_lane == 'formal')
     uses: ycpss91255-lab/base/.github/workflows/release-worker.yaml@v0.43.0-rc9
     with:
       archive_name_prefix: docker

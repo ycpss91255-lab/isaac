@@ -5,6 +5,9 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- 新增 PhysX 與 Newton 的成對 GPU 驗收（#420）。兩個引擎各自開啟映像內附的同一份 Cartpole USD，檢查十秒物理模擬期間的關節運動與非有限值，並保留可由 hosted pytest 複驗的紀錄。
+- 正式 X/Y 標籤沿用同版本最後一個 RC 的驗證結果。只有 Git tree 相同且該 RC 的標籤推送驗證成功才發布。正式版略過測試與映像建置，亦可用 `script/ci/check_release_tree.sh vX.Y.0` 在本機檢查（#674）。
+- 新增 `script/docker/install_plugins.py`，依 `[plugins]` 指定的 Git 標籤安裝原始碼。版本缺漏或下載失敗時會指出插件並以非零結束。映像建置串接待 base#2021（isaac#669）。
 - 新增 GUI 執行時測試（isaac#428）。容器內的 Xvfb 提供 GLX，測試在完整桌面就緒後觸發 `Create/Shape/Cube`，確認 USD stage 新增 Cube，並在就緒逾時時回報。整視窗截圖仍由人工驗證。
 - 四語 README 新增與 NVIDIA 官方 Isaac Sim 映像的比較，說明容器身分與快取、Kit 啟動、執行模式、driver 對接點和開發測試工具（#473）。
 - **以已知牆面驗證光達輸出，補上 hosted 接線測試（isaac#578）。** GPU 測試逐值核對同一幀官方 annotator 的有效 XYZ，並用 8 公尺偏置牆驗證 3D 點雲與 2D 距離、角度。Hosted 測試涵蓋兩種光達單獨與同時註冊、巢狀與直接指定的感測器路徑，以及路徑錯誤。Hosted 基準由 1200 增至 1205（core 由 1010 增至 1015），GPU 由 51 增至 54。
@@ -32,7 +35,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
-- RC 與 Z 修補標籤會將冷快取旗標傳到 GPU 工作。完整 gate 要求含串流畫面 E2E 的所有工作回報成功才發布。正式 X/Y 標籤的自動發布待 #674 接上 RC 同樹檢查（#673）。
+- RC 與 Z 修補標籤會將冷快取旗標傳到 GPU 工作。完整 gate 要求含串流畫面 E2E 的所有工作回報成功才發布（#673）。
 - **Python 感測器 callback 的時間來源與 `Frame` 解包方式變更（isaac#607）。**
   - 內建 reader 忽略 `Output.step(stamp)` 傳入的時間，呼叫端請改用 `out.step()`，從 callback 的 `frame.stamp` 與 `frame.physics_step` 取得該筆讀值的時間和步號。自訂未附時間的 reader 請改用 `out.step(stamp, physics_step=step)`。
   - `Frame` 由四欄增為六欄。原本的 `name, kind, stamp, data = frame` 會拋出 `ValueError`，請改用 `frame.name`、`frame.kind`、`frame.stamp`、`frame.data` 屬性。
