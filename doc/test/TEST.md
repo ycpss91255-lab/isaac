@@ -2,6 +2,8 @@
 
 **250 tests** total (bats). Hosted pytest collects **1292 tests**.
 
+To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
+
 ## Tests by group (isaac#434)
 
 CI runs per scope, so every test belongs to exactly one group: core (framework, shared Docker layers, shared scripts, CI tooling), gui, stream, headless, docs. A pytest module declares its group with a module-level `pytestmark = pytest.mark.<group>` (select with `pytest -m <group>`); a bats spec with `# bats file_tags=<group>` (select with `bats --filter-tags <group>`). A test with no group fails collection (`test/group_markers.py`) and the static check (`script/ci/scope_groups.py check`, pinned by `test_test_groups.py`). Floors per group are in `test/pytest-baseline.txt`; `test_test_groups.py` pins this table to the specs and to the baseline file.

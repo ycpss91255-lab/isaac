@@ -10,7 +10,6 @@ from urllib.parse import urlsplit
 
 
 def install_plugin(source, settings, staging):
-    """Check out one exact tag into a directory named after its repository."""
     version = settings.get("version") if isinstance(settings, dict) else None
     if not isinstance(version, str) or not version.strip():
         raise ValueError(f"{source}: expected a nonempty version tag")
@@ -44,7 +43,6 @@ def install_plugin(source, settings, staging):
 
 
 def install_plugins(config, destination):
-    """Publish the plugin directory after every configured checkout succeeds."""
     with config.open("rb") as stream:
         plugins = tomllib.load(stream).get("plugins", {})
     if not isinstance(plugins, dict):

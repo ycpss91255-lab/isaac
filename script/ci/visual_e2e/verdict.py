@@ -1,5 +1,3 @@
-"""Compute the visual verdict from a downsampled video frame in RGBA order."""
-
 import json
 import sys
 
@@ -13,7 +11,7 @@ def pixel_stats(rgba):
         r, g, b = rgba[offset:offset + 3]
         if r > 120 and r > 2.2 * g and r > 2.2 * b:
             red += 1
-        if offset % 28 == 0:  # One luma sample per seven pixels.
+        if offset % 28 == 0:
             luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
             sampled += 1
             total_luma += luma

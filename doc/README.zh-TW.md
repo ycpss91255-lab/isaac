@@ -248,6 +248,8 @@ physics_engine: newton
 
 ## 驅動程式設定
 
+自訂 `IsaacDriver` 時，將 `USD` 設為容器內的場景路徑，再呼叫 `run()`。需要在開始播放後初始化時可覆寫 `setup(stage)`，以 `main()` 自訂更新迴圈，並在迴圈返回後用 `shutdown()` 釋放資源。
+
 `IsaacDriver` 啟動時預設只啟用 `isaacsim.core.nodes`。要接入 ROS 2，將 `ISAAC_IO_PLUGIN` 設為外部插件的 `module:function`，並透過 `ISAAC_KIT_EXTRA_ARGS` 啟用插件所需的 Kit 擴充套件。在 sim_asset TOML 中定義感測器，由 asset_converter 寫入場景載入的機器人或物件 USD。
 
 驅動程式以 `build_scene` 從 YAML 建立場景時，可在 `robot` 或 `objects` 的項目下用 `variant` 指定 USD 變體集名稱與選項的對照。以 Robotiq 2F-85 夾爪為例，`variant: {Physics: Physx_Loop}` 會在引用資產時選用 `Physx_Loop`。若 USD 未定義該變體集或選項，`build_scene` 會拋出 `ValueError`，列出 prim 路徑、YAML 鍵與可用選項。
