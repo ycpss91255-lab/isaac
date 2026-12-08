@@ -6,6 +6,7 @@
 
 ### Added
 - 新增 GUI 執行時測試（isaac#428）。容器內的 Xvfb 提供 GLX，測試在完整桌面就緒後點選 `Create/Shape/Cube`，確認 USD stage 新增 Cube，並在就緒逾時時回報。整視窗截圖仍由人工驗證。
+- 四語 README 新增與 NVIDIA 官方 Isaac Sim 映像的比較，說明容器身分與快取、Kit 啟動、執行模式、driver 對接點和開發測試工具（#473）。
 - **以已知牆面驗證光達輸出，補上 hosted 接線測試（isaac#578）。** GPU 測試逐值核對同一幀官方 annotator 的有效 XYZ，並用 8 公尺偏置牆驗證 3D 點雲與 2D 距離、角度。Hosted 測試涵蓋兩種光達單獨與同時註冊、巢狀與直接指定的感測器路徑，以及路徑錯誤。Hosted 基準由 1200 增至 1205（core 由 1010 增至 1015），GPU 由 51 增至 54。
 - **新增啟動前檢查綁定掛載來源的回歸測試（isaac#603）。** 測試要求快取初始化後，若仍有掛載來源不存在，啟動流程須中止，列出所有缺少的路徑與 `mkdir -p` 提示，並保留原狀。案例涵蓋本機設定的相對路徑、既有檔案與目錄、具名卷，以及 TOML 解析失敗時發出警告後繼續執行的行為。另驗證 `~/` 會展開為家目錄，來源路徑含有未定義變數時會略過該掛載。合併 main 後 hosted 基準由 1238 增至 1246，core 由 1056 增至 1064。
 - **Python 驅動程式自動設定串流公開位址（isaac#80）。** `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，`IsaacDriver` 透過共用的 shell 函式讀取 `host.yaml` 的 `network.public_ip`，並將 `publicEndpointAddress` 傳給 Kit。`PUBLIC_IP` 可覆寫檔案設定，並採用相同的字元檢查。手動指定的 Kit 參數優先。新增 16 項 core 測試，hosted 由 1233 增至 1249，core 由 1051 增至 1067。
@@ -31,6 +32,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- **Python 的 `lidar_2d` 回呼依 USD 掃描格網交付距離（#578）。** 角度以弧度遞增，無回波格填 `-1` 公尺，同格取 GMO 最後一筆回波。格數、解析度與分格規則依 Isaac Sim 6.2 官方 FlatScan 節點；待 [IsaacSim#957](https://github.com/isaac-sim/IsaacSim/issues/957) 提供等價 API 並通過相同測試後移除補法。新增 5 個 hosted core 案例，hosted 由 1232 增至 1237，core 由 1041 增至 1046。
 - 啟用 `environment.ground_plane` 的場景現在從 `environment.ground_overrides.usd_path` 載入地面。原先使用自動生成方塊的場景須改填地面 USD 路徑，例如由 asset_converter 轉換 sim_asset 的 `env/room/ground` 模型後取得的路徑。省略路徑會引發 `ValueError`（#592）。原有的 `ground_overrides.size` 須移除，尺寸改由資產定義。
 - **引用場景資產時套用 YAML 的 USD 變體選項（isaac#650）。** `robot` 與 `objects` 項目可以透過 `variant` 同時指定多個變體集。若 USD 未定義指定的變體集或選項，場景建立會拋出 `ValueError`，顯示 prim 路徑、YAML 鍵與可用選項。
 - **`IsaacDriver._open_stage` 會等到 stage 進入 `OPENED` 且待載入檔案數歸零才回傳（isaac#588）。** 不支援的副檔名原本會拋出 `ValueError`，現在會拋出 `RuntimeError`，原本的 `ValueError` 保留在 `__cause__`。`TestOpenStage` 的 7 個 hosted core mock 案例涵蓋以絕對路徑呼叫官方 `open_stage`、等待 sublayer 載入、等待 `OPENED`、狀態逾時、載入逾時、開啟失敗及不支援的副檔名。另有 1 個 GPU 整合測試，在同一次 Kit 啟動中檢查本機 sublayer 鏈與不支援副檔名的錯誤，並確認 driver 回傳時 HTTP payload 已完成組合。
