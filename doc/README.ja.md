@@ -376,6 +376,8 @@ cap = "MKNOD"
 
 詳細は [doc/test/TEST.md](test/TEST.md) を参照。
 
+CI を手動で実行する際は、`groups` に `gui,stream` のようにグループ名をカンマで区切って指定できます。`docs` グループは自動的に追加されます。
+
 すべてのテストはちょうど 1 つの範囲グループ（`core`、`gui`、`stream`、`headless`、`docs`）に属します。pytest モジュールは `pytestmark = pytest.mark.<グループ>`（1 グループだけ実行するには `pytest -m <グループ>`）、bats spec は `# bats file_tags=<グループ>` を書きます。グループのないテストは収集時に失敗します。`test/pytest-baseline.txt` にはグループごとの下限があります。件数は TEST.md のグループ表を参照。
 
 GUI の実行時テストは Docker 内で GLX 対応の Xvfb を起動し、Cube メニューのアクションを実行し、 USD ステージに追加されたことを確認します。[ローカルでの実行手順](test/TEST.md#gui-runtime-428)を参照してください。
