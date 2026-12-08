@@ -27,7 +27,9 @@ NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；為何不�
 | Kit 啟動（`devel`） | 在 `/isaac-sim` 下預建 `extsUser`、`kit/exts` 和 `kit/extsPhysics`，讓 Kit 能找到擴充套件目錄，避免掃描工作目錄。 |
 | 執行模式 | 官方入口執行 `runheadless.sh`。`gui`、`headless` 和 `stream` 三個階段啟動後待命，使用者以 `just docker exec` 啟動 driver。只有 `gui` 掛載 X11。串流 driver 使用官方的 `isaacsim.exp.full.streaming.kit`，可從 `config/host.yaml` 讀取提供給用戶端的連線位址。 |
 | Driver 對接點 | `ISAAC_KIT_EXTRA_ARGS` 傳入額外的 Kit 參數。`ISAAC_IO_PLUGIN` 在模擬時間軸開始前載入應用程式的外掛。 |
-| 開發與測試 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 套件鏡像站，並設定語系與時區。`devel-base` 加入 Git、Vim、tmux 等工具。`devel-test` 另提供 pytest、Bats、ShellCheck 和 Hadolint。 |
+| 開發與測試 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 套件鏡像站，並設定語系與時區。`devel-base` 加入 Git、Vim、tmux 等工具。Compose 的 `test` 服務建置 `devel-test`，提供 pytest、Bats、ShellCheck 和 Hadolint。 |
+
+在 `devel` 與其衍生階段，`/usr/local/lib/base/entrypoint.sh` 先啟用日誌，再在同一個 shell 載入 `script/entrypoint.sh`（映像內為 `/entrypoint.sh`）。下游可在這個 hook 匯出 watchdog 與工作命令需要的環境變數。hook 結束後將控制權交回 base 入口，由它啟用 watchdog 並執行指定命令。
 
 `devel` 停用官方透過 Kit 日誌判定健康狀態的檢查，因為容器等候 driver 時，Kit 尚未啟動也屬正常。
 
@@ -287,7 +289,7 @@ RGB、深度、2D 與 3D 光達的 callback 各自只交付同一筆樣本一次
 
 深度值依官方 API 的回傳值原樣傳遞。沒有物體的像素值為 `+inf`（請用 `np.isfinite` 判斷有效深度，不要用 `== 0`）。
 
-每個 callback 都有 `stamp`（模擬秒數，`float`）、`physics_step`（物理步號，`int`）與 `stamp_estimated`（`bool`）。IMU 和關節狀態採用各自讀值的時間與步號。臨時修補：待 IsaacSim#960 官方 API。預設 `SimulationApp.update()` 迴圈以讀取時的模擬時鐘扣除實測延遲，推估相機與 RTX 光達的時間和步號，兩者皆標為估計。60 Hz 移動牆實驗中，相機落後 1–3 個物理步，首次讀到的新光達掃描落後 4–6 步。估算採用合併樣本的中位數 2 步與 5 步。兩台主機的延遲分布不同，單筆時間戳的誤差視主機與驅動方式可達 ±1 步或更大。光達 reader 重讀相同 GMO timestampNs 時略過 callback。hub 逐筆送出，不做跨感測器對齊。官方能回傳每個影格或掃描所對應的時間或步號時，移除估算。
+每個 callback 都帶有 `stamp`（模擬秒數，`float`）、`physics_step`（`int`）與 `stamp_estimated`（`bool`）。IMU 和關節狀態沿用感測器回報的時間與步號（`stamp_estimated=False`）。在預設的 `SimulationApp.update()` 迴圈，RGB 與深度相機從讀取時刻回推兩個物理步，RTX 光達每次讀到新掃描時回推五步。時間差依設定的物理步長換算為秒。兩者皆標為 `stamp_estimated=True`，估計誤差會隨主機與驅動迴圈而異。相機與光達會略過重複樣本，hub 分別送出各感測器的讀值。[時間量測與上游 API 需求](https://github.com/isaac-sim/IsaacSim/issues/960)。
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
@@ -386,7 +388,7 @@ GUI 變更須附上場景已載入的截圖或錄影，並註明執行指令、G
 
 各 Python 測試分組的預設執行時限為 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。各 job 的分組時限合計加上建置與清理所需的 600 秒，不得超過該步驟的時限（asset 與 deprecated 共用 30 分鐘，core 為 80 分鐘，sensors 為 90 分鐘）。設定 `BUCKET_TIMEOUT_SECONDS` 可讓所有分組採用相同的秒數。分組逾時時，工作會移除該分組的容器、記錄失敗，並繼續執行其餘分組。
 
-`core-official-nativepython` 工作依 core 變更範圍執行 NVIDIA 官方的 standalone Python 測試桶，以及 livestream 與 hello_world 範例。測試桶中的每個案例預設限時 1500 秒，執行步驟限時 55 分鐘，整個工作限時 60 分鐘。本機執行方式與產物請見 [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437)。
+`core-official-nativepython` 工作依 core 變更範圍執行 NVIDIA 官方的 standalone Python 測試桶，以及 livestream 與 hello_world 範例。案例執行期間即可在 CI 日誌看到輸出。測試桶中的每個案例預設限時 1500 秒，執行步驟限時 55 分鐘，整個工作限時 60 分鐘。本機執行方式與產物請見 [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437)。
 
 Workflow 與 job 的命名規則見 [doc/workflow-naming.md](workflow-naming.md)，由 `script/ci/lint_workflow_names.py` 檢查。
 

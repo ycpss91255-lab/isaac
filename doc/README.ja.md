@@ -27,7 +27,9 @@ NGC イメージ（`nvcr.io/nvidia/isaac-sim:6.2.0.1`、6.2.0 GA ビルド；`:6
 | Kit の起動（`devel`） | `/isaac-sim` 配下に `extsUser`、`kit/exts`、`kit/extsPhysics` をあらかじめ作成します。Kit は作業ディレクトリを走査せずに拡張機能のディレクトリを見つけられます。 |
 | 実行モード | 公式イメージのエントリーポイントは `runheadless.sh` を実行します。`gui`、`headless`、`stream` の各ステージは起動後に待機し、`just docker exec` でドライバーを起動できます。X11 をマウントするのは `gui` だけです。配信用ドライバーは公式の `isaacsim.exp.full.streaming.kit` を使用し、クライアントに通知するアドレスを `config/host.yaml` から読み取れます。 |
 | ドライバーの拡張 | `ISAAC_KIT_EXTRA_ARGS` で Kit に追加の引数を渡せます。`ISAAC_IO_PLUGIN` で指定したプラグインはシミュレーションのタイムライン開始前に読み込まれます。 |
-| 開発・テスト環境 | `sys` は `setup.toml` の `APT_MIRROR_UBUNTU` で指定した Ubuntu パッケージミラーを使い、ロケールとタイムゾーンを設定します。`devel-base` で Git、Vim、tmux などを追加します。`devel-test` には pytest、Bats、ShellCheck、Hadolint も含まれます。 |
+| 開発・テスト環境 | `sys` は `setup.toml` の `APT_MIRROR_UBUNTU` で指定した Ubuntu パッケージミラーを使い、ロケールとタイムゾーンを設定します。`devel-base` で Git、Vim、tmux などを追加します。Compose の `test` サービスがビルドする `devel-test` には pytest、Bats、ShellCheck、Hadolint も含まれます。 |
+
+`devel` とその派生ステージでは、`/usr/local/lib/base/entrypoint.sh` がログ記録を開始し、同じシェルで `script/entrypoint.sh`（イメージ内の `/entrypoint.sh`）を読み込みます。下流プロジェクトはこのフックで watchdog と実行コマンドに必要な環境変数をエクスポートできます。フックが制御を返すと、base のエントリーポイントが watchdog を起動し、指定されたコマンドを実行します。
 
 ドライバーの起動を待っている間は Kit が動作していなくても正常なため、`devel` では Kit ログを参照する公式のヘルスチェックを無効にしています。
 
@@ -287,7 +289,7 @@ RGB、深度、2D・3D LiDAR のコールバックは、それぞれ同じサン
 
 深度値は公式 API が返す値のまま渡されます。物体がない画素の値は `+inf` です（有効な深度の判定には `== 0` ではなく `np.isfinite` を使用してください）。
 
-各コールバックは `stamp`（シミュレーション秒、`float`）、`physics_step`（物理ステップ番号、`int`）、`stamp_estimated`（`bool`）を返します。IMU と関節状態には各センサーの読み取り値に含まれる時刻とステップを使います。標準の `SimulationApp.update()` ループでは、カメラと RTX LiDAR の時刻とステップを読み取り時点から実測遅延を引いて推定し、推定フラグを立てます。60 Hz の移動壁実験で観測した遅延は、カメラで 1–3 物理ステップ、新たに観測した LiDAR スキャンで 4–6 ステップでした。推定には全測定の中央値である 2 ステップと 5 ステップを使います。遅延の分布はホストごとに異なり、ホストや駆動方法によって各タイムスタンプには ±1 ステップ以上の誤差が生じ得ます。LiDAR の GMO timestampNs が前回と同じ場合、コールバックは呼び出されません。hub はセンサー間の再同期を行いません。IsaacSim#960 の公式 API で各フレームまたはスキャンに対応する時刻かステップを取得できるようになった時点で、この暫定処置を削除します。
+各コールバックは `stamp`（シミュレーション時刻、秒、`float`）、`physics_step`（`int`）、`stamp_estimated`（`bool`） を返します。IMU と関節状態にはセンサーが報告した時刻とステップ番号を使います（`stamp_estimated=False`）。標準の `SimulationApp.update()` ループでは、RGB・深度カメラは読み出し時点の 2 物理ステップ前、RTX LiDAR の新しいスキャンは 5 ステップ前を推定値とします。時刻差は設定した物理刻み幅で秒に換算します。いずれも `stamp_estimated=True` で、誤差はホストと駆動ループによって変わります。カメラと LiDAR は重複サンプルをスキップし、hub は各センサーの値を個別に配信します。[時刻の測定結果と上流の API 要望](https://github.com/isaac-sim/IsaacSim/issues/960)。
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
@@ -386,7 +388,7 @@ GPU ジョブ `stream-smoke` はクライアントを接続し、ストリーム
 
 Python テストのグループごとの実行時間の上限は、既定で `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒です。各ジョブでは、グループごとの上限の合計にビルドとクリーンアップ用の 600 秒を加えた時間が、ステップの制限時間（asset と deprecated は合わせて 30 分、core は 80 分、sensors は 90 分）に収まる必要があります。`BUCKET_TIMEOUT_SECONDS` を設定すると、すべてのグループに同じ秒数を指定できます。タイムアウトすると、ジョブは該当するコンテナを削除し、失敗を記録してから残りのグループを実行します。
 
-core の変更範囲に応じて起動する `core-official-nativepython` ジョブは、NVIDIA 公式の standalone Python テスト一式と livestream、hello_world のサンプルを実行します。テスト一式の各ケースは既定で 1500 秒、実行ステップは 55 分、ジョブ全体は 60 分でタイムアウトします。ローカル実行手順と成果物は [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437) を参照してください。
+core の変更範囲に応じて起動する `core-official-nativepython` ジョブは、NVIDIA 公式の standalone Python テスト一式と livestream、hello_world のサンプルを実行します。各ケースの出力は実行中に CI ログで確認できます。テスト一式の各ケースは既定で 1500 秒、実行ステップは 55 分、ジョブ全体は 60 分でタイムアウトします。ローカル実行手順と成果物は [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437) を参照してください。
 
 Workflow と job の命名規則は [doc/workflow-naming.md](workflow-naming.md) を参照。`script/ci/lint_workflow_names.py` が検査します。
 
