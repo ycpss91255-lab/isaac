@@ -1,5 +1,3 @@
-"""Track the stable official Isaac Sim image and its packaged test inventory."""
-
 import argparse
 import fnmatch
 import hashlib
@@ -370,7 +368,12 @@ def run(override, dry_run=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Track the stable official Isaac Sim image "
+            "and its packaged test inventory."
+        )
+    )
     sub = parser.add_subparsers(required=True).add_parser("run")
     sub.add_argument("--current-version", default="")
     sub.add_argument("--dry-run", action="store_true")

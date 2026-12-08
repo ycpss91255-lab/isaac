@@ -1,6 +1,6 @@
 # TEST.md
 
-**249 tests** total (bats). Hosted pytest collects **1276 tests**.
+**250 tests** total (bats). Hosted pytest collects **1284 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 115 | 1081 | 58 | 1254 |
+| core | 116 | 1089 | 58 | 1263 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
@@ -415,13 +415,14 @@ A stub container runner supplies the JUnit report to `test/assert_pytest_baselin
 | `GPU baseline rejects test failures even when other tests pass` | A failure blocks a suite that meets the floor and has passing tests. |
 | `GPU baseline rejects test errors even when other tests pass` | A JUnit error independently blocks the same suite. |
 
-## test/bats/smoke/checkout_identity_spec.bats (18)
+## test/bats/smoke/checkout_identity_spec.bats (19)
 
 Behavioral guard for `script/checkout_identity.sh` and the pre build/run/stop hooks (stopgap for base#1550 / base#1551). Every plain checkout used to resolve the same image tag (`<hub>/isaac:<stage>`) and compose project (`<hub>-isaac`), so base's build auto-prune deleted another checkout's image and `stop` / `run` removed another checkout's containers. `isolate` writes a per-checkout `[[image.rules]]` rule into base's gitignored `setup.local.toml`; the hooks refuse build/run/stop while a checkout is still on the shared identity. The script and the three pre hooks are baked into `/smoke_test/` (`checkout_identity.sh`, `pre_{build,run,stop}_hook.sh`). Hermetic -- no docker, no GPU.
 
 | Test | Description |
 |------|-------------|
 | `checkout_identity: script is baked into the test stage` | `checkout_identity.sh` is present next to the spec. |
+| `checkout_identity: help lists commands without source comments` | Removing comment lines still leaves `--help` able to show the guard syntax. |
 | `checkout_identity: slug is deterministic for one path` | The same checkout path always yields the same slug. |
 | `checkout_identity: two checkouts with the same basename get different slugs` | `/a/isaac` and `/b/isaac` get different slugs, and neither is the shared `isaac`. |
 | `checkout_identity: slug is a valid image name and compose project name` | Lowercase, alphanumeric edges, `isaac-` prefix, even for a path with spaces / capitals / underscores. |
@@ -576,6 +577,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_stage_names_docs.py` | 3 | `docs` (isaac#86). Checks the driver for `headless-stream` and the standalone livestream SOP for retired stage names, the `isaac-headless` container name and stale headless prose. Requires the SOP to include both `run -t stream -d` (start the idle container) and `exec -t stream /isaac-sim/runheadless.sh` (start Kit inside it). |
 | `test_arch_overview.py` | 8 | `docs` (isaac#274). Checks the [architecture overview](../arch/overview.html), ADR rows and links, numbered sections, SVG labels and captions, dark mode, and restrictions on scripts, disclosures and external images. |
 | `test_check_stale_naming.py` | 14 | `core`. Checks retired-name boundaries, path exclusions, and one allowed occurrence per phrase per line. Covers working-tree edits, file and line diagnostics, missing Git or checkout, and the move from Bats to a `core-unit` step after checkout (isaac#458). |
+| `test_cli_help.py` | 8 | `core`. Each Python CLI prints its command description and exits successfully under `python -OO`. |
 | `test_check_forbidden_names.py` | 14 | `core`. Checks case-insensitive matches, redaction in filenames and matched lines, tracked-file scope, the skip reason when the secret is unavailable, Git errors, and the current checkout. Verifies that CI passes the secret to the standalone scan and hosted core tests, and checks the core runner’s image, skip gate, and per-test reporting (isaac#487). |
 | `test_import_safety.py` | 8 | Hosted import of each listed `isaac_devkit.*` module (incl. `__init__`) leaves `sys.modules` free of `omni` / `pxr` / `isaacsim` (ADR-0017 section 8 / PRD A1). |
 | `test_no_module_top_isaac_import.py` | 13 | AST static guard: no module-top `import omni\|pxr\|isaacsim` in any package source (catches try/except-disguised module-top imports; mirrors the ruff TID253 config). The deprecated LiDAR API check always scans `framework/` and includes `src/config/` when present. |
