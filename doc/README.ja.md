@@ -450,3 +450,5 @@ CI の `core-gpu-pythontests-core` と `core-gpu-pythontests-sensors` ジョブ�
 メジャーまたはマイナーバージョン（`vX.Y.0`）の公開時、CI は正式タグと同じバージョンで番号が最大の `vX.Y.0-rcN` を比較します。Git tree が一致し、その RC タグとコミットに対する直近の push で `main.yaml` が成功した場合に公開します。正式タグではテストとイメージビルドを省略します。ローカルでは全タグを取得し、Actions の読み取り権限で `gh` にログインしてから、`script/ci/check_release_tree.sh v1.2.0` のバージョンを公開対象に置き換えて実行してください。
 
 昇格前に、[リリース候補とパッチ版の検証項目](test/TEST.md#rc-and-patch-release-checks-673)に沿って RC の CI 結果を確認してください。
+
+バージョン更新 bot に必要な権限と GPU ワークフローの更新手順は、[貢献ガイド](../CONTRIBUTING.md#維護-ci)を参照してください。
