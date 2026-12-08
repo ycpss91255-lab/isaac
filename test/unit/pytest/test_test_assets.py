@@ -1,4 +1,3 @@
-import importlib
 import sys
 from pathlib import Path
 from unittest import mock
@@ -63,7 +62,6 @@ class TestCacheBehaviour:
     def test_cache_hit_skips_download(self, tmp_path):
         cache_dir = tmp_path / "cache"
         cache_dir.mkdir()
-        info = test_assets.ASSETS["jetbot"]
         cached_file = cache_dir / "jetbot.usd"
         cached_file.write_bytes(b"fake-usd-content")
 
