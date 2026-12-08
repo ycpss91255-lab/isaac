@@ -1,7 +1,10 @@
 """Guard the copyable Isaac setup layer and its README references."""
 
 import json
+import os
 import re
+import shlex
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -80,11 +83,52 @@ def test_sample_excludes_personal_paths_email_and_urdf_references():
     assert not re.search(r"/home/[a-z]|/Users/|@|urdf", sample, re.IGNORECASE)
 
 
-@pytest.mark.parametrize("readme", _READMES)
-def test_readme_mentions_sample(readme):
-    assert _SAMPLE.name in (_REPO_ROOT / readme).read_text(encoding="utf-8")
+def _mount_commands(readme):
+    text = (_REPO_ROOT / readme).read_text(encoding="utf-8")
+    section = next(s for s in text.split("\n## ") if "USD" in s.splitlines()[0])
+    blocks = re.findall(r"^```bash\n(.*?)^```", section, re.MULTILINE | re.DOTALL)
+    return [shlex.split(line) for block in blocks for line in block.splitlines() if line]
+
+
+@pytest.mark.parametrize(("readme", "custom_mount"), [
+    *((readme, False) for readme in _READMES),
+    ("README.md", True),
+])
+def test_documented_setup_preserves_mounts(readme, custom_mount, tmp_path):
+    shutil.copy2(_SETUP, tmp_path / "setup.toml")
+    (tmp_path / ".base").symlink_to(_REPO_ROOT / ".base", target_is_directory=True)
+    bridge = tmp_path / "toml-bridge"
+    shutil.copyfile(_REPO_ROOT / ".base/dockerfile/toml_bridge.py", bridge)
+    bridge.chmod(0o755)
+    local = tmp_path / "setup.local.toml"
+    local.write_text('[project]\nname = "isolated"\n', encoding="utf-8")
+    existing = _read_toml(_SETUP)["volumes"]
+    if custom_mount:
+        with local.open("a", encoding="utf-8") as f:
+            f.write('[[volumes]]\nsource = "/data"\ntarget = "/custom"\n')
+        existing = _read_toml(local)["volumes"]
+
+    for command in _mount_commands(readme):
+        if command[:3] == ["just", "docker", "setup"] and command[3] in {"add", "set"}:
+            subprocess.run(
+                [*command, "--base-path", str(tmp_path)], cwd=_REPO_ROOT, check=True,
+                env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
+            )
+
+    configured = _read_toml(local)
+    assert configured["project"]["name"] == "isolated"
+    assert configured.get("volumes") == [
+        *existing, {"source": "/path/to/models", "target": "/models", "mode": "ro"},
+    ]
+    assert "MODEL_PATH=/models" in configured["environment"].values()
 
 
 @pytest.mark.parametrize("readme", _READMES)
 def test_readme_documents_scene_recipe(readme):
-    assert "just run scene" in (_REPO_ROOT / readme).read_text(encoding="utf-8")
+    commands = _mount_commands(readme)
+    assert all(command[0] == "just" for command in commands)
+    assert commands[-3:] == [
+        ["just", "docker", "setup", "apply"],
+        ["just", "docker", "run", "-t", "headless", "-d"],
+        ["just", "run", "scene", "/models/my robot.usd"],
+    ]
