@@ -16,6 +16,7 @@ _ROOT = pathlib.Path(__file__).resolve().parents[3]
 _WORKFLOWS = _ROOT / ".github" / "workflows"
 _EXPECTED_CALLERS = {
     ("main.yaml", "core-gpu"),
+    ("main.yaml", "gui-runtime"),
     ("main.yaml", "core-gpu-startuptests"),
     ("main.yaml", "core-gpu-pythontests-asset"),
     ("main.yaml", "core-gpu-pythontests-core"),
