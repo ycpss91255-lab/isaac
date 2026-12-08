@@ -81,7 +81,7 @@ def _validate_scene(scene, source):
     environment = scene.get("environment") or {}
     for key in environment:
         _reject_material_key(key)
-    _spawn_options(environment.get("ground_overrides", {}), "ground")
+    _ground_options(environment)
     light = environment.get("light")
     if isinstance(light, dict):
         for key in light:
@@ -283,8 +283,8 @@ def to_spawn_specs(scene, repo_root):
 
     PURE: imports no Isaac module. Emits, in order:
 
-    1. environment ground plane (if ``environment.ground_plane`` truthy)
-       at ``/World/ground``;
+    1. the USD from ``environment.ground_overrides.usd_path`` at
+       ``/World/ground`` if ``environment.ground_plane`` is enabled;
     2. a distant light at ``/World/light`` from ``environment.light``
        (curated optional ``intensity`` / ``color`` / ``angle``); if
        ``environment.light`` is absent a sensible default SunLight is
@@ -298,7 +298,7 @@ def to_spawn_specs(scene, repo_root):
     specs = []
 
     environment = scene.get("environment", {}) or {}
-    ground_kwargs = _spawn_options(environment.get("ground_overrides", {}), "ground")
+    ground_kwargs = _ground_options(environment)
     if environment.get("ground_plane"):
         specs.append(
             SpawnSpec(
@@ -358,8 +358,21 @@ _SHARED_SPAWN_OPTIONS = {"visible", "labels", "taxonomy"}
 _SPAWN_OPTIONS = {
     "usd": {"scales"},
     "light": {"angles", "colors", "intensities"},
-    "ground": {"size", "usd_path"},
+    "ground": {"usd_path"},
 }
+
+
+def _ground_options(environment):
+    """Require an asset path for enabled ground on both scene entry points."""
+    options = environment.get("ground_overrides", {})
+    if environment.get("ground_plane") and isinstance(options, dict):
+        path = options.get("usd_path")
+        if not isinstance(path, str) or not path.strip():
+            raise ValueError(
+                "environment.ground_overrides.usd_path must point to a ground USD, "
+                "for example one converted from sim_asset's env/room/ground"
+            )
+    return _spawn_options(options, "ground")
 
 
 def _reject_material_key(key):
@@ -402,7 +415,7 @@ def build_scene(scene, stage, repo_root):
 
 def _spawn(spec):
     """Author one spawn spec on the current USD stage."""
-    from isaacsim.core.experimental.objects import Cube, DistantLight
+    from isaacsim.core.experimental.objects import DistantLight
     from isaacsim.core.experimental.prims import XformPrim
     from isaacsim.core.experimental.utils import semantics, stage
 
@@ -416,14 +429,6 @@ def _spawn(spec):
         prim = DistantLight(path, angles=options.get("angles", options.get("angle", 0.53)), **pose)
         prim.set_intensities(options.get("intensities", options.get("intensity", 1.0)))
         prim.set_colors(options.get("colors", options.get("color", (1.0, 1.0, 1.0))))
-    elif spec.kind == "ground_plane" and "usd_path" not in options:
-        stage.define_prim(path)
-        prim = XformPrim(path, reset_xform_op_properties=True, **pose)
-        dims = options.get("size", (50.0, 50.0, 0.1))
-        size = min(dims)
-        mesh_path = f"{path}/geometry/mesh"
-        Cube(mesh_path, sizes=size, scales=[dim / size for dim in dims])
-        _apply_mobility(mesh_path, dynamic=False)
     else:
         variants = options.get("variants")
         try:
