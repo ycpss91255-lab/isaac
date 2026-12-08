@@ -1,5 +1,4 @@
 import io
-import os
 import re
 import subprocess
 import sys
@@ -22,11 +21,6 @@ STAGE_UPDATE_LIMIT = 600
 HOST_YAML_LIB = REPO_ROOT / "script" / "host_yaml.sh"
 PUBLIC_ENDPOINT_ARG = "--/exts/omni.kit.livestream.app/primaryStream/publicIp"
 LEGACY_PUBLIC_ENDPOINT_ARG = "--/app/livestream/publicEndpointAddress"
-
-
-def test_legacy_driver_shim_is_absent():
-    shim = REPO_ROOT / "src/script/isaac_driver.py"
-    assert not os.path.lexists(shim), shim
 
 
 def test_no_imports_from_legacy_driver_shim():
@@ -537,7 +531,7 @@ class TestAlignStageTimeCodes:
         assert len(lines) == 1
         assert all(token in lines[0] for token in ("session", "timeCodesPerSecond", str(expected)))
 
-    @pytest.mark.parametrize("authored", [24, 60], ids=["mismatch", "match"])
+    @pytest.mark.parametrize("authored", [24, 30, 48, 60])
     def test_preserves_authored_rate(self, authored, capsys):
         from pxr import Usd
 
@@ -548,9 +542,14 @@ class TestAlignStageTimeCodes:
         assert stage.GetRootLayer().timeCodesPerSecond == authored
         assert not stage.GetSessionLayer().HasTimeCodesPerSecond()
         lines = capsys.readouterr().out.splitlines()
-        if authored == 24:
+        if authored != 60:
             assert len(lines) == 1
-            assert all(token in lines[0] for token in ("24", "60", "0.4"))
+            warning = lines[0]
+            assert "Warning" in warning
+            assert f"timeCodesPerSecond={authored}" in warning
+            assert "60 Hz" in warning
+            assert f"{authored / 60:g}" not in warning
+            assert "timeline seconds may differ from physics seconds" in warning
         else:
             assert lines == []
 

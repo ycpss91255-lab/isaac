@@ -30,7 +30,7 @@ Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](http
 
 **Prerequisites**
 
-Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. `just run scene` requires Python 3 (`python3`) on the host. Ubuntu includes it by default. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. The just installer below needs `curl`, and `just run scene` requires Python 3 (`python3`) on the host. Ubuntu includes `python3` by default but not always `curl`. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 Clone [isaac](https://github.com/ycpss91255-lab/isaac) outside directories ending in `_ws` so the checkout mounts at `~/work`. Open a terminal at the checkout root. Install the project’s pinned just version and include `~/.local/bin` in your `PATH`.
 
@@ -38,12 +38,16 @@ Clone [isaac](https://github.com/ycpss91255-lab/isaac) outside directories endin
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
+If just is already installed, compare `just --version` with the output of `./.base/dist/script/base/just-version.sh`. When they differ, the installer exits 1 with `already exists`. Add `--force` after `bash -s --` to replace it. Non-interactive shells need `~/.local/bin` in `PATH` as well.
+
 Configure this checkout once for all launch modes.
 
 ```bash
 just setup slug
 just docker setup apply
 ```
+
+The first build pulls the base image `nvcr.io/nvidia/isaac-sim:6.2.0.1` from NGC. It is about 10.7 GB to download and 31.9 GB on disk. On a host with no image cache and no `docker login`, the pull needed no NGC credentials and the first build took 12 minutes (729 s) in one measurement. Time depends on your network.
 
 Play the USD bundled with Isaac Sim.
 
@@ -53,11 +57,11 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
-Before playback, the driver sets `timeCodesPerSecond` in the session layer to the physics step rate if the root layer omits it, or keeps the authored value and reports its ratio to the physics step rate when the two differ.
+Before playback, the driver sets `timeCodesPerSecond` in the session layer to the physics step rate if the root layer omits it. If the root layer specifies a value, the driver preserves it and warns only when it differs from the physics step rate.
 
 After the USD opens and playback starts, look for the `[isaac_driver] scene` line in the terminal. It shows the USD path, the `defaultPrim` path (`<none>` if unset), the number of prims and articulation roots in the running stage, and the timeline state (`playing=True` during playback).
 
-Press Ctrl+C to stop playback. Terminating the foreground `just run scene` command also shuts down that scene and leaves the headless container ready for the next run.
+Press Ctrl+C to stop playback. `just run scene` then exits with code 130 and just prints `recipe scene failed`. This is expected and does not indicate a failure. Terminating the foreground `just run scene` command also shuts down that scene and leaves the headless container ready for the next run.
 
 Before switching modes, stop this checkout’s containers from the host.
 
@@ -67,7 +71,7 @@ just docker stop
 
 ## Desktop GUI
 
-From a local X11 desktop with `DISPLAY` set, start the GUI container and open the Isaac Sim window.
+From a local X11 desktop with `DISPLAY` set, start the GUI container and open the Isaac Sim window. Without `DISPLAY`, setup sets `GUI=false` automatically. The container still starts, but `isaac-sim.sh` fails with `GLFW initialization failed` and no window opens.
 
 ```bash
 just docker build -t gui
@@ -84,7 +88,7 @@ just docker build -t stream
 just run stream
 ```
 
-This launches Isaac Sim and the browser viewer supplied by [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). While the session runs, open <http://localhost:5173> in Chrome or Chromium on the same host.
+This launches Isaac Sim and the browser viewer supplied by [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). While the session runs, open <http://localhost:5173> in Chrome or Chromium on the same host. If port 5173 is already in use, the viewer falls back to a random port and `just run stream` does not print the actual address. Find it with `docker logs` on the viewer container.
 
 ## Import a model and read its outputs
 
@@ -123,7 +127,7 @@ just docker run -d
 just docker exec bash
 ```
 
-Leave the shell with Ctrl+D. From the host, run the hosted pytest suite in Docker. At release time, regenerate the badge with `just test coverage-badge v1.0.0` using the version being measured.
+Leave the shell with Ctrl+D. `just test` without arguments runs the full hosted pytest suite, which takes about 85 to 95 seconds or more depending on the host. From the host, run the hosted pytest suite in Docker. At release time, regenerate the badge with `just test coverage-badge v1.0.0` using the version being measured.
 
 ```bash
 just test hosted

@@ -94,13 +94,11 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 运行多个 instance
 
-每个 checkout 运行一个 instance，并行运行时请使用独立的 checkout，并在各自的目录运行 `just setup slug`（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)、[multi_run#15 设计讨论](https://github.com/ycpss91255-lab/multi_run/issues/15)）。
+每个 checkout 运行一个 instance，并行运行时请使用独立的 checkout，并在各自的目录运行 `just setup slug`（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)）。
 
 - 手动通过 Compose 启动的项目，请用 `docker compose -p <name> down` 停止，其中 `<name>` 须与启动时的项目名称相同。
 - 每个 instance 都必须有独立的 `isaac-sim/` 缓存和数据目录树。共享可写的缓存目录会损坏正在运行的 instance 的 Kit 缓存，而且不会出现警告。详见 [Cache 路径](#cache-路径)。
 - 并行运行 headless instance 无需覆盖端口配置。只有串流时才需要覆盖。
-
-[历史显存测量记录（multi_run#44）](https://github.com/ycpss91255-lab/multi_run/issues/44)
 
 ## 模型挂载与场景 YAML
 
@@ -250,8 +248,6 @@ Kit 将运行状态写入 `${WS_PATH}/isaac-sim/`。请在 `.env.generated` 确�
 常规作业会将种子复制到同级的 `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>`。作业成功时加锁并替换种子，失败或取消时丢弃副本。发布标签、手动勾选 **final_acceptance** 或设置 `ISAAC_CI_COLD_CACHE=1` 都会使用空缓存，结束后直接丢弃。Runner 会清理超过一天的残留运行目录，并保留最近使用的两组缓存键。
 
 推送 RC 标签（`vX.Y.Z-rcN`）或补丁标签（`vX.Y.Z`，Z > 0）会执行所有 CI 分组，并将 `ISAAC_CI_COLD_CACHE=1` 传给 GPU 作业。`gate` 中每个作业都须成功，包括 `stream-visual-e2e`；缺少结果或跳过作业都会阻止发布。
-
-2026-05-21 以前的 layout（`cache/{kit,ov,pip,glcache,computecache}`、flat `logs/`、flat `data/`)会在升版后第一次跑 `./script/init_isaac_dirs.sh` 自动 migrate 到新的 namespaced path(issue #21 fix-A）。已累积的 shader / pip / compute cache 透过 mv 保留。
 
 当 `isaac-sim/documents/Kit/shared/screenshots` 尚不存在时，Kit 会以 mode 000 创建它。`init_isaac_dirs.sh` 会预先以 0755 创建，并修复已是 mode 000 的目录。
 

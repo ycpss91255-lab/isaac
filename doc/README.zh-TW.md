@@ -30,7 +30,7 @@
 
 **先決條件**
 
-Linux x86_64 主機需要 NVIDIA 驅動程式 595.58.03 以上、RTX 4080 或同等級 GPU、至少 16 GB 顯示記憶體，以及約 50 GB 可用磁碟空間。請安裝 Docker Engine、Compose v2 與 NVIDIA Container Toolkit。`just run scene` 需要主機上的 Python 3（`python3`），Ubuntu 預設已安裝。使用者須能執行 Docker，並從 NGC 和 GHCR 拉取映像。[NVIDIA 硬體需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Linux x86_64 主機需要 NVIDIA 驅動程式 595.58.03 以上、RTX 4080 或同等級 GPU、至少 16 GB 顯示記憶體，以及約 50 GB 可用磁碟空間。請安裝 Docker Engine、Compose v2 與 NVIDIA Container Toolkit。下方安裝 just 的指令需要 `curl`，`just run scene` 需要主機上的 Python 3（`python3`）。Ubuntu 預設已安裝 `python3`，但不一定有 `curl`。使用者須能執行 Docker，並從 NGC 和 GHCR 拉取映像。[NVIDIA 硬體需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 將 [isaac](https://github.com/ycpss91255-lab/isaac) 複製到名稱以 `_ws` 結尾的目錄之外，讓容器將這份 checkout 掛載到 `~/work`。在儲存庫根目錄開啟終端機，安裝專案指定版本的 just，並確認 `~/.local/bin` 在 `PATH` 中。
 
@@ -38,12 +38,16 @@ Linux x86_64 主機需要 NVIDIA 驅動程式 595.58.03 以上、RTX 4080 或同
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
+若主機已安裝 just，請比對 `just --version` 與 `./.base/dist/script/base/just-version.sh` 的輸出。兩者不同時，安裝指令會以 `already exists` 結束並回傳 1。在 `bash -s --` 後面加上 `--force` 即可覆蓋。非互動式 shell 也需要在 `PATH` 中包含 `~/.local/bin`。
+
 所有啟動模式共用以下設定，每份 checkout 執行一次。
 
 ```bash
 just setup slug
 just docker setup apply
 ```
+
+第一次建置會從 NGC 拉取基底映像 `nvcr.io/nvidia/isaac-sim:6.2.0.1`，下載約 10.7 GB，佔用磁碟約 31.9 GB。在沒有映像快取也沒有 `docker login` 的主機上，拉取不需要 NGC 憑證，第一次建置實測耗時 12 分鐘（729 秒）。實際時間依網路而定。
 
 播放 Isaac Sim 內附的 USD。
 
@@ -53,11 +57,11 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
-播放前，若根圖層未明寫 `timeCodesPerSecond`，driver 會在 session layer 將它設為物理步率，若已明寫，則保留原值，僅在兩者不同時提示其與物理步率的比值。
+播放前，若根圖層未明寫 `timeCodesPerSecond`，driver 會在 session layer 將它設為物理步率。若已明寫，則保留原值，僅在該值與物理步率不一致時發出提示。
 
 USD 開啟並開始播放後，終端機會印出一行 `[isaac_driver] scene`，列出 USD 路徑、`defaultPrim` 路徑（未設定時為 `<none>`）、執行中場景的 prim 與 articulation root 數量，以及時間軸狀態（播放中為 `playing=True`）。
 
-按 Ctrl+C 即可停止播放。終止前景的 `just run scene` 指令也會關閉該場景，headless 容器會繼續執行，可直接播放下一個場景。
+按 Ctrl+C 即可停止播放。此時 `just run scene` 會以結束碼 130 結束，just 會印出 `recipe scene failed`，這是預期行為，並非失敗。終止前景的 `just run scene` 指令也會關閉該場景，headless 容器會繼續執行，可直接播放下一個場景。
 
 切換模式前，請在主機停止這份 checkout 的容器。
 
@@ -67,7 +71,7 @@ just docker stop
 
 ## 桌面 GUI
 
-在設有 `DISPLAY` 的本機 X11 桌面啟動 GUI 容器，開啟 Isaac Sim 視窗。
+在設有 `DISPLAY` 的本機 X11 桌面啟動 GUI 容器，開啟 Isaac Sim 視窗。沒有 `DISPLAY` 時，setup 會自動設為 `GUI=false`，容器仍能啟動，但 `isaac-sim.sh` 會出現 `GLFW initialization failed`，不會開啟視窗。
 
 ```bash
 just docker build -t gui
@@ -84,7 +88,7 @@ just docker build -t stream
 just run stream
 ```
 
-此流程會啟動 Isaac Sim 和由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供的瀏覽器 viewer。串流期間，在同一台主機用 Chrome 或 Chromium 開啟 <http://localhost:5173>。
+此流程會啟動 Isaac Sim 和由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供的瀏覽器 viewer。串流期間，在同一台主機用 Chrome 或 Chromium 開啟 <http://localhost:5173>。若 5173 已被佔用，viewer 會改用隨機連接埠，`just run stream` 不會印出實際網址，請用 `docker logs` 查看 viewer 容器的紀錄。
 
 ## 匯入模型與讀取輸出
 
@@ -123,7 +127,7 @@ just docker run -d
 just docker exec bash
 ```
 
-按 Ctrl+D 離開 shell，回到主機執行 Docker 內的 hosted pytest。發布時以 `just test coverage-badge v1.0.0` 重新量測並產生 badge，版本參數填入本次量測的版本。
+按 Ctrl+D 離開 shell。不帶參數的 `just test` 會執行完整的 hosted pytest，視主機而定約需 85 到 95 秒以上。回到主機執行 Docker 內的 hosted pytest。發布時以 `just test coverage-badge v1.0.0` 重新量測並產生 badge，版本參數填入本次量測的版本。
 
 ```bash
 just test hosted

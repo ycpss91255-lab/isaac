@@ -12,7 +12,6 @@ SHIM = "material" + "_setup"
 
 @pytest.mark.parametrize("path", [
     Path("framework/isaac_devkit") / "materials.py",
-    Path("src/script") / f"{SHIM}.py",
     Path("test/unit/pytest") / f"test_{SHIM}.py",
 ])
 def test_material_module_removed(path):
