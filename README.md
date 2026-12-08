@@ -28,7 +28,9 @@ Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](http
 
 ## Quick start (headless)
 
-Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+**Prerequisites**
+
+Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. `just run scene` requires Python 3 (`python3`) on the host. Ubuntu includes it by default. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 Clone [isaac](https://github.com/ycpss91255-lab/isaac) outside directories ending in `_ws` so the checkout mounts at `~/work`. Open a terminal at the checkout root. Install the project’s pinned just version and include `~/.local/bin` in your `PATH`.
 
