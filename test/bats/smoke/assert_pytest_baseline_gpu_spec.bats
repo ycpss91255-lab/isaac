@@ -47,9 +47,13 @@ STUB
 }
 
 @test "GPU baseline rejects test failures even when other tests pass" {
-  run env GPU_TEST_REPORT='<testsuite tests="3" failures="1"/>' \
+  run env GPU_TEST_REPORT='<testsuites>
+    <testsuite tests="57" skipped="2"><testsuite tests="56" skipped="2"/></testsuite>
+    <testsuite tests="1" failures="1"/>
+  </testsuites>' \
     "${baseline}/assert_pytest_baseline.sh" --gpu
   [ "$status" -eq 1 ]
+  [[ "$output" == *"collected=58 passed=55 "*"skipped=2 failures=1 errors=0"* ]]
   [[ "$output" == *"has failures/errors"* ]]
 }
 

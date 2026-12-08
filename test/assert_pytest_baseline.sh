@@ -99,10 +99,16 @@ import sys
 import xml.etree.ElementTree as ET
 
 root = ET.parse(sys.argv[1]).getroot()
-suite = root if root.tag == "testsuite" else root.find("testsuite")
-attrs = suite.attrib if suite is not None else {}
-print(attrs.get("tests", 0), attrs.get("failures", 0),
-      attrs.get("errors", 0), attrs.get("skipped", 0))
+suites = list(root.iter("testsuite"))
+
+def total(field):
+    counts = {}
+    for suite in reversed(suites):
+        nested = sum(counts.pop(child, 0) for child in suite.iterfind(".//testsuite"))
+        counts[suite] = max(int(suite.get(field, 0)), nested)
+    return sum(counts.values())
+
+print(*(total(field) for field in ("tests", "failures", "errors", "skipped")))
 PY
   )
   passed=$(( total - failures - errors - skipped ))
