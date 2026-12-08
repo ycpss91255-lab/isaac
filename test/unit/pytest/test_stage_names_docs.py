@@ -23,7 +23,8 @@ def test_viewer_guide_starts_stream_then_runs_standalone_smoke(readme):
     assert commands.index("just docker build -t stream") < start < stop
     workloads = commands[start + 1:stop]
     assert "just docker exec -t stream /usr/local/bin/runheadless-host-config.sh" in workloads
-    assert any("exec -t stream" in line and "/isaac-sim/python.sh" in line
-               and "src/script/standalone_livestream_smoke.py" in line for line in workloads)
+    smoke = Path("script/standalone_livestream_smoke.py")
+    assert f"just docker exec -t stream /isaac-sim/python.sh {smoke}" in workloads
+    assert (_REPO_ROOT / smoke).is_file()
     assert "http://localhost:5173" in guide
     assert "network.public_ip" in guide

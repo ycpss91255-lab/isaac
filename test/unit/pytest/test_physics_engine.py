@@ -14,7 +14,7 @@ import yaml
 pytestmark = pytest.mark.core
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT_DIR = REPO_ROOT / "src/script"
+SCRIPT_DIR = REPO_ROOT / "script"
 sys.path.insert(0, str(REPO_ROOT / "framework"))
 
 driver = importlib.import_module("isaac_devkit.driver")
