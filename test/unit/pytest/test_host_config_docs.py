@@ -1,0 +1,26 @@
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+pytestmark = pytest.mark.docs
+
+_ROOT = Path(__file__).resolve().parents[3]
+
+
+@pytest.mark.parametrize("readme", [
+    "README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md",
+])
+def test_documented_stream_overrides(readme):
+    text = (_ROOT / readme).read_text(encoding="utf-8")
+    blocks = re.findall(r"^```yaml\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
+    configs = [config for config in map(yaml.safe_load, blocks) if isinstance(config, dict)]
+    assert any(config.get("physics_engine") == "newton" for config in configs)
+    streams = [config["livestream"] for config in configs if "livestream" in config]
+    assert any(stream.get("ui") == "ui" for stream in streams)
+
+    ports = next((stream["ports"] for stream in streams if "ports" in stream), {})
+    assert ports.keys() == {"signal", "media", "serve", "api"}
+    assert all(type(port) is int and 1 <= port <= 65535 for port in ports.values())
+    assert len(set(ports.values())) == len(ports)

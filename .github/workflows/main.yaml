@@ -165,6 +165,16 @@ jobs:
         run: bash script/ci/check_framework_purity.sh
       - name: Verify hosted core environment and pytest reporting
         run: ./test/check_hosted_core.sh
+      - name: Check generated Compose build targets
+        shell: bash
+        run: |
+          output="$RUNNER_TEMP/isaac-compose"
+          ./script/setup.sh apply --output "$output"
+          docker compose -f "$output/compose.yaml" --env-file "$output/.env.generated" --profile '*' config --format json |
+            jq -e '.services | map_values(.build.target) == {
+              devel: "devel", test: "devel-test", "test-tools-stage": "test-tools-stage",
+              gui: "gui", headless: "headless", stream: "stream"
+            }'
       - name: Hosted core-group pytest + group floor + coverage gate
         env:
           FORBIDDEN_NAMES: ${{ secrets.FORBIDDEN_NAMES }}
@@ -219,11 +229,6 @@ jobs:
     uses: ycpss91255-lab/base/.github/workflows/build-worker.yaml@v0.43.0-rc9
     with:
       image_name: docker
-      # Isaac Sim base image is itself the runtime (15+ GB binary tree);
-      # stripping to a separate "runtime" stage would save little while
-      # forcing duplicate /isaac-sim copies. The runtime stage in
-      # Dockerfile is intentionally commented out — disable the
-      # base repo's build_runtime default so CI doesn't try to target it.
       build_runtime: false
       # Isaac Sim BASE_IMAGE is ~15 GB extracted; ubuntu-latest's ~14 GB
       # free disk is below threshold, so attempt 1 of every Isaac PR
@@ -267,7 +272,6 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      # RTX 5090 peak 3679 MiB x 1.25, so request 8 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       timeout-minutes: 60
       step-timeout-minutes: 50
@@ -285,7 +289,6 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      # RTX 5090 peak 1270 MiB x 1.25, so request 2 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-2"]'
       timeout-minutes: 30
       step-timeout-minutes: 20
@@ -306,7 +309,6 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      # RTX 5090 peak 823 MiB x 1.25 = 1029 MiB > 1 GiB, so request 2 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-2"]'
       timeout-minutes: 40
       step-timeout-minutes: 30
@@ -327,7 +329,6 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      # RTX 5090 peak 6300 MiB x 1.25, so request 8 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       timeout-minutes: 90
       step-timeout-minutes: 80
@@ -348,7 +349,6 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      # RTX 5090 peak 8837 MiB x 1.25, so request 16 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'
       timeout-minutes: 100
       step-timeout-minutes: 90

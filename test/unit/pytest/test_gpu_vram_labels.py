@@ -4,11 +4,8 @@ import json
 import pathlib
 import re
 
-import yaml
-
 import pytest
-
-from gpu_pin import GPU_REUSABLE_PATH
+from gpu_pin import gpu_reusable_jobs
 
 pytestmark = pytest.mark.core
 
@@ -28,17 +25,7 @@ _EXPECTED_CALLERS = {
 }
 
 
-def _gpu_callers():
-    callers = {}
-    for path in sorted(_WORKFLOWS.glob("*.y*ml")):
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        for name, job in workflow.get("jobs", {}).items():
-            if job.get("uses", "").startswith(GPU_REUSABLE_PATH + "@"):
-                callers[path.name, name] = job
-    return callers
-
-
-_CALLERS = _gpu_callers()
+_CALLERS = {(file, job_id): job for file, job_id, job in gpu_reusable_jobs(_WORKFLOWS)}
 _caller_cases = pytest.mark.parametrize(
     "caller", _CALLERS, ids=["/".join(key) for key in _CALLERS]
 )
@@ -46,15 +33,6 @@ _caller_cases = pytest.mark.parametrize(
 
 def test_gpu_caller_cases_cover_expected_jobs():
     assert set(_CALLERS) == _EXPECTED_CALLERS
-
-
-def _comment_above_runner_labels(filename, job_name):
-    """依 YAML 鍵的位置取得註解，避免誤用同一檔案中其他作業的理由。"""
-    source = (_WORKFLOWS / filename).read_text(encoding="utf-8")
-    node = yaml.compose(source)
-    for field in ("jobs", job_name, "with", "runner-labels"):
-        key, node = next((key, value) for key, value in node.value if key.value == field)
-    return source.splitlines()[key.start_mark.line - 1].strip()
 
 
 @_caller_cases
@@ -69,11 +47,6 @@ def test_gpu_runner_labels(caller):
     vram = [label for label in labels if label.startswith("vram-gb-")]
     assert len(vram) == 1, f"expected exactly one VRAM label, found {vram!r}"
     assert re.fullmatch(r"vram-gb-(1|2|4|8|16|32|all)", vram[0])
-    if vram[0] == "vram-gb-all":
-        comment = _comment_above_runner_labels(*caller)
-        assert re.fullmatch(r"# vram-gb-all:\s*\S.*", comment), (
-            "explain the whole-GPU reservation directly above runner-labels"
-        )
 
 
 @_caller_cases

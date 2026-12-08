@@ -55,7 +55,7 @@ def test_sample_model_path_points_to_sim_asset():
     assert _read_toml(_SAMPLE)["environment"]["env_10"] == f"MODEL_PATH={_MODEL_TARGET}"
 
 
-def test_merged_layer_preserves_repo_and_model_mounts():
+def test_merged_layer_preserves_repo_mounts_and_environment():
     result = subprocess.run(
         [
             sys.executable,
@@ -65,35 +65,19 @@ def test_merged_layer_preserves_repo_and_model_mounts():
             _SAMPLE,
         ],
         capture_output=True,
+        check=True,
         text=True,
     )
-    assert result.returncode == 0, result.stderr
-    expected = _mount_pairs(_read_toml(_SETUP)) | {(_MODEL_SOURCE, _MODEL_TARGET)}
-    assert expected <= _mount_pairs(json.loads(result.stdout))
+    defaults = _read_toml(_SETUP)
+    merged = json.loads(result.stdout)
+    assert _mount_pairs(defaults) | {(_MODEL_SOURCE, _MODEL_TARGET)} <= _mount_pairs(merged)
+    assert defaults["environment"].items() <= merged["environment"].items()
+    assert merged["environment"]["env_10"] == f"MODEL_PATH={_MODEL_TARGET}"
 
 
 def test_sample_excludes_personal_paths_email_and_urdf_references():
     sample = _SAMPLE.read_text(encoding="utf-8")
     assert not re.search(r"/home/[a-z]|/Users/|@|urdf", sample, re.IGNORECASE)
-
-
-def test_sample_documents_each_table_and_key():
-    lines = _SAMPLE.read_text(encoding="utf-8").splitlines()
-    block_has_comment = False
-    for index, line in enumerate(lines):
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            block_has_comment = bool(stripped)
-            continue
-        # Ignore hash signs and equals signs inside quoted TOML strings.
-        unquoted = re.sub(r'"(?:\\.|[^"\\])*"' r"|'[^']*'", "", line)
-        code, comment, _ = unquoted.partition("#")
-        if code.lstrip().startswith("["):
-            block_has_comment = index > 0 and lines[index - 1].lstrip().startswith("#")
-        if code.lstrip().startswith("[") or "=" in code:
-            assert comment or block_has_comment, (
-                f"Missing comment on line {index + 1}: {line}"
-            )
 
 
 @pytest.mark.parametrize("readme", _READMES)

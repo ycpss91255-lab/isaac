@@ -373,7 +373,7 @@
 # isaac#673 covers release routing, workflow inputs and the cold-cache gate.
 # isaac#674 adds 12 release promotion cases.
 # isaac#669 adds seven offline plugin installer cases.
-HOSTED_UNIT_BASELINE = 1282
+HOSTED_UNIT_BASELINE = 1286
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -382,7 +382,7 @@ HOSTED_UNIT_BASELINE = 1282
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
 #   collects each group with `-m <group>` and checks it against its own floor.
-#   以下五組的測試數量下限合計為 1282。
+#   以下五組的測試數量下限合計為 1286。
 #   The gui group exercises readiness before the GPU menu action.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
 #   stream   -- test_stream_ui.py, test_stream_visual_*.py
@@ -449,7 +449,7 @@ HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#576 adds ten residue checks (merged with main: docs 119 -> 129).
 #   isaac#612 removes the ZED guide from the documentation and residue checks (129 -> 127).
 # isaac#473 checks the base image comparison in all four READMEs.
-HOSTED_UNIT_BASELINE_DOCS = 124
+HOSTED_UNIT_BASELINE_DOCS = 128
 
 # GPU_INTEGRATION_BASELINE -- the self-hosted GPU integration suite
 #   (test/integration/). The gate requires at least one pass.
