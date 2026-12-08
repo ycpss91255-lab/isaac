@@ -415,6 +415,8 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest test/unit/
 just docker run -t test -- /isaac-sim/python.sh -m pytest --cov=<pkg> test/
 ```
 
+ホストのリポジトリルートで `./test/assert_pytest_baseline.sh` を実行すると、Docker 内で `framework/pyproject.toml` の除外設定を使って `isaac_devkit` のカバレッジを測定できます。
+
 システムの `python3` ではこれらのパッケージはインストールできない（Isaac base image の PEP 668 が `pip` をブロック）— 必ず `/isaac-sim/python.sh -m pytest ...` を使い、`pytest ...` は使わない。
 
 GPU integration test（Isaac Sim の実起動が必要なもの、例: ヘッドレスでのカメラ prim のテスト、#127）は `test` compose service で実行する。この service の NVIDIA GPU reservation は `setup.toml` の `["stage:devel-test"]` override（`"deploy.gpu_mode" = "force"`、base #493）に由来する:

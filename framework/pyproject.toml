@@ -64,7 +64,6 @@ source = ["isaac_devkit"]
 exclude_also = [
     # Standard non-runtime lines.
     "if __name__ == .__main__.:",
-    "raise NotImplementedError",
     # scene: Isaac-side stage build and prim authoring
     # (ADR-0018). The pure adapter (to_spawn_specs / rpy_to_quat /
     # _usd_spec) stays counted.
@@ -73,7 +72,6 @@ exclude_also = [
     "def _apply_mobility\\(",
     # output_python: Isaac-side readers (live stage only, GPU suite).
     "def make_sources\\(",
-    "def _annotator_reader\\(",
     "def _joint_reader\\(",
     "def _imu_reader\\(",
     # output: Isaac-side reader factory.
