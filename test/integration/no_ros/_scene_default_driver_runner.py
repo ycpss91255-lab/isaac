@@ -8,8 +8,18 @@ def main():
     sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "framework"))
     from isaac_devkit import run_scene
     from isaac_devkit.default_driver import DefaultSceneDriver
+    from isaac_devkit.scene_outputs import OutputSceneDriver
 
-    default_main = DefaultSceneDriver.main
+    inspecting = "--outputs" in sys.argv[1:]
+    driver_class = OutputSceneDriver if inspecting else DefaultSceneDriver
+    playback = driver_class.main
+
+    def open_fixture(driver):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pytest"))
+        from _usd_sensor_fixtures import write_sensor_scene
+
+        write_sensor_scene(Path(driver.USD))
+        return DefaultSceneDriver._open_stage(driver)
 
     def observe_main(driver):
         import omni.timeline
@@ -26,11 +36,11 @@ def main():
             nonlocal ticks
             update()
             ticks += 1
-            if ticks == 20:
+            if ticks == (180 if inspecting else 20):
                 driver._should_quit = True
 
         with patch.object(driver._app, "update", observed_update):
-            default_main(driver)
+            playback(driver)
 
         report = {
             "usd": stage.GetRootLayer().realPath,
@@ -46,8 +56,12 @@ def main():
         }
         print("[SCENE] " + json.dumps(report), flush=True)
 
-    with patch.object(DefaultSceneDriver, "main", observe_main):
-        run_scene.main(sys.argv[1:])
+    with patch.object(driver_class, "main", observe_main):
+        if inspecting:
+            with patch.object(OutputSceneDriver, "_open_stage", open_fixture):
+                run_scene.main(sys.argv[1:])
+        else:
+            run_scene.main(sys.argv[1:])
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ def test_scene_outputs_read_articulation_and_report_missing_sensor(monkeypatch, 
     stage = Usd.Stage.CreateInMemory()
     body = UsdGeom.Xform.Define(stage, "/Robot/Chassis").GetPrim()
     UsdPhysics.ArticulationRootAPI.Apply(body)
+    UsdGeom.Camera.Define(stage, "/OmniverseKit_Persp")
     data = dict(names=["hinge"], positions=[1.25], velocities=[0], efforts=[0])
     reader = Mock(return_value=Reading(data, 4.75, 285, False))
     sources = Mock(return_value=[("joint_state", "joint_state", reader)])
