@@ -15,9 +15,10 @@ src/
 ├── doc/           # 文档、ADR、SOP
 │   ├── readme/    # README 翻译版本
 │   └── adr/       # 架构决策记录（ADR）
-├── script/        # Driver scripts（在 Isaac Sim Kit / standalone Python 内执行）
-└── model/         # 模型在 sim_asset 的路径（见 model/README.md）
+└── script/        # Driver scripts（在 Isaac Sim Kit / standalone Python 内执行）
 ```
+
+外部模型的设置请见[挂载本地 USD 模型](../../../doc/README.zh-CN.md#挂载本地-usd-模型)。
 
 ## 上手
 
