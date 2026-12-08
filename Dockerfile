@@ -211,7 +211,8 @@ ARG USER="${USER_NAME}"
 USER "${USER}"
 
 ARG BATS_SKIP_GROUPS=""
-RUN BATS_SKIP_GROUPS="${BATS_SKIP_GROUPS}" /smoke_test/run_bats.sh /smoke_test/
+RUN --mount=type=bind,target=/checkout \
+    SETUP_TEST_ROOT=/checkout BATS_SKIP_GROUPS="${BATS_SKIP_GROUPS}" /smoke_test/run_bats.sh /smoke_test/
 
 WORKDIR "${HOME}/work"
 

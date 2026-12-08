@@ -32,7 +32,7 @@ def handoff(tmp_path, monkeypatch):
 
 
 def test_host_sample_leaves_stream_and_engine_at_defaults():
-    example = REPO_ROOT / "config/host.yaml.example"
+    example = REPO_ROOT / "script/host.yaml.example"
     config = yaml.safe_load(example.read_text(encoding="utf-8"))
     assert set(config) == {"network"}
     assert ipaddress.IPv4Address(config["network"]["public_ip"]).is_loopback
