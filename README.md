@@ -132,6 +132,16 @@ just docker run -t headless -d
 just run scene "/models/my robot.usd"
 ```
 
+## Import a model and inspect its outputs
+
+Mount the USD from `asset_converter` or `sim_asset` and start headless as above. Use this as the scene command, replacing the filename and selecting the outputs you need.
+
+```bash
+just run scene "/models/my robot.usd" --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
+```
+
+Each source prints one JSON line per second with its kind, prim path, simulation timestamp, shape and values or range. Compare `names` and `positions` across lines to see joint motion. `無此輸出` means the model has no source of that kind. Stop playback from a second terminal with `just docker stop`.
+
 ## Tests
 
 Run `./script/test --changed` from the checkout.

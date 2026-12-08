@@ -132,6 +132,16 @@ just docker run -t headless -d
 just run scene "/models/my robot.usd"
 ```
 
+## モデルを読み込んで出力を確認する
+
+前節の手順で `asset_converter` または `sim_asset` の USD をマウントし、headless を起動します。再生には次のコマンドを使います。ファイル名を置き換え、確認したい出力の種類を指定してください。
+
+```bash
+just run scene "/models/my robot.usd" --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
+```
+
+各出力元について、種類、prim パス、シミュレーション時刻、形状、値または値の範囲が毎秒 1 行の JSON で表示されます。前後の関節データの `names` と `positions` を比べると関節の動きを確認できます。モデルに指定の出力元がない場合は「無此輸出」と表示されます。別の端末で `just docker stop` を実行すると再生が終了します。
+
 ## テスト
 
 作業ツリーのルートで `./script/test --changed` を実行します。
