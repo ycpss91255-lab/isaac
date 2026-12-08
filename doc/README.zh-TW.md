@@ -135,7 +135,7 @@ just test hosted
 | --- | --- |
 | 映像版本 | 固定 `nvcr.io/nvidia/isaac-sim:6.2.0.1`，讓重複執行使用相同的 Kit 與感測器版本。建置時對齊主機 UID/GID，保留掛載檔案的寫入權限。[Dockerfile](../Dockerfile) |
 | 啟動指令 | NVIDIA 文件直接啟動容器。本專案以 `just` 選擇執行階段，並重用這份 checkout 的 Compose 設定。[NVIDIA 安裝文件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html) · [Recipes](../script/docker/justfile.docker) |
-| Checkout 隔離 | `just setup slug` 依 checkout 路徑產生映像與 Compose 專案名稱，停止其中一份時，其他 checkout 可繼續執行。[Slug recipe](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
+| Checkout 隔離 | `just setup slug` 將映像與 Compose 專案名稱設為 `isaac-<checkout 路徑 SHA-256 的前 12 碼>`，停止其中一份時，其他 checkout 可繼續執行。用 `./script/checkout_identity.sh show` 查看名稱，或用 `docker images` 查看已建置的映像。 [Slug recipe](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
 | 測試場景 | `--ground` 在執行時加入碰撞幾何，只有機器人的 USD 也能取得深度與光達讀值。[場景變更](https://github.com/ycpss91255-lab/isaac/pull/747) |
 | Python 輸出 API | `setup_output` 將關節與感測器樣本交給回呼函式，讓下游程式能直接讀取資料，無須 ROS。[Base 契約](adr/0017-isaac-base-repo-convergence-contract.md) · [ADR-0023](adr/0023-python-sole-external-interface.md) |
 | 相機測試 | CI 等待資料就緒，並在關閉 stage 前釋放相機，避免上游測試間歇性失敗。[#732](https://github.com/ycpss91255-lab/isaac/issues/732) |

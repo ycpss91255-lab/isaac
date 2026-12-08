@@ -70,14 +70,14 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 以前は同じ host 上のこの repo のすべての checkout が同じ image tag（`<hub>/isaac:<stage>`）と同じ compose project（`<hub>-isaac`）に解決されていた。そのため `just docker build` が別の checkout の build した image を prune し、`just docker stop` / `run` が別の checkout の container を削除していた（上流：[base#1550](https://github.com/ycpss91255-lab/base/issues/1550)、[base#1551](https://github.com/ycpss91255-lab/base/issues/1551)、[base#1552](https://github.com/ycpss91255-lab/base/issues/1552)）。base が修正するまでは：
 
-- `./script/checkout_identity.sh isolate` が `[[image.rules]] rule = "string:isaac-<dir>-<hash>"` (and `[project] name`) を gitignore 済みの `setup.local.toml` に書き込む。image tag・compose project・container 名はすべてこれに従う。`./script/checkout_identity.sh show` でこの checkout の解決結果を表示できる。 `./script/checkout_identity.sh --help` で各サブコマンドと引数を確認できる。
+- 初回の設定には `just setup slug` を推奨する。イメージ名と Compose プロジェクト名は `isaac-<checkout パスの SHA-256 の先頭 12 桁>` になる。guard が共有名を検出すると、修復手順として `./script/checkout_identity.sh isolate` を案内する。isolate は `isaac-<dir>-<hash>` を使う。`<dir>` は正規化したディレクトリ名、`<hash>` はパスの SHA-256 の先頭 8 桁。正規化後のディレクトリ名が空なら slug は `isaac-<hash>` になる。どちらのコマンドも Git の管理対象外の `setup.local.toml` に設定を書き込む。`./script/checkout_identity.sh show` で実際のイメージ名とプロジェクト名を、`./script/checkout_identity.sh --help` で各サブコマンドと引数を確認できる。
 - pre build / run / stop hook は共有名のままでは実行を拒否する。`ISAAC_ALLOW_SHARED_IDENTITY=1` で上書きできる（CI の build ステップが使用）。
 - `just docker run` は既存の image を再 build しない（base#1552）。変更を pull したら `just docker run -t <stage>` の前に `just docker build -t <stage>` を実行する。
-- ディスク使用量：build する checkout または worktree ごとに独自の image tag（`<hub>/isaac-<dir>-<hash>:<stage>`）を持つ。`docker images` に表示される stage tag あたり約 21 GB は名目上のサイズ。共有レイヤーがあるため、tag を削除して実際に回収できる容量はそれより少ない。checkout ディレクトリを削除しても image は Docker daemon に残る。
-- 削除済み checkout の後始末：`./script/checkout_identity.sh show`（ディレクトリ削除前に実行。`.env.generated` が必要）または `docker images` から `isaac-<dir>-<hash>` の名前を確認する。`PROJECT_NAME` を独自に設定すると `<hub>-<slug>` と異なる場合がある。ラベルの出力から削除済み checkout の image を探し、その行の project 名をコピーする。
+- ディスク使用量：build する checkout または worktree ごとに独自の image tag（`<hub>/<slug>:<stage>`）を持つ。`docker images` に表示される stage tag あたり約 21 GB は名目上のサイズ。共有レイヤーがあるため、tag を削除して実際に回収できる容量はそれより少ない。checkout ディレクトリを削除しても image は Docker daemon に残る。
+- checkout を削除する前に `./script/checkout_identity.sh show` を実行し（`.env.generated` が必要）、後始末には出力の `image: <hub>/<slug>:<stage>` にある slug をそのまま使う。すでに削除した場合は、ディレクトリ名から形式を推測せず、`docker images` で確認する。`PROJECT_NAME` を独自に設定すると `<hub>-<slug>` と異なる場合がある。ラベルの出力から削除済み checkout の image を探し、その行の project 名をコピーする。
 
   ```bash
-  SLUG='isaac-<dir>-<hash>'   # 正確な名前。例: "image: <hub>/<SLUG>:<stage>" から
+  SLUG='<slug>'
   docker ps -a --format '{{.Label "com.docker.compose.project"}}  {{.Image}}  {{.Names}}'
   PROJECT='<project>'
   docker ps -a --filter "label=com.docker.compose.project=${PROJECT}" --format '{{.Names}}'
