@@ -10,6 +10,7 @@ import yaml
 
 import pytest
 
+import gpu_pin
 from gpu_pin import (
     CORE_GPU_PARTS, GPU_REUSABLE_MIN_TAG, GPU_REUSABLE_PATH, GPU_REUSABLE_TAG,
     tag_at_least_min,
@@ -60,7 +61,20 @@ def _gpu_integration_job(job_id):
 
 def test_gpu_reusable_callers_share_one_tag():
     tags = {job["uses"].partition("@")[2] for _, _, job in _gpu_reusable_jobs()}
-    assert len(tags) == 1, f"所有呼叫端應使用相同標籤：{tags}"
+    assert tags == {GPU_REUSABLE_TAG}
+
+
+def test_gpu_callers_are_selected_by_job_uses(tmp_path):
+    reference = f"{GPU_REUSABLE_PATH}@main"
+    (tmp_path / "ci.yml").write_text(
+        f"jobs:\n  caller:\n    uses: {reference}\n"
+        f"  other:\n    name: '{reference}'\n    runs-on: ubuntu-latest\n"
+        f"    steps:\n      - run: echo ok  # uses: {reference}\n",
+        encoding="utf-8",
+    )
+    assert [(file, name, job["uses"]) for file, name, job in gpu_pin.gpu_reusable_jobs(tmp_path)] == [
+        ("ci.yml", "caller", reference)
+    ]
 
 
 def test_every_gpu_reusable_caller_meets_minimum_tag():
