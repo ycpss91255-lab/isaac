@@ -133,6 +133,8 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- 測試資產先下載至同目錄的暫存檔。啟用驗證時，SHA-256 通過才會取代正式檔案。既有快取損壞時重新下載一次，中斷或驗證失敗會清除暫存檔（#754）。
+- 補齊 devkit 模組匯入檢查，涵蓋模組層級的巢狀區塊。輸出模式測試逐一確認物件型別與讀取器，容器身分測試以數字 UID、官方 GID 與實際目錄權限判定。修正測試工具與 CI 腳本的 Ruff 診斷。Hosted pytest 實收 1368 例，其中 core 1136 例（#754）。
 - 四語 README 的先決條件補列 `just run scene` 所需的主機端 Python 3（`python3`），並註明 Ubuntu 預設已安裝（#761）。
 - `just run scene` 載入 USD 時，會針對有 `Physics` 變體集但尚未選取變體的 prim 發出警告，列出該 prim 的可用變體名稱（#734）。
 - 四語操作指南說明平行執行所需的獨立 checkout、手動 Compose 專案的停止方式與 `USER_NAME` 來源。同步校正架構總覽的輸出介面與 GUI 測試說明，以及 ADR 與工作流程指南的過時引用（#754）。
