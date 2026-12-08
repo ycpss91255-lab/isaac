@@ -47,6 +47,28 @@ def test_lidar_callbacks_deliver_each_sample_once(rtx, kind):
     assert [f.kind for f in frames] == [kind, kind]
 
 
+def test_empty_2d_scan_delivers_one_frame_per_timestamp(rtx):
+    gmo = SimpleNamespace(timestampNs=200_000_000, x=[], y=[], z=[])
+    sensor = _sensor(None)
+    sources = [("scan", "lidar_2d", output_python._lidar_reader(sensor, "lidar_2d"))]
+    hub = OutputHub()
+    frames = []
+    hub.register(frames.append)
+    hub.emit(1, sources)
+    assert not frames
+
+    sensor.get_data = _sensor(gmo).get_data
+    hub.emit(2, sources)
+    hub.emit(3, sources)
+    assert len(frames) == 1
+    scan = frames[0].data
+    np.testing.assert_array_equal(scan["ranges"], np.full(360, -1))
+    np.testing.assert_allclose(scan["angles"], np.deg2rad(np.arange(-180, 180)), atol=1e-6)
+    gmo.timestampNs += 200_000_000
+    hub.emit(4, sources)
+    assert len(frames) == 2
+
+
 def test_lidar_3d_returns_cartesian_xyz_as_float32(rtx, monkeypatch):
     xyz = np.array([
         [3.8, -1.5, 0.25],

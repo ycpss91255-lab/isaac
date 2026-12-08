@@ -171,8 +171,6 @@ def _flat_scan_decoder(prim):
 
     def decode(gmo):
         azimuth = np.asarray(gmo.x, dtype=np.float32)
-        if not azimuth.size:
-            return None
         indices = ((azimuth - start) / resolution).astype(np.intp)
         indices[(indices < 0) | (indices >= count)] = count - 1
         ranges = np.full(count, -1, dtype=np.float32)
@@ -199,8 +197,6 @@ def _lidar_reader(sensor, kind):
             return None
         if flat_scan is not None:
             sample = flat_scan(gmo)
-            if sample is None:
-                return None
         else:
             points = np.column_stack((gmo.x, gmo.y, gmo.z)).astype(np.float32, copy=False)
             sample = points[points.any(axis=1)]
