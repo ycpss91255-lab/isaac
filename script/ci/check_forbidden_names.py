@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Check tracked text outside .base for names configured in the FORBIDDEN_NAMES organization secret."""
-
 import argparse
 import os
 import re
@@ -11,7 +9,12 @@ from check_stale_naming import NotAGitCheckout, tracked_files
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Check tracked text outside .base for names configured in the "
+            "FORBIDDEN_NAMES organization secret."
+        )
+    )
     parser.add_argument("root", nargs="?", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--allow-unset", action="store_true")
     args = parser.parse_args()
