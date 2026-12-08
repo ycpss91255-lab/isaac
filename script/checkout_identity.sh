@@ -9,7 +9,7 @@ _identity_cd_root() {
   if [[ -z "${_root}" ]]; then
     _root="$(dirname -- "${BASH_SOURCE[0]}")/.."
   fi
-  CDPATH= cd -P -- "${_root}"
+  CDPATH='' cd -P -- "${_root}"
 }
 
 _identity_repo_root() {
