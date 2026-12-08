@@ -171,7 +171,7 @@ If your scene YAML sets `environment.ground_plane: true`, set `environment.groun
 
 To validate a USD asset, use Isaac Sim’s [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html) tool.
 
-1. Run `cp setup.isaac_sample.toml setup.local.toml` to create the gitignored local configuration. If you already have a local configuration, merge the sample into it to keep your checkout settings.
+1. If `setup.local.toml` already exists, merge the sample’s `environment.env_10` and volume entries into it, keeping your checkout identity and other mounts. For a new file, run `cp setup.isaac_sample.toml setup.local.toml`.
 2. Edit the model mount’s `source` to point to your models. Keep its read-only target at `/home/${USER_NAME}/models/sim_asset` so scenes resolve the same paths on every machine. If you add model mounts, add their container paths to `MODEL_PATH`, separated by colons.
 3. Start the container with `just docker run -t headless -d`.
 
@@ -217,12 +217,19 @@ The [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/
 For `SimulationApp(config)` scripts, `parse_livestream_env` enables the WebRTC extension in headless mode for `ISAAC_LIVESTREAM=1` or `2`. `IsaacDriver` loads NVIDIA’s bundled streaming experience for both values.
 When the driver uses `PUBLIC_IP`, it raises `ValueError` if the value contains characters outside `[A-Za-z0-9.-]`.
 
-To include the Isaac Sim menus, panels, and Stage tree in the stream, set `livestream.ui` in `config/host.yaml` before starting the stream container.
+In `config/host.yaml`, use `livestream.ui` to show the menus, panels, and Stage tree. The example also overrides all four ports. Copy only the settings you need before starting the stream container.
 
 ```yaml
 livestream:
   ui: ui
+  ports:
+    signal: 49200
+    media: 48000
+    serve: 5174
+    api: 8222
 ```
+
+Ports accept integers from 1 to 65535. With a port omitted, WebRTC signaling (`signal`) uses 49100, WebRTC negotiates `media` via SDP, the browser viewer (`serve`) uses 5173, and Kit chooses its HTTP `api` port.
 
 Omit `ui` or set it to `scene` to stream only the scene. The stream wrapper (`runheadless-host-config.sh`) launches Kit directly and passes `--/app/window/hideUi=true` for `scene` or `--/app/window/hideUi=false` for `ui`. The Python `SimulationApp` driver sets the `hide_ui` config key to `True` for `scene` or `False` for `ui`. [NVIDIA SimulationApp configuration](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
 

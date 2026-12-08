@@ -37,6 +37,7 @@
 
 ### Changed
 - 四語 README 整合 standalone 串流操作與 6.2 瀏覽器 viewer 指南。手動 smoke 現在會印出依主機設定解析的 viewer 網址，並將公開位址與物理引擎設定一併傳給 Kit。
+- 精簡模型掛載與主機設定樣板。四語 README 說明如何保留既有掛載，並提供可直接複製的串流連接埠、介面及物理引擎設定。測試會解析樣板與文件範例，並驗證 TOML 合併後的掛載與環境值。
 - `just run scene` 的說明改由 recipe 的 `doc` 屬性提供，移除註解後仍可在 `just --list --list-submodules` 查到。
 - 官方 native Python 測試桶的 hosted 測試改為讀取執行中案例的輸出，再讓案例結束並核對成功與失敗的結束碼。移除依賴 watchdog 說明文字的斷言（#558）。
 - Dockerfile 移除未啟用的 builder、colcon、runtime 與建置 helper 範本。Hosted 測試改驗九個實際 stage 的繼承關係，CI 另驗產生的六組 Compose service 與 build target。通用範本由 [base#2593](https://github.com/ycpss91255-lab/base/issues/2593) 評估接手。

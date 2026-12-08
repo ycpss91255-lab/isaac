@@ -1,5 +1,8 @@
 """Host-side contract for the physics engine selected at Kit startup."""
 
+import importlib
+import ipaddress
+import itertools
 import re
 import runpy
 import sys
@@ -8,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+import yaml
 
 pytestmark = pytest.mark.core
 
@@ -15,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT_DIR = REPO_ROOT / "src/script"
 sys.path.insert(0, str(REPO_ROOT / "framework"))
 
-from isaac_devkit import driver  # noqa: E402
+driver = importlib.import_module("isaac_devkit.driver")
 
 ENGINE_SETTING = "--/exts/isaacsim.core.simulation_manager/default_engine="
 NEWTON_EXTENSION = "isaacsim.physics.newton"
@@ -29,11 +33,11 @@ def handoff(tmp_path, monkeypatch):
     return path
 
 
-def test_example_documents_top_level_engine_and_choices():
-    example = (REPO_ROOT / "config/host.yaml.example").read_text(encoding="utf-8")
-    # Optional settings in the example can be commented out at the root.
-    assert re.search(r"^(?:# ?)?physics_engine:", example, re.MULTILINE)
-    assert {"physx", "newton"} <= set(re.findall(r"\w+", example))
+def test_host_sample_leaves_stream_and_engine_at_defaults():
+    example = REPO_ROOT / "config/host.yaml.example"
+    config = yaml.safe_load(example.read_text(encoding="utf-8"))
+    assert set(config) == {"network"}
+    assert ipaddress.IPv4Address(config["network"]["public_ip"]).is_loopback
 
 
 @pytest.mark.parametrize("engine", ["physx", "newton"])
@@ -98,7 +102,7 @@ def test_standalone_smoke_engine_at_boot(handoff, monkeypatch, engine):
             ENGINE_SETTING + (engine or "physx")
         ]
         if engine == "newton":
-            assert ("--enable", NEWTON_EXTENSION) in zip(args, args[1:])
+            assert ("--enable", NEWTON_EXTENSION) in itertools.pairwise(args)
         else:
             assert NEWTON_EXTENSION not in args
         raise BootReached
