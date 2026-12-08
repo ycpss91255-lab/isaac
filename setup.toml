@@ -19,10 +19,6 @@ key = "APT_MIRROR_UBUNTU"
 value = "tw.archive.ubuntu.com"
 
 [[build.args]]
-key = "APT_MIRROR_DEBIAN"
-value = "mirror.twds.com.tw"
-
-[[build.args]]
 key = "TZ"
 value = "Asia/Taipei"
 

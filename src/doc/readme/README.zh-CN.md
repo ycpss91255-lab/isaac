@@ -12,13 +12,13 @@ NVIDIA Isaac Sim workspace 内容（scripts、文档），属于 `ycpss91255-lab
 src/
 ├── README.md      # 主 README（英文）
 ├── LICENSE
-├── config/        # RViz 配置
 ├── doc/           # 文档、ADR、SOP
 │   ├── readme/    # README 翻译版本
 │   └── adr/       # 架构决策记录（ADR）
-├── script/        # Driver scripts（在 Isaac Sim Kit / standalone Python 内执行）
-└── model/         # 模型在 sim_asset 的路径（见 model/README.md）
+└── script/        # Driver scripts（在 Isaac Sim Kit / standalone Python 内执行）
 ```
+
+外部模型的设置请见[挂载本地 USD 模型](../../../doc/README.zh-CN.md#挂载本地-usd-模型)。
 
 ## 上手
 

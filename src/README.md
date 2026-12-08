@@ -12,13 +12,13 @@ This directory holds the editable content (driver scripts, documentation) that r
 src/
 ├── README.md      # This file (English)
 ├── LICENSE
-├── config/        # RViz config
 ├── doc/           # Documentation, ADRs, SOPs
 │   ├── readme/    # README translations
 │   └── adr/       # Architecture Decision Records
-├── script/        # Driver scripts (run inside Isaac Sim Kit / standalone Python)
-└── model/         # Model locations in sim_asset (see model/README.md)
+└── script/        # Driver scripts (run inside Isaac Sim Kit / standalone Python)
 ```
+
+For external assets, see [Mounting local USD models](../README.md#mounting-local-usd-models).
 
 ## Getting Started
 
