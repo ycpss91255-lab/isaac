@@ -32,11 +32,20 @@ def experimental(monkeypatch):
         parent, _, child = name.rpartition(".")
         if parent:
             setattr(modules[parent], child, module)
-    monkeypatch.setitem(sys.modules, "omni.replicator.core", None)
+    replicator = ModuleType("omni.replicator.core")
+    replicator.annotators = Mock(spec_set=["get"])
+    frame_clock = Mock(spec_set=["attach", "get_data"])
+    replicator.annotators.get.side_effect = {"rpFabricTime": frame_clock}.__getitem__
+    frame_clock.get_data.return_value = {
+        "fabricFrameTimeNumerator": 0, "fabricFrameTimeDenominator": 60,
+    }
+    monkeypatch.setitem(sys.modules, replicator.__name__, replicator)
+    modules["isaacsim.sensors.experimental"].frame_clock = frame_clock
     api = modules["isaacsim.sensors.experimental"]
     for module, name in ((api.rtx, "CameraSensor"), (api.physics, "JointStateSensor"),
                          (api.physics, "IMUSensor")):
-        sensor = Mock(spec_set=["get_data"])
+        sensor = Mock(spec_set=["get_data", "render_product"] if name == "CameraSensor"
+                      else ["get_data"])
         setattr(module, name, Mock(name=name, return_value=sensor))
     return api
 
@@ -76,11 +85,42 @@ def test_camera_reader(experimental, kind, annotator, channels, dtype):
     raw = read()
     assert isinstance(raw, np.ndarray) and raw.flags.c_contiguous
     np.testing.assert_array_equal(raw, pixels)
+    experimental.frame_clock.get_data.return_value["fabricFrameTimeNumerator"] = 1
     hub.emit(1, sources)
     frame, = frames
     assert all(args == ((annotator,), {}) for args in get_data.call_args_list)
     assert frame.data.flags.c_contiguous
     np.testing.assert_array_equal(frame.data, pixels if kind == "rgb" else pixels[:, :, 0])
+
+
+def test_camera_callbacks_deliver_each_render_once(experimental):
+    cameras = [
+        CameraOutput("color", "/Robot/Camera", 2, 2, False),
+        CameraOutput("range", "/Robot/Camera", 2, 2, True),
+    ]
+    frame_clock = experimental.frame_clock.get_data.return_value
+    pixels = Mock(spec_set=["numpy"])
+    pixels.numpy.return_value = np.zeros((2, 2, 3), dtype=np.uint8)
+    depth = Mock(spec_set=["numpy"])
+    depth.numpy.return_value = np.ones((2, 2, 1), dtype=np.float32)
+    readings = {"rgb": (pixels, {}), "distance_to_image_plane": (None, {})}
+    experimental.rtx.CameraSensor.return_value.get_data.side_effect = readings.__getitem__
+    sources = output_python.make_sources(cameras, None, None)
+    frames = []
+    hub = OutputHub()
+    hub.register(frames.append)
+
+    hub.emit(1, sources)
+    readings["distance_to_image_plane"] = (depth, {})
+    hub.emit(2, sources)
+    frame_clock["fabricFrameTimeDenominator"] = 120
+    hub.emit(3, sources)
+    frame_clock["fabricFrameTimeNumerator"] = 1
+    hub.emit(4, sources)
+
+    assert [(f.name, f.stamp) for f in frames] == [
+        ("color", 1), ("range", 2), ("color", 4), ("range", 4),
+    ]
 
 
 def test_cameras_share_one_sensor_per_prim_and_resolution(experimental):
@@ -122,8 +162,8 @@ def test_cameras_with_different_resolution_use_separate_sensors(experimental):
         CameraOutput("front_depth", "/Robot/Cam", 320, 240, True),
     ]
     ctor = experimental.rtx.CameraSensor
-    rgb_sensor = Mock(spec_set=["get_data"])
-    depth_sensor = Mock(spec_set=["get_data"])
+    rgb_sensor = Mock(spec_set=["get_data", "render_product"])
+    depth_sensor = Mock(spec_set=["get_data", "render_product"])
     ctor.side_effect = [rgb_sensor, depth_sensor]
     rgb_sensor.get_data.return_value = (None, {})
     depth_sensor.get_data.return_value = (None, {})
@@ -232,7 +272,9 @@ def test_readers_have_no_legacy_api(legacy_api):
         if isinstance(node, ast.Name):
             names.add(node.id)
         elif isinstance(node, ast.Attribute):
-            names.add(node.attr)
+            # The camera exposes its own render_product; creating one here is legacy.
+            if node.attr != "render_product" or getattr(node.value, "attr", None) == "create":
+                names.add(node.attr)
         elif isinstance(node, ast.alias):
             names.update(node.name.split("."))
             if node.asname is not None:

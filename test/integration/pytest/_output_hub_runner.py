@@ -18,11 +18,13 @@ per kind, steps the app and prints marker lines (Kit's ``app.close`` calls
     [HUB LIDAR3D] count=N dtype=... shape=...
     [HUB LIDAR3D_GEOM] points=N finite=F ground=G ground_z_mean_abs=... ground_z_max_abs=... ground_z_rms=... range_min=... range_max=...
     [HUB LIDAR2D] count=N dtype=... shape=... angles_dtype=... angles_shape=...
+    [HUB FRESHNESS] <callback counts before, during, and after physics-only steps>
     [HUB EXIT CLEAN]
     [HUB RAISED] <exception>
 """
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -36,6 +38,7 @@ _CAMERA = "/World/HubCam"
 _IMU = f"{_CHASSIS}/HubImu"
 _WIDTH, _HEIGHT = 640, 480
 _STEPS = 300
+WARMUP_TIMEOUT_SEC = 780
 
 
 def _build_stage(robot_usd, stage=None):
@@ -90,6 +93,50 @@ def _array_shape(array):
     return "x".join(map(str, array.shape))
 
 
+def _wait_for_sources(app, out, counts, kinds, *, deadline):
+    """Stop at the first complete set of samples, or report what is missing."""
+    renders = 0
+    while time.monotonic() < deadline:
+        app.update()
+        out.step(time.monotonic())
+        renders += 1
+        if all(counts[kind] for kind in kinds):
+            return renders
+    missing = ", ".join(kind for kind in kinds if not counts[kind])
+    raise TimeoutError(f"Warm-up ended after {renders} renders, waiting for {missing}")
+
+
+def _check_render_pause(app, out, rendered_counts):
+    """Count every RTX callback, including scans with zero returns."""
+    from isaacsim.core.simulation_manager import SimulationManager
+
+    kinds = ("rgb", "depth", "lidar_3d", "lidar_2d")
+    counts = dict.fromkeys(kinds, 0)
+
+    def record(frame):
+        counts[frame.kind] += 1
+
+    out.register(record, kinds=kinds)
+    before = SimulationManager.get_num_physics_steps()
+    for _ in range(8):
+        SimulationManager.step(steps=1)
+        out.step(time.monotonic())
+    steps = SimulationManager.get_num_physics_steps() - before
+    paused = counts.copy()
+    for _ in range(60):
+        app.update()
+        out.step(time.monotonic())
+        if all(counts[k] > paused[k] for k in kinds):
+            break
+    report = {
+        "rendered": {k: rendered_counts[k] for k in kinds},
+        "physics_steps": steps,
+        "physics_only": paused,
+        "resumed": {k: counts[k] - paused[k] for k in kinds},
+    }
+    print(f"[HUB FRESHNESS] {json.dumps(report)}", flush=True)
+
+
 def _print_lidar_3d_geometry(points, local_to_world):
     """Report local ranges and world-space residuals from the ground plane."""
     import numpy as np
@@ -120,6 +167,9 @@ def _main():
     parser.add_argument("--repo-root", required=True)
     parser.add_argument("--robot-usd", required=True)
     parser.add_argument("--scene-usd", required=True)
+    parser.add_argument("--warmup-deadline", type=float,
+                        default=time.monotonic() + WARMUP_TIMEOUT_SEC,
+                        help="absolute monotonic deadline for the fixture's warm-up")
     args = parser.parse_args()
 
     os.environ["ISAAC_LIVESTREAM"] = "0"
@@ -198,9 +248,10 @@ def _main():
         for kind in kinds:
             out.register(partial(record, kind), kinds=[kind])
         omni.timeline.get_timeline_interface().play()
-        for _ in range(_STEPS):
-            app.update()
-            out.step(time.monotonic())
+        start = time.monotonic()
+        renders = _wait_for_sources(app, out, counts, kinds, deadline=args.warmup_deadline)
+        print(f"[HUB WARMUP] renders={renders} seconds={time.monotonic() - start:.3f}",
+              flush=True)
 
         for tag, kind in (
             ("RGB", "rgb"), ("DEPTH", "depth"), ("LIDAR3D", "lidar_3d"),
@@ -240,6 +291,7 @@ def _main():
         olen = len(latest["imu"]["orientation"]) if counts["imu"] else 0
         print(f"[HUB IMU] count={counts['imu']} orientation_len={olen}",
               flush=True)
+        _check_render_pause(app, out, counts.copy())
         print("[HUB EXIT CLEAN]", flush=True)
         app.close()
     except Exception as exc:  # noqa: BLE001 -- surfaced as a marker

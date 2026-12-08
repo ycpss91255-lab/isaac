@@ -16,6 +16,7 @@ def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
     sources = []
     if cameras:
         from isaacsim.sensors.experimental.rtx import CameraSensor
+        from omni.replicator.core import annotators as rep_annotators
 
         annotators_by_camera = {}
         camera_sources = []
@@ -27,14 +28,16 @@ def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
             camera_sources.append((cam.name, kind, key, annotator))
 
         # One sensor per camera and resolution shares one render product, as in the legacy path.
-        sensors = {
-            (prim, width, height): CameraSensor(
-                prim, resolution=(height, width), annotators=list(annotators)
-            )
-            for (prim, width, height), annotators in annotators_by_camera.items()
-        }
+        sensors = {}
+        for key, annotators in annotators_by_camera.items():
+            prim, width, height = key
+            sensor = CameraSensor(prim, resolution=(height, width), annotators=list(annotators))
+            clock = rep_annotators.get("rpFabricTime")
+            clock.attach(str(sensor.render_product.GetPath()))
+            sensors[key] = (sensor, clock)
         for name, kind, key, annotator in camera_sources:
-            sources.append((name, kind, _camera_reader(sensors[key], annotator)))
+            sensor, clock = sensors[key]
+            sources.append((name, kind, _camera_reader(sensor, annotator, clock)))
     if joint is not None:
         from isaacsim.sensors.experimental.physics import JointStateSensor
 
@@ -67,14 +70,29 @@ def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
     return sources
 
 
-def _camera_reader(sensor, annotator):
+def _camera_reader(sensor, annotator, clock):
+    from fractions import Fraction
+
     import numpy as np
 
+    last_time = None
+
     def read():
+        nonlocal last_time
+        timing = clock.get_data()
+        denominator = timing.get("fabricFrameTimeDenominator")
+        numerator = timing.get("fabricFrameTimeNumerator")
+        if not denominator or numerator is None:
+            return None
+        sample_time = Fraction(int(numerator), int(denominator))
+        if sample_time == last_time:
+            return None
         data, _ = sensor.get_data(annotator)
         if data is None:
             return None
-        return np.ascontiguousarray(data.numpy())
+        pixels = np.ascontiguousarray(data.numpy())
+        last_time = sample_time
+        return pixels
 
     return read
 
@@ -131,16 +149,24 @@ def _lidar_reader(sensor, kind):
     import numpy as np
     from isaacsim.sensors.experimental.rtx import parse_generic_model_output_data
 
+    last_timestamp_ns = None
+
     def read():
+        nonlocal last_timestamp_ns
         data, _info = sensor.get_data("generic-model-output")
         if data is None:
             return None
         gmo = parse_generic_model_output_data(data)
+        if gmo.timestampNs == last_timestamp_ns:
+            return None
         if kind == "lidar_2d":
             azimuth = np.deg2rad(gmo.x, dtype=np.float32)
-            return {"ranges": np.array(gmo.z, dtype=np.float32), "angles": azimuth}
-        points = np.column_stack((gmo.x, gmo.y, gmo.z)).astype(np.float32, copy=False)
-        # RTX can flag a zero-range row as valid even with invalid-point dropping enabled.
-        return points[points.any(axis=1)]
+            sample = {"ranges": np.array(gmo.z, dtype=np.float32), "angles": azimuth}
+        else:
+            points = np.column_stack((gmo.x, gmo.y, gmo.z)).astype(np.float32, copy=False)
+            # RTX can flag a zero-range row as valid even with invalid-point dropping enabled.
+            sample = points[points.any(axis=1)]
+        last_timestamp_ns = gmo.timestampNs
+        return sample
 
     return read
