@@ -5,13 +5,14 @@ Reads the event from the environment and prints ``key=value`` lines for
 ``$GITHUB_OUTPUT``:
 
   EVENT_NAME        github.event_name
+  GITHUB_REF        fully qualified ref (formal release tags select promotion)
   BASE_SHA/HEAD_SHA the PR's base and head (pull_request only)
   DISPATCH_GROUPS   workflow_dispatch input: ``all`` / empty, or a comma list
 
 Rules:
 
-* push (main), a release tag, a manual dispatch and anything that is not a
-  pull request run every group;
+* formal X/Y tags reuse the validated RC and select no test groups;
+* main, RC and patch tag pushes run every group;
 * a pull request runs the groups its changed paths belong to, plus ``docs``
   (cheap lint, always on);
 * a shared layer (Dockerfile, compose, setup conf, config, the base subtree,
@@ -20,7 +21,7 @@ Rules:
   moving a test between groups needs no edit here;
 * a path matching no rule is ``core`` -- never "nothing".
 
-Outputs: ``groups`` (csv), one ``true``/``false`` flag per group, ``build``
+Outputs: ``promotion`` (verify the RC tree), ``groups`` (csv), one flag per group, ``build``
 (any non-docs group: the image build job runs), ``stages`` (csv of the
 gui/stream/headless stages to build as extra stages) and ``bats_skip`` (csv of
 groups NOT selected, fed to run_bats.sh so those specs do not run).
@@ -29,6 +30,7 @@ groups NOT selected, fed to run_bats.sh so those specs do not run).
 import fnmatch
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -193,11 +195,13 @@ def main():
     paths = []
     if event == "pull_request":
         paths = _git_paths(os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
+    promotion = re.fullmatch(r"refs/tags/v[0-9]+\.[0-9]+\.0", os.environ.get("GITHUB_REF", ""))
     try:
-        groups = select(event, paths, os.environ.get("DISPATCH_GROUPS", ""))
+        groups = [] if promotion else select(event, paths, os.environ.get("DISPATCH_GROUPS", ""))
     except ValueError as err:
         print(f"error: {err}", file=sys.stderr)
         return 2
+    print(f"promotion={'true' if promotion else 'false'}")
     for key, value in outputs(groups).items():
         print(f"{key}={value}")
     return 0

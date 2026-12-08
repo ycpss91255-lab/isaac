@@ -5,6 +5,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- 正式 X/Y 標籤沿用同版本最後一個 RC 的驗證結果。只有 Git tree 相同且該 RC 的標籤推送驗證成功才發布。正式版略過測試與映像建置，亦可用 `script/ci/check_release_tree.sh vX.Y.0` 在本機檢查（#674）。
 - 新增 `script/docker/install_plugins.py`，依 `[plugins]` 指定的 Git 標籤安裝原始碼。版本缺漏或下載失敗時會指出插件並以非零結束。映像建置串接待 base#2021（isaac#669）。
 - 新增 GUI 執行時測試（isaac#428）。容器內的 Xvfb 提供 GLX，測試在完整桌面就緒後觸發 `Create/Shape/Cube`，確認 USD stage 新增 Cube，並在就緒逾時時回報。整視窗截圖仍由人工驗證。
 - 四語 README 新增與 NVIDIA 官方 Isaac Sim 映像的比較，說明容器身分與快取、Kit 啟動、執行模式、driver 對接點和開發測試工具（#473）。
