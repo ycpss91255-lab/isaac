@@ -1,6 +1,9 @@
 import argparse
 import importlib.util
+import os
+import signal
 import sys
+import threading
 from pathlib import Path
 
 from isaac_devkit.default_driver import DefaultSceneDriver
@@ -66,5 +69,12 @@ def main(argv: list[str] | None = None) -> None:
     driver.run()
 
 
+def wait_for_host_stop() -> None:
+    os.read(0, 1)
+    os.kill(os.getpid(), signal.SIGTERM)
+
+
 if __name__ == "__main__":
+    if os.environ.pop("ISAAC_SCENE_CONTROL_STDIN", None) == "1":
+        threading.Thread(target=wait_for_host_stop, daemon=True).start()
     main()

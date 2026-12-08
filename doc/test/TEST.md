@@ -24,6 +24,8 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the six wiring tests by node ID. Both the GPU boot check (#461) and `gate` depend on this hosted job.
 
+The hosted core tests in `test_run_scene_just.py` launch a scene driver in a separate process session. They send Ctrl+C to the foreground group or SIGTERM to `just` alone and verify that the driver handles shutdown and the scene PID exits.
+
 The scene output checks exercise `just run scene` argument forwarding, articulation discovery and the output callback through to terminal JSON. In the test container, run `/isaac-sim/python.sh -m pytest test/integration/no_ros/test_scene_default_driver.py::test_scene_outputs_inspect_authored_sensors` to verify the RGB, depth, IMU and lidar summaries against a generated USD sensor rig.
 
 Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k physics_variant_warning` in the hosted test container to check the stage-load warning. An unselected `Physics` variant set on a nested prim must report its path and available variants. An explicit `none` selection and an unrelated variant set must both load quietly.

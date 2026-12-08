@@ -133,6 +133,7 @@
 
 ### Fixed
 - `just run scene` 載入 USD 時，會針對有 `Physics` 變體集但尚未選取變體的 prim 發出警告，列出該 prim 的可用變體名稱（#734）。
+- 修正中斷前景的 `just run scene` 後播放程序仍留在容器內的問題。按 Ctrl+C 或終止該指令都會關閉該次播放，headless 容器可繼續使用（#729）。
 - CI 在選取 headless 群組時執行 6 個 hosted 測試並逐項列出結果。GPU smoke 與 gate 均須等待這個 job；RC 與修補版缺少其結果時會阻擋發版（#716）。
 - 正式版依十進位編號選取同版本最新的 RC。若同時有 `rc10` 與 `rc011`，發布時比對 `rc011` 的 Git tree 並查驗該標籤的 CI 紀錄（#674）。
 - `just run scene --outputs rgb,depth` 可從同一台深度相機讀取彩色與深度影格，並共用該相機的 RenderProduct。

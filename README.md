@@ -53,7 +53,9 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 When the terminal shows `app ready`, look for `cube_cylinder.usda opened successfully` in the current Kit log under `isaac-sim/kit/logs/`.
 
-Press Ctrl+C in the interactive terminal and wait for the prompt. If playback continues in the container, or before switching modes, stop this checkout’s containers from the host.
+Press Ctrl+C to stop playback. Terminating the foreground `just run scene` command also shuts down that scene and leaves the headless container ready for the next run.
+
+Before switching modes, stop this checkout’s containers from the host.
 
 ```bash
 just docker stop
