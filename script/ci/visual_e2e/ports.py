@@ -43,4 +43,4 @@ if __name__ == "__main__":
     try:
         print(*select_ports())
     except (ValueError, OSError) as error:
-        raise SystemExit(f"port preflight failed: {error}")
+        raise SystemExit(f"port preflight failed: {error}") from error

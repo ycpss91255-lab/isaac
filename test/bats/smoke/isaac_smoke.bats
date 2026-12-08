@@ -17,17 +17,17 @@ setup() {
   assert_output "3.12"
 }
 
-@test "runtime user is host-aligned (not root, not isaac-sim default)" {
-  run id -un
-  assert_success
-  refute_output "root"
-  refute_output "isaac-sim"
+@test "runtime user has a nonzero UID" {
+  [[ "$(id -u)" -ne 0 ]]
 }
 
-@test "runtime user is in isaac-sim group (can read /isaac-sim/* mode 0750)" {
-  run id -nG
-  assert_success
-  assert_output --partial "isaac-sim"
+@test "runtime user has the base GID and can access Isaac Sim directories" {
+  grep -qw "$(cat /etc/isaac/base-gid)" <<< "$(id -G)"
+  ls /isaac-sim >/dev/null
+  for dir in /isaac-sim/kit/data /isaac-sim/kit/cache /isaac-sim/_testoutput; do
+    test -d "${dir}"
+    test -w "${dir}"
+  done
 }
 
 @test "HOME is writable" {

@@ -40,7 +40,7 @@ def _main() -> None:
     from _kit_boot import time_kit_boot
 
     with time_kit_boot() as SimulationApp:
-        app = SimulationApp({"headless": True})
+        _app = SimulationApp({"headless": True})
     exit_code = 1
     try:
         import omni.usd

@@ -1,4 +1,5 @@
 import importlib
+import pkgutil
 import sys
 from pathlib import Path
 
@@ -13,13 +14,9 @@ _ISAAC_TOP_LEVEL = ("omni", "pxr", "isaacsim")
 
 _DEVKIT_MODULES = (
     "isaac_devkit",
-    "isaac_devkit.exceptions",
-    "isaac_devkit.usd_model",
-    "isaac_devkit.scene",
-    "isaac_devkit.driver",
-    "isaac_devkit.output_hub",
-    "isaac_devkit.output",
-    "isaac_devkit.output_python",
+    *(module.name for module in pkgutil.iter_modules(
+        [_FRAMEWORK_DIR / "isaac_devkit"], prefix="isaac_devkit."
+    )),
 )
 
 
@@ -29,6 +26,16 @@ def _leaked_isaac_modules():
         for name in sys.modules
         if name.partition(".")[0] in _ISAAC_TOP_LEVEL
     )
+
+
+def test_devkit_modules_include_scene_and_sensor_modules():
+    assert {
+        "isaac_devkit.default_driver",
+        "isaac_devkit.run_scene",
+        "isaac_devkit.scene_ground",
+        "isaac_devkit.scene_outputs",
+        "isaac_devkit.sensor_dispatch",
+    }.issubset(_DEVKIT_MODULES)
 
 
 @pytest.mark.parametrize("module_name", _DEVKIT_MODULES)
