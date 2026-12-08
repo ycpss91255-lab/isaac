@@ -1,5 +1,3 @@
-"""Python output uses sensor-local Cartesian 3D points and polar 2D scans."""
-
 import ast
 import sys
 from pathlib import Path
@@ -59,7 +57,6 @@ def test_lidar_3d_returns_cartesian_xyz_as_float32(rtx, monkeypatch):
     expected = xyz.astype(np.float32)
     gmo = SimpleNamespace(timestampNs=0, x=xyz[:, 0], y=xyz[:, 1], z=xyz[:, 2])
 
-    # Catch an unused azimuth calculation before the 2D/3D branch, too.
     def unexpected_deg2rad(*args, **kwargs):
         pytest.fail("3D Cartesian coordinates must bypass angle conversion")
 
@@ -145,7 +142,6 @@ def test_make_sources_configures_only_3d_before_sensor_creation(rtx, monkeypatch
         ("omni:sensor:Core:elementsCoordsType", "CARTESIAN"),
         ("omni:sensor:Core:outputFrameOfReference", "SENSOR"),
     ):
-        # Each token must be set before construction, in either token order.
         assert [event for event in before_sensor if event[1] == name] == [
             ("CreateAttribute", name, token_type), ("Set", name, value),
         ]

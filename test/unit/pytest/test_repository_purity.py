@@ -1,5 +1,3 @@
-"""Regression checks for removing forklift content from the repository (#136)."""
-
 import os
 import re
 import subprocess

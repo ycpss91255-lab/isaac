@@ -1,5 +1,3 @@
-"""Documentation contract for the decision to drop Isaac Lab from isaac."""
-
 import re
 from pathlib import Path
 

@@ -1,9 +1,3 @@
-"""Drive the GPU job's real shell entry point against Tier A's fake stack.
-
-run.sh records bring-up, docker supplies Kit output and browser bind-mount
-writes, and curl supplies viewer readiness. Only the port checks use sockets.
-"""
-
 import errno
 import os
 import re
@@ -215,7 +209,6 @@ def test_scene_timeout_preserves_current_kit_log_and_stops_before_probe(run_job)
 
 @contextmanager
 def _occupied(port, kind):
-    # A pre-existing listener supplies the same occupied-port condition.
     with socket.socket(socket.AF_INET, kind) as sock:
         try:
             sock.bind(("0.0.0.0", port))
@@ -236,8 +229,6 @@ def _occupied(port, kind):
 def test_occupied_port_is_reselected_or_fails_before_bringup(run_job, key, index, kind):
     result, lines, _ = run_job()
     assert result.returncode == 0, result.stdout
-    # Kit's default media port is UDP 47998 unless the stream launcher
-    # explicitly passes ISAAC_MEDIA_PORT. Hold that port over the second run.
     port = 47998 if index is None else _ports(lines)[index]
     with _occupied(port, kind):
         result, lines, _ = run_job(case="occupied", **{key: str(port)})
@@ -252,8 +243,6 @@ def test_occupied_port_is_reselected_or_fails_before_bringup(run_job, key, index
 
 
 def test_port_preflight_handles_both_protocols_on_the_same_candidate():
-    # Force the actual preflight predicate to examine an occupied candidate.
-    # A bind(0) chooser might otherwise dodge the collision by chance.
     helper = _ROOT / "script/ci/visual_e2e/ports.py"
     assert helper.is_file(), "missing visual job port preflight"
     available = runpy.run_path(str(helper))["port_available"]
@@ -281,8 +270,6 @@ def test_visual_driver_shares_one_playwright_version():
     driver = ci / "stream_visual_e2e.sh"
     assert driver.is_file(), "missing visual stream driver"
     sources = [driver, _ROOT / _JOB, *(ci / "visual_e2e").rglob("*")]
-    # The resolved browser image is checked at launch above. A shared pin
-    # can also live in the existing Tier A helpers.
     versions = sum(p.read_text().count("1.62.1") for p in sources
                    if p.suffix in {".sh", ".mjs", ".py"} and p.is_file())
     assert versions <= 1, "derive the image and npm version from the same pin"

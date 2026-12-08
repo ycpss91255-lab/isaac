@@ -1,5 +1,3 @@
-"""The official Python buckets run in three scoped GPU jobs."""
-
 import json
 import re
 import shlex
@@ -181,7 +179,6 @@ def test_only_experimental_rtx_receives_tiled_data_exclusion(tmp_path, monkeypat
     _prepare_bucket_runner(tmp_path, monkeypatch)
     scripts = tmp_path / "tests"
     scripts.mkdir()
-    # The official sensors bucket in Isaac Sim 6.2.0.1.
     sensors = (
         "camera", "camera.ui", "experimental.physics", "experimental.rtx",
         "physics", "physics.examples", "physics.nodes", "physics.ui",
@@ -205,7 +202,6 @@ def test_only_experimental_rtx_receives_tiled_data_exclusion(tmp_path, monkeypat
         "isaacsim.sensors.experimental.rtx.tests.test_tiled_camera_sensor."
         "TestTiledCameraSensor.test_tiled_data"
     )
-    # Index 2 appends after the two upstream excludes in the RTX profile.
     rtx_override = f"{kit}testExtArgs/2={kit}excludeTests/2={tiled_case}"
     for sensor in sensors:
         argv = json.loads((scripts / f"tests-isaacsim.sensors.{sensor}.json").read_text())
@@ -261,7 +257,6 @@ def test_bucket_timeout_removes_container_and_finishes_suite(
     result = subprocess.run(
         ["bash", HELPER], check=False, cwd=tmp_path, capture_output=True, text=True, timeout=15,
     )
-    # Allow time for the healthy buckets and cleanup, but less than the fake hang.
     assert time.monotonic() - start < 8, f"{bucket} exceeded its wall-clock limit"
     output = result.stdout + result.stderr
     assert result.returncode != 0, output

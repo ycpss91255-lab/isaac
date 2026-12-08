@@ -1,9 +1,3 @@
-"""GPU coverage for the official Jetbot USD, fetched through test_assets.
-
-Check the robot structure, mounted USD camera and driver lifecycle using the
-headless runner's stdout markers. Kit can exit with status zero after an error.
-"""
-
 import re
 import subprocess
 import sys
@@ -11,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-# ``test/`` hosts the shared asset helper (#341); make it importable.
 _TEST_DIR = Path(__file__).resolve().parents[2]
 if str(_TEST_DIR) not in sys.path:
     sys.path.insert(0, str(_TEST_DIR))
@@ -27,23 +20,16 @@ PYTHON_SH = "/isaac-sim/python.sh"
 BOOT_BUDGET_SEC = 400
 SUBPROC_TIMEOUT_SEC = int(BOOT_BUDGET_SEC * 1.5)
 
-# GPU CI policy: retry at most once, logged.
 MAX_RETRIES = 1
 
 EXPECTED_BASE_LINK = "/World/Robot/chassis"
 
-# Jetbot USD structure (pxr inspection of the pinned asset, defaultPrim
-# /jetbot): three rigid-body Xform links directly under the root (chassis,
-# left_wheel, right_wheel) and two PhysicsRevoluteJoints (the wheel
-# joints). Counted by the same ``_summarize_prim_records`` rule the L1
-# runner uses (Xform children of the root / types containing "Joint").
 EXPECTED_LINK_COUNT = 3
 EXPECTED_JOINT_COUNT = 2
 EXPECTED_ROBOT_ROOT_PRIM_NAME = "/jetbot"
 
 
 def _run_once(robot_usd, camera_robot_usd):
-    """Run the headless example runner once; return CompletedProcess."""
     return subprocess.run(
         [
             PYTHON_SH,
@@ -62,7 +48,6 @@ def _run_once(robot_usd, camera_robot_usd):
 
 
 def _boot_succeeded(result) -> bool:
-    """Did the runner reach a clean lifecycle exit without raising?"""
     return (
         result is not None
         and "[BOOT OK]" in result.stdout
@@ -72,7 +57,6 @@ def _boot_succeeded(result) -> bool:
 
 
 def _run_with_retry(robot_usd, tmpdir):
-    """Run headless with retry <= 1, logging each attempt (GPU CI policy)."""
     result = None
     for attempt in range(MAX_RETRIES + 1):
         sys.stderr.write(
@@ -129,7 +113,6 @@ def example_run(tmp_path_factory):
 
 
 def test_l4_boot_and_clean_exit_markers(example_run):
-    """L4: [BOOT OK] + [EXIT CLEAN] present, nothing raised."""
     out = example_run.stdout
     assert "[BOOT OK]" in out, "Kit never reached the boot marker."
     assert "[EXIT CLEAN]" in out, "Runner did not exit cleanly."
@@ -139,7 +122,6 @@ def test_l4_boot_and_clean_exit_markers(example_run):
 
 
 def test_cuda_and_vulkan_init(example_run):
-    """GPU actually initialized: libcuda device count + Kit log markers."""
     out = example_run.stdout
     cuda = re.search(r"\[CUDA OK\] devices=(\d+)", out)
     assert cuda, "CUDA init marker missing."
@@ -155,7 +137,6 @@ def test_cuda_and_vulkan_init(example_run):
 
 
 def test_l1_base_link_valid_and_rigidbody(example_run):
-    """L1: base_link IsValid + RigidBodyAPI present at the expected path."""
     out = example_run.stdout
     m = re.search(
         r"\[L1 BASE_LINK OK\] path=(\S+) valid=(\S+) rigidbody=(\S+)", out
@@ -170,7 +151,6 @@ def test_l1_base_link_valid_and_rigidbody(example_run):
 
 
 def test_l1_link_and_joint_counts(example_run):
-    """L1: live Jetbot link/joint counts match the asset's structure."""
     out = example_run.stdout
     m = re.search(
         r"\[L1 COUNTS OK\] links=(\d+) joints=(\d+) root=(\S+)", out
@@ -198,7 +178,6 @@ def test_l3_camera_prim_on_chassis(example_run):
 
 
 def test_l4_injected_sigint_runs_shutdown(example_run):
-    """L4: an injected SIGINT still runs shutdown() in the live driver."""
     out = example_run.stdout
     assert "[SIGINT SHUTDOWN OK]" in out, (
         "Injected SIGINT did not reach shutdown() (the live-driver leg of "

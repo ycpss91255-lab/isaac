@@ -1,5 +1,3 @@
-"""The USD integration probe reads lidar hits from the basic GMO fields."""
-
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +12,6 @@ def test_lidar_hits_without_scan_complete(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "integration/pytest"))
     from _usd_sensor_runner import read_sample
 
-    # The last entry is outside numElements. Only the first ray hit the wall.
     scan = SimpleNamespace(
         scanComplete=0, numElements=4, elementsCoordsType="SPHERICAL",
         y=np.array([-15, -5, 5, 10, 15]), z=np.array([4.0, 0, np.inf, np.nan, 8.0]),

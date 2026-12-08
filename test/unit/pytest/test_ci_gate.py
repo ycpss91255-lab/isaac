@@ -1,16 +1,3 @@
-"""The required-check summary job (isaac#434).
-
-Path-filtered jobs are skipped, and a skipped job must not hold a required
-check pending. Branch protection therefore requires one summary job, `gate`,
-which runs `always()` and passes when every upstream job succeeded OR was
-skipped. The cases that matter:
-
-* a skipped job is fine (that is the whole point);
-* a failed or cancelled job fails the gate;
-* `changes` not succeeding fails the gate -- otherwise every downstream job
-  is skipped and the gate would pass having checked nothing.
-"""
-
 import importlib.util
 import json
 import os

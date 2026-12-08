@@ -1,5 +1,3 @@
-"""CLI and hosted workflow contracts for the tracked-file account-name scan."""
-
 import os
 import re
 import shlex
@@ -64,7 +62,6 @@ def test_hits_report_only_locations_and_pattern_indices(checkout, flags):
         line, index = map(int, match.groups())
         assert line not in indices
         indices[line] = index
-    # Both zero- and one-based indices identify the configured pattern.
     assert indices in ({2: 1, 3: 0}, {2: 2, 3: 1})
 
 
@@ -133,7 +130,6 @@ def test_baseline_script_gives_core_group_git_and_forbidden_names():
     assert image, "Missing PY_IMAGE default"
     assert not image.group(1).endswith(("-slim", "-alpine"))
 
-    # The GPU gate already checks its own JUnit report for skipped tests.
     hosted = script.partition("# default mode: hosted-unit")[2]
     assert "-e FORBIDDEN_NAMES" in hosted
     assert "--junitxml" in hosted

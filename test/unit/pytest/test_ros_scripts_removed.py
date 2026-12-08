@@ -1,5 +1,3 @@
-"""Hosted checks for the removal of the ROS scripts and cross-container tests (#429)."""
-
 import os
 import re
 import subprocess
@@ -46,7 +44,6 @@ def _repo_files():
             ["git", "ls-files", "-z"], cwd=REPO_ROOT, stderr=subprocess.PIPE
         )
     except (FileNotFoundError, subprocess.CalledProcessError):
-        # Hosted source copies may lack Git or worktree metadata.
         for directory, dirs, files in os.walk(REPO_ROOT):
             parent = Path(directory)
             dirs[:] = [

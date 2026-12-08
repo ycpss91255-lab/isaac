@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Run the startup job's container command against a disposable fixture filesystem."""
 
 import argparse
 import os
@@ -10,8 +9,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-# Bash executes the real command and mounted script unchanged. Redirect absolute
-# operands of the commands they use into the fixture without requiring chroot.
 BASH_ENV = """\
 fixture_command() {
   local cmd="$1" arg
@@ -103,7 +100,6 @@ def main(args):
     assert {"ACCEPT_EULA=Y", "PRIVACY_CONSENT=Y"} <= set(options.env), options.env
 
     workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
-    # The shader cache is a link to a persistent directory outside the workspace.
     cache_root = Path(
         os.environ.get("ISAAC_CI_CACHE_ROOT") or Path(os.environ["HOME"]) / "isaac-ci-cache"
     ).resolve()
@@ -124,7 +120,6 @@ def main(args):
             if source.suffix == ".sh":
                 assert readonly, f"container script must be mounted read-only: {source}"
             if readonly:
-                # Only writable binds can persist output in the workspace.
                 if source.is_dir():
                     shutil.copytree(source, dest)
                 else:
@@ -134,7 +129,6 @@ def main(args):
 
         env = dict(os.environ, HOME=str(root / "home/kit"), FIXTURE_ROOT=temp, BASH_ENV=str(init))
         executable, *argv = options.command
-        # A script passed directly to Bash is opened before our shell functions run.
         if executable in ("bash", "/bin/bash"):
             if argv and argv[0].startswith("/"):
                 argv[0] = str(root / argv[0].lstrip("/"))

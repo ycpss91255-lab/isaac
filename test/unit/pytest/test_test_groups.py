@@ -1,18 +1,3 @@
-"""Test-group contract (isaac#434): every test belongs to exactly one scope.
-
-CI runs per scope (core / gui / stream / headless / docs), so a test with no
-group would never be selected by any scoped job and a test with two groups
-would run twice. This file pins the guards that make an ungrouped test a red
-build instead of a silently skipped one:
-
-* pytest: a module-level ``pytestmark = pytest.mark.<group>`` per test module
-  (checked statically by ``script/ci/scope_groups.py`` and at collection time
-  by ``test/group_markers.py``);
-* bats: ``# bats file_tags=<group>`` per spec;
-* ``test/pytest-baseline.txt`` carries one floor per group, and
-  ``doc/test/TEST.md`` lists the counts per group.
-"""
-
 import importlib.util
 import re
 import subprocess
@@ -62,16 +47,12 @@ def test_plugin_and_script_agree_on_the_groups(tg):
     assert plugin.GROUPS == tg.GROUPS
 
 
-# -- pytest static guard ------------------------------------------------------
-
-
 def test_every_real_pytest_module_has_exactly_one_group(tg):
     assert tg._PYTEST_DIRS == _PYTEST_DIRS
     assert tg.check_pytest_modules(_PYTEST_DIRS) == []
 
 
 def test_real_pytest_dirs_are_not_empty(tg):
-    # A guard over an empty glob would pass vacuously.
     assert len(tg.pytest_modules(_PYTEST_DIRS)) >= 30
 
 
@@ -106,7 +87,6 @@ def test_unknown_group_is_reported(tg, tmp_path):
 
 
 def test_group_marker_on_a_function_is_reported(tg, tmp_path):
-    # A test may not be re-grouped away from its module.
     (tmp_path / "test_a.py").write_text(
         "import pytest\n"
         "pytestmark = pytest.mark.core\n"
@@ -125,9 +105,6 @@ def test_marked_module_passes(tg, tmp_path):
         "def test_x():\n    pass\n"
     )
     assert tg.check_pytest_modules([tmp_path]) == []
-
-
-# -- bats static guard --------------------------------------------------------
 
 
 def test_every_real_bats_spec_has_exactly_one_group(tg):
@@ -189,11 +166,7 @@ def test_bats_counts_per_group(tg, tmp_path):
     }
 
 
-# -- collection-time guard (test/group_markers.py) ----------------------------
-
-
 def _run_pytest(tmp_path, body, *args):
-    """Run a throwaway test tree wired to the real plugin, in a subprocess."""
     (tmp_path / "test_sample.py").write_text(textwrap.dedent(body))
     (tmp_path / "conftest.py").write_text(
         "import importlib.util\n"
@@ -260,13 +233,8 @@ def test_marker_expression_selects_only_that_group(tmp_path):
         "-m",
         "gui",
     )
-    # Nothing is collected for another group (rc 5), and no unknown-marker
-    # warning: all five groups are registered.
     assert result.returncode == 5
     assert "PytestUnknownMarkWarning" not in result.stdout + result.stderr
-
-
-# -- baseline + TEST.md -------------------------------------------------------
 
 
 def test_baseline_has_a_floor_for_every_group(tg):

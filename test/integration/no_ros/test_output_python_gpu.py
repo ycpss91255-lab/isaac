@@ -1,5 +1,3 @@
-"""GPU smoke tests for the Python output path with the official Jetbot."""
-
 import math
 from pathlib import Path
 import re

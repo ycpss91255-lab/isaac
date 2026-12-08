@@ -1,5 +1,3 @@
-"""Measure output-hub lidar returns from a stationary USD wall (isaac#578)."""
-
 import argparse
 import sys
 import time
@@ -19,7 +17,6 @@ def _wall_scene(stage):
     UsdGeom.SetStageMetersPerUnit(stage, 1.0)
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     UsdGeom.Xform.Define(stage, "/World")
-    # The thin cube spans x=[8, 8.02], y=[3, 5], z=[1, 2] in metres.
     wall = UsdGeom.Cube.Define(stage, "/World/Wall")
     wall.CreateSizeAttr(1.0)
     wall.AddTranslateOp().Set(Gf.Vec3d(8.01, 4, 1.5))
@@ -35,7 +32,6 @@ def _wall_scene(stage):
         lidars_3d=[Lidar3dOutput("cloud", cloud_path)],
         lidars_2d=[Lidar2dOutput("scan", scan_path)],
     )
-    # Read the official annotator on the same render product and simulation tick.
     products = {
         str(prim.GetPath()): UsdRender.Product(prim).GetCameraRel().GetTargets()
         for prim in stage.TraverseAll() if prim.IsA(UsdRender.Product)
@@ -64,7 +60,6 @@ def _measure(app, output, annotator, destination):
             raw = raw["data"]
         gmo = parse_generic_model_output_data(raw)
         xyz = np.column_stack((gmo.x, gmo.y, gmo.z))
-        # The public cloud omits zero-range rows emitted by RTX (#591).
         samples["reference"] = xyz[np.any(xyz != 0, axis=1)]
         samples["points"] = frame.data.copy()
 
@@ -74,8 +69,6 @@ def _measure(app, output, annotator, destination):
         hit = frame.data["ranges"] > 0
         if np.any(hit):
             scans.append((frame.stamp, frame.data["ranges"][hit], frame.data["angles"][hit]))
-        # The first callback can contain only one sector of a rotary scan.
-        # Collect across two 10 Hz revolutions after the first positive return.
         if scans and frame.stamp - scans[0][0] >= 0.2:
             samples["ranges"] = np.concatenate([ranges for _, ranges, _ in scans])
             samples["angles"] = np.concatenate([angles for _, _, angles in scans])

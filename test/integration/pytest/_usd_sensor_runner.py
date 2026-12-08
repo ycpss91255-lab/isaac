@@ -1,5 +1,3 @@
-"""Load the pxr-authored stage and read each sensor through its #610 API."""
-
 import argparse
 import importlib
 import json
@@ -22,7 +20,6 @@ def bind(info):
     annotators = (
         ["rgb"] if info.type == "camera" else ["distance_to_image_plane", "depth_sensor_distance"]
     )
-    # The Isaac wrapper takes (height, width), USD RenderProduct takes (width, height).
     return wrapper(info.path, resolution=RESOLUTION[::-1], annotators=annotators)
 
 
@@ -44,11 +41,8 @@ def read_sample(kind, sensor):
         if data is None or not data.size:
             return None
         scan = parse_generic_model_output_data(data)
-        # scanComplete needs BASIC auxiliary output. Hit ranges and elevations
-        # are available in the default GMO buffer without auxiliary data.
         if not scan.numElements:
             return None
-        # The authored rotary profile emits spherical (azimuth, elevation, range) data.
         assert "SPHERICAL" in str(scan.elementsCoordsType).upper(), scan.elementsCoordsType
         ranges = np.asarray(scan.z[:scan.numElements])
         hits = np.isfinite(ranges) & (ranges > 0)

@@ -1,5 +1,3 @@
-"""USD launcher class discovery, driver selection, and CLI dispatch (#336)."""
-
 import os
 import subprocess
 import sys

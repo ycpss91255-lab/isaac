@@ -1,5 +1,3 @@
-"""Tests for the Python callback output API."""
-
 import importlib
 import inspect
 import sys

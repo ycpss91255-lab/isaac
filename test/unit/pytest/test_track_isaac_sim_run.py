@@ -1,5 +1,3 @@
-"""Offline tests for the Isaac Sim version bot's run and CLI entry points."""
-
 import importlib.util
 import io
 import json
@@ -38,7 +36,6 @@ def tracker():
 
 
 class FakeRepository:
-    """Record commands and supply the remote branch and open GitHub items."""
 
     def __init__(self):
         self.calls = []
@@ -69,7 +66,6 @@ class FakeRepository:
                 if self.pr_appears_on_failure:
                     self.open_items["pulls"].append({"head": {"ref": _BRANCH}, "title": "更新映像"})
                 raise subprocess.CalledProcessError(1, args)
-            # The tracker removes the temporary body file after creating the PR.
             path = Path(args[args.index("--body-file") + 1])
             self.pr_body = path.read_text(encoding="utf-8")
         return ""
@@ -117,7 +113,6 @@ def test_older_override_at_latest_pin_skips_writes(tracker, repo):
 
 def test_override_equal_to_latest_with_older_pin_skips_writes(tracker, repo):
     tracker.stable_release.return_value = _LATEST
-    # Nothing is newer than the override, so leave the pin for the scheduled run.
     tracker.run(_LATEST)
 
     tracker.inventory_diff.assert_not_called()
@@ -235,7 +230,6 @@ def test_second_run_on_base_branch_skips_existing_pr(tracker, repo):
         "title": pr[pr.index("--title") + 1],
     })
 
-    # A new checkout of the base branch still contains the old pin.
     Path("Dockerfile").write_text(_DOCKERFILE, encoding="utf-8")
     repo.calls.clear()
     tracker.run("")

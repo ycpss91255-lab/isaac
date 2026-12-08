@@ -1,5 +1,3 @@
-"""Boot a headless driver and report the cameras discovered in a generated USD."""
-
 import argparse
 import ctypes
 import os
@@ -10,7 +8,6 @@ from _kit_boot import time_kit_boot
 
 
 def _cuda_device_count() -> int:
-    """Functional CUDA probe via the driver API (no torch dependency)."""
     cuda = ctypes.CDLL("libcuda.so.1")
     rc = cuda.cuInit(0)
     if rc != 0:
@@ -30,7 +27,6 @@ def _main() -> None:
 
     os.environ["ISAAC_LIVESTREAM"] = "0"
 
-    # Resolve the framework relative to <repo>/src/script for nested worktree mounts.
     script_dir = Path(args.script_dir).resolve()
     framework_dir = script_dir.parents[1] / "framework"
     if framework_dir.is_dir() and str(framework_dir) not in sys.path:
@@ -44,7 +40,6 @@ def _main() -> None:
         class _CameraSmokeDriver(IsaacDriver):
             USD = usd_path
 
-            # USD camera discovery needs no boot extensions.
             BOOT_EXTENSIONS = ()
 
             def _open_stage(self):

@@ -1,5 +1,3 @@
-"""Measure the SimulationApp constructor, including when called by IsaacDriver."""
-
 import time
 from contextlib import contextmanager
 from unittest.mock import patch

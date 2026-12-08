@@ -1,5 +1,3 @@
-"""Documentation contract for the isaac architecture overview."""
-
 import re
 from collections import Counter
 from html.parser import HTMLParser
@@ -17,7 +15,6 @@ _ADR_DIR = _ROOT / "src" / "doc" / "adr"
 
 
 class _PageParser(HTMLParser):
-    """Expose HTML elements to the tests using only the standard library."""
 
     _void = set("area base br col embed hr img input link meta param source track wbr".split())
 
@@ -114,7 +111,6 @@ def test_svg_figures_have_accessible_labels_and_captions():
     assert svgs, "Expected an inline architecture diagram"
     assert len(svgs) == len(list(page.iter("figcaption")))
     for svg in svgs:
-        # HTMLParser normalizes attribute names to lowercase.
         assert svg.get("viewbox", "").strip(), "SVG needs a viewBox"
         assert svg.get("role") == "img"
         assert svg.get("aria-label", "").strip(), "SVG needs an accessible label"

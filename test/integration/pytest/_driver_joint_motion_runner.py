@@ -1,5 +1,3 @@
-"""Measure Jetbot wheel motion through IsaacDriver.run() for issue #447."""
-
 import argparse
 import math
 import sys
@@ -37,7 +35,6 @@ def _main() -> None:
             from pxr import Gf, PhysxSchema, UsdGeom, UsdPhysics
 
             if args.engine == "newton":
-                # IsaacDriver.run() already enabled isaacsim.physics.newton (#594).
                 extensions = omni.kit.app.get_app().get_extension_manager()
                 from isaacsim.physics.newton import (
                     MuJoCoSolverConfig, NewtonConfig, configure_newton,
@@ -138,7 +135,6 @@ def _main() -> None:
                 sim_times.append(timeline.get_current_time())
                 current = wheel_positions()
                 for i in range(len(WHEEL_JOINTS)):
-                    # PhysX wraps revolute joint positions as the wheels turn.
                     displacement[i] += math.remainder(current[i] - previous[i], math.tau)
                 previous = current
 

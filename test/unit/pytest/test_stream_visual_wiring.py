@@ -1,5 +1,3 @@
-"""Tier B belongs to the same GPU scope and required check as Tier A (#173)."""
-
 import re
 import runpy
 from pathlib import Path

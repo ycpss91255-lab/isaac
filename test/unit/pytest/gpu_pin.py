@@ -1,5 +1,3 @@
-"""Expected org GPU reusable workflow reference for hosted tests."""
-
 import re
 
 import yaml
@@ -17,7 +15,6 @@ GPU_CALLER_FILES = {
 }
 
 
-# main.yaml keeps core-gpu as the job ID for the pytest part.
 CORE_GPU_PARTS = {
     "core-gpu": "pytest",
     "core-gpu-startuptests": "startuptests",

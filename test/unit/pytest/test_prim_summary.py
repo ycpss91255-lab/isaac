@@ -1,5 +1,3 @@
-"""Host-side tests for the USD robot structure summary."""
-
 import sys
 from pathlib import Path
 

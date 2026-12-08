@@ -1,5 +1,3 @@
-"""Check the Jetbot Python output runner's first RGB frame deadline (#636)."""
-
 from pathlib import Path
 
 import pytest
@@ -33,7 +31,7 @@ def test_rgb_warmup(monkeypatch, arrival_tick, seconds_per_tick, expected_steps,
         assert steps < expected_steps
         steps += 1
         now += seconds_per_tick
-        return 100.0  # The renderer was ready when warm-up began.
+        return 100.0
 
     def first_rgb_at():
         if arrival_tick is not None and steps > arrival_tick:
@@ -54,8 +52,6 @@ def test_cold_renderer(monkeypatch, arrival_tick, expected):
     monkeypatch.syspath_prepend(str(_RUNNER_DIR))
     from _output_runner import _warm_up_rgb
 
-    # The third Kit update blocks in shader compilation. The renderer then
-    # produces a color buffer, and later updates consume the callback budget.
     times = iter([0.25, 0.5, 12.0, 12.5, 13.0])
     now = 0.0
     tick = -1

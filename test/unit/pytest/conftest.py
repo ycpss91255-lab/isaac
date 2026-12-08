@@ -1,5 +1,3 @@
-"""Load the shared group guard (isaac#434): see test/group_markers.py."""
-
 import importlib.util
 import sys
 from pathlib import Path

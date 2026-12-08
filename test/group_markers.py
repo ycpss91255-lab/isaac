@@ -1,19 +1,3 @@
-"""pytest plugin: every collected test belongs to exactly one scope group.
-
-CI runs per scope (isaac#434): ``pytest -m stream`` must collect the stream
-tests and nothing else. A test with no group would be selected by no scoped
-job; a test with two would run twice. Both abort collection here, so an
-ungrouped test is a red build, not a silently skipped one.
-
-Loaded by the ``conftest.py`` next to each test directory (the two are tiny
-shims, because pytest only finds a conftest at or below the rootdir it picks
-from the command-line paths). The group is declared per module::
-
-    pytestmark = pytest.mark.core
-
-Keep ``GROUPS`` equal to ``script/ci/scope_groups.py``; a hosted test pins it.
-"""
-
 import pytest
 
 GROUPS = ("core", "gui", "stream", "headless", "docs")

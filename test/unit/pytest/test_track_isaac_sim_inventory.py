@@ -1,5 +1,3 @@
-"""Offline characterization of the official Isaac Sim image inventory."""
-
 import hashlib
 import importlib.util
 import io
@@ -30,7 +28,6 @@ def tracker():
 
 
 class _RegistryResponse(io.BytesIO):
-    """Serve a fresh readable stream for a JSON document or a layer blob."""
 
     def __init__(self, payload):
         if not isinstance(payload, bytes):
@@ -51,7 +48,6 @@ def registry(tracker, monkeypatch):
 
 
 def _tar(entries):
-    """Pack path-to-bytes entries into a layer, using None for a directory."""
     blob = io.BytesIO()
     with tarfile.open(fileobj=blob, mode="w") as archive:
         for path, content in entries.items():

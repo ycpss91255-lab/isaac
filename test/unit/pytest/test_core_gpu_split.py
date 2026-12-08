@@ -1,5 +1,3 @@
-"""Each core GPU job schedules, runs and reaps its own part (isaac#626)."""
-
 import json
 import re
 import subprocess
@@ -53,10 +51,6 @@ def test_runner_labels_select_one_vram_tier(jobs, job_id):
 
 
 def test_artifacts_and_teardown_are_isolated_within_one_run(jobs):
-    # The pinned reusable's always() reap step requires a non-empty filter.
-    # The reusable workflow rejects artifact-name without artifact-path.
-    # The pytest part has no report worth uploading (its JUnit file is hidden,
-    # which upload-artifact skips), so it declares no artifact at all.
     for job_id in CORE_GPU_PARTS:
         inputs = jobs[job_id]["with"]
         assert bool(inputs.get("artifact-name")) == bool(inputs.get("artifact-path", "").strip()), job_id
