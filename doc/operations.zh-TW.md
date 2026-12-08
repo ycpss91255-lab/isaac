@@ -94,7 +94,7 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 執行多個 instance
 
-本 repo 設計上預設每個 checkout 只跑一個 instance，已移除在同一個 checkout 內管理多個 instance 的機制（[ADR-0019](../src/doc/adr/0019-remove-same-repo-multi-instance.md)）。要跑 N 個 instance，請透過 multi_run 用本 repo 的 `compose.yaml` 啟動 N 次。設計記錄見 [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15)。
+本 repo 設計上預設每個 checkout 只跑一個 instance，已移除在同一個 checkout 內管理多個 instance 的機制（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)）。要跑 N 個 instance，請透過 multi_run 用本 repo 的 `compose.yaml` 啟動 N 次。設計記錄見 [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15)。
 
 - 用 `-p <name>` 為每個 instance 指定不同的 compose project 名稱，這樣 `just docker stop` 只會停止自己的 instance，啟動時也不會接手上次殘留的 instance。
 - 每個 instance 都必須有獨立的 `isaac-sim/` 快取與資料目錄樹。共用可寫入的快取目錄會破壞執行中 instance 的 Kit 快取，而且不會出現警告。詳見 [Cache 路徑](#cache-路徑)。

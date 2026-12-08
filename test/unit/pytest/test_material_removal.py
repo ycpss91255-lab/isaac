@@ -26,7 +26,7 @@ def test_no_references_to_removed_material_modules():
     ]
     result = subprocess.run(
         ["git", "grep", "-nIE", "|".join(terms), "--", ".",
-         ":!doc/changelog/CHANGELOG.md", ":!src/doc/adr"],
+         ":!doc/changelog/CHANGELOG.md", ":!doc/adr"],
         cwd=ROOT, capture_output=True, text=True,
     )
     assert result.returncode == 1, result.stderr or result.stdout

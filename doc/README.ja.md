@@ -2,6 +2,8 @@
 
 **[English](../README.md)** | **[繁體中文](README.zh-TW.md)** | **[简体中文](README.zh-CN.md)** | **[日本語](README.ja.md)**
 
+ドライバー、USD 入力、Python I/O のインターフェースは[ベースの契約](adr/0017-isaac-base-repo-convergence-contract.md)を参照してください。[設計判断の記録](adr/)には、これらのインターフェースを採用した理由が記載されています。
+
 ## 前提条件
 
 - NVIDIA Linux x86_64 ドライバー `595.58.03` 以降。 [公式要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)

@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1333 tests**.
+**250 tests** total (bats). Hosted pytest collects **1315 tests**.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -14,11 +14,11 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1099 | 59 | 1274 |
+| core | 116 | 1095 | 59 | 1270 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
-| docs | 0 | 161 | 0 | 161 |
+| docs | 0 | 147 | 0 | 147 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
 
@@ -688,14 +688,14 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | ~~`test_xc_roundtrip_asset_migration.py`~~ | 0 | Retired with the cross-container tests. Previously covered 4 cases. Hosted guard for the cross-container round-trip migration onto the official Jetbot asset (isaac#325): expected camera topic / frame_id are `/jetbot/camera/color/image_raw` / `jetbot_camera_color_optical_frame`; the ament `camera_subscriber` sibling is pointed at that topic via its `camera_topic` parameter (no ament package change); the test module fetches the USD through `fetch_test_asset("jetbot")`; the Isaac runner takes `--robot-usd` and no longer imports `example_driver` or references camera_bot. Reads the real module + runner source; no docker, GPU or network. |
 | ~~`test_render_settings.py`~~ | ~~13~~ | Moved to `ycpss91255-lab/isaac_physics_test` with `viz_render.py` (isaac#309). The converged-render recipe `_capture_noise_runner.py` used is now inlined there. |
 | `test_no_sim_version.py` | 3 | `core`. Checks that the module cannot be imported, its source file is absent, and framework and test sources have no references to the module or helper (isaac#593). |
-| `test_adr_redirects.py` | 19 | `docs`. Verifies links from current decisions to their historical revisions, implementation, issues and operating instructions. |
-| `test_adr_drop_isaac_lab.py` | 4 | ADR-0026 (isaac#476), `docs`. Checks the superseded ADR and repository names in the decision, the status in ADR-0018, URDF import ownership in ADR-0020, and the reference in ADR-0017's Isaac Lab amendment. |
+| `test_adr_drop_isaac_lab.py` | 3 | `docs`. Checks the replacement backend and URDF owner in ADR-0026, the amendment in ADR-0017 and the archived ROS templates. |
+| `test_adr_layout.py` | 6 | `docs`. Guards the nested workspace against files outside its script directory, resolves local links in the retained decisions, and checks the base-contract link in all four README languages. |
 | `test_no_ros_isaaclab_residue.py` | 8 | `docs` (#475, #576). Checks that the convergence PRD draft is absent and scans tracked text files for its filename stem, excluding the changelog and this test inventory. Checks that the retired Action Graph guide is absent and scans active repository text files for references to it. Checks the no-ROS integration README for ROS and Isaac Lab terms, the image smoke test for the ROS extension, and both UID matrix files for the Lab path variable. |
 | `test_readme_multi_instance.py` | 24 | `docs`. Six checks per language (isaac#289) cover the link from the first-launch guide, the ADR-0019 and multi_run#15 links, per-instance cache and project guidance, headless ports, and the absence of personal identifiers. |
 | `test_no_ai_attribution.py` | 30 | PR commit checks (isaac#413, isaac#414). Clean commits, ordinary mentions, and human co-author names containing Claude pass. Model names and versions, anthropic.com co-author, author, or committer addresses, generation notices (including Markdown links), and session trailers flag the offending commit SHAs. Coverage includes indentation, mixed case, and versions written without a space (`Claude Sonnet4.5`, `Claude Opus4`, and `Claude-3`). With a stubbed git log, an empty range succeeds and an invalid range reports an error with exit code 2. Omitting both the range and `--stdin` is a usage error. |
 | `test_model_mount_docs.py` | 4 | `docs`. Checks that the USD mount instructions in each README link to the asset repository alongside the setup sample and `MODEL_PATH`. |
 | `test_standalone_scripts.py` | 2 | Checks that the retired nested script directory stays absent and tracked Python files contain no references to the retired control extension. |
-| `test_ros_scripts_removed.py` | 23 | Guards against restoring retired ROS scripts and cross-container tests, checks the no-ROS integration layout, and verifies the documentation updates. |
+| `test_ros_scripts_removed.py` | 19 | Guards against restoring retired ROS scripts and cross-container tests, checks the no-ROS integration layout, and verifies the documentation updates. |
 | `test_repo_config.py` | 4 | `core`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. |
 | `test_test_assets.py` | 12 | Official Isaac test-asset fetch helper (`test/test_assets.py`, #324). Pins the NVIDIA Jetbot USD URL on the Omniverse S3 bucket with a version segment and SHA-256 digest; cache-hit path returns without calling `_download`; cache-miss path calls `_download`; the return value is a `Path`; an empty cache with a simulated `ConnectionError` raises `RuntimeError` naming the asset; an unknown asset name raises `KeyError`. #325 adds the pinned `nvidia_cube` entry (URL on the same bucket/version, SHA-256) and a structural guard that `test_build_scene_adapter.py` / `_build_scene_runner.py` no longer reference the removed bundled simulation example and use `fetch_test_asset`. Pure -- mocked HTTP, filesystem only. |
 | `test_headless_smoke_wiring.py` | 6 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. |

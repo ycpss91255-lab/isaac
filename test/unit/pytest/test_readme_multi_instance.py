@@ -6,7 +6,7 @@ import pytest
 pytestmark = pytest.mark.docs
 
 _ROOT = Path(__file__).resolve().parents[3]
-_ADR = Path("src/doc/adr/0019-remove-same-repo-multi-instance.md")
+_ADR = Path("adr/0019-remove-same-repo-multi-instance.md")
 _ISSUE = "https://github.com/ycpss91255-lab/multi_run/issues/15"
 _READMES = (
     (
@@ -79,10 +79,9 @@ def test_readme_links_to_localized_operations(readme):
 def test_links_to_existing_adr(readme):
     path = readme[0]
     section = _section(readme)
-    target = Path("..") / _ADR
     assert "ADR-0019" in section
-    assert re.search(r"\[[^\]]+\]\(" + re.escape(target.as_posix()) + r"\)", section)
-    assert (path.parent / target).resolve().is_file()
+    assert re.search(r"\[[^\]]+\]\(" + re.escape(_ADR.as_posix()) + r"\)", section)
+    assert (path.parent / _ADR).resolve().is_file()
 
 
 def test_mentions_multi_run_and_links_to_issue_15(readme):

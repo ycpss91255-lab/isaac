@@ -8,7 +8,7 @@ import pytest
 pytestmark = pytest.mark.docs
 
 _ROOT = Path(__file__).resolve().parents[3]
-_DOCS = _ROOT / "src" / "doc"
+_DOCS = _ROOT / "doc"
 _RETIRED_GUIDE = _DOCS / ("action_graph_" + "setup.md")
 _CONVERGENCE_PRD_STEM = "PRD-template-" + "convergence"
 

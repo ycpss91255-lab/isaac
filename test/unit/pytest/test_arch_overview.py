@@ -11,7 +11,7 @@ pytestmark = pytest.mark.docs
 
 _ROOT = Path(__file__).resolve().parents[3]
 _OVERVIEW = _ROOT / "doc" / "arch" / "overview.html"
-_ADR_DIR = _ROOT / "src" / "doc" / "adr"
+_ADR_DIR = _ROOT / "doc" / "adr"
 
 
 class _PageParser(HTMLParser):
@@ -72,12 +72,14 @@ def test_final_section_has_one_row_per_adr():
         cells = [cell for cell in row if cell.tag in {"td", "th"}]
         assert len(cells) == 3 and all(_text(cell) for cell in cells[1:]), _text(row)
         label = _text(cells[0])
-        links = [Path(unquote(urlsplit(a.get("href", "")).path)).name for a in cells[0].iter("a")]
-        references = [name for name in files.values() if name in label or name in links]
-        assert len(references) == 1, f"Expected one ADR file in first cell: {label!r}, {links}"
-        number = references[0][:4]
+        anchor, = cells[0].iter("a")
+        url = urlsplit(anchor.get("href", ""))
+        assert not url.netloc and not url.scheme, url
+        target = (_OVERVIEW.parent / unquote(url.path)).resolve()
+        number = target.name[:4]
+        assert target == _ADR_DIR / files[number], target
         for cited in re.findall(r"\bADR-(\d+)\b", label, re.IGNORECASE):
-            assert int(cited) == int(number), f"{label!r} references {references[0]}"
+            assert int(cited) == int(number), f"{label!r} references {target.name}"
         numbers.append(number)
 
     assert Counter(numbers) == Counter(files.keys())
@@ -88,16 +90,10 @@ def test_adr_link_targets_exist():
         href = anchor.get("href", "")
         url = urlsplit(href)
         path = unquote(url.path)
-        if "src/doc/adr/" not in path and not re.fullmatch(r"\d{4}-.+\.md", Path(path).name):
+        if url.netloc or not re.fullmatch(r"\d{4}-.+\.md", Path(path).name):
             continue
-        if url.netloc:
-            _, directory, filename = path.rpartition("/src/doc/adr/")
-            assert directory, f"ADR link lacks repository path: {href}"
-            target = _ADR_DIR / filename
-        elif path.startswith("/"):
-            target = _ROOT / path.lstrip("/")
-        else:
-            target = _OVERVIEW.parent / path
+        target = (_OVERVIEW.parent / path).resolve()
+        assert target.parent == _ADR_DIR, href
         assert target.is_file(), f"Broken ADR link {href!r} in {_OVERVIEW}"
 
 

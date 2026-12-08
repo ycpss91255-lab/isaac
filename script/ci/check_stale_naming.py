@@ -15,7 +15,6 @@ STALE = re.compile(
 EXCLUDED = {
     "script/ci/check_stale_naming.py",
     "test/unit/pytest/test_check_stale_naming.py",
-    "src/doc/adr/0005-standalone-with-livestream-as-default-dev-entrypoint.md",
 }
 
 NEGATIVE_ASSERTIONS = (
@@ -31,7 +30,7 @@ ALLOWED_PHRASES = {
     "test/bats/smoke/checkout_identity_spec.bats": ('[ ! -e "${REPO}/.setup.conf.local" ]',),
     "test/bats/smoke/init_isaac_dirs_spec.bats": NEGATIVE_ASSERTIONS,
     "doc/test/TEST.md": NEGATIVE_ASSERTIONS,
-    "src/doc/adr/0022-conform-bats-smoke-to-base-canonical-layout.md": (
+    "doc/adr/0022-conform-bats-smoke-to-base-canonical-layout.md": (
         "+ `.setup.conf` relocation",
     ),
 }
