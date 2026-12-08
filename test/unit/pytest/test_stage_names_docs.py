@@ -1,3 +1,7 @@
+import os
+import re
+import shlex
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -14,16 +18,26 @@ def test_driver_has_no_retired_stream_stage():
 
 
 @pytest.mark.parametrize("readme", _READMES)
-def test_viewer_guide_starts_stream_then_runs_standalone_smoke(readme):
-    content = (_REPO_ROOT / readme).read_text(encoding="utf-8")
-    guide = content.split('<a id="stream-viewer"></a>')[-1].split("\n## ")[0]
-    commands = [line.strip() for line in guide.splitlines() if line.startswith("just ")]
-    start = commands.index("just docker run -t stream -d")
-    stop = commands.index("just docker stop")
-    assert commands.index("just docker build -t stream") < start < stop
-    workloads = commands[start + 1:stop]
-    assert "just docker exec -t stream /usr/local/bin/runheadless-host-config.sh" in workloads
-    assert any("exec -t stream" in line and "/isaac-sim/python.sh" in line
-               and "src/script/standalone_livestream_smoke.py" in line for line in workloads)
-    assert "http://localhost:5173" in guide
-    assert "network.public_ip" in guide
+def test_viewer_guide_launches_one_interactive_session(readme, tmp_path):
+    text = (_REPO_ROOT / readme).read_text(encoding="utf-8")
+    guide = text.split('<a id="stream-viewer"></a>')[1].split("\n## ")[0]
+    commands = [shlex.split(line) for line in guide.splitlines() if line.startswith("just ")]
+    build = commands.index(["just", "docker", "build", "-t", "stream"])
+    start = commands.index(["just", "docker", "run", "-t", "stream", "-d"])
+    workloads = [i for i, cmd in enumerate(commands) if cmd[:3] == ["just", "docker", "exec"]]
+    launch, = workloads
+    assert build < start < launch
+    action, launcher = commands[launch][:-1], commands[launch][-1]
+    assert action == ["just", "docker", "exec", "-t", "stream"]
+    dockerfile = (_REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert f"COPY --chmod=0755 script/runheadless-host-config.sh {launcher}\n" in dockerfile
+
+    hook = subprocess.run(
+        ["bash", _REPO_ROOT / "script/hooks/post/run.sh", "-t", "stream", "-d"],
+        env={**os.environ, "POST_RUN_DRYRUN": "1", "FILE_PATH": str(tmp_path),
+             "HOST_YAML_LIB": str(_REPO_ROOT / "script/host_yaml.sh")},
+        capture_output=True, check=True, text=True,
+    )
+    port = re.search(r"\bSERVE_PORT=(\d+)\b", hook.stdout)
+    assert port
+    assert f"http://localhost:{port[1]}" in guide
