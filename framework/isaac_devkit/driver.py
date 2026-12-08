@@ -183,8 +183,8 @@ def align_stage_time_codes(stage: Any) -> Optional[float]:
         tps = stage.GetTimeCodesPerSecond()
         if tps != rate:
             print(
-                f"[isaac_driver] Warning: timeCodesPerSecond={tps:g}, physics rate={rate:g} Hz "
-                f"({tps / rate:g} physics seconds per timeline second)",
+                f"[isaac_driver] Warning: timeCodesPerSecond={tps:g} differs from the "
+                f"physics step rate of {rate:g} Hz, so timeline seconds may differ from physics seconds.",
                 flush=True,
             )
         return None

@@ -53,7 +53,7 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
-再生前に、ルートレイヤーに `timeCodesPerSecond` が未設定の場合はドライバーがセッションレイヤーで物理ステップ周波数に合わせ、設定済みの場合はその値を保持し、周波数と異なるときだけ両者の比を表示します。
+再生前に、ルートレイヤーに `timeCodesPerSecond` が未設定の場合は、ドライバーがセッションレイヤーで物理ステップ周波数に合わせます。設定済みの場合はその値を保持し、物理ステップ周波数と異なるときだけ警告を表示します。
 
 USD が開いて再生が始まると、端末に `[isaac_driver] scene` の行が表示されます。USD のパス、`defaultPrim` のパス（未設定の場合は `<none>`）、実行中のステージに含まれる prim 数と articulation root 数、タイムラインの状態（再生中は `playing=True`）を確認できます。
 
