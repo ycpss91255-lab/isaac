@@ -40,6 +40,10 @@ def test_runner_boots_with_simulation_app():
     assert "SimulationApp" in source
 
 
+def test_runner_does_not_configure_the_retired_output_mode():
+    assert "ISAAC_OUTPUT_MODE" not in _RUNNER.read_text(encoding="utf-8")
+
+
 def test_import_does_not_attempt_to_load_isaac_or_ros(monkeypatch):
     """Catch lazy or optional imports executed during module initialization."""
     forbidden = {"isaacsim", "omni", "pxr", "rclpy", "isaaclab"}
@@ -48,7 +52,6 @@ def test_import_does_not_attempt_to_load_isaac_or_ros(monkeypatch):
         def find_spec(self, fullname, path=None, target=None):
             if fullname.partition(".")[0] in forbidden:
                 pytest.fail(f"Runner attempted to import {fullname}")
-            return None
 
     for name in list(sys.modules):
         if name.partition(".")[0] in forbidden:

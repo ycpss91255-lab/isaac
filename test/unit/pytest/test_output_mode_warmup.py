@@ -23,7 +23,7 @@ _RUNNER_DIR = Path(__file__).resolve().parents[2] / "integration" / "no_ros"
 )
 def test_rgb_warmup(monkeypatch, arrival_tick, seconds_per_tick, expected_steps, expected_first):
     monkeypatch.syspath_prepend(str(_RUNNER_DIR))
-    from _output_mode_runner import _warm_up_rgb
+    from _output_runner import _warm_up_rgb
 
     steps = 0
     now = 100.0
@@ -52,7 +52,7 @@ def test_rgb_warmup(monkeypatch, arrival_tick, seconds_per_tick, expected_steps,
 )
 def test_cold_renderer(monkeypatch, arrival_tick, expected):
     monkeypatch.syspath_prepend(str(_RUNNER_DIR))
-    from _output_mode_runner import _warm_up_rgb
+    from _output_runner import _warm_up_rgb
 
     # The third Kit update blocks in shader compilation. The renderer then
     # produces a color buffer, and later updates consume the callback budget.
@@ -82,7 +82,7 @@ def test_cold_renderer(monkeypatch, arrival_tick, expected):
 )
 def test_records_actual_callback(monkeypatch, renders, arrival_times, expected_tick):
     monkeypatch.syspath_prepend(str(_RUNNER_DIR))
-    from _output_mode_runner import _warm_up_rgb
+    from _output_runner import _warm_up_rgb
 
     tick = -1
 
