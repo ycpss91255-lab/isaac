@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1332 tests**.
+**275 tests** total (bats). Hosted pytest collects **1339 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,13 +8,22 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1125 | 58 | 1324 |
+| core | 141 | 1132 | 58 | 1331 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 136 | 0 | 136 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
+
+## Local pre-push timing (#672)
+
+A local filesystem remote received a dry-run push of a branch with one comment
+added to `script/host_yaml.sh`. With the standard `python:3.12` image already
+present, `git -c core.hooksPath=.githooks push --dry-run origin HEAD` took
+65.48 seconds (one wall-clock sample, exit 0). The hook ran 57 stream and 136
+docs tests and checked both group floors. The 1–2 minute target includes
+worktree creation, Docker startup, dependency installation and cleanup.
 
 ## RC and patch release checks (#673)
 
@@ -595,6 +604,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 
 | File | Collected | Scope |
 |------|:---------:|-------|
+| `test_local_checks.py` | 7 | `core` (#672). Local Git fixtures check docs, stream and shared changes, full hosted selection, and the receiving ref after successful or rejected pushes from a different checked-out branch. |
 | `test_gui_readiness.py` | 4 | `gui`. Waits for the Cube menu and both windows, and classifies each missing prerequisite as a readiness timeout. |
 | `test_gui_runtime_cleanup.py` | 4 | `gui`. Checks that success, run failure, SIGINT and SIGTERM preserve the expected exit status and remove only the two tags built by that run. |
 | `test_gpu_vram_labels.py` | 22 | `core`. Checks the ten expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). |
