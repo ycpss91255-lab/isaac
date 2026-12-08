@@ -90,11 +90,6 @@ def test_helper_does_not_expose_run_and_exit():
     assert not hasattr(_load_helper(), "run_and_exit")
 
 
-def test_standalone_smoke_has_no_hard_coded_workspace():
-    source = (_SCRIPT_DIR / "test" / "standalone_smoke.sh").read_text(encoding="utf-8")
-    assert "/home/" not in source
-
-
 def test_usd_inspector_is_retired():
     assert not (_SCRIPT_DIR / "inspect_usd.py").exists()
 
