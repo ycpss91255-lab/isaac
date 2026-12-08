@@ -230,7 +230,7 @@ physics_engine: newton
 この設定を省略するか `physx` を指定すると、PhysX を使います。`newton` を指定すると、Kit 拡張機能 `isaacsim.physics.newton` も有効になります。
 ヘッドレスコンテナを使う場合やスクリプトを直接実行する場合は配信用の post-run フックが実行されないため、実行環境で環境変数 `ISAAC_PHYSICS_ENGINE` を `physx` または `newton` に設定してください。
 
-[両エンジンの GPU テスト](test/TEST.md#same-usd-on-physx-and-newton-420)では、同じ NVIDIA Cartpole USD をそれぞれのエンジンで開き、シミュレーション時間で 10 秒間の関節の動きを検証します。
+[両エンジンの GPU テスト](test/TEST.md#same-usd-on-physx-and-newton-420)を実行すると、同じ NVIDIA Cartpole USD でシミュレーション時間 10 秒間の関節の動きを検証できます。各エンジンのテストは、その回の計測結果を `[REFERENCE_PHYSICS]` 付きの JSON として 1 件ずつ出力します。
 
 別のバージョンを使うには、`just docker run -t stream -d` の実行時に、環境変数または `.env` で `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` を設定する。
 
@@ -377,9 +377,13 @@ cap = "MKNOD"
 
 詳細は [doc/test/TEST.md](test/TEST.md) を参照。
 
+CI を手動で実行する際は、`groups` に `gui,stream` のようにグループ名をカンマで区切って指定できます。`docs` グループは自動的に追加されます。
+
 すべてのテストはちょうど 1 つの範囲グループ（`core`、`gui`、`stream`、`headless`、`docs`）に属します。pytest モジュールは `pytestmark = pytest.mark.<グループ>`（1 グループだけ実行するには `pytest -m <グループ>`）、bats spec は `# bats file_tags=<グループ>` を書きます。グループのないテストは収集時に失敗します。`test/pytest-baseline.txt` にはグループごとの下限があります。件数は TEST.md のグループ表を参照。
 
 GUI の実行時テストは Docker 内で GLX 対応の Xvfb を起動し、Cube メニューのアクションを実行し、 USD ステージに追加されたことを確認します。[ローカルでの実行手順](test/TEST.md#gui-runtime-428)を参照してください。
+
+GUI を変更した PR には、シーンを読み込んだ画面のスクリーンショットまたは録画を添付し、実行コマンド、GPU 型番、ドライバーのバージョンを記載してください。詳しくは[貢献ガイド](../CONTRIBUTING.md)を参照してください。
 
 stream グループの GPU ジョブ `stream-visual-e2e` は stream ステージを起動し、赤いテスト用キューブが映ったフレームを Chromium が継続して受信できることを確認します。
 
