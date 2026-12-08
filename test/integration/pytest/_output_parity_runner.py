@@ -1,10 +1,3 @@
-"""Capture Jetbot output in separate Kit boots and compare saved ticks (#590).
-
-Run legacy and new with Isaac's python.sh. Run compare with any Python
-that has NumPy. CameraSensor can change the authored camera aperture,
-so each capture builds its own stage and uses one set of sources.
-"""
-
 import argparse
 import hashlib
 import json
@@ -381,7 +374,15 @@ def _capture(args):
 
 
 def _main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Capture Jetbot output in separate Kit boots and compare saved ticks "
+            "(#590). Run legacy and new with Isaac's python.sh. Run compare with any "
+            "Python that has NumPy. CameraSensor can change the authored camera "
+            "aperture, so each capture builds its own stage and uses one set of "
+            "sources."
+        )
+    )
     parser.add_argument("--mode", choices=("legacy", "new", "compare"), required=True)
     parser.add_argument("--repo-root", type=Path)
     parser.add_argument("--robot-usd")

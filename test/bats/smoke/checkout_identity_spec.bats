@@ -39,6 +39,14 @@ _env_generated() {
   [ -f "${LIB}" ]
 }
 
+@test "checkout_identity: help lists commands without source comments" {
+  local script="${BATS_TEST_TMPDIR}/checkout_identity.sh"
+  sed '/^[[:space:]]*#/d' "${LIB}" > "${script}"
+  run bash "${script}" --help
+  assert_success
+  assert_output --partial "checkout_identity.sh guard <build|run|stop>"
+}
+
 @test "checkout_identity: slug is deterministic for one path" {
   run bash "${LIB}" slug "${REPO}"
   assert_success
