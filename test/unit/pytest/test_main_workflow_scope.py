@@ -206,8 +206,11 @@ def test_release_waits_for_gate(jobs):
     assert "gate" in needs
 
 
-def test_changes_job_exposes_every_flag_the_jobs_read(jobs):
-    outputs = jobs["changes"]["outputs"]
-    for key in ("groups", "core", "gui", "stream", "headless", "docs", "build",
-                "stages", "bats_skip"):
-        assert key in outputs, key
+def test_changes_job_forwards_the_scope_outputs_used_by_downstream_jobs(jobs):
+    keys = (
+        "core", "gui", "stream", "headless", "docs", "build",
+        "stages", "bats_skip", "release_lane", "cold_cache",
+    )
+    assert jobs["changes"]["outputs"] == {
+        key: "${{ steps.scope.outputs." + key + " }}" for key in keys
+    }
