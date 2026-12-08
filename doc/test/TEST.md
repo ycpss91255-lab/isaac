@@ -462,25 +462,25 @@ A stub container runner supplies the JUnit report to `test/assert_pytest_baselin
 
 ## test/bats/smoke/checkout_identity_spec.bats (19)
 
-Behavioral guard for `script/checkout_identity.sh` and the pre build/run/stop hooks (stopgap for base#1550 / base#1551). Every plain checkout used to resolve the same image tag (`<hub>/isaac:<stage>`) and compose project (`<hub>-isaac`), so base's build auto-prune deleted another checkout's image and `stop` / `run` removed another checkout's containers. `isolate` writes a per-checkout `[[image.rules]]` rule into base's gitignored `setup.local.toml`; the hooks refuse build/run/stop while a checkout is still on the shared identity. The script and the three pre hooks are baked into `/smoke_test/` (`checkout_identity.sh`, `pre_{build,run,stop}_hook.sh`). Hermetic -- no docker, no GPU.
+The build, run and stop hooks refuse shared checkout names and suggest `just setup slug`. A stub records the arguments and working directory when `isolate` delegates to that recipe. The test stage supplies the identity script and all three pre hooks in `/smoke_test/`. The hosted test in `test_first_launch_just.py` checks the recipe source and the names written by the real commands.
 
 | Test | Description |
 |------|-------------|
 | `checkout_identity: script is baked into the test stage` | `checkout_identity.sh` is present next to the spec. |
-| `checkout_identity: help lists commands without source comments` | Removing comment lines still leaves `--help` able to show the guard syntax. |
+| `checkout_identity: help lists commands without source comments` | Removing comment lines still leaves `--help` able to show the guard syntax and describe `isolate` as “run just setup slug”. |
 | `checkout_identity: slug is deterministic for one path` | The same checkout path always yields the same slug. |
 | `checkout_identity: two checkouts with the same basename get different slugs` | `/a/isaac` and `/b/isaac` get different slugs, and neither is the shared `isaac`. |
-| `checkout_identity: slug is a valid image name and compose project name` | Lowercase, alphanumeric edges, `isaac-` prefix, even for a path with spaces / capitals / underscores. |
-| `checkout_identity: isolate writes a per-checkout image rule to setup.local.toml` | `isolate` writes `[[image.rules]]` / `rule = "string:<slug>"` and no `.setup.conf.local`. |
-| `checkout_identity: isolate puts the slug rule first, so the resolved name is not the shared one` | The slug rule precedes the committed `string:isaac` rule. |
-| `checkout_identity: isolate pins [project] name so run/stop leave the shared project at once` | `isolate` writes a per-checkout `[project] name`. |
-| `checkout_identity: isolate keeps an operator-written [project] name` | An existing local `[project]` name is not overwritten. |
-| `checkout_identity: isolate is idempotent and keeps other local sections` | Two runs leave one image rule and keep an existing `[network]` section. |
-| `checkout_identity: isolate leaves an operator-written image rule alone` | An existing local `[[image.rules]]` rule is not overwritten. |
-| `checkout_identity: isolate leaves an operator-written [image] table alone` | An existing local `[image]` table is not overwritten. |
-| `guard: build refuses the shared isaac image tag` | `IMAGE_NAME=isaac` fails and names the tag and the `isolate` remedy. |
+| `checkout_identity: slug is a valid image name and compose project name` | The name matches `^isaac-[0-9a-f]{12}$`, including for a path with spaces, capitals and underscores. |
+| `checkout_identity: slug hashes the physical path including its trailing newline` | A symlink resolves to the slug computed from the target directory’s `pwd -P` output. |
+| `checkout_identity: isolate runs just setup slug in the checkout root` | The stub records one call with the checkout root, the two arguments and the same name as the slug command. |
+| `checkout_identity: isolate leaves setup.local.toml creation to just` | With a stub that only records the call and slug, local configuration files stay absent. |
+| `checkout_identity: isolate adds no Per-checkout comment or rules to existing settings` | Checks the comment before and after isolation and compares the complete file byte for byte. |
+| `checkout_identity: isolate reports a missing just command` | A PATH without `just` produces a failure and a diagnostic naming the command. |
+| `checkout_identity: isolate fails when just setup slug fails` | The stub exits with an error and isolation reports failure. |
+| `guard: following the suggested command clears build run and stop` | Runs the suggested command, writes its slug as both generated names and checks all three guards. |
+| `guard: build refuses the shared isaac image tag` | The refusal names the shared tag and gives `just setup slug` as the remedy. |
 | `guard: build passes for a per-checkout image name` | A slugged `IMAGE_NAME` passes. |
-| `guard: run and stop refuse the shared default project` | `PROJECT_NAME=<hub>-isaac` fails for both verbs. |
+| `guard: run and stop refuse the shared default project` | Both verbs reject `PROJECT_NAME=<hub>-isaac` and suggest `just setup slug`. |
 | `guard: run and stop pass for a pinned distinct project (CI) on the shared image` | CI's per-run `PROJECT_NAME` pin passes even with `IMAGE_NAME=isaac`. |
 | `guard: ISAAC_ALLOW_SHARED_IDENTITY=1 bypasses with a warning` | The explicit opt-out passes and prints a `WARN`. |
 | `guard: no .env.generated yet -> nothing to check, passes` | No resolved identity means nothing to refuse. |
@@ -613,7 +613,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_kit_timing.py` | 4 | `core`. Checks that every Kit runner in `test/integration/pytest/` times its boot, each boot counts once, file durations add up to the suite total, and the JSON report matches the terminal rows (isaac#527). |
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_install_plugins.py` | 7 | `core`. Checks empty plugin configurations, tagged installs from local Git repositories and cleanup after installation failures. |
-| `test_first_launch_just.py` | 2 | `core`. Checks that rerunning setup preserves unrelated settings and derives both local names from the checkout path. Checks that stream uses the generated Compose project before starting the installed Kit launcher. |
+| `test_first_launch_just.py` | 2 | `core`. Checks that the recipe calls the slug helper and contains no `sha256sum`. Runs the recipe and its `isolate` alias twice each and checks both persisted names, the absence of the isolation comment and preservation of unrelated settings. Checks that stream uses the generated Compose project before starting the installed Kit launcher. |
 | `test_first_launch_docs.py` | 21 | `docs`. Checks that all four READMEs list `python3` in the host prerequisites when a just recipe invokes it. Also checks four-language parity, just recipe expansion and launch order, scenario navigation and repository links, badges and EULA defaults. |
 | `test_coverage_badge.py` | 3 | `core`. Verifies the visible release version and measured percentage against a pytest-cov report, and rejects GPU and group-only badge runs. |
 | `test_readme_container_permissions.py` | 4 | `docs`. Checks that each operations guide explains the local privilege override in its container permissions section (isaac#549). |
@@ -696,7 +696,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_adr_drop_isaac_lab.py` | 3 | `docs`. Checks the replacement backend and URDF owner in ADR-0026, the amendment in ADR-0017 and the archived ROS templates. |
 | `test_adr_layout.py` | 6 | `docs`. Guards the nested workspace against files outside its script directory, resolves local links in the retained decisions, and checks the base-contract link in all four README languages. |
 | `test_no_ros_isaaclab_residue.py` | 8 | `docs` (#475, #576). Checks that the convergence PRD draft is absent and scans tracked text files for its filename stem, excluding the changelog and this test inventory. Checks that the retired Action Graph guide is absent and scans active repository text files for references to it. Checks the no-ROS integration README for ROS and Isaac Lab terms, the image smoke test for the ROS extension, and both UID matrix files for the Lab path variable. |
-| `test_readme_multi_instance.py` | 32 | `docs`. Eight checks per language (isaac#289, isaac#754) cover slug naming and lookup in the first-launch guide, both naming formats in the operations guide, the link between the guides, the ADR-0019 and multi_run#15 links, per-instance cache and project guidance, headless ports, and the absence of personal identifiers. |
+| `test_readme_multi_instance.py` | 32 | `docs`. Eight checks per language (isaac#289, isaac#754) cover slug naming and lookup in the first-launch guide, the guard remedy and isolation alias in both guides, the link between the guides, the ADR-0019 and multi_run#15 links, per-instance cache and project guidance, headless ports, and the absence of personal identifiers. |
 | `test_no_ai_attribution.py` | 30 | PR commit checks (isaac#413, isaac#414). Clean commits, ordinary mentions, and human co-author names containing Claude pass. Model names and versions, anthropic.com co-author, author, or committer addresses, generation notices (including Markdown links), and session trailers flag the offending commit SHAs. Coverage includes indentation, mixed case, and versions written without a space (`Claude Sonnet4.5`, `Claude Opus4`, and `Claude-3`). With a stubbed git log, an empty range succeeds and an invalid range reports an error with exit code 2. Omitting both the range and `--stdin` is a usage error. |
 | `test_model_mount_docs.py` | 4 | `docs`. Checks that the model mount section of each README links to the asset repository alongside `just run scene` and `MODEL_PATH`. The full mount guide lives in `doc/operations*.md`. |
 | `test_standalone_scripts.py` | 2 | Checks that the retired nested script directory stays absent and tracked Python files contain no references to the retired control extension. |

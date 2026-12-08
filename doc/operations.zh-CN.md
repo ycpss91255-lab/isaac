@@ -70,7 +70,7 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 以前同一台 host 上这个 repo 的每个 checkout 都会解析出同一个 image tag（`<hub>/isaac:<stage>`）与同一个 compose project（`<hub>-isaac`）。结果 `just docker build` 会 prune 掉别的 checkout build 的 image，`just docker stop` / `run` 会移除别的 checkout 的 container（上游：[base#1550](https://github.com/ycpss91255-lab/base/issues/1550)、[base#1551](https://github.com/ycpss91255-lab/base/issues/1551)、[base#1552](https://github.com/ycpss91255-lab/base/issues/1552)）。在 base 修好之前：
 
-- 首次设置建议使用 `just setup slug`，将镜像与 Compose 项目名称设为 `isaac-<checkout 路径 SHA-256 的前 12 位>`。如果 guard 检测到共用名称，会提示运行 `./script/checkout_identity.sh isolate` 来修复。isolate 使用 `isaac-<dir>-<hash>`，其中 `<dir>` 是规范化后的目录名，`<hash>` 是路径 SHA-256 的前 8 位。如果规范化后的目录名为空，slug 为 `isaac-<hash>`。两个命令都会将设置写入 Git 忽略的 `setup.local.toml`。用 `./script/checkout_identity.sh show` 查看解析出的镜像与项目名称，用 `./script/checkout_identity.sh --help` 列出各子命令及其参数。
+- 每个 checkout 首次设置时运行 `just setup slug`。如果 guard 检测到共用名称，也会提示运行 `just setup slug`。该命令将镜像与 Compose 项目名称写入 Git 忽略的 `setup.local.toml`。两个名称都由 `isaac-` 加上 checkout 根目录下 `pwd -P` 输出（含末尾换行符）的 SHA-256 前 12 位组成。`./script/checkout_identity.sh isolate` 是该命令的别名。用 `./script/checkout_identity.sh show` 查看解析出的名称，用 `./script/checkout_identity.sh --help` 列出各子命令及其参数。
 - pre build / run / stop hook 会拒绝对共用名称操作。`ISAAC_ALLOW_SHARED_IDENTITY=1` 可以跳过；CI 的 build 步骤就是这样用。
 - `just docker run` 不会重新 build 已存在的 image（base#1552）。pull 新变更后，先 `just docker build -t <stage>` 再 `just docker run -t <stage>`。
 - 磁盘占用：每个会 build 的 checkout 或 worktree 都有自己的 image tag（`<hub>/<slug>:<stage>`）。`docker images` 显示每个 stage tag 名义上约 21 GB。因为有共享层，移除 tag 时实际回收的空间较少。删掉 checkout 目录后，image 仍留在 Docker daemon。
