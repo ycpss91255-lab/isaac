@@ -142,10 +142,12 @@ if [[ -n "${GROUP}" ]]; then
   PYTEST_SELECT="-m ${GROUP}"
   [[ "${GROUP}" == "core" ]] || PYTEST_COV=""
 fi
+badge_env=()
 if [[ -n "${BADGE_VERSION}" ]]; then
+  badge_env=(-e COVERAGE_FILE=/tmp/.coverage)
   mkdir -p "${REPO_ROOT}/coverage"
   badge_dir="$(mktemp -d "${REPO_ROOT}/coverage/badge.XXXXXXXX")"
-  trap 'rm -f -- "${badge_dir}/report.json"; rmdir -- "${badge_dir}"' EXIT
+  trap 'rm -f -- "${badge_dir}/report.json" "${badge_dir}/coverage.svg"; rmdir -- "${badge_dir}"' EXIT
   PYTEST_COV+=" --cov-report=json:/w/coverage/${badge_dir##*/}/report.json"
 fi
 git_mount_args=()
@@ -156,7 +158,7 @@ if [[ -e "${REPO_ROOT}/.git" ]]; then
   fi
 fi
 docker run --rm --user "${RUN_AS}" -e HOME=/tmp -e FORBIDDEN_NAMES -e GROUP="${GROUP}" \
-  "${git_mount_args[@]}" -v "${REPO_ROOT}":/w -w /w "${PY_IMAGE}" sh -c \
+  "${badge_env[@]}" "${git_mount_args[@]}" -v "${REPO_ROOT}":/w -w /w "${PY_IMAGE}" sh -c \
   'set -eu
   just_version="$(/w/.base/dist/script/base/just-version.sh)"
   pip install --quiet --user pyyaml pytest pytest-cov numpy usd-core "rust-just==${just_version}"
@@ -235,6 +237,8 @@ if (( group_sum != collected )); then
 fi
 if [[ -n "${BADGE_VERSION}" ]]; then
   python3 "${REPO_ROOT}/script/ci/coverage_badge.py" "${badge_dir}/report.json" \
-    "${BADGE_VERSION}" "${REPO_ROOT}/doc/badge/coverage.svg"
+    "${BADGE_VERSION}" "${badge_dir}/coverage.svg"
+  mkdir -p "${REPO_ROOT}/doc/badge"
+  mv -f -- "${badge_dir}/coverage.svg" "${REPO_ROOT}/doc/badge/coverage.svg"
 fi
 echo "OK: hosted-unit ${collected} >= baseline ${baseline}, every group >= its floor, all green, coverage >= 80%"
