@@ -1,19 +1,7 @@
-"""Classify authored USD sensors and identify their official Isaac Sim APIs.
-
-The USD probes in isaac#602, recorded in isaac#426, distinguish lidar
-scan planes by emitter elevation and find depth products across the stage.
-asset_converter#22 documents the Isaac Sim 6.2.0.1 source for these rules.
-physics_sensor_rules.py lines 120-143 require the lidar core API.
-In _sensor_base.py, lines 223-225 apply missing schemas at runtime,
-970-1012 match depth products by schema and camera target, and 1099-1137
-attach the render texture.
-"""
-
 import re
 from dataclasses import dataclass
 
 from .exceptions import SensorTypeError
-
 
 _RTX = "isaacsim.sensors.experimental.rtx"
 OFFICIAL_API = {
@@ -35,7 +23,6 @@ class SensorInfo:
 
 
 def enable_rtx_extension():
-    """Enable the RTX sensor API before importing its readers."""
     from omni.kit.app import get_app
 
     manager = get_app().get_extension_manager()
@@ -46,7 +33,6 @@ def enable_rtx_extension():
 
 
 def _schemas(prim):
-    # GetAppliedSchemas() omits schemas whose plugins are absent on the host.
     schemas = prim.GetMetadata("apiSchemas")
     return schemas.GetAppliedItems() if schemas is not None else ()
 
@@ -79,7 +65,6 @@ def _lidar_type(prim, schemas):
 
 
 def classify_sensors(stage) -> list[SensorInfo]:
-    """Return sensors in prim path order, raising SensorTypeError for ambiguous lidars."""
     depth_paths = _depth_camera_paths(stage)
     sensors = []
     for prim in stage.Traverse():

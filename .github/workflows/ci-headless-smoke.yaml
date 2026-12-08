@@ -1,16 +1,5 @@
 name: "CI: Headless Smoke"
 
-# Boot check for the headless stage (isaac#461): start it with
-# `run.sh -t headless -d` on the self-hosted GPU runner and require
-# State.Status == running with RestartCount == 0 for a settle window. The
-# stage was only ever built, never started, and base's compose gives it
-# `restart: unless-stopped`, so a broken start command showed up as a
-# container restarting forever while every other check stayed green.
-#
-# Runs as the headless group's job from main.yaml's `headless-smoke` (when
-# headless files or a shared layer change, and on push to main / an RC or
-# patch tag). It can also be started by hand (workflow_dispatch).
-
 on:
   workflow_call:
     inputs:
@@ -23,19 +12,12 @@ on:
 permissions:
   contents: read
 
-# No `concurrency:` here, same reason as ci-stream-smoke.yaml: a cancelled
-# pending run would turn main.yaml's `gate` red for a commit that did nothing
-# wrong. Jobs may share a GPU when their declared VRAM fits.
-
 jobs:
   headless-smoke:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       script-env: ${{ inputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
-      # RTX 5090 settle-window peak 0 MiB × 1.25 = 0 MiB, so request the minimum 1 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-1"]'
       run-script: ./script/ci/headless_smoke_job.sh
-      # Build (cached) + settle window + teardown.
       timeout-minutes: 20
-      # Match the SMOKE_PROJECT set by headless_smoke_job.sh for this attempt.
       reap-container-filter: label=com.docker.compose.project=isaac-hl-smoke-${{ github.run_id }}-${{ github.run_attempt }}

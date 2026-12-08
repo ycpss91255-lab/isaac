@@ -396,13 +396,10 @@ def test_documented_bucket_timeouts_fit_step_budget(tmp_path):
     }
     assert defaults == expected
 
-    for path in ("README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md"):
-        lines = (ROOT / path).read_text().splitlines()
-        timeout_lines = [line for line in lines if "BUCKET_TIMEOUT_SECONDS" in line]
-        assert len(timeout_lines) == 1, path
-        limits = re.findall(r"`(\w+)`\s*(\d+)\s*(?:s\b|秒)", timeout_lines[0])
-        documented = sorted((bucket, int(seconds)) for bucket, seconds in limits)
-        assert documented == sorted(defaults.items()), path
+    guide = (ROOT / "doc/test/TEST.md").read_text(encoding="utf-8")
+    timeout_line, = (line for line in guide.splitlines() if "BUCKET_TIMEOUT_SECONDS" in line)
+    documented = re.findall(r"`(\w+)`\s*(\d+)s\b", timeout_line)
+    assert {bucket: int(seconds) for bucket, seconds in documented} == defaults
 
     jobs = yaml.safe_load((ROOT / ".github/workflows/main.yaml").read_text())["jobs"]
     job_buckets = {

@@ -1,5 +1,3 @@
-"""Install tagged Git plugin sources from the [plugins] table of a build config."""
-
 import argparse
 import re
 import shutil
@@ -12,7 +10,6 @@ from urllib.parse import urlsplit
 
 
 def install_plugin(source, settings, staging):
-    """Check out one exact tag into a directory named after its repository."""
     version = settings.get("version") if isinstance(settings, dict) else None
     if not isinstance(version, str) or not version.strip():
         raise ValueError(f"{source}: expected a nonempty version tag")
@@ -46,7 +43,6 @@ def install_plugin(source, settings, staging):
 
 
 def install_plugins(config, destination):
-    """Publish the plugin directory after every configured checkout succeeds."""
     with config.open("rb") as stream:
         plugins = tomllib.load(stream).get("plugins", {})
     if not isinstance(plugins, dict):
@@ -64,7 +60,12 @@ def install_plugins(config, destination):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Install tagged Git plugin sources from the [plugins] table "
+            "of a build config."
+        )
+    )
     parser.add_argument("config", type=Path, help="TOML file containing [plugins]")
     parser.add_argument("destination", type=Path, help="new or empty plugin directory")
     args = parser.parse_args()

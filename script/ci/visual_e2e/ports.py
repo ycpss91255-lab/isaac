@@ -1,5 +1,3 @@
-"""Select distinct host-network ports for one visual E2E run."""
-
 import errno
 import os
 import random

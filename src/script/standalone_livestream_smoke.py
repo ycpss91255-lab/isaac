@@ -1,38 +1,17 @@
-"""Standalone-with-livestream smoke driver.
-
-Boots SimulationApp with WebRTC livestream on, builds a tiny scene
-(one cube + ground + light) programmatically, spins for ~30 seconds,
-then exits cleanly.
-
-Run inside the headless container:
-
-    cd isaac_ws/src/docker
-    just docker exec -t headless /isaac-sim/python.sh \
-        /home/<user>/work/src/script/standalone_livestream_smoke.py
-
-While the script is running, browse to:
-
-    http://localhost:8011/streaming/webrtc-client
-
-A clean run prints "[smoke] DONE" and exits with code 0. SIGINT exits
-early but still cleanly. The acceptance contract for issue
-ycpss91255-lab/isaac#19 is: this script boots SimulationApp with
-the WebRTC experience, the client can connect during the spin loop, and
-python.sh exits 0.
-"""
-
+import os
 import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
 
-from isaacsim import SimulationApp
 from isaac_devkit.driver import (
     parse_livestream_simulation_app,
     physics_engine_kit_args,
     resolve_physics_engine,
     verify_active_physics_engine,
 )
+from isaacsim import SimulationApp
 
 SMOKE_DURATION_SEC = 30.0
 TICK_LOG_EVERY = 60
@@ -40,15 +19,15 @@ TICK_LOG_EVERY = 60
 SCRIPT_DIR = Path(__file__).resolve().parent
 LOG_PATH = SCRIPT_DIR / "standalone_livestream_smoke.log"
 
-config, experience = parse_livestream_simulation_app("2")
 engine = resolve_physics_engine()
-config["extra_args"] = physics_engine_kit_args(engine)
+config, experience = parse_livestream_simulation_app(
+    "2", extra_args=physics_engine_kit_args(engine)
+)
 sim_app = SimulationApp(config, experience=experience)
 
-# Imports below must come after SimulationApp() — they load Kit-side modules.
+import omni.usd  # noqa: E402
 from isaacsim.core.simulation_manager import SimulationManager  # noqa: E402
 from pxr import Gf, UsdGeom, UsdLux  # noqa: E402
-import omni.usd  # noqa: E402
 
 verify_active_physics_engine(engine, SimulationManager.get_active_physics_engine())
 
@@ -103,7 +82,15 @@ def main() -> int:
         pass
 
     _log(f"[smoke] SimulationApp booted (hide_ui={config['hide_ui']})")
-    _log("[smoke] WebRTC client: http://localhost:8011/streaming/webrtc-client")
+    viewer_url = subprocess.check_output(
+        [
+            "bash", "-c", '. "$1" && resolve_viewer_url "$2"', "bash",
+            os.environ.get("HOST_YAML_LIB") or "/usr/local/lib/host_yaml.sh",
+            os.environ.get("HOST_YAML_FILE") or "/etc/host.yaml",
+        ],
+        text=True,
+    ).strip()
+    _log(f"[smoke] Browser viewer: {viewer_url}")
 
     _build_scene()
 

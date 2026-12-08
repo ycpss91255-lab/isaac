@@ -1,27 +1,10 @@
 #!/usr/bin/env python3
-"""Verdict of the required-check summary job `gate` (isaac#434).
-
-Branch protection requires only `gate`. It runs `always()` after every other
-job and reads their results from ``NEEDS_JSON`` (``toJSON(needs)``):
-
-* ``success`` and ``skipped`` pass -- a path-filtered job that did not need to
-  run must not hold the required check (GitHub's own guidance);
-* ``failure`` / ``cancelled`` fail the gate;
-* on RC and patch tag pushes, every required job must report success;
-* ``changes`` must have succeeded, or every downstream job was skipped
-  because nothing was selected and the gate would pass having checked nothing.
-
-Exit codes: 0 pass, 1 fail, 2 no ``NEEDS_JSON``.
-"""
-
 import json
 import os
 import sys
 
 _PASS = ("success", "skipped")
 
-# Minimum evidence for publishing an RC or patch. Also judge every new job
-# present in needs, so adding a dependency cannot weaken the release gate.
 _RELEASE_JOBS = {
     "changes", "docs-unit", "core-unit", "gui-unit", "gui-runtime", "stream-unit",
     "core-build", "core-gpu", "core-gpu-startuptests", "core-gpu-pythontests-asset",
@@ -31,7 +14,6 @@ _RELEASE_JOBS = {
 
 
 def evaluate(needs):
-    """Return ``(ok, report_lines)`` for a ``needs`` mapping."""
     lines = []
     ok = True
     if not needs:

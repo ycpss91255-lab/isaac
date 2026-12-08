@@ -88,6 +88,13 @@ resolve_port() {
   printf '%s' "${val}"
 }
 
+resolve_viewer_url() {
+  local host port
+  host="$(resolve_public_ip "$1")" || return 1
+  port="$(resolve_port "$1" serve)" || return 1
+  printf 'http://%s:%s\n' "${host:-localhost}" "${port:-5173}"
+}
+
 # Read a scalar at the root or directly under the given top-level block.
 _hy_block_scalar() {
   local file="$1" key="$2" parent="${3:-}" value
