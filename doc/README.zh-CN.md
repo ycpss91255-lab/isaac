@@ -419,6 +419,8 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest --cov=<pkg> test/
 
 在主机的仓库根目录运行 `./test/assert_pytest_baseline.sh`，即可在 Docker 中按 `framework/pyproject.toml` 的排除规则测量 `isaac_devkit` 覆盖率。
 
+在测试容器内运行 `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` 可列出 hosted 测试使用的 fixture 及其说明。
+
 系统的 `python3` 无法安装这些套件（Isaac base image 的 PEP 668 拦截 `pip`）— 一律走 `/isaac-sim/python.sh -m pytest ...`，不要用 `pytest ...`。
 
 GPU integration test（需要 Isaac Sim 真正启动，例如 headless 相机 prim 测试，#127）走 `test` compose service；该 service 的 NVIDIA GPU reservation 来自 `setup.toml` 的 `["stage:devel-test"]` override（`"deploy.gpu_mode" = "force"`，base #493）：
