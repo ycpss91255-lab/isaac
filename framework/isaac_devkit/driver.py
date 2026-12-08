@@ -167,7 +167,7 @@ def resolve_repo_relative_usd(usd_path: str, *, module_file: str) -> Path:
     if p.is_absolute():
         return p
     repo_root = Path(module_file).resolve().parents[2]
-    return repo_root / "src" / usd_path
+    return repo_root / usd_path
 
 
 def _warn_unselected_physics_variants(stage: Any) -> None:
@@ -206,7 +206,6 @@ def _print_scene_summary(stage: Any, playing: bool) -> None:
 
 class IsaacDriver:
     USD: str = ""
-    SCENE: str = ""
     ground: bool = False
 
     BOOT_EXTENSIONS: tuple = ("isaacsim.core.nodes",)
