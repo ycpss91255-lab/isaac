@@ -8,6 +8,8 @@ Downstream projects pin this repository as a Git submodule and import the shared
 
 Scene assembly uses Isaac Sim Core Experimental. Downstream ROS applications connect through the driver plugin. [ROS I/O](https://github.com/ycpss91255-lab/isaac_ros_io)
 
+See the [base contract](src/doc/adr/0017-isaac-base-repo-convergence-contract.md) for the driver, USD input and Python I/O interfaces. The [decision records](src/doc/adr/) link historical designs to their current implementations and maintainers.
+
 ## Prerequisites
 
 - NVIDIA Linux x86_64 driver `595.58.03` (version tested by NVIDIA for Isaac Sim 6.2.0). [Official requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
