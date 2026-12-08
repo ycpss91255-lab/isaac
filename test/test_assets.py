@@ -4,6 +4,7 @@ import hashlib
 import os
 import urllib.request
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 ASSETS: dict[str, dict[str, str]] = {
     "jetbot": {
@@ -39,7 +40,6 @@ def _default_cache_dir() -> Path:
 
 
 def _download(url: str, dest: Path) -> None:
-    dest.parent.mkdir(parents=True, exist_ok=True)
     urllib.request.urlretrieve(url, str(dest))
 
 
@@ -71,18 +71,31 @@ def fetch_test_asset(
     dest = cache_dir / info["filename"]
 
     if dest.exists():
-        if verify:
+        if not verify:
+            return dest
+        try:
             _verify_sha256(dest, info["sha256"])
-        return dest
+        except RuntimeError:
+            dest.unlink(missing_ok=True)
+        except FileNotFoundError:
+            pass
+        else:
+            return dest
 
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=cache_dir, prefix=dest.name + ".", suffix=".part", delete=False) as temp:
+        part = Path(temp.name)
     try:
-        _download(info["url"], dest)
-    except Exception as exc:
-        raise RuntimeError(
-            f"Failed to download test asset {name!r} from {info['url']}: {exc}"
-        ) from exc
-
-    if verify:
-        _verify_sha256(dest, info["sha256"])
+        try:
+            _download(info["url"], part)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Failed to download test asset {name!r} from {info['url']}: {exc}"
+            ) from exc
+        if verify:
+            _verify_sha256(part, info["sha256"])
+        os.replace(part, dest)
+    finally:
+        part.unlink(missing_ok=True)
 
     return dest

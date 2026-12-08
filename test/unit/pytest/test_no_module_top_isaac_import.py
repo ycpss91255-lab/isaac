@@ -21,9 +21,11 @@ def _top_root(name):
 
 
 def _module_top_isaac_imports(source):
-    tree = ast.parse(source)
     offenders = []
-    for node in tree.body:
+
+    def visit(node):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            return
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if _top_root(alias.name) in _BANNED_TOP_LEVEL:
@@ -32,7 +34,36 @@ def _module_top_isaac_imports(source):
             module = node.module or ""
             if _top_root(module) in _BANNED_TOP_LEVEL:
                 offenders.append((node.lineno, module))
+        else:
+            for child in ast.iter_child_nodes(node):
+                visit(child)
+
+    visit(ast.parse(source))
     return offenders
+
+
+def test_detects_import_inside_module_level_try():
+    source = "try:\n import omni\nexcept ImportError:\n pass"
+    assert _module_top_isaac_imports(source) == [(2, "omni")]
+
+
+def test_scans_nested_blocks_without_entering_functions():
+    source = """\
+if enabled:
+    with context:
+        for item in items:
+            from pxr import Usd
+class Driver:
+    import omni.usd
+    def run(self):
+        import isaacsim
+"""
+    assert _module_top_isaac_imports(source) == [(4, "pxr"), (6, "omni.usd")]
+
+
+def test_ignores_function_local_imports():
+    source = "def run():\n import omni\nasync def start():\n import pxr"
+    assert _module_top_isaac_imports(source) == []
 
 
 @pytest.mark.parametrize(

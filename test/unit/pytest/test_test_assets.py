@@ -1,4 +1,4 @@
-import importlib
+import hashlib
 import sys
 from pathlib import Path
 from unittest import mock
@@ -60,10 +60,45 @@ class TestAdapterGpuTestUsesHelper:
 
 class TestCacheBehaviour:
 
+    def test_interrupted_download_retries_without_leaving_files(self, tmp_path):
+        def interrupted(url, dest):
+            dest.write_bytes(b"partial")
+            raise OSError("connection lost")
+
+        with mock.patch.object(test_assets, "_download", side_effect=interrupted) as download:
+            for attempt in (1, 2):
+                with pytest.raises(RuntimeError, match="connection lost"):
+                    test_assets.fetch_test_asset("jetbot", cache_dir=tmp_path)
+                assert download.call_count == attempt
+                assert list(tmp_path.iterdir()) == []
+
+    @pytest.mark.parametrize("replacement", [b"valid", b"still corrupt"])
+    def test_corrupt_cache_is_replaced_only_after_verification(self, tmp_path, monkeypatch, replacement):
+        info = test_assets.ASSETS["jetbot"]
+        monkeypatch.setitem(info, "sha256", hashlib.sha256(b"valid").hexdigest())
+        cached_file = tmp_path / info["filename"]
+        cached_file.write_bytes(b"corrupt")
+
+        def download(url, dest):
+            assert not cached_file.exists()
+            assert dest.parent == tmp_path
+            assert dest.suffix == ".part"
+            dest.write_bytes(replacement)
+
+        with mock.patch.object(test_assets, "_download", side_effect=download) as fetch:
+            if replacement == b"valid":
+                assert test_assets.fetch_test_asset("jetbot", cache_dir=tmp_path) == cached_file
+                assert cached_file.read_bytes() == replacement
+                assert list(tmp_path.iterdir()) == [cached_file]
+            else:
+                with pytest.raises(RuntimeError, match="SHA-256 mismatch"):
+                    test_assets.fetch_test_asset("jetbot", cache_dir=tmp_path)
+                assert list(tmp_path.iterdir()) == []
+            fetch.assert_called_once()
+
     def test_cache_hit_skips_download(self, tmp_path):
         cache_dir = tmp_path / "cache"
         cache_dir.mkdir()
-        info = test_assets.ASSETS["jetbot"]
         cached_file = cache_dir / "jetbot.usd"
         cached_file.write_bytes(b"fake-usd-content")
 
