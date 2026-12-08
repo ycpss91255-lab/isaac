@@ -2,6 +2,7 @@
 import importlib.util
 import os
 from pathlib import Path
+import select
 import signal
 import subprocess
 import sys
@@ -85,6 +86,38 @@ def test_readmes_state_watchdog_default_timeout(watchdog, readme):
 def test_watchdog_documents_runner_assumption(watchdog):
     assert "subprocess.run" in watchdog.__doc__
     assert "print_live_output" in watchdog.__doc__
+
+
+@pytest.mark.parametrize("case_status", [0, 23])
+def test_watchdog_streams_output_before_case_exit(tmp_path, case_status):
+    case = tmp_path / "case.py"
+    case.write_text(
+        "import sys\n"
+        "print('ready', flush=True)\n"
+        "if input() != 'finish':\n"
+        "    sys.exit(1)\n"
+        f"sys.exit({case_status})\n"
+    )
+    runner = tmp_path / "run_tests.py"
+    runner.write_text(dedent("""\
+        import subprocess
+        import sys
+
+        try:
+            subprocess.run([sys.executable, sys.argv[1]], check=True)
+        except subprocess.CalledProcessError as failure:
+            sys.exit(failure.returncode)
+        """))
+    with subprocess.Popen(
+        [sys.executable, WATCHDOG, runner, case],
+        env={**os.environ, "CASE_TIMEOUT_SECONDS": "20"},
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    ) as bucket:
+        readable, _, _ = select.select([bucket.stdout], [], [], 10)
+        assert readable, "case output did not arrive while the case waited for input"
+        assert bucket.stdout.readline() == "ready\n"
+        bucket.communicate(input="finish\n", timeout=10)
+        assert bucket.returncode == case_status
 
 
 def test_watchdog_times_out_one_case_and_finishes_bucket(tmp_path):
