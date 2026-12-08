@@ -44,6 +44,70 @@ def lidar_stage(monkeypatch):
     stage_utils = SimpleNamespace(get_current_stage=lambda backend: stage)
     monkeypatch.setitem(sys.modules, "isaacsim.core.experimental.utils",
                         SimpleNamespace(stage=stage_utils))
+    return stage.GetPrimAtPath("/Bumper"), readings
+
+
+@pytest.fixture
+def rotary_scan(lidar_stage):
+    from pxr import Sdf
+
+    prim, readings = lidar_stage
+    core = "omni:sensor:Core:"
+    prim.CreateAttribute(core + "scanType", Sdf.ValueTypeNames.Token).Set("ROTARY")
+    prim.CreateAttribute(core + "scanRateBaseHz", Sdf.ValueTypeNames.UInt).Set(10)
+    prim.CreateAttribute(core + "patternFiringRateHz", Sdf.ValueTypeNames.UInt).Set(36000)
+    # Deliberately unordered. Both positive near-zero angles truncate into
+    # the forward bin in the 6.2 FlatScan node, and +180 clamps to the end.
+    readings["/Bumper"] = SimpleNamespace(
+        timestampNs=1, x=[180.0, 0.01, -180.0, 0.09], z=[4.0, 2.0, 3.0, 8.0]
+    )
+    output = setup_output({}, lidars_2d=[Lidar2dOutput("scan", "/Bumper")])
+    frames = []
+    output.register(frames.append)
+    output.step(1.0)
+    return frames[0].data
+
+
+def test_rotary_scan_has_one_slot_per_firing_angle(rotary_scan):
+    assert rotary_scan["ranges"].shape == rotary_scan["angles"].shape == (3600,)
+
+
+def test_rotary_scan_angles_increase_from_minus_pi(rotary_scan):
+    angles = rotary_scan["angles"]
+    assert angles.dtype == np.float32
+    assert np.all(np.diff(angles) > 0)
+    np.testing.assert_allclose(angles[[0, 1800, -1]], np.deg2rad([-180, 0, 179.9]), atol=1e-6)
+
+
+def test_rotary_scan_marks_unfilled_slots(rotary_scan):
+    ranges = rotary_scan["ranges"]
+    assert ranges.dtype == np.float32
+    assert np.count_nonzero(ranges == -1) == 3597
+    np.testing.assert_array_equal(ranges[[0, 1799, 1801, -1]], [3, -1, -1, 4])
+
+
+def test_rotary_scan_keeps_last_return_in_bin(rotary_scan):
+    ranges = rotary_scan["ranges"]
+    assert np.count_nonzero(ranges == 2.0) == 0
+    assert ranges[1800] == 8.0
+
+
+def test_solid_state_scan_uses_authored_emitter_span(lidar_stage):
+    from pxr import Sdf
+
+    prim, readings = lidar_stage
+    core = "omni:sensor:Core:"
+    prim.CreateAttribute(core + "scanType", Sdf.ValueTypeNames.Token).Set("SOLID_STATE")
+    prim.CreateAttribute(core + "emitterState:s001:azimuthDeg", Sdf.ValueTypeNames.FloatArray).Set(
+        [240, 120, 160, 200]
+    )
+    readings["/Bumper"] = SimpleNamespace(timestampNs=1, x=[59, -45], z=[2, 5])
+    output = setup_output({}, lidars_2d=[Lidar2dOutput("scan", "/Bumper")])
+    frames = []
+    output.register(frames.append)
+    output.step(1.0)
+    np.testing.assert_allclose(frames[0].data["angles"], np.deg2rad([-60, -30, 0, 30]))
+    np.testing.assert_array_equal(frames[0].data["ranges"], [5, -1, -1, 2])
 
 
 @pytest.mark.parametrize(("clouds", "scans"), [
