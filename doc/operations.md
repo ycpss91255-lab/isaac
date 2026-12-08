@@ -94,9 +94,9 @@ To preview worktree cleanup, use `scripts/worktree-prune.sh <workspace> --dry-ru
 
 ## Running multiple instances
 
-One instance per checkout is the deliberate default. This repo removed its built-in support for running several instances from one checkout ([ADR-0019](adr/0019-remove-same-repo-multi-instance.md)). To run N instances, use multi_run to launch this repo's `compose.yaml` N times. The design is recorded in [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15).
+Run one instance per checkout, using separate checkouts configured with `just setup slug` for parallel runs ([ADR-0019](adr/0019-remove-same-repo-multi-instance.md), [multi_run#15 design](https://github.com/ycpss91255-lab/multi_run/issues/15)).
 
-- Give each instance a unique compose project name with `-p <name>`. This keeps `just docker stop` scoped to its own instance and prevents a new run from adopting a stale instance.
+- For a project started manually with Compose, run `docker compose -p <name> down` with the same project name used at startup.
 - Each instance needs its own isolated `isaac-sim/` cache and data tree. Sharing writable cache directories silently corrupts the Kit cache of an already running instance. See [Cache layout](#cache-layout).
 - Parallel headless runs need no port overrides. Override ports only for streaming.
 
@@ -204,7 +204,7 @@ The base no longer ships the ROS 2 app templates. See the [original Python and C
 
 ### Python output API (isaac#365)
 
-`isaac_devkit.output.setup_output` always delivers simulation data through Python callbacks without ROS. It does not read an environment variable to select the output path. Kinds: `rgb` (uint8 `(H, W, 3)`), `depth` (float32 `(H, W)`), `joint_state` (`names` / `positions` / `velocities` / `efforts`), `imu` (`lin_acc` / `ang_vel` / `orientation`, order `w, x, y, z`), `lidar_3d` (C-contiguous float32 `(N, 3)` XYZ points in meters), and `lidar_2d` (paired float32 `(N,)` vectors of `ranges` in meters and increasing `angles` in radians on a fixed grid from the USD lidar profile; unfilled ranges are `-1`, and each bin keeps the last GMO return). The GPU to CPU copy happens only for kinds that have a registered consumer. The `isaac_ros_io` plugin provides ROS output through `ISAAC_IO_PLUGIN` (ADR-0025 has been superseded).
+`isaac_devkit.output.setup_output` always delivers simulation data through Python callbacks without ROS. It does not read an environment variable to select the output path. Kinds: `rgb` (uint8 `(H, W, 3)`), `depth` (float32 `(H, W)`), `joint_state` (`names` / `positions` / `velocities` / `efforts`), `imu` (`lin_acc` / `ang_vel` / `orientation`, order `w, x, y, z`), `lidar_3d` (C-contiguous float32 `(N, 3)` XYZ points in meters), and `lidar_2d` (paired float32 `(N,)` vectors of `ranges` in meters and increasing `angles` in radians on a fixed grid from the USD lidar profile; unfilled ranges are `-1`, and each bin keeps the last GMO return). The GPU to CPU copy happens only for kinds that have a registered consumer. The `isaac_ros_io` plugin provides ROS output through `ISAAC_IO_PLUGIN`.
 RGB, depth, and both lidar callbacks deliver each sample once. Physics-only steps after a render produce no more callbacks for that sample.
 
 Depth is delivered as the official API returns it. Pixels with no object are `+inf` (use `np.isfinite`, not `== 0`).
@@ -259,7 +259,7 @@ First headless launch spends 1–3 min compiling shaders; subsequent launches st
 
 ## Container user
 
-The container runs as a host-UID-aligned non-root user (`USER_NAME` from `.env`, UID 1000 by default). The user is added, by numeric gid, to the group of the base image's official account (probed from its `USER`, not hard-coded) so it can read `/isaac-sim/*` (mode `0750`). The MJCF importer and its UI grant this group write access to their `data` directories and the importer’s `data/mjcf` directory so the UI can export beside the source XML. Files written through `~/work` (mounted to `${WS_PATH}` on the host) keep their host owner — no `chown` dance.
+The container runs as a host-UID-aligned non-root user (`USER_NAME` from `.env.generated`, UID 1000 by default). The user is added, by numeric gid, to the group of the base image's official account (probed from its `USER`, not hard-coded) so it can read `/isaac-sim/*` (mode `0750`). The MJCF importer and its UI grant this group write access to their `data` directories and the importer’s `data/mjcf` directory so the UI can export beside the source XML. Files written through `~/work` (mounted to `${WS_PATH}` on the host) keep their host owner — no `chown` dance.
 
 Interactive Bash loads `~/.bashrc.d/*.sh` using the upstream Bash configuration. The legacy ROS workspace helper `swc` has been removed.
 

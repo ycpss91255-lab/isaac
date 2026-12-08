@@ -2,7 +2,7 @@
 
 目前的 [IsaacDriver](../../framework/isaac_devkit/driver.py) 以 `USD` 開啟場景，並提供 `setup(stage)`、`main()`、`shutdown()`。下文的 Isaac Lab 啟動方案已由 [ADR-0026](0026-drop-isaac-lab-dependency.md) 取代。
 
-4 個 driver script 共享 ~60 行 boilerplate（SimulationApp init、signal handler、stage open、scene defaults、shutdown）。隨著 Docker stage 整合（ycpss91255-docker/isaac#28）引入 `ISAAC_LIVESTREAM` env var，需要一個共用入口讀取該 env var 並配置 `SimulationApp`。直接在 4 個 driver 各自 patch 是 copy-paste — 應該抽 base class。
+4 個 driver script 共享 ~60 行 boilerplate（SimulationApp init、signal handler、stage open、scene defaults、shutdown）。隨著 Docker stage 整合（ycpss91255-lab/isaac#28）引入 `ISAAC_LIVESTREAM` env var，需要一個共用入口讀取該 env var 並配置 `SimulationApp`。直接在 4 個 driver 各自 patch 是 copy-paste — 應該抽 base class。
 
 **Decision**: 採 **Lifecycle-Only Pattern**（Pattern B）— base class 管 init/shutdown lifecycle，subclass 完全控制 main loop。
 
@@ -44,6 +44,8 @@ Isaac Sim 5.1 的 3-way signal handler 衝突（Kit handler + driver handler + r
 
 ### 模組位置: `script/isaac_driver.py`（flat）
 
+> 現行模組位於 [`framework/isaac_devkit/driver.py`](../../framework/isaac_devkit/driver.py)。
+
 跟現有 `camera_setup.py` 同級。當 `script/` 下 helper 超過 2 個時重構為 `script/lib/` 子目錄。
 
 ## Consequences
@@ -55,16 +57,18 @@ Isaac Sim 5.1 的 3-way signal handler 衝突（Kit handler + driver handler + r
 
 ## Cross-references
 
-- **ycpss91255-docker/isaac#28**: Docker stage 整合（headless / headless-stream），`ISAAC_LIVESTREAM` env var 來源
-- **ycpss91255/isaac#23**: 實作 issue
+- **ycpss91255-lab/isaac#28**: Docker stage 整合（headless / headless-stream），`ISAAC_LIVESTREAM` env var 來源
+- **ycpss91255-lab/isaac#23**: 實作 issue
 - **ADR-0007**: custom streaming Kit experience（`isaacsim.exp.base.python.streaming.kit`），由 `create_sim_app()` 在 `ISAAC_LIVESTREAM=2` 時自動選用（此自訂 experience 已由 [isaac#484](https://github.com/ycpss91255-lab/isaac/issues/484) 取代。）
 - [isaac_physics_test#38](https://github.com/ycpss91255-lab/isaac_physics_test/issues/38) 保存 L2/L3 的物理驗證。
 
 ## Editorial note (2026-06-11)
 
-Incidental application-specific example names in this ADR were replaced with generic wording (camera-bot example) as part of the base-repo convergence (ADR-0017, #128). Decision content is unchanged (the `USD` class attr is replaced by `SCENE` per ADR-0017 section 9, recorded there); the original wording is preserved in git history.
+Incidental application-specific example names in this ADR were replaced with generic wording (camera-bot example) as part of the base-repo convergence (ADR-0017, #128). At the time, ADR-0017 section 9 specified `SCENE` in place of `USD`. The [current driver](../../framework/isaac_devkit/driver.py) opens the stage specified by `USD`.
 
 ## Amendment: realized on Isaac Lab AppLauncher + SimulationContext (ADR-0018, 2026-06-15)
+
+> [ADR-0026](0026-drop-isaac-lab-dependency.md) supersedes the Isaac Lab implementation described in this amendment. The current [`IsaacDriver`](../../framework/isaac_devkit/driver.py) starts Isaac Sim directly.
 
 This ADR chose the lifecycle-only pattern (base class owns init/shutdown, subclass owns the main loop) and pointed at Isaac Lab's `AppLauncher` and the Isaac Sim standalone examples as the industry precedent for it. ADR-0018 (the Isaac Lab spawn-backend re-base) now *realizes* the driver on those very primitives instead of merely aligning with them: `IsaacDriver` launches the app via Isaac Lab `AppLauncher` (using its `app`) rather than constructing a raw `SimulationApp`, and runs the loop via `SimulationContext` (`sim.step()`). The `ISAAC_LIVESTREAM` (0/1/2) selection described above maps directly onto `AppLauncher`'s `HEADLESS` / `LIVESTREAM={1,2}` env vars (CLI args override), so `create_sim_app` becomes "set these env/args and hand back `AppLauncher(...).app`"; `enable_cameras` must be set so cameras render under headless (watch the known headless+enable_cameras item, Isaac Lab issue #3250).
 

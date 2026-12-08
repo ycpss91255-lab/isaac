@@ -56,4 +56,3 @@ log/
 .idea/
 .DS_Store
 /script/**/*.log
-/src/script/**/*.log
