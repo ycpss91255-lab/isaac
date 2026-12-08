@@ -119,7 +119,7 @@ To validate a USD asset, use Isaac Sim’s [Asset Validation](https://docs.isaac
 
 The [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) also accepts the server hostname without a port. Connect one client at a time.
 
-`config/host.yaml` is a gitignored, per-host file. The post-run hook copies it into Isaac and mounts it in the viewer. The web-viewer entrypoint uses `network.public_ip` for `SIGNALING_SERVER`. On the Isaac side, `runheadless-host-config.sh` passes the address to Kit as `--/exts/omni.kit.livestream.app/primaryStream/publicIp`. The Python `IsaacDriver` also sets this argument when `ISAAC_LIVESTREAM` is `1` or `2`. For the driver, `PUBLIC_IP` overrides the file value, and an explicit endpoint in `ISAAC_KIT_EXTRA_ARGS` takes precedence over both.
+To create the gitignored per-host file, copy `script/host.yaml.example` to `config/host.yaml`. The post-run hook copies it into Isaac and mounts it in the viewer. The web-viewer entrypoint uses `network.public_ip` for `SIGNALING_SERVER`. On the Isaac side, `runheadless-host-config.sh` passes the address to Kit as `--/exts/omni.kit.livestream.app/primaryStream/publicIp`. The Python `IsaacDriver` also sets this argument when `ISAAC_LIVESTREAM` is `1` or `2`. For the driver, `PUBLIC_IP` overrides the file value, and an explicit endpoint in `ISAAC_KIT_EXTRA_ARGS` takes precedence over both.
 
 For `SimulationApp(config)` scripts, `parse_livestream_env` enables the WebRTC extension in headless mode for `ISAAC_LIVESTREAM=1` or `2`. `IsaacDriver` loads NVIDIA’s bundled streaming experience for both values.
 When the driver uses `PUBLIC_IP`, it raises `ValueError` if the value contains characters outside `[A-Za-z0-9.-]`.

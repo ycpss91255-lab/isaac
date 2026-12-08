@@ -52,6 +52,7 @@ _PATH_RULES = (
         "script/ci/visual_e2e/*",
         "script/runheadless-host-config.sh",
         "script/host_yaml.sh",
+        "script/host.yaml.example",
         "script/hooks/post/*",
         "script/standalone_livestream_smoke.py",
         ".github/workflows/ci-stream-*",
