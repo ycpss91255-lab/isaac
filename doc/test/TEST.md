@@ -213,19 +213,19 @@ The shared host.yaml parser (`script/host_yaml.sh`) resolves `network.public_ip`
 | `host_yaml: clean quoted value` | A quoted IPv4 is returned verbatim. |
 | `host_yaml: strips a trailing inline comment (#104)` | `public_ip: "1.2.3.4"  # note` yields `1.2.3.4`, not the comment. |
 | `host_yaml: trims whitespace on an unquoted value` | Leading/trailing whitespace is removed. |
-| `host_yaml: accepts a hostname` | A DNS hostname passes validation. |
+| `host_yaml: accepts a hostname` | A single-quoted DNS hostname passes validation. |
 | `host_yaml: absent file -> empty, rc 0` | A missing file resolves to empty (localhost-only), no error. |
-| `host_yaml: key absent -> empty, no warning` | A file without `public_ip` resolves to empty with no warning. |
+| `host_yaml: key absent -> empty, no warning` | An empty `public_ip` outside `network` resolves to an empty value without a warning. |
 | `host_yaml: key present but empty -> empty value + warning (#104)` | Distinguishes "not configured" from "configured but unparseable" -- warns on stderr. |
 | `host_yaml: invalid value (metacharacters) -> rc 1 + error (#104)` | A value with illegal characters fails fast with an error instead of passing garbage to Kit / the viewer. |
-| `host_yaml: resolve_port reads a numeric livestream port` | `resolve_port` returns the `livestream.ports.signal` integer. |
+| `host_yaml: resolve_port reads a numeric livestream port` | `livestream.ports.signal` and `network.public_ip` resolve even when earlier sections contain the same keys. |
 | `host_yaml: resolve_port resolves each of signal/media/serve/api` | All four port keys resolve independently. |
 | `host_yaml: resolve_port strips a trailing inline comment` | An inline `# override` comment is stripped from the port value. |
 | `host_yaml: resolve_port absent key -> empty, rc 0, no warning` | A missing port key resolves to empty (omit => default), no warning. |
 | `host_yaml: resolve_port present-but-empty -> empty, rc 0 (omit => default)` | A present-but-blank key (e.g. `media:`) is treated as omitted, no warning. |
 | `host_yaml: resolve_port absent file -> empty, rc 0` | A missing file resolves every port to empty. |
 | `host_yaml: resolve_port non-numeric -> rc 1 + error` | A non-numeric port fails fast with an error. |
-| `host_yaml: resolve_port out-of-range -> rc 1 + error` | A port outside 1..65535 fails fast with an error. |
+| `host_yaml: resolve_port out-of-range -> rc 1 + error` | Both endpoints of 1..65535 are valid. Out-of-range values and leading zeros produce a port validation error. |
 | `host_yaml: resolve_stream_ui accepts scene and ui` | Reads both modes from a quoted YAML scalar with a trailing comment. |
 | `host_yaml: resolve_stream_ui returns empty for a missing file` | A missing host.yaml leaves the mode unspecified. |
 | `host_yaml: resolve_stream_ui ignores ui outside livestream` | An unrelated section can contain its own `ui` key. |
@@ -267,7 +267,7 @@ The runheadless wrapper reads ports and the stream picture from the caller envir
 
 ## test/bats/smoke/post_run_hook_spec.bats (27)
 
-Post-run hook (`script/hooks/post/run.sh`, base #440): on `run.sh -t stream -d`, copies host.yaml into the Isaac container and starts the per-project `${USER_NAME}-${IMAGE_NAME}-owv<suffix>` web-viewer (#237, isaac#238). The WebRTC livestream ports are sourced from `host.yaml` (#231), not hardcoded. base v0.42.0 removed `--instance` / `INSTANCE_SUFFIX` (base#666); the viewer suffix is now derived from the resolved `PROJECT_NAME` (empty when it equals the default `${DOCKER_HUB_USER}-${IMAGE_NAME}` -> byte-identical to today's names, `-<remainder>` for any distinct project; owv#55). A distinct `PROJECT_NAME` is the internal isolation seam for CI/tooling (a distinct compose project + per-project viewer name, so a CI actor never reaps a co-hosted manual stack), not a return of user-facing same-repo multi-instance, which ADR-0019 removed as a feature. The Isaac stream container name is base-fixed by `compose.yaml` `container_name` (no suffix; residual co-host collision filed as base#920), so the `docker cp` target is that fixed name. The tests use `POST_RUN_DRYRUN=1` for the launch plan and a Docker stub for image selection.
+Post-run hook (`script/hooks/post/run.sh`, base #440): on `run.sh -t stream -d`, copies host.yaml into the Isaac container and starts the per-project `${USER_NAME}-${IMAGE_NAME}-owv<suffix>` web-viewer (#237, isaac#238). The WebRTC livestream ports are sourced from `host.yaml` (#231), not hardcoded. base v0.42.0 removed `--instance` / `INSTANCE_SUFFIX` (base#666); the viewer suffix is now derived from the resolved `PROJECT_NAME` (empty when it equals the default `${DOCKER_HUB_USER}-${IMAGE_NAME}` -> byte-identical to today's names, `-<remainder>` for any distinct project; owv#55). A distinct `PROJECT_NAME` is the internal isolation seam for CI/tooling (a distinct compose project + per-project viewer name, so a CI actor never reaps a co-hosted manual stack), not a return of user-facing same-repo multi-instance, which ADR-0019 removed as a feature. The hook copies configuration to the explicit `ISAAC_STREAM_CONTAINER` or looks up the running stream service by Compose project and service labels. Dry runs and empty lookup results use the legacy name. The tests use a Docker stub for container lookup, copies, and image selection.
 
 | Test | Description |
 |------|-------------|
@@ -286,7 +286,7 @@ Post-run hook (`script/hooks/post/run.sh`, base #440): on `run.sh -t stream -d`,
 | `post-run: the copied env file contains the configured stream picture and ports` | Captures the copy payload and checks the scene mode and signal port together. |
 | `post-run: invalid livestream port aborts with rc 1 (#231)` | A non-numeric / out-of-range port fails the hook via the shared resolver. |
 | `post-run: viewer container name derives from IMAGE_NAME (per-stack)` | The viewer name is `${USER_NAME}-${IMAGE_NAME}-owv<suffix>` (here, default project, `alice-isaac-owv`): `docker rm -f alice-isaac-owv` precedes `docker run --name alice-isaac-owv` (idempotent); the default project carries an empty suffix, while a distinct `PROJECT_NAME` appends `-<remainder>` (see the distinct-PROJECT_NAME test below, isaac#238/owv#55); two isolated stacks no longer collide (#237). |
-| `post-run: host.yaml present is copied into the default Isaac container` | A present host.yaml is `docker cp`'d to the default Isaac container `${USER_NAME}-${IMAGE_NAME}-stream` at `/etc/host.yaml` (no `-<instance>` suffix). |
+| `post-run: host.yaml present is copied into the default Isaac container` | An empty Compose lookup falls back to `${USER_NAME}-${IMAGE_NAME}-stream:/etc/host.yaml`. |
 | `post-run: invalid host.yaml aborts with rc 1` | Garbage in host.yaml fails the hook (validated on the host first). |
 | `post-run: identity is read from .env.generated, not .env (base A2 model)` | With only `.env.generated`, the hook targets `alice-isaac-stream` and runs the pinned published viewer image. |
 | `post-run: .env overlays .env.generated identity (user override wins)` | `.env` (sourced second) overrides `.env.generated`: a `USER_NAME=bob` overlay yields `bob-isaac-stream`. |
@@ -294,8 +294,8 @@ Post-run hook (`script/hooks/post/run.sh`, base #440): on `run.sh -t stream -d`,
 | `post-run: a missing viewer image is pulled before it runs (#284)` | A failed image inspection triggers a pull before the viewer starts. |
 | `post-run: a locally present viewer image runs without a pull (#284)` | A successful inspection lets the viewer start directly from the cached image. |
 | `post-run: OWV_IMAGE overrides the image inspected, pulled and run (#284)` | All three operations use the image selected by `OWV_IMAGE`. |
-| `post-run: a distinct PROJECT_NAME suffixes the viewer; the Isaac cp target stays base-fixed (owv#55, isaac#238)` | With `PROJECT_NAME=alice-isaac-demo` in `.env.generated` (a distinct project a CI actor pins), the viewer is `alice-isaac-owv-demo` (rm + `--name`) and the `docker cp` target stays the base-fixed `alice-isaac-stream`; guards that a per-project-suffixed `alice-isaac-stream-demo:` cp target never appears. base v0.42.0 removed `INSTANCE_SUFFIX` (base#666); the residual co-host collision on the fixed stream name is base#920. |
-| `post-run: ISAAC_STREAM_CONTAINER retargets the Isaac cp (per-run smoke name, isaac#291)` | With `ISAAC_STREAM_CONTAINER=alice-isaac-stream-isaac-smoke-7-1` (what the nightly smoke exports after renaming its stream container), both `docker cp` targets -- `/etc/host.yaml` and `/etc/isaac/livestream-ports.env` -- are that container; the base-fixed `alice-isaac-stream` is never a cp target. |
+| `post-run: a distinct PROJECT_NAME suffixes the viewer and selects its Compose stream container` | With project `alice-isaac-demo`, the viewer is `alice-isaac-owv-demo` and the hook copies to `alice-isaac-demo-stream-1`. The dry run shows the legacy copy target. |
+| `post-run: ISAAC_STREAM_CONTAINER retargets the Isaac cp (per-run smoke name, isaac#291)` | An explicit container name bypasses discovery and receives both `/etc/host.yaml` and `/etc/isaac/livestream-ports.env`. |
 | `post-run: physics_engine alone is handed off to Isaac` | A host.yaml with only `physics_engine` still writes `ISAAC_PHYSICS_ENGINE` into the env file copied to Isaac. |
 | `post-run: invalid physics engine aborts before copying host config` | An unknown engine aborts the hook before anything is copied. |
 

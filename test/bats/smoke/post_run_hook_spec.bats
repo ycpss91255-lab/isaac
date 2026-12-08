@@ -134,12 +134,17 @@ teardown() {
   ! echo "${output}" | grep -qE 'owv-'
 }
 
-@test "post-run: a distinct PROJECT_NAME suffixes the viewer; the Isaac cp target stays base-fixed (owv#55, isaac#238)" {
+@test "post-run: a distinct PROJECT_NAME suffixes the viewer and selects its Compose stream container" {
   printf 'USER_NAME=alice\nIMAGE_NAME=isaac\nDOCKER_HUB_USER=alice\nPROJECT_NAME=alice-isaac-demo\n' \
     > "${REPO}/.env.generated"
   printf 'network:\n  public_ip: "127.0.0.1"\n' > "${REPO}/config/host.yaml"
-  run --separate-stderr "${HOOK}" -t stream -d
+  run_with_docker_stub 0 alice-isaac-demo-stream-1
+  diff -u <(echo "cp ${REPO}/config/host.yaml alice-isaac-demo-stream-1:/etc/host.yaml") \
+    <(awk '$1 == "cp"' "${DOCKER_LOG}")
+  : > "${DOCKER_LOG}"
+  POST_RUN_DRYRUN=1 run --separate-stderr "${HOOK}" -t stream -d
   [ "$status" -eq 0 ]
+  [ ! -s "${DOCKER_LOG}" ]
   echo "${output}" | grep -qE 'docker rm -f alice-isaac-owv-demo'
   echo "${output}" | grep -qE 'docker run .*--name alice-isaac-owv-demo'
   echo "${output}" | grep -qE 'docker cp .*alice-isaac-stream:/etc/host.yaml'
@@ -157,6 +162,11 @@ teardown() {
   echo "${output}" | grep -qE 'docker cp .* alice-isaac-stream-isaac-smoke-7-1:/etc/isaac/livestream-ports.env'
   run grep -qE 'docker cp .* alice-isaac-stream:/' <<< "${output}"
   [ "$status" -ne 0 ]
+  PROJECT_NAME=alice-isaac-demo ISAAC_STREAM_CONTAINER=alice-isaac-stream-isaac-smoke-7-1 \
+    run_with_docker_stub 0 alice-isaac-demo-stream-1
+  grep -Fxq "cp ${REPO}/config/host.yaml alice-isaac-stream-isaac-smoke-7-1:/etc/host.yaml" "${DOCKER_LOG}"
+  grep -Eq '^cp .* alice-isaac-stream-isaac-smoke-7-1:/etc/isaac/livestream-ports\.env$' "${DOCKER_LOG}"
+  [[ "$(<"${DOCKER_LOG}")" != *"ps "* ]]
 }
 
 @test "post-run: host.yaml present is copied into the default Isaac container" {
@@ -165,6 +175,8 @@ teardown() {
   [ "$status" -eq 0 ]
   echo "${output}" | grep -qE 'docker cp .*alice-isaac-stream:/etc/host.yaml'
   ! echo "${output}" | grep -qE 'docker cp .*alice-isaac-stream-[^:]'
+  PROJECT_NAME=alice-isaac-demo run_with_docker_stub 0
+  grep -Fxq "cp ${REPO}/config/host.yaml alice-isaac-stream:/etc/host.yaml" "${DOCKER_LOG}"
 }
 
 @test "post-run: invalid host.yaml aborts with rc 1" {
@@ -203,12 +215,17 @@ teardown() {
 run_with_docker_stub() {
   unset POST_RUN_DRYRUN
   export INSPECT_STATUS="$1"
+  export STUB_STREAM_CONTAINER="${2:-}"
   export DOCKER_LOG="${REPO}/docker.log"
   mkdir -p "${REPO}/bin"
   cat > "${REPO}/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${DOCKER_LOG}"
-if [[ "$1" == cp && "$3" == alice-isaac-stream:/etc/isaac/livestream-ports.env ]]; then
+if [[ "$1" == ps && " $* " == *" --filter label=com.docker.compose.project=alice-isaac-demo "* &&
+      " $* " == *" --filter label=com.docker.compose.service=stream "* && " $* " == *" --format {{.Names}} "* ]]; then
+  printf '%s\n' "${STUB_STREAM_CONTAINER}"
+fi
+if [[ "$1" == cp && "$3" == *:/etc/isaac/livestream-ports.env ]]; then
   cp "$2" "${FILE_PATH}/livestream-ports.env"
 fi
 if [[ "$1" == image && "$2" == inspect ]]; then

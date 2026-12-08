@@ -1,38 +1,59 @@
 #!/usr/bin/env bash
 
-_hy_extract_scalar() {
-  awk -v key="$2" '
-    $0 ~ ("^[[:space:]]*" key ":") {
-      sub(/^[[:space:]]*[^:]*:[[:space:]]*/, "")
-      sub(/[[:space:]]*#.*$/, "")
-      gsub(/"/, "")
-      gsub(/^[[:space:]]+|[[:space:]]+$/, "")
-      print
-      exit
+_hy_block_scalar() {
+  local file="$1"
+  shift
+  [ -f "${file}" ] || return 0
+  awk -v path="$*" '
+    BEGIN {
+      count = split(path, keys, " ")
+      comment = (path == "network public_ip" || path ~ /^livestream ports /) ? "#.*$" : "[[:space:]]+#.*$"
     }
-  ' "$1" 2>/dev/null || true
-}
-
-_hy_extract() {
-  _hy_extract_scalar "$1" public_ip
+    /^[[:space:]]*(#|$)/ { next }
+    {
+      indent = match($0, /[^[:space:]]/) - 1
+      if (found && indent <= indents[depth]) exit
+      if (!found) {
+        while (depth && indent <= indents[depth]) depth--
+        indents[++depth] = indent
+        sub(/^[[:space:]]*/, "")
+        matches[depth] = (depth == 1 || matches[depth - 1]) && index($0, keys[depth] ":") == 1
+        if (!matches[depth]) next
+        $0 = substr($0, length(keys[depth]) + 2)
+        if (depth < count) {
+          matches[depth] = ($0 ~ /^[[:space:]]*(#.*)?$/)
+          next
+        }
+        found = 1
+      }
+      sub(comment, "")
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+      if (length($0)) value = value (length(value) ? "\n" : "") $0
+    }
+    END {
+      if (!found) exit
+      if (value ~ /^".*"$/ || value ~ /^\047.*\047$/) value = substr(value, 2, length(value) - 2)
+      print value
+    }
+  ' "${file}"
 }
 
 _hy_has_key() {
-  grep -qE '^[[:space:]]*public_ip:' "$1" 2>/dev/null
+  _hy_block_scalar "$@" | grep -q "^"
 }
 
 resolve_public_ip() {
   local file="$1" val
   [ -f "${file}" ] || return 0
-  val="$(_hy_extract "${file}")"
+  val="$(_hy_block_scalar "${file}" network public_ip)" || return 1
   if [ -z "${val}" ]; then
-    if _hy_has_key "${file}"; then
+    if _hy_has_key "${file}" network public_ip; then
       printf '[host.yaml] WARN: public_ip present but empty/unparseable in %s; remote browser access disabled (localhost only).\n' \
         "${file}" >&2
     fi
     return 0
   fi
-  if ! printf '%s' "${val}" | grep -qE '^[A-Za-z0-9.-]+$'; then
+  if [[ ! "${val}" =~ ^[A-Za-z0-9.-]+$ ]]; then
     printf '[host.yaml] ERROR: invalid public_ip %s in %s (expected IPv4 / hostname chars A-Za-z0-9.-).\n' \
       "'${val}'" "${file}" >&2
     return 1
@@ -43,11 +64,10 @@ resolve_public_ip() {
 resolve_port() {
   local file="$1" key="$2" val
   [ -f "${file}" ] || return 0
-  val="$(_hy_extract_scalar "${file}" "${key}")"
+  val="$(_hy_block_scalar "${file}" livestream ports "${key}")" || return 1
   [ -n "${val}" ] || return 0
-  if ! printf '%s' "${val}" | grep -qE '^[0-9]+$' \
-    || [ "${val}" -lt 1 ] || [ "${val}" -gt 65535 ]; then
-    printf '[host.yaml] ERROR: invalid %s port %s in %s (expected an integer 1..65535).\n' \
+  if [[ ! "${val}" =~ ^[0-9]{1,5}$ || "${val}" == 0* ]] || (( val > 65535 )); then
+    printf '[host.yaml] ERROR: invalid %s port %s in %s (expected an integer 1..65535 without leading zeros).\n' \
       "${key}" "'${val}'" "${file}" >&2
     return 1
   fi
@@ -61,44 +81,9 @@ resolve_viewer_url() {
   printf 'http://%s:%s\n' "${host:-localhost}" "${port:-5173}"
 }
 
-_hy_block_scalar() {
-  local file="$1" key="$2" parent="${3:-}" value
-  [ -f "${file}" ] || return 0
-  value="$(awk -v key="${key}" -v parent="${parent}" '
-    /^[[:space:]]*(#|$)/ { next }
-    {
-      indent = match($0, /[^[:space:]]/) - 1
-      if (!root_seen) { root_indent = indent; root_seen = 1 }
-      if (found && indent <= key_indent) exit
-    }
-    indent == root_indent {
-      in_parent = (parent && $0 ~ ("^[[:space:]]*" parent ":[[:space:]]*(#.*)?$"))
-      key_indent = root_indent
-      if (parent) { key_indent = -1; next }
-    }
-    !parent || in_parent {
-      if (key_indent == -1) key_indent = indent
-      if (indent == key_indent && $1 == key ":") {
-        found = 1
-        sub(/^[[:space:]]*[^:]*:/, "")
-      }
-      if (found) {
-        sub(/[[:space:]]+#.*$/, "")
-        gsub(/^[[:space:]]+|[[:space:]]+$/, "")
-        if (length($0)) print
-      }
-    }
-  ' "${file}")" || return 1
-  case "${value}" in
-    \"*\") value="${value:1:-1}" ;;
-    \'*\') value="${value:1:-1}" ;;
-  esac
-  printf '%s' "${value}"
-}
-
 resolve_stream_ui() {
   local file="$1" value
-  value="$(_hy_block_scalar "${file}" ui livestream)" || return 1
+  value="$(_hy_block_scalar "${file}" livestream ui)" || return 1
   case "${value}" in
     ''|scene|ui) printf '%s' "${value}" ;;
     *)
