@@ -1,5 +1,6 @@
 import math
 import os
+import re
 from pathlib import Path
 from typing import NamedTuple, Optional
 
@@ -240,7 +241,9 @@ def to_spawn_specs(scene, repo_root):
         instances = generate_instances(obj_entry)
         for inst_idx, inst in enumerate(instances):
             obj_usd = resolve_model_path(inst["model"], repo_root)
-            prim_name = Path(inst["model"]).stem
+            prim_name = re.sub(r"[^A-Za-z0-9_]", "_", Path(inst["model"]).stem)
+            if prim_name[:1].isdigit():
+                prim_name = f"_{prim_name}"
             prim_path = f"/World/Objects/{prim_name}_{idx}_{inst_idx}"
             specs.append(
                 _usd_spec(

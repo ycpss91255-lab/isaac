@@ -28,6 +28,7 @@ _env_generated() {
   run bash "${script}" --help
   assert_success
   assert_output --partial "checkout_identity.sh guard <build|run|stop>"
+  [[ "${lines[-1]}" == *. ]]
 }
 
 @test "checkout_identity: slug is deterministic for one path" {
