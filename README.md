@@ -2,29 +2,19 @@
 
 **[English](README.md)** | **[繁體中文](doc/README.zh-TW.md)** | **[简体中文](doc/README.zh-CN.md)** | **[日本語](doc/README.ja.md)**
 
-A reusable base repository for NVIDIA Isaac Sim 6.2.0. The Docker development environment is built on [`ycpss91255-lab/base`](https://github.com/ycpss91255-lab/base).
-
-Downstream projects pin this repository as a Git submodule and import the shared Python framework from [framework/isaac_devkit/](framework/isaac_devkit/). Import the driver with `from isaac_devkit.driver import IsaacDriver`. [src/](src/README.md) contains driver scripts outside the downstream framework contract.
-
-Scene assembly uses Isaac Sim Core Experimental. Downstream ROS applications connect through the driver plugin. [ROS I/O](https://github.com/ycpss91255-lab/isaac_ros_io)
-
 See the [base contract](src/doc/adr/0017-isaac-base-repo-convergence-contract.md) for the driver, USD input and Python I/O interfaces. The [decision records](src/doc/adr/) link historical designs to their current implementations and maintainers.
 
 ## Prerequisites
 
-- NVIDIA Linux x86_64 driver `595.58.03` (version tested by NVIDIA for Isaac Sim 6.2.0). [Official requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+- NVIDIA Linux x86_64 driver `595.58.03` or newer. [Official requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 - GPU `>= RTX 4080` (or equivalent), VRAM `>= 16 GB`
-- ~50 GB free disk. A runtime image is about 21 GB, including the 20.7 GB NGC base. Stages share layers. Allow extra space for BuildKit and 5–10 GB for caches after the first launch.
+- ~50 GB of free disk space
 
 Install Git, curl, Docker Engine with the Compose v2 CLI or later, and NVIDIA Container Toolkit. Your user needs access to Docker and the NGC and GHCR registries.
 
-## Differences from the official NVIDIA image
+## Start NVIDIA Isaac Sim
 
-NVIDIA supplies `nvcr.io/nvidia/isaac-sim:6.2.0.1`. This repo matches the host UID/GID, provides writable Kit caches, mounts the driver framework, and adds `gui`, `headless` and `stream` launch modes.
-
-## First launch
-
-Use a standalone clone outside any directory ending in `_ws`. This makes the checkout the workspace mounted at `~/work` and puts the scene launcher on the container’s Python path.
+Clone outside any directory ending in `_ws` so the container mounts this checkout at `~/work`.
 
 ```bash
 cd "$HOME"
@@ -32,19 +22,22 @@ git clone https://github.com/ycpss91255-lab/isaac.git isaac
 cd isaac
 ```
 
-If `just --version` differs from the checkout’s pin, install the pinned version on the host:
+Check `just --version`. If just is missing or older than `1.33.0`, install the checkout’s recommended version on the host.
 
 ```bash
 pin="$(./.base/dist/script/base/just-version.sh)"
 mkdir -p "$HOME/.local/bin"
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$pin"
 export PATH="$HOME/.local/bin:$PATH"
+```
+
+```bash
 just --version
 docker compose version
 nvidia-smi
 ```
 
-Give this checkout its own image and Compose project. Run these commands from the clone. The first run creates host-owned caches and sets `ACCEPT_EULA=Y`; proceed if you accept the NVIDIA Isaac Sim EULA. For multiple checkouts, see [multi_run](https://github.com/ycpss91255-lab/multi_run).
+If you accept the NVIDIA Isaac Sim EULA (`ACCEPT_EULA=Y`), configure a separate image and Compose project for this checkout.
 
 ```bash
 slug="isaac-$(pwd -P | sha256sum | cut -c1-12)"
@@ -53,7 +46,7 @@ just docker setup set --local project.name "$slug"
 just docker setup apply
 ```
 
-Choose one of the following modes. Run the commands on the host from the same checkout.
+Build the mode you need (`gui`, `headless` or `stream`) from `nvcr.io/nvidia/isaac-sim:6.2.0.1` with your host UID/GID. Run the commands from this checkout.
 
 ### Development shell
 
@@ -73,19 +66,21 @@ just docker run -t headless -d
 just docker exec -t headless /isaac-sim/python.sh -c 'from isaacsim import SimulationApp; app = SimulationApp({"headless": True}); app.update(); print("KIT_OK", flush=True); app.close()'
 ```
 
-The Python command starts Kit inside the container, advances it once, prints `KIT_OK` and exits. To play the `cube_cylinder.usda` included in the image, run the following command. Press Ctrl+C to stop playback.
+After `KIT_OK` appears and the command exits, check that `just --list --list-submodules` shows `scene usd *args` under `run`. Start the bundled scene.
 
 ```bash
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
-Run `just --list --list-submodules` from the repository root to see the arguments and description for `run scene`.
+After `Simulation App Startup Complete` and `app ready` appear in the terminal, check the current Kit log under `isaac-sim/kit/logs/` for `cube_cylinder.usda opened successfully`. Ctrl+C can return you to the host prompt while `run_scene.py` keeps running. To stop playback and the container, run this in a second host terminal in the same checkout.
+
+```bash
+just docker stop
+```
 
 ## Connecting to the WebRTC livestream
 
 <a id="stream-viewer"></a>
-
-### Browser viewer and standalone drivers
 
 For a local viewer, use the defaults. For LAN access, copy `config/host.yaml.example` to `config/host.yaml` and set `network.public_ip` to the server address reachable from the client. When using this file, set `ISAAC_STREAM_CONTAINER` to the Compose container name so the run hook can copy the configuration.
 
@@ -95,7 +90,7 @@ just docker build -t stream
 just docker run -t stream -d
 ```
 
-The stream stage starts idle. Its post-run hook starts the browser viewer using `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0`. Run one Kit workload at a time. For a visible check, start the bundled scene, open the browser viewer and look for a red cube on a gray floor. The first shader compilation can take several minutes.
+Run one Kit workload at a time. For the bundled scene, wait for `[SBF] scene ready`, then look for a red cube on a gray floor in the viewer.
 
 ```bash
 just docker exec -t stream bash -c 'exec /usr/local/bin/runheadless-host-config.sh --/app/window/hideUi=false --exec "$HOME/work/script/ci/visual_e2e/scene/min_scene.py"'
@@ -109,19 +104,17 @@ To start an interactive session without loading the example scene, use the wrapp
 just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
 ```
 
-For a 30-second smoke test, run the standalone driver in the idle container. The standalone driver uses Kit’s default signaling and media ports. For custom ports, use the wrapper above.
+To test the default streaming ports, run the 30-second smoke driver in an idle stream container. Look for a lit cube in the viewer and `[smoke] DONE` in the terminal.
 
 ```bash
 just docker exec -t stream /isaac-sim/python.sh src/script/standalone_livestream_smoke.py
 ```
 
-With the smoke driver, look for a lit cube on the ground and `[smoke] DONE` in the terminal. For a custom driver, substitute its mounted script path in the same command.
-
-To override the viewer image, set `OWV_IMAGE` in the environment when starting the stream container. For LAN viewing, allow the viewer HTTP port, WebRTC signaling (TCP) and negotiated media (UDP) between client and server.
+To replace the default viewer image (`ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0`), set `OWV_IMAGE` before starting the stream container. For LAN viewing, allow viewer HTTP, signaling TCP and media UDP traffic.
 
 ### Stop the checkout
 
-Press Ctrl+C in the Kit terminal to end an interactive workload. Run this on the host after each mode. For streaming, use a second terminal in the same checkout. This also removes the viewer.
+From a second host terminal in the same checkout, stop the project and its viewer.
 
 ```bash
 just docker stop
@@ -131,20 +124,21 @@ just docker stop
 
 Merge the volume and `MODEL_PATH` settings from `setup.isaac_sample.toml` into the existing `setup.local.toml`. Keep your image and project settings. The local `[[volumes]]` list replaces the entire repository list, so include every existing mount. Set the model source to an existing directory, retain the read-only target `~/models/sim_asset` in the container, and add any other model directories to `MODEL_PATH` separated by colons. [USD assets](https://github.com/ycpss91255-lab/sim_asset)
 
-Restart headless with the new mounts. Replace the example filename with your USD. To use a custom driver, append `--driver drivers/my_driver.py`.
+Apply the updated mounts and restart headless. Replace the example filename with your USD. For a custom driver, append `--driver drivers/my_driver.py`.
 
 ```bash
+just docker stop
+just docker setup apply
+just docker run -t headless -d
 just run scene "../models/sim_asset/my robot.usd"
 ```
 
-## Tests and release checks
+## Tests
 
-Run `./script/test --changed` on the host to check your changes. For cache and permission settings, multiple instances, driver plugins and the Python output API, see the reference below.
+Run `./script/test --changed` from the checkout.
 
 To run one Bats group in the test image, use `bats --filter-tags core /smoke_test/`. Replace `core` with the group you want to run.
 
 Export `FORBIDDEN_NAMES` as a comma-separated list before running the hosted core tests to scan tracked files. If the variable is unset, the scanner reports `SKIPPED` and the tests continue.
 
-[Operations and driver reference](doc/operations.md) · [Test counts and baseline history](doc/test/TEST.md#tests-by-group-isaac434)
-
-Maintainers can find the version bot’s required permissions and the GPU workflow pin update procedure in the [contributor guide](CONTRIBUTING.md#維護-ci).
+[Operations and driver reference](doc/operations.md)
