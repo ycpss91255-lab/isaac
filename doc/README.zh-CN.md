@@ -410,7 +410,7 @@ GUI 变更须附上场景已加载的截图或录屏，并注明运行命令、G
 
 各 Python 测试分组的默认运行时限为 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。各作业的分组时限之和加上用于构建和清理的 600 秒，不得超过该步骤的时限（asset 与 deprecated 共用 30 分钟，core 为 80 分钟，sensors 为 90 分钟）。设置 `BUCKET_TIMEOUT_SECONDS` 可为所有分组指定相同的秒数。分组超时时，作业会移除该分组的容器、记录失败，并继续运行其余分组。
 
-`core-official-nativepython` 作业按 core 变更范围运行 NVIDIA 官方的 standalone Python 测试桶，以及 livestream 和 hello_world 示例。测试桶中每个用例的默认超时时间为 1500 秒，执行步骤限时 55 分钟，整个作业限时 60 分钟。本机运行方式和产物请见 [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437)。
+`core-official-nativepython` 作业按 core 变更范围运行 NVIDIA 官方的 standalone Python 测试桶，以及 livestream 和 hello_world 示例。用例运行期间即可在 CI 日志中看到输出。测试桶中每个用例的默认超时时间为 1500 秒，执行步骤限时 55 分钟，整个作业限时 60 分钟。本机运行方式和产物请见 [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437)。
 
 Workflow 与 job 的命名规则见 [doc/workflow-naming.md](workflow-naming.md)，由 `script/ci/lint_workflow_names.py` 检查。
 

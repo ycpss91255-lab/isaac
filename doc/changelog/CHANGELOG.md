@@ -37,6 +37,7 @@
 
 ### Changed
 - 清除 CI 工作流程、工具設定、忽略規則及測試基線中的歷史註解。現行門檻仍列在 `test/pytest-baseline.txt`，四語 README 連到測試指南的分組數量與歷史查詢方式。
+- 官方 native Python 測試桶的 hosted 測試改為讀取執行中案例的輸出，再讓案例結束並核對成功與失敗的結束碼。移除依賴 watchdog 說明文字的斷言（#558）。
 - Dockerfile 移除未啟用的 builder、colcon、runtime 與建置 helper 範本。Hosted 測試改驗九個實際 stage 的繼承關係，CI 另驗產生的六組 Compose service 與 build target。通用範本由 [base#2593](https://github.com/ycpss91255-lab/base/issues/2593) 評估接手。
 - 容器入口的 hosted 測試改為執行 base orchestrator，驗證它載入下游 hook 後，watchdog 與工作命令都收到 hook 匯出的值。hook 的使用說明移至四語 README。
 - 感測器測試改驗 USD 深度產品指定多個相機目標時的分類，以及 RGB、深度相機在 50 Hz 與 60 Hz 的 callback 時間與步號。時間戳估算的量測與退場條件可回溯至 isaac-sim/IsaacSim#960 與 `a15529e6`。
