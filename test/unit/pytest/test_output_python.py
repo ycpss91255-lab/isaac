@@ -9,19 +9,23 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "framework"))
 
-from isaac_devkit import sensor_dispatch  # noqa: E402
-from isaac_devkit.output import Lidar2dOutput, Lidar3dOutput, setup_output  # noqa: E402
+from isaac_devkit import sensor_dispatch
+from isaac_devkit.output import Lidar2dOutput, Lidar3dOutput, setup_output
 
 pytestmark = pytest.mark.core
 
 
 @pytest.fixture
 def lidar_stage(monkeypatch):
-    from pxr import Usd
+    from pxr import Sdf, Usd
 
     stage = Usd.Stage.CreateInMemory()
     stage.DefinePrim("/Roof/Model/Lidar", "OmniLidar")
-    stage.DefinePrim("/Bumper", "OmniLidar")
+    prim = stage.DefinePrim("/Bumper", "OmniLidar")
+    core = "omni:sensor:Core:"
+    prim.CreateAttribute(core + "scanType", Sdf.ValueTypeNames.Token).Set("ROTARY")
+    prim.CreateAttribute(core + "scanRateBaseHz", Sdf.ValueTypeNames.UInt).Set(10)
+    prim.CreateAttribute(core + "patternFiringRateHz", Sdf.ValueTypeNames.UInt).Set(36000)
     stage.DefinePrim("/Empty", "Xform")
     readings = {
         "/Roof/Model/Lidar": SimpleNamespace(timestampNs=0, x=[3], y=[0], z=[1]),
@@ -35,7 +39,8 @@ def lidar_stage(monkeypatch):
             assert annotator == "generic-model-output"
             return readings[path], {}
 
-        return SimpleNamespace(get_data=get_data)
+        lidar = SimpleNamespace(prims=[stage.GetPrimAtPath(path)])
+        return SimpleNamespace(get_data=get_data, lidar=lidar)
 
     monkeypatch.setattr(sensor_dispatch, "enable_rtx_extension", lambda: None)
     monkeypatch.setitem(sys.modules, "isaacsim.sensors.experimental.rtx",
@@ -49,13 +54,7 @@ def lidar_stage(monkeypatch):
 
 @pytest.fixture
 def rotary_scan(lidar_stage):
-    from pxr import Sdf
-
-    prim, readings = lidar_stage
-    core = "omni:sensor:Core:"
-    prim.CreateAttribute(core + "scanType", Sdf.ValueTypeNames.Token).Set("ROTARY")
-    prim.CreateAttribute(core + "scanRateBaseHz", Sdf.ValueTypeNames.UInt).Set(10)
-    prim.CreateAttribute(core + "patternFiringRateHz", Sdf.ValueTypeNames.UInt).Set(36000)
+    _, readings = lidar_stage
     # Deliberately unordered. Both positive near-zero angles truncate into
     # the forward bin in the 6.2 FlatScan node, and +180 clamps to the end.
     readings["/Bumper"] = SimpleNamespace(
@@ -129,7 +128,7 @@ def test_setup_output_delivers_from_resolved_lidars(lidar_stage, clouds, scans):
         if frame.kind == "lidar_3d":
             np.testing.assert_array_equal(frame.data, [[3, 0, 1]])
         else:
-            np.testing.assert_array_equal(frame.data["ranges"], [5])
+            np.testing.assert_array_equal(frame.data["ranges"][frame.data["ranges"] >= 0], [5])
 
 
 @pytest.mark.parametrize("path", ["/Empty", "/Missing"])

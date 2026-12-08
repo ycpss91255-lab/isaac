@@ -7,14 +7,12 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "framework"))
+
+from isaac_devkit import output_python, sensor_dispatch
+from isaac_devkit.output_hub import OutputHub
+
 np = pytest.importorskip("numpy")
-
-_FRAMEWORK_DIR = Path(__file__).resolve().parents[3] / "framework"
-sys.path.insert(0, str(_FRAMEWORK_DIR))
-
-from isaac_devkit import output_python, sensor_dispatch  # noqa: E402
-from isaac_devkit.output_hub import OutputHub  # noqa: E402
-
 pytestmark = pytest.mark.core
 
 
@@ -26,12 +24,12 @@ def rtx(monkeypatch):
     return module
 
 
-def _sensor(data):
+def _sensor(data, prim=None):
     def get_data(annotator):
         assert annotator == "generic-model-output"
         return data, {}
 
-    return SimpleNamespace(get_data=get_data)
+    return SimpleNamespace(get_data=get_data, lidar=SimpleNamespace(prims=[prim or _Prim()]))
 
 
 @pytest.mark.parametrize("kind", ["lidar_2d", "lidar_3d"])
@@ -90,13 +88,22 @@ def test_lidar_2d_returns_ranges_and_angles_in_radians(rtx):
     scan = output_python._lidar_reader(_sensor(gmo), "lidar_2d")()
 
     assert scan["ranges"].dtype == scan["angles"].dtype == np.float32
-    np.testing.assert_array_equal(scan["ranges"], gmo.z)
-    np.testing.assert_allclose(scan["angles"], [-np.pi / 2, 0, np.pi / 4])
+    hits = scan["ranges"] >= 0
+    np.testing.assert_array_equal(scan["ranges"][hits], gmo.z)
+    np.testing.assert_allclose(scan["angles"][hits], [-np.pi / 2, 0, np.pi / 4])
 
 
 class _Prim:
     def __init__(self):
         self.events = []
+
+    def GetAttribute(self, name):
+        values = {
+            "omni:sensor:Core:scanType": "ROTARY",
+            "omni:sensor:Core:scanRateBaseHz": 10,
+            "omni:sensor:Core:patternFiringRateHz": 3600,
+        }
+        return SimpleNamespace(Get=lambda: values[name])
 
     def CreateAttribute(self, name, type_name, **kwargs):
         self.events.append(("CreateAttribute", name, type_name))
@@ -126,7 +133,7 @@ def test_make_sources_configures_only_3d_before_sensor_creation(rtx, monkeypatch
 
     def lidar_sensor(path, annotators):
         prims[path].events.append(("LidarSensor",))
-        return _sensor(None)
+        return _sensor(None, prims[path])
 
     rtx.LidarSensor = lidar_sensor
     output_python.make_sources([], None, None, lidars_3d=[cloud], lidars_2d=[scan])
