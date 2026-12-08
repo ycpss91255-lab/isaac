@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1329 tests**.
+**250 tests** total (bats). Hosted pytest collects **1331 tests**.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -14,7 +14,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1109 | 57 | 1282 |
+| core | 116 | 1111 | 57 | 1284 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
@@ -603,7 +603,8 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_gpu_vram_labels.py` | 22 | `core`. Checks the ten expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). |
 | `test_kit_timing.py` | 4 | `core`. Checks that every Kit runner in `test/integration/pytest/` times its boot, each boot counts once, file durations add up to the suite total, and the JSON report matches the terminal rows (isaac#527). |
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
-| `test_first_launch_docs.py` | 9 | `docs`. All four guides use the same just commands without host shell steps. The recipes expand, each session builds and starts before use, and the documented setup writes a matching local image and project name. |
+| `test_first_launch_just.py` | 2 | `core`. Checks that rerunning setup preserves unrelated settings and derives both local names from the checkout path. Checks that stream uses the generated Compose project before starting the installed Kit launcher. |
+| `test_first_launch_docs.py` | 9 | `docs`. All four guides give the pinned just installer followed by the same just commands. Checks recipe expansion and the order of setup, build and launch. |
 | `test_readme_container_permissions.py` | 4 | `docs`. Checks that each operations guide explains the local privilege override in its container permissions section (isaac#549). |
 | `test_framework_purity.py` | 9 | `core`. Checks the framework purity lint on the checkout and on fixtures with application-specific terms, out-of-scope files, or missing configuration. Verifies that the core CI job runs the lint. |
 | `test_repository_purity.py` | 1 | `core` (#136). Reports tracked text lines containing `forklift` or `modela` outside the documented exceptions. |
