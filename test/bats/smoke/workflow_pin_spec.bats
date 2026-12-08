@@ -1,25 +1,9 @@
 #!/usr/bin/env bats
 # bats file_tags=core
-#
-# Guard: every reusable-workflow reference to the org's gpu-self-hosted.yml
-# must use a release tag at or above GPU_REUSABLE_MIN_TAG.
-# test_workflow_pins.py is the authoritative structural guard for these pins.
-#
-# Motivation: when .github's main branch is broken even briefly, every isaac
-# push/PR that reaches core-gpu or stream-smoke fails with "workflow
-# file issue" and 0 jobs (run 42776185240, 2026-11-10).  Pinning to a release
-# tag insulates callers from upstream breakage.  Dependabot (github-actions
-# ecosystem, weekly) creates bump PRs when a new tag is cut, so we still
-# advance -- just deliberately.
-#
-# The base build-worker.yaml and release-worker.yaml references are already
-# pinned to the base subtree version. This spec covers gpu-self-hosted.yml.
 
 bats_require_minimum_version 1.5.0
 
 setup() {
-  # Repo checkout: test/bats/smoke/ -> repo root.  devel-test image: the
-  # Dockerfile bakes .github/workflows/ next to the specs (isaac#402).
   if [ -d "${BATS_TEST_DIRNAME}/../../../.github/workflows" ]; then
     WORKFLOW_DIR="${BATS_TEST_DIRNAME}/../../../.github/workflows"
     export PYTHONPATH="${BATS_TEST_DIRNAME}/../../../test/unit/pytest"
@@ -27,7 +11,6 @@ setup() {
     WORKFLOW_DIR="${BATS_TEST_DIRNAME}/workflows"
     export PYTHONPATH="${BATS_TEST_DIRNAME}"
   fi
-  # A missing directory must fail, never pass vacuously.
   [ -d "${WORKFLOW_DIR}" ]
   py="$(_yaml_python)"
 }
@@ -66,7 +49,6 @@ _yaml_python() {
   return 1
 }
 
-# The five core GPU jobs of main.yaml (job id -> ISAAC_GPU_PART, isaac#626).
 CORE_GPU_JOBS=(
   "core-gpu:pytest"
   "core-gpu-startuptests:startuptests"
@@ -75,7 +57,6 @@ CORE_GPU_JOBS=(
   "core-gpu-pythontests-sensors:pythontests-sensors"
 )
 
-# Print one field of a core GPU job in main.yaml.
 _gpu_reap_filter() {
   "${py}" -c '
 import sys, yaml
@@ -113,7 +94,6 @@ print(job["with"]["reap-container-filter"])
     printf '#!/usr/bin/env bash\nprintf "WS_PATH=/x\\n" > .env.generated\n' > "${fake}/script/setup.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' > "${fake}/script/build.sh"
     cp "${fake}/script/build.sh" "${fake}/script/ci/uid_matrix.sh"
-    # Every workload stub records the project it was given.
     printf '#!/usr/bin/env bash\necho "${BASELINE_PROJECT}" > "${OBSERVED}"\n' \
       > "${fake}/test/assert_pytest_baseline.sh"
     cp "${fake}/test/assert_pytest_baseline.sh" "${fake}/script/ci/official_startuptests.sh"

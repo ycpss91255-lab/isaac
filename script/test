@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run the local hosted checks from the checkout being tested.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -14,7 +13,6 @@ case "$1" in
   --changed)
     base=$(git merge-base "${ISAAC_TEST_BASE:-origin/main}" HEAD)
     git diff --check "$base" --
-    # Include both sides of renames and new, untracked files in manual runs.
     selected=$(
       { git diff --no-renames --name-only -z "$base" -- &&
         git ls-files --others --exclude-standard -z; } |

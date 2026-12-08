@@ -21,8 +21,6 @@ setup() {
 }
 
 @test "contributor guide requires visual evidence for GUI PRs" {
-  # Keep wrapped Markdown together so an unrelated screenshot elsewhere
-  # in the guide cannot satisfy the GUI review rule.
   awk -v RS='' '{ gsub(/\n/, " "); print }' CONTRIBUTING.md |
     grep -i 'GUI' | grep -Ei '截圖|screenshot' |
     grep -Ei 'PR|pull request|merge|合併' |

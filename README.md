@@ -139,6 +139,10 @@ just run scene "../models/sim_asset/my robot.usd"
 
 Run `./script/test --changed` on the host to check your changes. For cache and permission settings, multiple instances, driver plugins and the Python output API, see the reference below.
 
+To run one Bats group in the test image, use `bats --filter-tags core /smoke_test/`. Replace `core` with the group you want to run.
+
+Export `FORBIDDEN_NAMES` as a comma-separated list before running the hosted core tests to scan tracked files. If the variable is unset, the scanner reports `SKIPPED` and the tests continue.
+
 [Operations and driver reference](doc/operations.md) · [Test counts and baseline history](doc/test/TEST.md#tests-by-group-isaac434)
 
 Maintainers can find the version bot’s required permissions and the GPU workflow pin update procedure in the [contributor guide](CONTRIBUTING.md#維護-ci).

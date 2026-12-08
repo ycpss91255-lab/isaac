@@ -10,7 +10,6 @@ setup() {
 
   echo 'GPU_INTEGRATION_BASELINE = 3' > "${baseline}/pytest-baseline.txt"
 
-  # Simulate the container writing its JUnit report to the bind mount.
   cat > "${BATS_TEST_TMPDIR}/script/run.sh" <<'STUB'
 #!/usr/bin/env bash
 if [[ -n "${GPU_TEST_REPORT:-}" ]]; then

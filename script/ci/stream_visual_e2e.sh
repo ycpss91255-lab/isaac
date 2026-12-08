@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run after gpu_job_apply_and_pin_ws_path and the stream build.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -33,7 +32,6 @@ smoke_alive() {
   [[ "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "${cid}")" == 'true 0' ]]
 }
 
-# The pinned base derives container names from the project in this cache.
 sed -i "s|^PROJECT_NAME=.*|PROJECT_NAME=${project}|" .env.generated
 mkdir -p "${out}"
 chmod a+rwx "${out}"
@@ -48,7 +46,6 @@ ISAAC_SKIP_STREAM_POST_RUN=1 ./script/run.sh -t stream -d
 cid="$(compose ps -q stream)"
 [[ -n "${cid}" ]] || { echo "Stream container missing" >&2; exit 1; }
 docker cp "${source_dir}/scene/min_scene.py" "${cid}:/tmp/min_scene.py"
-# Kit 6 reads primaryStream.* settings. The wrapper also takes ISAAC_*_PORT.
 primary=/exts/omni.kit.livestream.app/primaryStream
 docker exec -d -e "ISAAC_SIGNAL_PORT=${signal}" -e "ISAAC_MEDIA_PORT=${media}" \
   -e "ISAAC_API_PORT=${api}" "${cid}" sh -c 'exec "$@" > "$0" 2>&1' \

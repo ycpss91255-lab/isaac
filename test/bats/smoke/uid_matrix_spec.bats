@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # bats file_tags=core
-# Exercise the host CLI and its printed Docker commands without a daemon.
 
 bats_require_minimum_version 1.5.0
 
@@ -36,8 +35,6 @@ STUB
   [ ! -e "${DOCKER_LOG}" ]
 }
 
-# Check each run against the image built for its UID:GID. Match command
-# lines, so a case banner or a probe printed for a different image cannot pass.
 check_plan() {
   local target="$1"
   local plan build probe tag user uid gid
@@ -47,7 +44,6 @@ check_plan() {
   local gid_arg='--build-arg[= ]+USER_GID=([[:digit:]]+)([[:space:]]|$)'
   local -a builds probes
   local -A cases=()
-  # Accept both plain commands and shell-quoted argv (e.g. printf %q).
   plan="$(printf '%s\n' "${output}" | tr -d "\"'\\\\")"
   mapfile -t builds < <(printf '%s\n' "${plan}" | grep -E 'docker (buildx )?build ')
   [ "${#builds[@]}" -eq 4 ]
@@ -83,8 +79,6 @@ check_plan() {
       [[ "${probe}" == *"--gpus"* ]]
       [[ "${probe#*" ${tag} "}" == *"import isaacsim"* ]]
     fi
-    # Inspect the command after the image tag. Build arguments and the
-    # outer docker run flags cannot satisfy the in-container assertions.
     probe="${probe#*" ${tag} "}"
     [[ "${probe}" == *"id -un"* ]]
     [[ "${probe}" =~ [[:space:]](=|==|!=)[[:space:]] ]]
@@ -120,8 +114,6 @@ check_plan() {
 }
 
 @test "uid_matrix: every devel identity checks, creates and removes a file in each MJCF data directory, kit/data, kit/cache and _testoutput" {
-  # Replay the actual CPU probe against a fixture with the official image layout.
-  # Only account lookups and paths specific to the image need substituting.
   export FIXTURE="${BATS_TEST_TMPDIR}/image"
   local ext="${FIXTURE}/isaac-sim/exts/isaacsim.asset.importer.mjcf"
   local kit="${FIXTURE}/isaac-sim/kit"
@@ -162,8 +154,6 @@ STUB
   for pair in 1000-1000 1234-1234 50000-50000 50000-1234; do
     trace="${FIXTURE}/trace-${pair}"
     for dir in "${probe_dirs[@]}"; do
-      # Bash xtrace expands loop variables, so checks for HOME or a sibling
-      # directory cannot satisfy the assertion for this write parent.
       awk -v dir="${dir}" '
         { for (i = 2; i <= NF; i++) {
             if ($(i-1) == "-w" && $i == dir) writable = 1
