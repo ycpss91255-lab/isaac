@@ -19,14 +19,6 @@ REMOVED_MODULES = (
 @pytest.mark.parametrize(
     "path",
     [
-        "src/script/ros2_" + "test_pub.py",
-        "src/script/ros2_" + "test_pub_standalone.py",
-        "src/script/ros2_" + "test_sub.py",
-        "src/script/ros2_" + "test_sub_standalone.py",
-        "src/script/view_isaac_" + "bag.sh",
-        "src/script/view_isaac_" + "camera.sh",
-        "src/config/ros2/fast" + "dds_tcp_client.xml",
-        "src/config/ros2/fast" + "dds_tcp_server.xml",
         *(str(INTEGRATION_DIR / f"{name}.py") for name in REMOVED_MODULES),
         "test/unit/pytest/test_xc_roundtrip_asset_migration.py",
         "test/unit/pytest/test_xc_compose_project_isolation.py",

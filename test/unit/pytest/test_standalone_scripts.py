@@ -6,11 +6,10 @@ import pytest
 pytestmark = pytest.mark.core
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SCRIPT_DIR = _REPO_ROOT / "src" / "script"
 
 
-def test_legacy_script_directory_is_retired():
-    assert not _SCRIPT_DIR.exists()
+def test_legacy_workspace_is_retired():
+    assert not (_REPO_ROOT / "src").exists()
 
 
 def test_python_sources_do_not_reference_removed_control_extension():

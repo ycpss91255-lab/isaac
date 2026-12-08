@@ -1,5 +1,4 @@
 import io
-import os
 import re
 import subprocess
 import sys
@@ -22,11 +21,6 @@ STAGE_UPDATE_LIMIT = 600
 HOST_YAML_LIB = REPO_ROOT / "script" / "host_yaml.sh"
 PUBLIC_ENDPOINT_ARG = "--/exts/omni.kit.livestream.app/primaryStream/publicIp"
 LEGACY_PUBLIC_ENDPOINT_ARG = "--/app/livestream/publicEndpointAddress"
-
-
-def test_legacy_driver_shim_is_absent():
-    shim = REPO_ROOT / "src/script/isaac_driver.py"
-    assert not os.path.lexists(shim), shim
 
 
 def test_no_imports_from_legacy_driver_shim():

@@ -45,11 +45,8 @@ def test_no_conversion_references():
     assert not matches, "\n".join(matches)
 
 
-@pytest.mark.parametrize("relative", [
-    "test/fixtures/urdf", f"src/script/{OLD_IMPORT}.py", "src/script/import_model.py",
-])
-def test_conversion_paths_removed(relative):
-    assert not os.path.lexists(ROOT / relative)
+def test_conversion_fixtures_removed():
+    assert not os.path.lexists(ROOT / "test/fixtures/urdf")
 
 
 def test_package_drops_conversion_entry_point():

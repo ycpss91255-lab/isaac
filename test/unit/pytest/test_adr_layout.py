@@ -10,17 +10,6 @@ ROOT = Path(__file__).resolve().parents[3]
 ADR_DIR = ROOT / "doc" / "adr"
 
 
-def test_only_scripts_remain_in_nested_workspace():
-    src = ROOT / "src"
-    unexpected = sorted(
-        path.relative_to(src)
-        for path in src.rglob("*")
-        if (path.is_file() or path.is_symlink())
-        and src / "script" not in path.parents
-    )
-    assert not unexpected, unexpected
-
-
 def test_local_links_in_decisions_resolve():
     decisions = sorted(ADR_DIR.glob("*.md"))
     assert decisions
