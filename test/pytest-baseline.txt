@@ -368,7 +368,8 @@
 # isaac#385 adds 36 cost runner cases and 4 report checks after the USD migration.
 # One more core case checks that the cost runner omits the retired output mode.
 # isaac#428 adds four gui readiness cases and four core workflow cases.
-HOSTED_UNIT_BASELINE = 1276
+# isaac#428 adds four gui image cleanup cases.
+HOSTED_UNIT_BASELINE = 1280
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -430,7 +431,7 @@ HOSTED_UNIT_BASELINE = 1276
 #   isaac#605 adds 6 core cases (1064 -> 1070).
 #   isaac#612 replaces hosted tests for YAML sensor creation with USD migration checks.
 HOSTED_UNIT_BASELINE_CORE = 1073
-HOSTED_UNIT_BASELINE_GUI = 4
+HOSTED_UNIT_BASELINE_GUI = 8
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#289 adds 24 docs cases (docs 44 -> 68).
