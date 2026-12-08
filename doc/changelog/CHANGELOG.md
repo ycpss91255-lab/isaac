@@ -63,6 +63,9 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
+- 移除沒有案例的 `src/script/test/standalone_smoke.sh`、四語專用說明、Docker lint 的 `COPY` 與 13 項專屬測試。串流連線與畫面分別由 `stream-smoke` 和 `stream-visual-e2e` 驗證（#687）。
+- 移出 OutputHub 每步成本的量測腳本、歷史報表與 41 項專用測試。原始讀數見 [isaac#385](https://github.com/ycpss91255-lab/isaac/issues/385)，工具與重跑步驟見 [isaac_physics_test#37](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)。
+- 移除指定 OpenBase L2 模型的 `src/scene/sensor_test_bench.yaml`。原始 YAML 已[存檔於 isaac_physics_test#36](https://github.com/ycpss91255-lab/isaac_physics_test/issues/36)。使用自訂場景時，請在專案內提供 YAML，並透過 `MODEL_PATH` 掛載模型。
 
 - 移除 CI 的 `changes` job 無下游讀取的 `groups` 輸出。手動執行仍可用 `groups` 選組，各 job 依各組旗標執行。
 - **移除 `output_mode.py` 與 `ISAAC_OUTPUT_MODE`（isaac#593）。** `setup_output` 固定使用 Python callback，移除 `environ` 參數與回傳物件上的 `mode` 屬性。設定舊環境變數已無作用，包括原本會觸發 `ValueError` 的 `ros` 與 `both`。
