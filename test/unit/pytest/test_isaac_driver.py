@@ -1,5 +1,3 @@
-"""Host-side tests for the IsaacDriver launch configuration and lifecycle."""
-
 import io
 import os
 import re
@@ -15,7 +13,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "framework"))
 
-from isaac_devkit import driver as id_mod  # noqa: E402  (path injection before import)
+from isaac_devkit import driver as id_mod  # noqa: E402
 
 pytestmark = pytest.mark.core
 
@@ -45,9 +43,6 @@ def test_no_imports_from_legacy_driver_shim():
     assert result.returncode == 1, result.stdout or result.stderr
 
 
-# ---------- parse_livestream_env ----------
-
-
 class TestParseLivestreamEnv:
     def test_unset_returns_headless(self):
         assert id_mod.parse_livestream_env(None) == {"headless": True}
@@ -75,8 +70,6 @@ class TestParseLivestreamEnv:
         with pytest.raises(ValueError) as ei:
             id_mod.parse_livestream_env("3")
         assert "'3'" in str(ei.value)
-        # Lists the accepted values so a misconfigured compose file is
-        # obvious at boot time.
         assert "'0'" in str(ei.value) or "'1'" in str(ei.value)
 
     def test_garbage_value_raises(self):
@@ -135,7 +128,6 @@ class TestParseLivestreamSimulationApp:
 
 @pytest.fixture
 def host_yaml(tmp_path, monkeypatch):
-    """Point endpoint resolution at an isolated host config and the repo parser."""
     path = tmp_path / "host.yaml"
     monkeypatch.setenv("HOST_YAML_FILE", str(path))
     monkeypatch.setenv("HOST_YAML_LIB", str(HOST_YAML_LIB))
@@ -195,14 +187,8 @@ class TestLivestreamPublicEndpointArgs:
             id_mod.livestream_public_endpoint_args("2")
 
 
-# ---------- resolve_repo_relative_usd ----------
-
-
 class TestResolveRepoRelativeUsd:
     def test_relative_path_resolves_under_repo_root(self, tmp_path):
-        # Fake a framework layout: repo_root/framework/isaac_devkit/driver.py.
-        # Models live under <repo_root>/src, so resolution anchors there
-        # (same directory the pre-extraction script/ layout resolved to).
         repo_root = tmp_path / "myrepo"
         module_dir = repo_root / "framework" / "isaac_devkit"
         module_dir.mkdir(parents=True)
@@ -220,7 +206,7 @@ class TestResolveRepoRelativeUsd:
         abs_usd = tmp_path / "anywhere" / "fixture.usda"
         resolved = id_mod.resolve_repo_relative_usd(
             str(abs_usd),
-            module_file=__file__,  # value irrelevant for absolute path
+            module_file=__file__,
         )
         assert resolved == abs_usd
 
@@ -234,8 +220,6 @@ class TestResolveRepoRelativeUsd:
         assert OMWR_MODEL not in message
 
     def test_subclass_forgot_to_set_usd_raises(self):
-        # Mirrors the "subclass forgot to set USD" failure mode -- the
-        # class attribute defaults to "" so resolve sees an empty path.
         default_usd_value = id_mod.IsaacDriver.USD
         with pytest.raises(ValueError):
             id_mod.resolve_repo_relative_usd(
@@ -243,14 +227,7 @@ class TestResolveRepoRelativeUsd:
             )
 
 
-# ---------- Construction without Kit ----------
-
-
 class TestConstructionWithoutKit:
-    """The class must be import-safe and constructible on the host so
-    unit tests can poke at attribute defaults without booting Isaac Sim.
-    Kit-touching code is deferred into ``run`` and friends.
-    """
 
     def test_default_attrs(self):
         driver = id_mod.IsaacDriver()
@@ -262,22 +239,13 @@ class TestConstructionWithoutKit:
         assert id_mod.IsaacDriver.USD == ""
 
     def test_signal_handler_flips_quit_flag(self):
-        # Exercises the pure side of the SIGINT path without installing
-        # the handler globally.
         driver = id_mod.IsaacDriver()
         assert driver._should_quit is False
-        driver._on_signal(2, None)  # SIGINT
+        driver._on_signal(2, None)
         assert driver._should_quit is True
 
 
-# ---------- boot_extension_kit_args (isaac#248) ----------
-
-
 class TestBootExtensionKitArgs:
-    """Pure helper building the Kit ``--enable`` argv for boot-time
-    extension loads (``IsaacDriver.BOOT_EXTENSIONS``). Boot-time enable is
-    an optimisation; runtime enable works too (isaac#248).
-    """
 
     def test_single_extension(self):
         assert id_mod.boot_extension_kit_args(["isaacsim.sensors.rtx"]) == [
@@ -305,14 +273,7 @@ class TestBootExtensionKitArgs:
         assert id_mod.IsaacDriver.BOOT_EXTENSIONS == ("isaacsim.core.nodes",)
 
 
-# ---------- A7 contract shape + lifecycle-order spy (ADR-0017 additions) ----
-
-
 class TestSceneAttrShape:
-    """``SCENE`` class attr (ADR-0017 section 9 A7 shape). Greenfield
-    addition -- ``run()`` still consumes ``USD``; the SCENE-driven
-    lifecycle rewire lands with the example (#131).
-    """
 
     def test_default_scene_is_empty(self):
         assert id_mod.IsaacDriver.SCENE == ""
@@ -325,7 +286,6 @@ def _install_simulation_app(monkeypatch, calls, *, active_engine="physx"):
             self.config = deepcopy(launch_config)
             self.experience = experience
             self.argv_at_init = list(sys.argv)
-            # Kit exposes the manager only after SimulationApp boots.
             manager = types.ModuleType("isaacsim.core.simulation_manager")
             manager.SimulationManager = types.SimpleNamespace(
                 get_active_physics_engine=Mock(return_value=active_engine),
@@ -434,7 +394,6 @@ class TestOpenStage:
 
         def is_stage_loading():
             stage_utils.open_stage.assert_called_once()
-            # Each app update loads one more sublayer of the open root.
             loading = driver._app.update.call_count < 3
             observed.append(loading)
             assert len(observed) <= STAGE_UPDATE_LIMIT + 1, "polled without advancing the app"
@@ -457,7 +416,6 @@ class TestOpenStage:
         usd.get_context().get_stage_state.return_value = usd.StageState.OPENED
 
         def always_loading():
-            # Fail an unbounded polling loop even if it omits app.update().
             polls = stage_utils.is_stage_loading.call_count
             assert polls <= STAGE_UPDATE_LIMIT + 1, "loading never timed out"
             return True
@@ -652,10 +610,6 @@ class TestLifecycleOrderSpy:
     def test_in_flight_exception_reported_before_close(
         self, monkeypatch, capsys
     ):
-        # SimulationApp.close() ends in _exit(0), so an exception raised in
-        # setup()/main() never reaches the caller (isaac#248: a
-        # ModuleNotFoundError looked like a silent Kit shutdown for two
-        # releases). run() must print the traceback BEFORE close().
         calls = []
         app = _install_simulation_app(monkeypatch, calls)
         monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
@@ -695,7 +649,6 @@ class TestLifecycleOrderSpy:
             raise RuntimeError(message)
 
         def close(self, *, exit_code):
-            # Inspect the underlying buffers before Kit could terminate the process.
             assert b"before failure" in stdout.getvalue()
             error = stderr.getvalue().decode()
             assert "Traceback (most recent call last)" in error
@@ -877,9 +830,6 @@ class TestSimulationAppLaunch:
 
 
 class TestIoPlugin:
-    """``ISAAC_IO_PLUGIN=module:function`` is imported and called once with
-    ``(stage, robot_prim, config)`` after the stage is built and before the
-    timeline plays (isaac#423)."""
 
     USD = OMWR_MODEL
 

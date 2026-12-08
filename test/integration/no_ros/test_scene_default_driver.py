@@ -1,5 +1,3 @@
-"""Open the pinned Jetbot USD through the launcher with its default driver."""
-
 import json
 import os
 import subprocess

@@ -1,5 +1,3 @@
-"""Hosted contracts for the experimental camera, joint and IMU readers (#590)."""
-
 import ast
 import sys
 from pathlib import Path
@@ -315,14 +313,12 @@ def test_imu_reader_skips_stale_frames(experimental):
     "render_product", "AnnotatorRegistry", "get_sensor_reading",
 ])
 def test_readers_have_no_legacy_api(legacy_api):
-    # This guard is auxiliary. The GPU parity test verifies reader behaviour.
     tree = ast.parse(Path(output_python.__file__).read_text(encoding="utf-8"))
     names = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Name):
             names.add(node.id)
         elif isinstance(node, ast.Attribute):
-            # The camera exposes its own render_product; creating one here is legacy.
             if node.attr != "render_product" or getattr(node.value, "attr", None) == "create":
                 names.add(node.attr)
         elif isinstance(node, ast.alias):

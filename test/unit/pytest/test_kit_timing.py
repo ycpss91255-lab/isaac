@@ -1,5 +1,3 @@
-"""Hosted tests for the GPU suite's timing report (isaac#527)."""
-
 import ast
 import json
 import os
@@ -104,7 +102,6 @@ def test_file_wall_time_splits_and_sums_to_total(timing_run):
     result, _, elapsed = timing_run
     rows = _summary_rows(result)
     total = rows.pop("TOTAL")
-    # Sleep durations give lower bounds even on a busy CI host.
     assert rows["test_boots.py"]["total_sec"] >= 0.50
     assert rows["test_unmarked.py"]["total_sec"] >= 0.10
     for row in rows.values():
@@ -136,12 +133,9 @@ def _calls_named(tree, name):
 
 
 def test_every_kit_runner_uses_time_kit_boot():
-    """Guard test/integration/pytest/ runners. test/integration/no_ros/ is outside the report."""
     for runner in sorted((_TEST_DIR / "integration" / "pytest").glob("_*_runner.py")):
         tree = ast.parse(runner.read_text(), filename=str(runner))
         boots = _calls_named(tree, "SimulationApp")
-        # Some drivers override run() and construct SimulationApp themselves.
-        # The other driver runners boot Kit inside the inherited run().
         if not boots and any(
             (isinstance(node, ast.Name) and node.id == "IsaacDriver")
             or (isinstance(node, ast.Attribute) and node.attr == "IsaacDriver")

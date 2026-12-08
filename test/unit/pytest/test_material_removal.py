@@ -1,5 +1,3 @@
-"""Hosted guards for asset-owned materials (#567)."""
-
 import os
 import subprocess
 from pathlib import Path

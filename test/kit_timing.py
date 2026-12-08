@@ -1,5 +1,3 @@
-"""Report GPU test wall time and the portion spent constructing SimulationApp."""
-
 import json
 import os
 import re
@@ -38,7 +36,6 @@ def pytest_runtest_protocol(item):
         row["kit_boot_sec"] += _boot_seconds(result.stdout)
         return result
 
-    # Include fixture setup and teardown. A shared fixture launches its runner once.
     with patch.object(subprocess, "run", timed_run):
         start = time.monotonic()
         try:

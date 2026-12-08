@@ -1,5 +1,3 @@
-"""Guard the removal of unused devkit exceptions (isaac#593)."""
-
 import re
 import sys
 from pathlib import Path

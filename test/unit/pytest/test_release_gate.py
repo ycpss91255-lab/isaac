@@ -1,5 +1,3 @@
-"""Offline fixtures for tag pushes, the GPU workflow inputs and the release gate."""
-
 import json
 import os
 import subprocess
@@ -89,8 +87,6 @@ def test_cold_flag_reaches_gpu_script_env(jobs, name):
         flag = "inputs.cold_cache"
         job = child["jobs"][name]
     assert job["uses"] == GPU_REUSABLE
-    # Export only for forced cold runs. An empty line in script-env preserves
-    # an explicit ISAAC_CI_COLD_CACHE=1 already configured on a runner.
     assignment = "${{ " + flag + " == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}"
     assert assignment in job["with"]["script-env"].splitlines()
 

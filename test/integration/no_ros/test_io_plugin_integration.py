@@ -1,11 +1,3 @@
-"""ISAAC_IO_PLUGIN reaches the stage through IsaacDriver.run (isaac#423).
-
-With the default boot extensions, the marker prim appears on the Jetbot
-stage only when the fake plugin is configured. Both runs check that no
-``rclpy`` or ``isaacsim.ros2*`` modules are loaded. The runner reports via
-stdout because Kit's ``app.close`` calls ``_exit(0)``.
-"""
-
 import os
 import subprocess
 import sys

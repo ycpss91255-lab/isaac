@@ -1,11 +1,3 @@
-"""Kit-side runner for the ISAAC_KIT_EXTRA_ARGS integration test (isaac#422).
-
-Not a pytest test (leading underscore). Boots a minimal ``IsaacDriver``
-and, from ``main()``, reads ``/app/isaac_test/marker`` back through carb
-settings and prints ``[MARKER] <value>`` (``None`` when the setting is
-absent).
-"""
-
 import argparse
 import sys
 

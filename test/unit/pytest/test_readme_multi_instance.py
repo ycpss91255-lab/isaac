@@ -1,5 +1,3 @@
-"""Check the multi-instance instructions in each localized README (isaac#289)."""
-
 import re
 from pathlib import Path
 
@@ -31,7 +29,6 @@ _READMES = (
 
 
 def _headings(lines):
-    """Yield line number, level and title for ATX headings outside code fences."""
     fence = ""
     for index, line in enumerate(lines):
         marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
@@ -47,7 +44,6 @@ def _headings(lines):
 
 
 def _section_bounds(lines, phrase):
-    """Find the matching heading and the first line outside its section."""
     headings = _headings(lines)
     for start, level, title in headings:
         if phrase.casefold() in title.casefold():

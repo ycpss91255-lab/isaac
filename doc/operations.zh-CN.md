@@ -293,3 +293,11 @@ cap = "MKNOD"
 发布主版本或次版本（`vX.Y.0`）时，CI 会比较正式标签与同版本编号最大的 `vX.Y.0-rcN`。只有两者的 Git tree 相同，且该 RC 标签与提交最近一次 push 的 `main.yaml` 运行成功，才会发布。正式版跳过测试与镜像构建。本地可先获取所有标签，使用具有 Actions 读取权限的身份登录 `gh`，再运行 `script/ci/check_release_tree.sh v1.2.0`，将版本号替换为要发布的版本。
 
 发布正式版前，请按[候选版与补丁版本检查项](test/TEST.md#rc-and-patch-release-checks-673)确认 RC 的 CI 结果。
+
+## 测试命令
+
+要在测试镜像中单独运行一组 Bats，可执行 `bats --filter-tags core /smoke_test/`，将 `core` 换成目标组名。
+
+[GUI 测试镜像](../test/gui/Dockerfile) 基于当前检出版本的 `gui` 镜像安装 Xvfb。运行时测试使用支持 GLX 的 Xvfb 触发 Cube 菜单操作，并确认 USD stage 中新增了 Cube。参见[本地测试命令](test/TEST.md#gui-runtime-428)。
+
+运行 hosted core 测试前，可用 `export FORBIDDEN_NAMES` 传入以逗号分隔的名称列表，扫描 Git 跟踪的文件。未设置时，扫描程序会显示 `SKIPPED`，测试继续运行。

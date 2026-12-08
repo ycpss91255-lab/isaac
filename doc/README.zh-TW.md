@@ -2,6 +2,8 @@
 
 **[English](../README.md)** | **[繁體中文](README.zh-TW.md)** | **[简体中文](README.zh-CN.md)** | **[日本語](README.ja.md)**
 
+[Base 契約](../src/doc/adr/0017-isaac-base-repo-convergence-contract.md) 列出 driver、USD 輸入與 Python I/O 介面。[架構決策紀錄](../src/doc/adr/) 可回溯舊設計，並找到現行實作與維護端。
+
 ## 前置需求
 
 - NVIDIA Linux x86_64 驅動程式 `595.58.03` 或更新版本。 [官方需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)

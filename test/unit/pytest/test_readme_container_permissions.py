@@ -1,5 +1,3 @@
-"""Check local privilege override instructions in each README (isaac#549)."""
-
 import re
 from pathlib import Path
 

@@ -1,17 +1,8 @@
-"""Kit-side runner for the ISAAC_IO_PLUGIN integration test (isaac#423).
-
-Boots ``IsaacDriver`` with its default extensions. Once the timeline is
-playing, ``main()`` reports the configured tuple (``[BOOT_EXT]``), whether the
-plugin marker exists (``[MARKER_PRIM]``), and the sorted list of loaded
-``rclpy`` and ``isaacsim.ros2*`` modules (``[ROS_MODULES]``).
-"""
-
 import argparse
 import sys
 
 
 def loaded_ros_modules():
-    """List the client and bridge modules currently loaded in this process."""
     return sorted(
         name for name in sys.modules
         if name == "rclpy" or name.startswith(("rclpy.", "isaacsim.ros2"))

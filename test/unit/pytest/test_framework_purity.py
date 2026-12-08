@@ -1,5 +1,3 @@
-"""Regression checks for the framework-only CI lint."""
-
 import shutil
 import subprocess
 from pathlib import Path

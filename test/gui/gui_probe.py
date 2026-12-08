@@ -1,5 +1,3 @@
-"""Observe the full Kit desktop during the GUI runtime test."""
-
 import json
 from pathlib import Path
 import sys
@@ -9,7 +7,6 @@ CUBE_MENU = "Create/Shape/Cube"
 
 
 def wait_for_gui(sample, advance, rebuild_menus, *, timeout=600, clock=time.monotonic):
-    """Wait until the Cube menu, Stage and Viewport are available together."""
     start = clock()
     state = (False, False, False)
     while clock() - start < timeout:
@@ -23,7 +20,6 @@ def wait_for_gui(sample, advance, rebuild_menus, *, timeout=600, clock=time.mono
 
 
 def exercise_desktop(app, ready, result, menu, started):
-    """Record stage observations on either side of the actual menu action."""
     import omni.kit.app
     import omni.usd
     from omni.kit.async_engine import run_coroutine
@@ -82,7 +78,6 @@ def main():
     try:
         exercise_desktop(app, Path(ready), Path(result), menu, started)
     except Exception as exc:
-        # Kit shutdown can exit the interpreter. Preserve the failure for pytest.
         Path(result).write_text(json.dumps({"error": f"{type(exc).__name__}: {exc}"}))
     finally:
         app.close()

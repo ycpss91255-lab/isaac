@@ -1,5 +1,3 @@
-"""Browser-side collection and evidence expected alongside the Python verdict."""
-
 import re
 import runpy
 from math import nextafter
@@ -162,14 +160,12 @@ def test_failed_navigation_backs_off_and_caps_recorded_attempts():
     tail = body[catch.end():]
     integer = r"[1-9][\d_]*"
     delay = rf"(?:{integer}|[A-Za-z_$][\w$]*)"
-    # A refused connection skips the wait in the frame polling loop.
     remaining = r"deadline\s*-\s*Date\.now\(\)"
     assert re.search(
         rf"await\s+page\.waitForTimeout\(\s*Math\.min\(\s*"
         rf"(?:{delay}\s*,\s*{remaining}|{remaining}\s*,\s*{delay})\s*\)\s*\)", tail,
     ), "back off after a failed attempt within the remaining total budget"
 
-    # Accept a literal cap or a named integer constant for either retention policy.
     constants = re.findall(rf"\bconst\s+(\w+)\s*=\s*{integer}\s*;", probe)
     cap = "(?:" + "|".join([integer, *constants]) + ")"
     attempts = r"result\.attempts"
@@ -189,7 +185,6 @@ def test_failed_navigation_backs_off_and_caps_recorded_attempts():
 def test_failure_log_reports_total_wait_and_last_frame_verdict(value):
     probe = _probe()
     retry = _navigation_loop(probe)
-    # Inspect output after the outer loop closes, skipping the per-attempt log.
     after_attempts = re.split(rf"^{retry['indent']}\}}", probe[retry.end():], maxsplit=1, flags=re.M)[-1]
     logs = re.findall(r"console\.(?:log|warn|error)\((.*?)\);[ \t]*$", after_attempts, re.M | re.S)
     expression = rf"""(?:^|\$\{{|[(:,{{])\s*[^"'`}};]*?(?:{value})"""

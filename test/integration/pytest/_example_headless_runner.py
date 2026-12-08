@@ -1,8 +1,3 @@
-"""Build an in-memory scene around the Jetbot USD supplied by the GPU test.
-
-Report the chassis, joints, mounted camera prim and shutdown markers from Kit.
-"""
-
 import argparse
 import ctypes
 import os
@@ -12,12 +7,10 @@ from pathlib import Path
 
 _ROBOT_PRIM = "/World/Robot"
 _ROBOT_NAME = "jetbot"
-# The Jetbot's articulation body; it has no ``base_link``.
 _CHASSIS_PRIM = f"{_ROBOT_PRIM}/chassis"
 
 
 def _build_scene_dict(robot_usd: str) -> dict:
-    """In-memory scene: ground and the Jetbot."""
     from isaacsim.storage.native import get_assets_root_path
 
     grid = get_assets_root_path() + "/Isaac/Environments/Grid/default_environment.usd"
@@ -25,7 +18,7 @@ def _build_scene_dict(robot_usd: str) -> dict:
         "environment": {"ground_plane": True, "ground_overrides": {"usd_path": grid}},
         "robot": {
             "name": _ROBOT_NAME,
-            "model": robot_usd,  # absolute path bypasses MODEL_PATH search
+            "model": robot_usd,
             "pose": {"xyz": [0.0, 0.0, 0.0], "rpy": [0.0, 0.0, 0.0]},
         },
     }
@@ -47,7 +40,6 @@ def _write_robot_with_camera(robot_usd, path):
 
 
 def _cuda_device_count() -> int:
-    """Functional CUDA probe via the driver API (no torch dependency)."""
     cuda = ctypes.CDLL("libcuda.so.1")
     rc = cuda.cuInit(0)
     if rc != 0:
@@ -84,13 +76,10 @@ def _main() -> None:
         )
 
         class _ExampleIntegrationDriver(IsaacDriver):
-            """Build the Jetbot scene, then probe it in setup() / main()."""
 
             def __init__(self) -> None:
                 super().__init__()
                 self._robot_prim_path = _ROBOT_PRIM
-
-            # -- Lifecycle (the SCENE shape the example driver walked) --
 
             def run(self) -> None:
                 from _kit_boot import time_kit_boot
@@ -111,7 +100,6 @@ def _main() -> None:
                     scene = _build_scene_dict(args.camera_robot_usd)
                     stage = omni.usd.get_context().get_stage()
 
-                    # The absolute robot.model path bypasses the MODEL_PATH search.
                     build_scene(scene, stage, repo_root)
 
                     for sensor in classify_sensors(stage):
@@ -140,8 +128,6 @@ def _main() -> None:
 
                 self._assert_l1(stage)
 
-            # -- L1: model/structure assertions ----------------------
-
             def _assert_l1(self, stage) -> None:
                 from pxr import Usd, UsdPhysics
 
@@ -157,10 +143,6 @@ def _main() -> None:
                     flush=True,
                 )
 
-                # Fold the live committed-USD robot subtree into a
-                # PrimSummary with the same pure summarizer the unit tests
-                # exercise, then report the OBSERVED link/joint structure.
-                # Report paths relative to the USD robot root.
                 robot_root = stage.GetPrimAtPath(self._robot_prim_path)
                 records = []
                 for prim in Usd.PrimRange(robot_root):

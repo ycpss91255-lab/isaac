@@ -18,6 +18,9 @@ done
 . ./.env.generated
 
 artifacts="${PWD}/artifacts/pythontests"
+patch_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/patches" && pwd)"
+test_image="${DOCKER_HUB_USER:?}/${IMAGE_NAME:?}:test"
+camera_overlay=""
 mkdir -p "${artifacts}"
 status=0
 declare -A bucket_limits=([asset]=900 [deprecated]=300 [core]=2700 [sensors]=4500)
@@ -30,9 +33,28 @@ for bucket in "$@"; do
   chmod a+rwx "${kit_output}"
   script_args="--/exts/omni.kit.test/testExtOutputPath=/artifacts/kit-logs"
   runner=(/isaac-sim/run_tests.py)
+  camera_mounts=()
   if [[ "${bucket}" == core ]]; then
     script_args+=" --/exts/omni.kit.test/testExtDefaultTimeout=600"
   elif [[ "${bucket}" == sensors ]]; then
+    if [[ -z ${camera_overlay} ]]; then
+      overlay_root="$(mktemp -d)"
+      trap 'rm -rf -- "${overlay_root}"' EXIT
+      camera_overlay="${overlay_root}/tests"
+      mkdir -m 777 "${camera_overlay}"
+      camera_tests=/isaac-sim/extsDeprecated/isaacsim.sensors.camera/isaacsim/sensors/camera/tests
+      if ! docker run --rm --name "${container}-patch" \
+        -v "${patch_dir}/prepare_camera_tests.sh:/prepare-camera.sh:ro" \
+        -v "${patch_dir}/camera-readiness.patch:/camera.patch:ro" \
+        -v "${camera_overlay}:/patched" --entrypoint bash "${test_image}" \
+        /prepare-camera.sh "${camera_tests}" /patched /camera.patch; then
+        echo "Official camera patch failed. Check IsaacSim#966 before updating the image or patch." >&2
+        exit 1
+      fi
+    fi
+    for source in "${camera_overlay}"/*.py; do
+      camera_mounts+=(-v "${source}:${camera_tests}/${source##*/}:ro")
+    done
     kit='--/exts/omni.kit.test'
     tiled_case='isaacsim.sensors.experimental.rtx.tests.test_tiled_camera_sensor.TestTiledCameraSensor.test_tiled_data'
     runner=(-c '
@@ -63,7 +85,7 @@ runpy.run_path(script, run_name="__main__")
     -v "${PWD}/isaac-sim/kit/cache:/isaac-sim/kit/cache" \
     -v "${report}:${container_report}" \
     -v "${kit_output}:/artifacts/kit-logs" \
-    --entrypoint python3 "${DOCKER_HUB_USER:?}/${IMAGE_NAME:?}:test" \
+    "${camera_mounts[@]}" --entrypoint python3 "${test_image}" \
     "${runner[@]}" --suite pythontests --bucket "${bucket}" \
     --output "${container_report}" --script-args="${script_args}" || docker_status=$?
   timeout_message=""
