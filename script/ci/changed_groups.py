@@ -44,7 +44,9 @@ _DOCS = (
 )
 
 _PATH_RULES = (
-    ("stream", (
+    (("core", "headless", "stream"), ("script/local/run/*",)),
+    (("docs",), _DOCS),
+    (("stream",), (
         "script/ci/stream_smoke*",
         "script/ci/stream_visual_e2e*.sh",
         "script/ci/visual_e2e/*",
@@ -54,8 +56,8 @@ _PATH_RULES = (
         "script/standalone_livestream_smoke.py",
         ".github/workflows/ci-stream-*",
     )),
-    ("gui", ("script/ci/gui_*", "test/gui/*", ".github/workflows/ci-gui-*")),
-    ("headless", ("script/ci/headless_*", ".github/workflows/ci-headless-*")),
+    (("gui",), ("script/ci/gui_*", "test/gui/*", ".github/workflows/ci-gui-*")),
+    (("headless",), ("script/ci/headless_*", ".github/workflows/ci-headless-*")),
 )
 
 
@@ -101,11 +103,9 @@ def classify(path, repo_root=_REPO_ROOT):
     declared = _declared_group(path, repo_root)
     if declared:
         return {declared}
-    if _matches(path, _DOCS):
-        return {"docs"}
-    for group, patterns in _PATH_RULES:
+    for groups, patterns in _PATH_RULES:
         if _matches(path, patterns):
-            return {group}
+            return set(groups)
     return {"core"}
 
 
