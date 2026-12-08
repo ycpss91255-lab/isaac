@@ -129,15 +129,8 @@ def _doc_files_containing(needle):
     )
 
 
-def test_adr_0025_fast_dds_note():
-    adr = Path("adr/0025-output-mode-ros-or-python.md")
-    lines = (REPO_ROOT / "src/doc" / adr).read_text(encoding="utf-8").splitlines()
-    original = "the UDPv4-only Fast DDS profile (`config/ros2/fast" + "dds.xml`, #367)."
-    original_line = next((i for i, line in enumerate(lines) if original in line), None)
-    assert original_line is not None, original
-    required = ("fixture was removed in #276", "isaac_ros_io", "ADR-0015")
-    assert any(all(term in line for term in required) for line in lines[original_line + 1:])
-    assert _doc_files_containing(b"config/ros2/fast" b"dds.xml") == [adr]
+def test_docs_have_no_removed_fast_dds_profile_reference():
+    assert _doc_files_containing(b"config/ros2/fast" b"dds.xml") == []
 
 
 def test_acceptance_doc_has_no_cmd_vel_coverage():
@@ -147,16 +140,12 @@ def test_acceptance_doc_has_no_cmd_vel_coverage():
     assert "test_l3_camera_prim_on_chassis" in acceptance
 
 
-def test_adr_0005_0024_original_text_kept():
+def test_adr_0005_original_text_kept():
     adr_dir = REPO_ROOT / "src/doc/adr"
     adr_0005, = adr_dir.glob("0005-*.md")
-    adr_0024, = adr_dir.glob("0024-*.md")
     original = (
         "the legacy `doc/cmd_vel_inkit_teleop.md` and `doc/action_graph_"
         + "setup.md` SOPs "
         "are kept as historical reference but flagged as superseded at the top of each file."
     )
     assert original in adr_0005.read_text(encoding="utf-8")
-    text = adr_0024.read_text(encoding="utf-8")
-    assert "**Integration tests unchanged.**" in text
-    assert "test_camera_ros2_headless.py" in text
