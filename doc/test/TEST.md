@@ -1,12 +1,6 @@
 # TEST.md
 
-<<<<<<< HEAD
-**251 tests** total (bats). Hosted pytest collects **1385 tests**.
-||||||| 4f5c31cc
-**251 tests** total (bats). Hosted pytest collects **1379 tests**.
-=======
-**251 tests** total (bats). Hosted pytest collects **1380 tests**.
->>>>>>> origin/main
+**251 tests** total (bats). Hosted pytest collects **1386 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -58,13 +52,7 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest test/integration/pytes
 A local filesystem remote received a dry-run push of a branch with one comment
 added to `script/host_yaml.sh`. With the standard `python:3.12` image already
 present, `git -c core.hooksPath=.githooks push --dry-run origin HEAD` took
-<<<<<<< HEAD
-65.48 seconds (one wall-clock sample, exit 0). The hook now checks 59 stream and 175
-||||||| 4f5c31cc
-65.48 seconds (one wall-clock sample, exit 0). The hook now checks 59 stream and 167
-=======
 65.48 seconds (one wall-clock sample, exit 0). The hook now checks 60 stream and 167
->>>>>>> origin/main
 docs tests against their group floors. The 1–2 minute target includes
 worktree creation, Docker startup, dependency installation and cleanup.
 
