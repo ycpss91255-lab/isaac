@@ -179,43 +179,40 @@ Base 应用本地配置时会替换整个 `[[volumes]]` 列表。请在本地配
 
 ## 连接 WebRTC livestream
 
-Isaac Sim 6.2.0 用 NVCF（`omni.services.livestream.nvcf`）livestream 协议。可以用桌面 client 或浏览器 viewer 连接：
+<a id="stream-viewer"></a>
 
-1. 从 [NVIDIA 文档 — manual livestream clients](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) 下载 **Isaac Sim WebRTC Streaming Client**。请使用 NVIDIA 文档在该处列出、对应你 Isaac Sim 版本的 client 版本。
-2. `stream` 运行时，启动 client，输入 Server: `<server-ip>`（同机用 `localhost`，远端用 server 的 LAN IP）。**不要加 `:8011` 或任何 port 后缀** — client 自己会选 signaling / data port；加 port 后缀会走错 path、看到黑画面。
-3. 按 Connect。首次 shader compile 需 1–3 分钟 viewport 才会出画面。
+### 浏览器 viewer 与 standalone driver
 
-### Browser-based viewer (omniverse_web_viewer)
-
-[`omniverse_web_viewer`](https://github.com/ycpss91255-lab/omniverse_web_viewer) repo 提供浏览器 client，以 sidecar 容器运行。如果本机没有固定版本的镜像 `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0`，post-run hook 会自动拉取。
-
-首次配置时请复制主机示例。默认的环回地址可供本机浏览器连接。要远程观看，请将 `network.public_ip` 设为客户端可以访问的地址。
+在 checkout 根目录执行以下命令，容器的工作目录应挂载这份 checkout。本机观看可用默认设置。如需从局域网观看，先将 `config/host.yaml.example` 复制为 `config/host.yaml`，把 `network.public_ip` 设为客户端可访问的服务器地址。
 
 ```bash
-cp config/host.yaml.example config/host.yaml
-
-# 启动 idle stream 容器 + host.yaml + web-viewer。
-# post-run hook（base #440）把 host.yaml copy 进去并启动 viewer。
+just docker build -t stream
 just docker run -t stream -d
+```
 
-# 把 Isaac Sim 启进容器 -- 一个明确的步骤（run = infra，
-# exec = workload）。可以跑 driver script：
-just docker exec -t stream /isaac-sim/python.sh <driver.py>
-# ...或者，no-driver 快速 stream，用 livestream wrapper：
-#   just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
+`stream` 容器启动后会等待命令，post-run hook 会用 `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0` 启动浏览器 viewer。一次运行一个 Kit 工作负载。以下命令可启动交互会话。
 
-# Watch Isaac Sim load: Kit's session log on the host (docker logs only
-# shows the container's idle main process)
-tail -f "$(ls -t isaac-sim/kit/logs/Kit/*/*/kit_*.log | head -1)"
+```bash
+just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
+```
 
-# 打开 Chrome -> http://<host-ip>:5173
-# 直接进入实时串流（stream-only 自动启动，不显示 UI Option 选择界面）
+如需进行 30 秒的 smoke 测试，在等待命令的容器中运行 standalone driver。
 
-# 停掉所有东西（post-stop hook 会移除 web-viewer）
+```bash
+just docker exec -t stream /isaac-sim/python.sh src/script/standalone_livestream_smoke.py
+```
+
+在 Kit 运行期间，用 Chrome 或 Chromium 观看。本机打开 `http://localhost:5173`，局域网中的另一台设备打开 `http://<server-address>:5173`。如果设置了 `livestream.ports.serve`，请换成该 HTTP 端口。运行 smoke 时应看到地面上有受光的立方体，终端最后输出 `[smoke] DONE`。要运行自己的 driver，可在同一条命令中换成容器内的脚本路径。
+
+结束交互操作时，在运行 Kit 的终端按 Ctrl+C。回到同一份 checkout 关闭容器。
+
+```bash
 just docker stop
 ```
 
-`config/host.yaml` 是每台主机独立的配置文件，由 Git 忽略，并挂载到两个容器。web-viewer 的入口脚本使用 `network.public_ip` 设置 `SIGNALING_SERVER`。Isaac 端的 `runheadless-host-config.sh` 通过 Kit 参数 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 传入该地址。当 `ISAAC_LIVESTREAM` 为 `1` 或 `2` 时，Python 的 `IsaacDriver` 也会设置此参数。对于驱动程序，`PUBLIC_IP` 可覆盖文件中的值，而在 `ISAAC_KIT_EXTRA_ARGS` 中手动指定的地址优先于两者。
+也可以使用 [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html)，输入服务器地址并省略端口。每次只连接一个客户端。
+
+`config/host.yaml` 是每台主机独立的配置文件，由 Git 忽略。post-run hook 会将它复制到 Isaac 容器，挂载到 viewer。web-viewer 的入口脚本使用 `network.public_ip` 设置 `SIGNALING_SERVER`。Isaac 端的 `runheadless-host-config.sh` 通过 Kit 参数 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 传入该地址。当 `ISAAC_LIVESTREAM` 为 `1` 或 `2` 时，Python 的 `IsaacDriver` 也会设置此参数。对于驱动程序，`PUBLIC_IP` 可覆盖文件中的值，而在 `ISAAC_KIT_EXTRA_ARGS` 中手动指定的地址优先于两者。
 
 使用 `SimulationApp(config)` 的脚本可通过 `parse_livestream_env` 生成设置。`ISAAC_LIVESTREAM=1` 或 `2` 都会在无头模式下启用 WebRTC 扩展。`IsaacDriver` 在这两种模式下均使用 NVIDIA 随附的串流 experience。
 驱动程序使用 `PUBLIC_IP` 时，如果值含有 `[A-Za-z0-9.-]` 以外的字符，就会抛出 `ValueError`。
@@ -247,17 +244,7 @@ physics_engine: newton
 
 运行[双引擎 GPU 测试](test/TEST.md#same-usd-on-physx-and-newton-420)，即可用同一份 NVIDIA Cartpole USD 检查十秒仿真期间的关节运动。每个引擎的测试各输出一条标记为 `[REFERENCE_PHYSICS]` 的本次测量 JSON 记录。
 
-如需切换 viewer 版本，请在运行 `just docker run -t stream -d` 时，在环境变量或 `.env` 中设置 `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>`。
-
-要求：Chrome 或 Chromium（Firefox 不兼容）。每个运行中的 Isaac Sim 只能有一个交互式 client。
-
-注意：
-
-- streaming kit app 同时 listen 在 `8011`（NVCF signaling，FastAPI/uvicorn）、`49100`（self-host WebRTC）与 `8211`（kit API / streaming viewer）。WebRTC Streaming Client 会自己选对的，**不要写 port**
-- **同时只能一个 client 连**（NVIDIA 限制）。第二个连接会被拒绝
-- `setup.toml` 的 `[network]` 设为 `mode = "host"`，容器内 listen 的 port = host 的 port。Host 防火墙要放行 `8011/tcp` 跟 `49100/tcp`（`sudo ufw allow 8011/tcp && sudo ufw allow 49100/tcp`）
-- `setup.toml` 的 `[deploy]` 设有 `gpu_capabilities = "all"`，其中包含 `video` — 否则 nvidia-container-runtime 不 mount NVENC libs（`libnvidia-encode.so` / `libnvcuvid.so`），server 连得上但画面 encode 不出来 → 黑画面。
-- Server 端确认 listener：`ss -tln | grep -E ':8011|:49100'` 应看到两个 `LISTEN`
+要指定 viewer 镜像，请在启动串流容器时设置环境变量 `OWV_IMAGE`。局域网观看需要在客户端与服务器之间放行 viewer 的 HTTP 端口、WebRTC 信令（TCP）和协商的媒体端口（UDP）。
 
 ## 驱动程序配置
 
@@ -400,7 +387,7 @@ cap = "MKNOD"
 
 手动运行 CI 时，可在 `groups` 中输入以逗号分隔的组别，例如 `gui,stream`。CI 会自动加入 `docs` 组。
 
-每个测试只属于一个范围组别（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模块设置 `pytestmark = pytest.mark.<组别>`（用 `pytest -m <组别>` 只跑一组），bats spec 写 `# bats file_tags=<组别>`。没有组别的测试会让收集失败。`test/pytest-baseline.txt` 每组各有一个下限。各组数量见 TEST.md 的组别表。
+每个测试只属于一个范围组别（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模块设置 `pytestmark = pytest.mark.<组别>`（用 `pytest -m <组别>` 只跑一组），bats spec 写 `# bats file_tags=<组别>`。没有组别的测试会让收集失败。`test/pytest-baseline.txt` 每组各有一个下限。各组当前的数量及历次门槛的查询方式见[测试指南](test/TEST.md#tests-by-group-isaac434)。
 
 GUI 运行时测试在 Docker 内使用带 GLX 的 Xvfb，触发 Cube 菜单操作并确认 USD stage 新增 Cube。参见[本地测试命令](test/TEST.md#gui-runtime-428)。
 
