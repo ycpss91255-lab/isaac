@@ -44,7 +44,7 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
-When the terminal shows `app ready`, the current Kit log under `isaac-sim/kit/logs/` records `cube_cylinder.usda opened successfully`.
+After the USD opens and playback starts, look for the `[isaac_driver] scene` line in the terminal. It shows the USD path, the `defaultPrim` path (`<none>` if unset), the number of prims and articulation roots in the running stage, and the timeline state (`playing=True` during playback).
 
 `just run scene` plays continuously in the foreground until you press Ctrl+C in an interactive terminal and wait for the prompt to return. Ending only the host command (for example, with `timeout`) can leave the scene running in the container.
 

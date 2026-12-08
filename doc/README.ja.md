@@ -44,7 +44,7 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
-端末に `app ready` が表示されたら、`isaac-sim/kit/logs/` にある今回の Kit ログで `cube_cylinder.usda opened successfully` を確認できます。
+USD が開いて再生が始まると、端末に `[isaac_driver] scene` の行が表示されます。USD のパス、`defaultPrim` のパス（未設定の場合は `<none>`）、実行中のステージに含まれる prim 数と articulation root 数、タイムラインの状態（再生中は `playing=True`）を確認できます。
 
 `just run scene` はフォアグラウンドで再生を続けるので、対話端末では Ctrl+C を押してプロンプトが戻るのを待ちます。`timeout` などでホスト側のコマンドだけを終了すると、コンテナ内で再生が続くことがあります。
 

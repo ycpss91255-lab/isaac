@@ -44,7 +44,7 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
-终端显示 `app ready` 后，可在 `isaac-sim/kit/logs/` 的本次 Kit 日志中确认 `cube_cylinder.usda opened successfully`。
+USD 打开并开始播放后，终端会输出一行 `[isaac_driver] scene`，列出 USD 路径、`defaultPrim` 路径（未设置时为 `<none>`）、运行中场景的 prim 和 articulation root 数量，以及时间轴状态（播放中为 `playing=True`）。
 
 `just run scene` 会在前台持续播放，可在交互式终端按 Ctrl+C 并等待命令提示符再次出现。如果只终止主机端命令（例如使用 `timeout`），场景可能仍在容器内运行。
 

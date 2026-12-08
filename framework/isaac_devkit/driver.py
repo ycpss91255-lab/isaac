@@ -170,6 +170,26 @@ def resolve_repo_relative_usd(usd_path: str, *, module_file: str) -> Path:
     return repo_root / "src" / usd_path
 
 
+def _print_scene_summary(stage: Any, playing: bool) -> None:
+    from pxr import UsdPhysics
+
+    prim_count = 0
+    articulation_count = 0
+    for prim in stage.Traverse():
+        prim_count += 1
+        if prim.HasAPI(UsdPhysics.ArticulationRootAPI):
+            articulation_count += 1
+
+    default_prim = stage.GetDefaultPrim()
+    default_path = default_prim.GetPath() if default_prim else "<none>"
+    print(
+        f"[isaac_driver] scene usd={stage.GetRootLayer().identifier} "
+        f"defaultPrim={default_path} prims={prim_count} "
+        f"articulations={articulation_count} playing={playing}",
+        flush=True,
+    )
+
+
 class IsaacDriver:
     USD: str = ""
     SCENE: str = ""
@@ -299,6 +319,7 @@ class IsaacDriver:
     def _play_timeline(self) -> None:
         import carb.settings
         import omni.timeline
+        import omni.usd
         from isaacsim.core.experimental.utils.app import play, update_app
 
         package = "isaacsim.core.simulation_manager"
@@ -324,3 +345,4 @@ class IsaacDriver:
         timeline.set_end_time(1e10)
         play()
         update_app(steps=10)
+        _print_scene_summary(omni.usd.get_context().get_stage(), timeline.is_playing())
