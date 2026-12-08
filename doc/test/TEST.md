@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1328 tests**.
+**250 tests** total (bats). Hosted pytest collects **1340 tests**.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -14,13 +14,15 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1098 | 58 | 1272 |
+| core | 116 | 1105 | 59 | 1280 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
-| docs | 0 | 157 | 0 | 157 |
+| docs | 0 | 162 | 0 | 162 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
+
+The scene output checks exercise `just run scene` argument forwarding, articulation discovery and the output callback through to terminal JSON. In the test container, run `/isaac-sim/python.sh -m pytest test/integration/no_ros/test_scene_default_driver.py::test_scene_outputs_inspect_authored_sensors` to verify the RGB, depth, IMU and lidar summaries against a generated USD sensor rig.
 
 The core hosted shell startup test applies both configuration layers to a temporary home and starts interactive Bash. It checks that a drop-in sets a shell variable and that the legacy `swc` function is absent.
 
@@ -612,7 +614,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_gpu_vram_labels.py` | 22 | `core`. Checks the ten expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). |
 | `test_kit_timing.py` | 4 | `core`. Checks that every Kit runner in `test/integration/pytest/` times its boot, each boot counts once, file durations add up to the suite total, and the JSON report matches the terminal rows (isaac#527). |
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
-| `test_first_launch_docs.py` | 4 | `docs`. The four first-launch guides use the same just commands. Each mode builds and starts its stage before exec, and every documented recipe expands using the pinned just version. |
+| `test_first_launch_docs.py` | 9 | `docs`. All four guides use the same just commands without host shell steps. The recipes expand, each session builds and starts before use, and the documented setup writes a matching local image and project name. |
 | `test_readme_container_permissions.py` | 4 | `docs`. Checks that each operations guide explains the local privilege override in its container permissions section (isaac#549). |
 | `test_framework_purity.py` | 9 | `core`. Checks the framework purity lint on the checkout and on fixtures with application-specific terms, out-of-scope files, or missing configuration. Verifies that the core CI job runs the lint. |
 | `test_repository_purity.py` | 1 | `core` (#136). Reports tracked text lines containing `forklift` or `modela` outside the documented exceptions. |
@@ -620,7 +622,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_operator_volumes.py` | 20 | `core`. Checks the pre-run hook’s advisory volume coverage against base’s TOML merge rules (isaac#528). Checks that missing bind sources are reported after cache initialization with resolved paths and a mkdir hint. Covers existing files and directories, relative operator mounts, home-directory expansion, named volumes, undefined variables, multiple missing sources and TOML parse warnings (isaac#603). Checks mounts for the selected stage, the `test` service alias, and command arguments resembling a target flag. A missing source in an inactive stage allows startup (isaac#631). |
 | `test_dockerfile_sim_dependencies.py` | 2 | `core`. The Dockerfile omits optional training and URDF packages and uses the NumPy bundled by NVIDIA (isaac#480). |
 | `test_setup_isaac_sample.py` | 15 | `core`. Checks the model search path, read-only model mount, repository mounts and environment after merging TOML layers, absence of personal paths and URDF references, and the sample and scene recipe in all four READMEs (#338, #336). |
-| `test_stage_names_docs.py` | 5 | `docs` (isaac#86). Checks the driver stage name and all four viewer guides for stream build, idle startup, workload commands, browser address and shutdown. |
+| `test_stage_names_docs.py` | 5 | `docs` (isaac#86). Checks the driver stage name and all four viewer guides for stream build, one interactive workload using the installed launcher, and the HTTP port emitted by the run hook. |
 | `test_arch_overview.py` | 8 | `docs` (isaac#274). Checks the [architecture overview](../arch/overview.html), ADR rows and links, numbered sections, SVG labels and captions, dark mode, and restrictions on scripts, disclosures and external images. |
 | `test_check_stale_naming.py` | 16 | `core`. Checks name boundaries, scoped exceptions and file/line diagnostics, including retired names in checkout identity and archived ADR redirects. Also covers working-tree scans, unavailable Git metadata and CI integration. |
 | `test_cli_help.py` | 8 | `core`. Each Python CLI prints its command description and exits successfully under `python -OO`. |
@@ -680,7 +682,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_track_isaac_sim_run.py` | 20 | `core`. Offline `run()` flow with faked registry, git and gh: same version opens nothing, new version opens a PR and an inventory issue, an existing branch, PR or issue opens nothing, `--dry-run` writes nothing, and main.yaml is dispatched after the PR is created (isaac#442). |
 | `test_workflow_triggers.py` | 4 | `core`. No nightly run (isaac#434 PR3): only the upstream release trackers `base-version-monitor.yaml` and `bot-isaac-sim-version.yaml` may have a `schedule`; the glob must find workflows (no vacuous pass); `ci-stream-smoke.yaml` has no `schedule` but keeps `workflow_dispatch` and is callable (`workflow_call`) from `main.yaml`; it still runs `script/ci/stream_smoke_job.sh` through the pinned org `gpu-self-hosted.yml` with the 30 minute budget. |
 | `test_workflow_pins.py` | 35 | 核對五個 GPU 呼叫端（`main.yaml`、`ci-stream-smoke.yaml`、`ci-headless-smoke.yaml`、`ci-stream-visual-e2e.yaml`、`ci-official-native-python.yaml`）、有效的作業 `uses`、集中版本與 Dependabot 的每週更新設定。11 個參數案例涵蓋 `v0.4.0` 版本下限、數字排序與無效標籤。從入口追蹤 bash 呼叫，比對基準、官方原生 Python 與串流畫面 E2E 作業的清理篩選器是否包含腳本設定的專案前綴、執行編號與嘗試次數。暫存腳本案例驗證前綴不符與缺少篩選器時均會失敗（isaac#564）。`core-gpu` 各部分案例（isaac#626）驗證六個替身的呼叫順序、攔截新增的 Docker 指令，並比對篩選器與實際專案名稱。單獨改動腳本或篩選器前綴均須比對失敗（isaac#344、#403、#408）。涵蓋 `SMOKE_PROJECT=` 寫法，並檢查 stream-smoke 與 headless-smoke 的篩選器前綴（isaac#577）。 |
-| `test_owv_published_image.py` | 8 | `docs`. Checks viewer submodule removal, script image tags, the hook’s release pin and published-image override instructions in all four READMEs (isaac#284). |
+| `test_owv_published_image.py` | 8 | `docs`. Checks viewer submodule removal, script image tags, the hook’s release pin and links from all four READMEs to the localized viewer override instructions (isaac#284). |
 | `test_readme_cleanup_text.py` | 4 | `docs`. One case per operations guide (isaac#381) checks the inline force-removal warning, the compose project label lookup, the nominal per-tag size and when shared layers can be reclaimed. |
 | ~~`test_xc_compose_project_isolation.py`~~ | 0 | Retired with the cross-container tests. Previously covered 4 cases. Hosted guard for the isaac-side root cause of `ycpss91255-lab/omniverse_web_viewer#55`: the cross-container round-trip's default `COMPOSE_PROJECT` is the dedicated `xc-isaac-roundtrip` (not the `${DOCKER_HUB_USER}-${IMAGE_NAME}` stream-stack project, e.g. `<user>-isaac`), so its project-level teardown can never reach a co-hosted manual `stream` container; asserts the dedicated literal, the isolation intent (distinct from any `${user}-${image}` derivation, which would still coincide), and that the `XC_COMPOSE_PROJECT` env override still wins. Loads the integration module by file path with env cleaned -- pure, no docker/GPU. |
 | ~~`test_xc_roundtrip_asset_migration.py`~~ | 0 | Retired with the cross-container tests. Previously covered 4 cases. Hosted guard for the cross-container round-trip migration onto the official Jetbot asset (isaac#325): expected camera topic / frame_id are `/jetbot/camera/color/image_raw` / `jetbot_camera_color_optical_frame`; the ament `camera_subscriber` sibling is pointed at that topic via its `camera_topic` parameter (no ament package change); the test module fetches the USD through `fetch_test_asset("jetbot")`; the Isaac runner takes `--robot-usd` and no longer imports `example_driver` or references camera_bot. Reads the real module + runner source; no docker, GPU or network. |

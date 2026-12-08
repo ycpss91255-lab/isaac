@@ -5,6 +5,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- `just run scene <usd> --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d` 可在終端查看場景的 Python output API。每秒顯示各來源的讀值摘要，關節列出名稱與位置，缺少指定來源時顯示「無此輸出」。
 - 新增 hosted core 的 Docker 回歸測試，以合成名稱和未設定清單驗證名稱掃描，並檢查逐項報告與略過 pytest 案例時的失敗結果。原先依賴 shell 分隔註解的兩項斷言已移除。
 - 新增 `./script/test --changed` 與 `--all`。啟用 pre-push 後會對推送的分支 commit 執行 lint 與對應的 hosted pytest，失敗時攔下推送（#672）。
 - 新增 PhysX 與 Newton 的成對 GPU 驗收（#420）。兩個引擎各自開啟映像內附的同一份 Cartpole USD，檢查十秒物理模擬期間的關節運動與非有限值。首次量測已歸檔於 [#686](https://github.com/ycpss91255-lab/isaac/issues/686)，並移除讀取固定紀錄的 hosted 測試。
@@ -37,6 +38,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- 四語 README 的首次啟動流程統一使用 `just` 設定 checkout 名稱、開啟開發 shell、播放無頭場景或連線本機 WebRTC viewer。串流快速開始只啟動一個互動工作階段。
 - 四語 README 改用 `just docker setup add --local volumes.mount` 保留既有掛載並追加唯讀模型目錄，再以 `just` 設定 `MODEL_PATH`、啟動 headless 並播放 USD。
 - 舊 ADR 保留原網址，提供原決策永久連結與現行 API、CI 或下游維護入口。ADR-0017 改列掛載框架、USD 輸入、Python I/O 與測試契約。
 - 清除 Python 測試及輔助程式中的敘述性註解與 docstring。保留 pytest 會列出的 fixture 說明，並在測試指南補上查詢指令。

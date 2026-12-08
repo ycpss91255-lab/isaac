@@ -53,7 +53,8 @@ def test_scene_list_help_survives_comment_removal(scene_checkout):
 @pytest.mark.parametrize("args", [
     ["models/my robot.usd"],
     ["models/my robot.usd", "--driver", "drivers/my driver.py"],
-], ids=["default", "custom"])
+    ["models/my robot.usd", "--outputs", "joint_state,rgb"],
+], ids=["default", "custom", "outputs"])
 def test_just_run_scene_forwards_arguments_to_exec(scene_checkout, args):
     wrapper = scene_checkout / "script/exec.sh"
     wrapper.write_text(
