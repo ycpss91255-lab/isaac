@@ -6,7 +6,7 @@
 
 ### Added
 - 新增 `./script/test --changed` 與 `--all`。啟用 pre-push 後會對推送的分支 commit 執行 lint 與對應的 hosted pytest，失敗時攔下推送（#672）。
-- 新增 PhysX 與 Newton 的成對 GPU 驗收（#420）。兩個引擎各自開啟映像內附的同一份 Cartpole USD，檢查十秒物理模擬期間的關節運動與非有限值，並保留可由 hosted pytest 複驗的紀錄。
+- 新增 PhysX 與 Newton 的成對 GPU 驗收（#420）。兩個引擎各自開啟映像內附的同一份 Cartpole USD，檢查十秒物理模擬期間的關節運動與非有限值。首次量測已歸檔於 [#686](https://github.com/ycpss91255-lab/isaac/issues/686)，並移除讀取固定紀錄的 hosted 測試。
 - 正式 X/Y 標籤沿用同版本最後一個 RC 的驗證結果。只有 Git tree 相同且該 RC 的標籤推送驗證成功才發布。正式版略過測試與映像建置，亦可用 `script/ci/check_release_tree.sh vX.Y.0` 在本機檢查（#674）。
 - 新增 `script/docker/install_plugins.py`，依 `[plugins]` 指定的 Git 標籤安裝原始碼。版本缺漏或下載失敗時會指出插件並以非零結束。映像建置串接待 base#2021（isaac#669）。
 - 新增 GUI 執行時測試（isaac#428）。容器內的 Xvfb 提供 GLX，測試在完整桌面就緒後觸發 `Create/Shape/Cube`，確認 USD stage 新增 Cube，並在就緒逾時時回報。整視窗截圖仍由人工驗證。
@@ -36,6 +36,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- GUI 貢獻指南改列現行 `gui-runtime` 指令與人工畫面驗收所需的 GPU 型號、驅動版本。舊版 Xvfb 試跑讀數歸檔於 isaac#428。
 - RC 與 Z 修補標籤會將冷快取旗標傳到 GPU 工作。完整 gate 要求含串流畫面 E2E 的所有工作回報成功才發布（#673）。
 - **Python 感測器 callback 的時間來源與 `Frame` 解包方式變更（isaac#607）。**
   - 內建 reader 忽略 `Output.step(stamp)` 傳入的時間，呼叫端請改用 `out.step()`，從 callback 的 `frame.stamp` 與 `frame.physics_step` 取得該筆讀值的時間和步號。自訂未附時間的 reader 請改用 `out.step(stamp, physics_step=step)`。
@@ -61,8 +62,10 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
-- 移除 CoreSAM D455 的 RViz 設定 `src/config/rviz/coresam_d455.rviz`。彩色、深度 topic 和固定座標系由下游 ROS bring-up 決定；原設定與接手評估見 [isaac_ros_io#20](https://github.com/ycpss91255-lab/isaac_ros_io/issues/20)。
+- 移除指定 OpenBase L2 模型的 `src/scene/sensor_test_bench.yaml`。原始 YAML 已[存檔於 isaac_physics_test#36](https://github.com/ycpss91255-lab/isaac_physics_test/issues/36)。使用自訂場景時，請在專案內提供 YAML，並透過 `MODEL_PATH` 掛載模型。
 
+- 移除 CI 的 `changes` job 無下游讀取的 `groups` 輸出。手動執行仍可用 `groups` 選組，各 job 依各組旗標執行。
+- 移除 CoreSAM D455 的 RViz 設定 `src/config/rviz/coresam_d455.rviz`。彩色、深度 topic 和固定座標系由下游 ROS bring-up 決定。原設定與接手評估見 [isaac_ros_io#20](https://github.com/ycpss91255-lab/isaac_ros_io/issues/20)。
 - **移除 `output_mode.py` 與 `ISAAC_OUTPUT_MODE`（isaac#593）。** `setup_output` 固定使用 Python callback，移除 `environ` 參數與回傳物件上的 `mode` 屬性。設定舊環境變數已無作用，包括原本會觸發 `ValueError` 的 `ros` 與 `both`。
 - **移除 standalone 腳本已無呼叫端的 `run_and_exit`（isaac#587）。** 最後兩個 ROS 2 腳本已在 #429 移除。以一項防止重新匯出此函式的測試取代四項舊測試。
 - **移除 `src/script/isaac_driver.py` 相容層（isaac#645）。** 無頭相機整合測試改從 `isaac_devkit.driver` 匯入 `IsaacDriver`。原本使用 `parse_livestream_env` 或 `resolve_repo_relative_usd` 的呼叫端也可從同一模組匯入。
