@@ -28,7 +28,9 @@
 
 ## 快速開始（無頭模式）
 
-Linux x86_64 主機需要 NVIDIA 驅動程式 595.58.03 以上、RTX 4080 或同等級 GPU、至少 16 GB 顯示記憶體，以及約 50 GB 可用磁碟空間。請安裝 Docker Engine、Compose v2 與 NVIDIA Container Toolkit。使用者須能執行 Docker，並從 NGC 和 GHCR 拉取映像。[NVIDIA 硬體需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+**先決條件**
+
+Linux x86_64 主機需要 NVIDIA 驅動程式 595.58.03 以上、RTX 4080 或同等級 GPU、至少 16 GB 顯示記憶體，以及約 50 GB 可用磁碟空間。請安裝 Docker Engine、Compose v2 與 NVIDIA Container Toolkit。`just run scene` 需要主機上的 Python 3（`python3`），Ubuntu 預設已安裝。使用者須能執行 Docker，並從 NGC 和 GHCR 拉取映像。[NVIDIA 硬體需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 將 [isaac](https://github.com/ycpss91255-lab/isaac) 複製到名稱以 `_ws` 結尾的目錄之外，讓容器將這份 checkout 掛載到 `~/work`。在儲存庫根目錄開啟終端機，安裝專案指定版本的 just，並確認 `~/.local/bin` 在 `PATH` 中。
 

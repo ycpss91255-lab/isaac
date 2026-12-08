@@ -28,7 +28,9 @@ NVIDIA Isaac Sim で USD シーンを再生し、関節やセンサーのデー�
 
 ## クイックスタート（ヘッドレス）
 
-Linux x86_64 ホストに NVIDIA ドライバー 595.58.03 以降、RTX 4080 相当以上の GPU、16 GB 以上の VRAM、約 50 GB の空きディスク容量が必要です。Docker Engine、Compose v2、NVIDIA Container Toolkit をインストールしてください。Docker の実行権限と、NGC および GHCR からイメージを取得できる環境が必要です。[NVIDIA の動作要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+**前提条件**
+
+Linux x86_64 ホストに NVIDIA ドライバー 595.58.03 以降、RTX 4080 相当以上の GPU、16 GB 以上の VRAM、約 50 GB の空きディスク容量が必要です。Docker Engine、Compose v2、NVIDIA Container Toolkit をインストールしてください。`just run scene` にはホスト側の Python 3（`python3`）が必要です。Ubuntu には標準でインストールされています。Docker の実行権限と、NGC および GHCR からイメージを取得できる環境が必要です。[NVIDIA の動作要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 名前が `_ws` で終わるディレクトリの外に [isaac](https://github.com/ycpss91255-lab/isaac) をクローンすると、チェックアウトがコンテナの `~/work` にマウントされます。リポジトリのルートで端末を開き、指定バージョンの just をインストールしてください。`~/.local/bin` を `PATH` に含めてください。
 
