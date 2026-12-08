@@ -134,6 +134,7 @@
 
 ### Fixed
 - 四語 README 的先決條件補列 `just run scene` 所需的主機端 Python 3（`python3`），並註明 Ubuntu 預設已安裝（#761）。
+- `just run scene` 載入 USD 時，會針對有 `Physics` 變體集但尚未選取變體的 prim 發出警告，列出該 prim 的可用變體名稱（#734）。
 - 四語操作指南說明平行執行所需的獨立 checkout、手動 Compose 專案的停止方式與 `USER_NAME` 來源。同步校正架構總覽的輸出介面與 GUI 測試說明，以及 ADR 與工作流程指南的過時引用（#754）。
 - 修正中斷前景的 `just run scene` 後播放程序仍留在容器內的問題。按 Ctrl+C 或終止該指令都會關閉該次播放，headless 容器可繼續使用（#729）。
 - CI 在選取 headless 群組時執行 6 個 hosted 測試並逐項列出結果。GPU smoke 與 gate 均須等待這個 job；RC 與修補版缺少其結果時會阻擋發版（#716）。

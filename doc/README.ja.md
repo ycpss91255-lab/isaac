@@ -99,6 +99,8 @@ just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,i
 
 `--ground` は床とロボット前方の 3 個の箱を追加し、深度カメラや LiDAR に検出対象を与えます。データのある各ソースについて、毎秒 1 行の JSON が出力されます。関節の動きは各時刻の `names` と `positions` で、センサー値は配列の形状と値の範囲で確認できます。`無此輸出` は該当する種類のソースが USD にないことを示します。
 
+モデルの読み込み時に、`Physics` バリアントセットを持つ prim でバリアントが未選択の場合、`just run scene` はその prim ごとに警告を表示し、選択できるバリアント名を列挙します。USD で必要なバリアントを選択してから、シーンを読み込み直してください。
+
 任意の OmniHub キャッシュを無効にして `Hub failed to launch` の警告を止めるには、マウント設定を適用する前に `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` を実行します。
 
 ## ROS 2
