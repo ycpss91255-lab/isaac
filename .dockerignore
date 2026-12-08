@@ -1,7 +1,5 @@
-# Per-host state — never enter docker build context.
 config/host.yaml
 
-# Other gitignored derived artifacts (mirrored from .gitignore).
 .env
 .env.bak
 compose.yaml
@@ -18,10 +16,6 @@ isaac_ws/
 log/
 /deploy/
 
-# Host-side Isaac Sim cache tree (bind-mount sources under WS_PATH = the
-# repo root). GBs once Kit has run, and Kit creates
-# documents/Kit/shared/screenshots with mode 000, which fails the build
-# context with "permission denied".
 isaac-sim/
 .env.local
 .env.local.toml
