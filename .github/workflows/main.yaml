@@ -163,6 +163,16 @@ jobs:
         run: python3 script/ci/check_forbidden_names.py --allow-unset
       - name: Check framework purity
         run: bash script/ci/check_framework_purity.sh
+      - name: Check generated Compose build targets
+        shell: bash
+        run: |
+          output="$RUNNER_TEMP/isaac-compose"
+          ./script/setup.sh apply --output "$output"
+          docker compose -f "$output/compose.yaml" --env-file "$output/.env.generated" --profile '*' config --format json |
+            jq -e '.services | map_values(.build.target) == {
+              devel: "devel", test: "devel-test", "test-tools-stage": "test-tools-stage",
+              gui: "gui", headless: "headless", stream: "stream"
+            }'
       - name: Hosted core-group pytest + group floor + coverage gate
         env:
           FORBIDDEN_NAMES: ${{ secrets.FORBIDDEN_NAMES }}
@@ -217,11 +227,6 @@ jobs:
     uses: ycpss91255-lab/base/.github/workflows/build-worker.yaml@v0.43.0-rc9
     with:
       image_name: docker
-      # Isaac Sim base image is itself the runtime (15+ GB binary tree);
-      # stripping to a separate "runtime" stage would save little while
-      # forcing duplicate /isaac-sim copies. The runtime stage in
-      # Dockerfile is intentionally commented out — disable the
-      # base repo's build_runtime default so CI doesn't try to target it.
       build_runtime: false
       # Isaac Sim BASE_IMAGE is ~15 GB extracted; ubuntu-latest's ~14 GB
       # free disk is below threshold, so attempt 1 of every Isaac PR

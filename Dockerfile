@@ -1,11 +1,3 @@
-# Dockerfile - Isaac Sim 6.2.0 dev container (rebased onto base v0.28.0
-# Dockerfile.example baseline; isaac-specific additions layered on top).
-#
-# Upstream baseline: .base/dockerfile/Dockerfile.example (subtree pinned
-# to base v0.28.0). The structure / order / comment blocks follow the
-# baseline so a future `.base/upgrade.sh` diff is easy to read. The
-# isaac-specific insertions are flagged inline.
-#
 # Stage tree (isaac#427): devel is the shared layer (isaac code + common
 # config); gui / stream / headless are the three leaves, each `FROM devel`.
 # Only the gui service mounts X11 (see `[gui]` / `["stage:gui"]` in
@@ -15,37 +7,6 @@
 #                               +-> stream
 #                               +-> headless
 #                               +-> devel-test (lint + smoke)
-#
-# Stages:
-#   base          - Probe the base image's configured UID and GID
-#   sys           - Host user/group, base group membership, locale, timezone
-#   devel-base    - Development tools and packages
-#   builder       - Compile/build stage (optional; opt-in for runtime split, keeps source)
-#   devel         - Application-specific tools + entrypoint
-#   test-tools-stage - Lint binaries (shellcheck / hadolint / bats) for devel-test
-#   devel-test    - Lint + bats smoke test (ephemeral, discarded after build)
-#   gui           - Isaac Sim desktop GUI (X11 via `[stage:gui] gui.mode = "force"` in setup.toml)
-#   headless      - Isaac Sim, no streaming (ISAAC_LIVESTREAM=0; pure inference / batch)
-#   stream        - Isaac Sim + WebRTC streaming (ISAAC_LIVESTREAM=2; devel observation)
-#   runtime-base  - Minimal runtime base (sudo + tini + ldd-driven libs), optional
-#   runtime       - Minimal runtime image (COPY --from=builder install trees), optional
-#   runtime-test  - Runtime install-check smoke (ephemeral, optional)
-#
-# Adding extra stages (base #215): any `FROM <base> AS <stage>` outside
-# the baseline blocklist {sys, devel-base, devel, devel-test, runtime-test}
-# is auto-emitted as a compose service that extends `devel` (inherits
-# volumes / network / GPU / GUI / cap_add / additional_contexts) and
-# overrides only build.target / image / container_name / stdin_open /
-# tty / profiles. Stage names must match `^[a-z][a-z0-9_-]*$` and must
-# not collide with `latest` / `v[0-9]*` (reserved release tag
-# namespace). `headless` / `stream` below are the two repo-side entrypoint
-# variants emitted via this mechanism. No setup.toml change needed; run
-# any wrapper to regenerate compose.yaml, then `just docker run -t <stage>`.
-#
-# Backward-compat: the legacy stage names `base` and `test` are still
-# accepted by the blocklist during the v0.21.x transition (renamed to
-# `devel-base` / `devel-test` here). They will be removed from the
-# blocklist in a future major.
 
 # Isaac Sim 6.2.0 GA, NGC tag 6.2.0.1 (isaac#295). NGC carries two tags for
 # 6.2.0: `6.2.0` (built 2026-10-08, /isaac-sim/VERSION 6.2.0-rc.14) and
@@ -186,14 +147,6 @@ ARG CONFIG_DIR="/tmp/config"
 # Trim <repo>/config/ files that match base defaults to receive template updates.
 ARG CONFIG_SRC="config"
 
-# Add your application-specific packages here
-# RUN apt-get update && \
-#     apt-get install -y --no-install-recommends \
-#         your-package \
-#         && \
-#     apt-get clean && \
-#     rm -rf /var/lib/apt/lists/*
-
 COPY --chmod=0755 "./${ENTRYPOINT_FILE}" "/entrypoint.sh"
 # Copy the entire runtime directory so the base orchestrator ships with all its helpers.
 COPY --chmod=0755 .base/dist/script/docker/runtime/ /usr/local/lib/base/
@@ -259,16 +212,6 @@ RUN cat "${CONFIG_DIR}"/shell/bashrc >> "${HOME}/.bashrc" && \
 RUN mkdir -p "${HOME}/.cache" "${HOME}/.nv" && \
     chown "${USER}":"${GROUP}" "${HOME}/.cache" "${HOME}/.nv"
 
-# (Optional) Repo-local Dockerfile-internal build helpers. Put any
-# shell helpers that should run during `docker build` under
-# <repo>/script/docker/<name>.sh, then COPY them into a build-time
-# scratch location and RUN them. Cleanup keeps the final image lean.
-# Runtime helpers such as the entrypoint live under <repo>/script/.
-#
-# Example (uncomment and adapt):
-#COPY --chmod=0755 script/docker/build_helper.sh /tmp/build_helper.sh
-#RUN /tmp/build_helper.sh && rm /tmp/build_helper.sh
-
 WORKDIR "${HOME}/work"
 
 EXPOSE 22
@@ -319,12 +262,6 @@ COPY script/*.sh /lint/script/
 # normal .base/ layout. The `COPY .base/dist/script/docker/lib /lint/lib`
 # below brings ALL of these in one shot.
 COPY .base/dist/script/docker/lib /lint/lib
-# Lint coverage for repo-local Dockerfile-internal build helpers
-# (base #275). Uncomment if your repo has any <repo>/script/docker/*.sh
-# build helpers (see the commented example in the devel stage above);
-# the COPY brings them into /lint/ so ShellCheck catches issues at
-# build time.
-#COPY script/docker/*.sh /lint/
 RUN shellcheck -S warning /lint/*.sh /lint/lib/*.sh
 # [base #440] Repo-local run/stop hooks live under script/hooks/{pre,post}/
 # (nested, so the flat /lint/*.sh glob above misses them). Lint them here.
@@ -492,100 +429,3 @@ FROM devel AS stream
 
 ENV ISAAC_LIVESTREAM=2
 CMD ["sleep", "infinity"]
-
-############################## builder + runtime split (optional) ##############################
-# Three concrete stages for repos that need a separate runtime image
-# (compiled binaries / generated artifacts to ship without dev deps).
-# Lessons lifted from ycpss91255-lab/ros1_bridge#60 PR — empirically
-# saved ~1.1 GB/arch on that repo's runtime image.
-#
-# Three rules, all of which the previous commented-out hint was silent on:
-#
-# 1. `runtime` MUST NOT be `FROM devel`. Pre-#60 ros1_bridge had
-#    `FROM devel AS runtime` which forced devel to delete its source
-#    trees in the same RUN that built them (otherwise runtime carried
-#    the bloat). Result: devel was unusable for the standard
-#    "edit source, rebuild, retest" workflow. The fix is the
-#    conventional split: builder keeps source, devel inherits builder,
-#    runtime starts from a fresh base and only `COPY --from=builder`
-#    the install trees.
-#
-# 2. Runtime apt: install only the libs `ldd` proves are missing.
-#    Don't bulk-install builder deps "to be safe" — that defeats the
-#    point. Identify the gap empirically:
-#      docker run --rm -it <builder-image> bash
-#      ldd /opt/<framework>/lib/*.so | grep "not found"
-#      dpkg -S <missing.so>     # map back to apt package name
-#
-# 3. `source FILE` in entrypoints needs a trailing `--`. Bash's
-#    `source FILE` (without explicit args) propagates the calling
-#    script's positional parameters to the sourced file. Frameworks
-#    that re-forward them (ROS 1's catkin/_setup_util.py is the
-#    canonical case) then see CMD's `--flag` as their own argparse
-#    input, print usage to stdout, and the wrapper sources that usage
-#    as shell — container dies with exit 127. Pass `--` explicitly.
-#
-# To enable: uncomment the three blocks below, change `devel` above
-# from `FROM devel-base AS devel` to `FROM builder AS devel` so devel
-# inherits builder's build artifacts (without re-installing build
-# deps), and set `build_runtime: true` in main.yaml's
-# call-docker-build job. Isaac Sim 5.1 dev images are not currently a
-# runtime-split candidate (the 15 GB Isaac base is the dominant size
-# anyway), so these stays commented.
-
-############################## builder (optional) ##############################
-# FROM devel-base AS builder
-#
-# ARG DEBIAN_FRONTEND=noninteractive
-#
-# RUN apt-get update && \
-#     apt-get install -y --no-install-recommends \
-#         build-essential \
-#         cmake \
-#         pkg-config \
-#         python3-dev \
-#         && \
-#     apt-get clean && \
-#     rm -rf /var/lib/apt/lists/*
-#
-# WORKDIR /build_ws
-# COPY src/ /build_ws/src/
-# RUN apt-get update && \
-#     rosdep install --from-paths ./src --ignore-src -y && \
-#     apt-get clean && \
-#     rm -rf /var/lib/apt/lists/*
-# RUN colcon build --install-base /build_ws/install
-
-############################## runtime-base + runtime (optional) ##############################
-# FROM ${BASE_IMAGE} AS runtime-base
-#
-# ARG DEBIAN_FRONTEND=noninteractive
-#
-# RUN apt-get update && \
-#     apt-get install -y --no-install-recommends \
-#         sudo \
-#         tini \
-#         && \
-#     apt-get clean && \
-#     rm -rf /var/lib/apt/lists/*
-#
-# FROM runtime-base AS runtime
-#
-# ARG USER="${USER_NAME}"
-# ARG GROUP="${USER_GROUP}"
-#
-# COPY --from=builder /build_ws/install /opt/app/install
-# COPY --chmod=0755 script/entrypoint.sh /entrypoint.sh
-# USER "${USER}"
-# WORKDIR "${HOME}/work"
-# ENTRYPOINT ["/entrypoint.sh"]
-# CMD ["bash"]
-
-############################## runtime-test (optional) ##############################
-# Install-check smoke for the runtime image. Mirrors `FROM devel AS
-# devel-test` — ephemeral stage, build-only, never pushed.
-#
-# FROM runtime AS runtime-test
-#
-# ARG RUNTIME_SMOKE_CMD='whoami && bash --version'
-# RUN bash -c "${RUNTIME_SMOKE_CMD}"
