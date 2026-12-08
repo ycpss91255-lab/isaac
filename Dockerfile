@@ -174,6 +174,7 @@ RUN /isaac-sim/python.sh -m pip install --no-cache-dir \
         pytest pyyaml pytest-cov && \
     /isaac-sim/python.sh -m pytest --version
 
+COPY --from=test-tools-stage /usr/local/bin/config-gen /usr/local/bin/toml-bridge /usr/local/bin/
 COPY --from=test-tools-stage /opt/bats /opt/bats
 COPY --from=test-tools-stage /usr/lib/bats /usr/lib/bats
 RUN ln -sf /opt/bats/bin/bats /usr/local/bin/bats
@@ -211,7 +212,8 @@ ARG USER="${USER_NAME}"
 USER "${USER}"
 
 ARG BATS_SKIP_GROUPS=""
-RUN BATS_SKIP_GROUPS="${BATS_SKIP_GROUPS}" /smoke_test/run_bats.sh /smoke_test/
+RUN --mount=type=bind,target=/checkout \
+    SETUP_TEST_ROOT=/checkout BATS_SKIP_GROUPS="${BATS_SKIP_GROUPS}" /smoke_test/run_bats.sh /smoke_test/
 
 WORKDIR "${HOME}/work"
 
