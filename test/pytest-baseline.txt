@@ -373,7 +373,7 @@
 # isaac#673 covers release routing, workflow inputs and the cold-cache gate.
 # isaac#674 adds 12 release promotion cases.
 # isaac#669 adds seven offline plugin installer cases.
-HOSTED_UNIT_BASELINE = 1284
+HOSTED_UNIT_BASELINE = 1277
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -382,12 +382,12 @@ HOSTED_UNIT_BASELINE = 1284
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
 #   collects each group with `-m <group>` and checks it against its own floor.
-#   以下五組的測試數量下限合計為 1284。
+#   以下五組的測試數量下限合計為 1277。
 #   The gui group exercises readiness before the GPU menu action.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
 #   stream   -- test_stream_ui.py, test_stream_visual_*.py
 #   docs     -- test_no_ros_isaaclab_residue.py, test_producer_stage_removed.py, test_no_ai_attribution.py, test_adr_drop_isaac_lab.py, test_readme_multi_instance.py,
-#               test_readme_cleanup_text.py, test_model_readme_layout.py, test_stage_names_docs.py, test_arch_overview.py
+#               test_readme_cleanup_text.py, test_model_mount_docs.py, test_stage_names_docs.py, test_arch_overview.py
 #   The 25 new tests of test_test_groups.py (isaac#434) are core: 540 -> 565.
 #   The scoped CI (isaac#434 PR2) adds test_changed_groups.py (38), test_ci_gate.py
 #   (9) and test_main_workflow_scope.py (15), all core: 565 -> 627 (core 592).
@@ -449,7 +449,7 @@ HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#576 adds ten residue checks (merged with main: docs 119 -> 129).
 #   isaac#612 removes the ZED guide from the documentation and residue checks (129 -> 127).
 # isaac#473 checks the base image comparison in all four READMEs.
-HOSTED_UNIT_BASELINE_DOCS = 132
+HOSTED_UNIT_BASELINE_DOCS = 125
 
 # GPU_INTEGRATION_BASELINE -- the self-hosted GPU integration suite
 #   (test/integration/). NOT enforced at M1 (a skipped GPU job is
@@ -552,7 +552,7 @@ GUI_GPU_BASELINE = 1
 #   isaac#173 的兩組下限原合計 836（802 hosted-unit + 35 GPU-integration），
 #   加入容器清理範圍測試後為 837（803 hosted-unit + 35 GPU-integration）；isaac#327 移除範例後為 844（809 + 35）。
 #   isaac#625 raises the sum of the hosted and GPU floors from 1168 to 1180 (1133 + 47).
-#   The hosted and core GPU floors sum to 1342 (1284 + 58).
+#   The hosted and core GPU floors sum to 1335 (1277 + 58).
 AGGREGATE_TARGET = 126
 
 # BATS_BASELINE_<GROUP> -- floors for the devel-test bats specs, per group
