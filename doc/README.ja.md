@@ -229,7 +229,7 @@ physics_engine: newton
 この設定を省略するか `physx` を指定すると、PhysX を使います。`newton` を指定すると、Kit 拡張機能 `isaacsim.physics.newton` も有効になります。
 ヘッドレスコンテナを使う場合やスクリプトを直接実行する場合は配信用の post-run フックが実行されないため、実行環境で環境変数 `ISAAC_PHYSICS_ENGINE` を `physx` または `newton` に設定してください。
 
-[両エンジンの GPU テスト](test/TEST.md#same-usd-on-physx-and-newton-420)では、同じ NVIDIA Cartpole USD をそれぞれのエンジンで開き、シミュレーション時間で 10 秒間の関節の動きを検証します。
+[両エンジンの GPU テスト](test/TEST.md#same-usd-on-physx-and-newton-420)を実行すると、同じ NVIDIA Cartpole USD でシミュレーション時間 10 秒間の関節の動きを検証できます。各エンジンのテストは、その回の計測結果を `[REFERENCE_PHYSICS]` 付きの JSON として 1 件ずつ出力します。
 
 別のバージョンを使うには、`just docker run -t stream -d` の実行時に、環境変数または `.env` で `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` を設定する。
 
@@ -375,6 +375,8 @@ cap = "MKNOD"
 クローンごとに `git config --local core.hooksPath .githooks` を一度実行すると pre-push が有効になります。フックは送信する各ブランチのコミットを一時 worktree で検査します。既存ブランチではリモート側の先端、新規ブランチでは `<remote>/main` を基準とし、どちらも `ISAAC_TEST_BASE` で上書きできます。lint またはテストに失敗すると push は中止されます。
 
 詳細は [doc/test/TEST.md](test/TEST.md) を参照。
+
+CI を手動で実行する際は、`groups` に `gui,stream` のようにグループ名をカンマで区切って指定できます。`docs` グループは自動的に追加されます。
 
 すべてのテストはちょうど 1 つの範囲グループ（`core`、`gui`、`stream`、`headless`、`docs`）に属します。pytest モジュールは `pytestmark = pytest.mark.<グループ>`（1 グループだけ実行するには `pytest -m <グループ>`）、bats spec は `# bats file_tags=<グループ>` を書きます。グループのないテストは収集時に失敗します。`test/pytest-baseline.txt` にはグループごとの下限があります。件数は TEST.md のグループ表を参照。
 

@@ -229,7 +229,7 @@ physics_engine: newton
 省略此设置或将其设为 `physx` 即使用 PhysX。选择 `newton` 也会启用 Kit 扩展 `isaacsim.physics.newton`。
 使用无头容器或直接运行脚本时会跳过串流的 post-run hook，请在运行环境中将环境变量 `ISAAC_PHYSICS_ENGINE` 设为 `physx` 或 `newton`。
 
-[双引擎 GPU 测试](test/TEST.md#same-usd-on-physx-and-newton-420) 分别用两个引擎打开同一份 NVIDIA Cartpole USD，检查十秒仿真期间的关节运动。
+运行[双引擎 GPU 测试](test/TEST.md#same-usd-on-physx-and-newton-420)，即可用同一份 NVIDIA Cartpole USD 检查十秒仿真期间的关节运动。每个引擎的测试各输出一条标记为 `[REFERENCE_PHYSICS]` 的本次测量 JSON 记录。
 
 如需切换 viewer 版本，请在运行 `just docker run -t stream -d` 时，在环境变量或 `.env` 中设置 `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>`。
 
@@ -375,6 +375,8 @@ cap = "MKNOD"
 每个克隆执行一次 `git config --local core.hooksPath .githooks` 即可启用 pre-push。钩子会在临时工作树中检查每个要推送的分支提交。现有分支以远程分支顶端为基准，新分支使用 `<remote>/main`，两者均可用 `ISAAC_TEST_BASE` 覆盖。lint 或测试失败即停止推送。
 
 详见 [doc/test/TEST.md](test/TEST.md)。
+
+手动运行 CI 时，可在 `groups` 中输入以逗号分隔的组别，例如 `gui,stream`。CI 会自动加入 `docs` 组。
 
 每个测试只属于一个范围组别（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模块设置 `pytestmark = pytest.mark.<组别>`（用 `pytest -m <组别>` 只跑一组），bats spec 写 `# bats file_tags=<组别>`。没有组别的测试会让收集失败。`test/pytest-baseline.txt` 每组各有一个下限。各组数量见 TEST.md 的组别表。
 
