@@ -122,15 +122,14 @@ just docker stop
 
 ## ローカルの USD モデルをマウントする
 
-`setup.isaac_sample.toml` のマウントと `MODEL_PATH` の設定を既存の `setup.local.toml` に追加し、イメージ名とプロジェクト名を保持します。ローカルの `[[volumes]]` はリスト全体を置き換えるため、既存のマウントをすべて含めてください。モデルのソースに既存のディレクトリを指定し、コンテナの `~/models/sim_asset` を読み取り専用でマウントします。他のモデルディレクトリはコロン区切りで `MODEL_PATH` に追加します。[USD アセット](https://github.com/ycpss91255-lab/sim_asset)
-
-マウント設定を適用して headless を再起動します。ファイル名は使用する USD に置き換えます。独自のドライバーを使う場合は `--driver drivers/my_driver.py` を追加します。
+`just docker build -t headless` で headless イメージをビルドします。このチェックアウトのコンテナが起動中なら、`just docker stop` で停止します。`/path/to/models` は [USD アセット](https://github.com/ycpss91255-lab/sim_asset) を置いたディレクトリの絶対パス（空白を含まないもの）に置き換えてください。マウントの追加は一度だけ行います。`my robot.usd` はそのディレクトリ内のファイル名に置き換えてください。
 
 ```bash
-just docker stop
+just docker setup add --local volumes.mount "/path/to/models:/models:ro"
+just docker setup set --local environment.env_10 "MODEL_PATH=/models"
 just docker setup apply
 just docker run -t headless -d
-just run scene "../models/sim_asset/my robot.usd"
+just run scene "/models/my robot.usd"
 ```
 
 ## テスト
