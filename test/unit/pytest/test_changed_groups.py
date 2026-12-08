@@ -220,7 +220,9 @@ def test_ci_workflow_files_follow_their_group_in_the_name(cg):
 
 
 def test_gui_and_headless_scripts(cg):
-    assert _pr(cg, "script/ci/gui_smoke.sh") == ["gui", "docs"]
+    assert _pr(cg, "script/ci/gui_runtime.sh") == ["gui", "docs"]
+    assert _pr(cg, "test/gui/Dockerfile") == ["gui", "docs"]
+    assert _pr(cg, "test/gui/gui_probe.py") == ["gui", "docs"]
     assert _pr(cg, "script/ci/headless_smoke.sh") == ["headless", "docs"]
 
 
