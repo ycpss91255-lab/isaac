@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Check tracked working-tree text for retired Docker commands and config names."""
-
 import argparse
 import os
 import re
@@ -92,7 +90,12 @@ def tracked_files(root):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Check tracked working-tree text for retired Docker commands "
+            "and config names."
+        )
+    )
     parser.add_argument("root", nargs="?", type=Path, default=Path(__file__).resolve().parents[2],
                         help="Git checkout root (defaults to this script's checkout)")
     root = parser.parse_args(argv).root
