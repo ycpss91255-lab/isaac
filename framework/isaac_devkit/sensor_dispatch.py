@@ -1,5 +1,3 @@
-"""Classify authored USD sensors and identify their official Isaac Sim APIs."""
-
 import re
 from dataclasses import dataclass
 
@@ -25,7 +23,6 @@ class SensorInfo:
 
 
 def enable_rtx_extension():
-    """Enable the RTX sensor API before importing its readers."""
     from omni.kit.app import get_app
 
     manager = get_app().get_extension_manager()
@@ -36,7 +33,6 @@ def enable_rtx_extension():
 
 
 def _schemas(prim):
-    # GetAppliedSchemas() omits schemas whose plugins are absent on the host.
     schemas = prim.GetMetadata("apiSchemas")
     return schemas.GetAppliedItems() if schemas is not None else ()
 
@@ -69,7 +65,6 @@ def _lidar_type(prim, schemas):
 
 
 def classify_sensors(stage) -> list[SensorInfo]:
-    """Return sensors in prim path order, raising SensorTypeError for ambiguous lidars."""
     depth_paths = _depth_camera_paths(stage)
     sensors = []
     for prim in stage.Traverse():

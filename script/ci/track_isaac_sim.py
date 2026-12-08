@@ -76,7 +76,6 @@ def should_open(version, open_prs, open_issues):
 
 
 def parse_test_config(config, scripts):
-    """Use run_tests.py's first matching suite and first matching bucket."""
     suites = json.loads(config)["suites"]
 
     def group(suite, bucket):
@@ -128,8 +127,6 @@ def diff_inventory(old, new):
 
 
 def public_name(value, *, group=False):
-    # Only upstream identifiers go into Markdown. Never interpolate diagnostics,
-    # environment values, paths, arbitrary Markdown or authentication material.
     if value == "未分類":
         return value
     parts = value.split(":", 1) if group else [value]
@@ -163,7 +160,6 @@ def render_pr_body(current, latest, diff):
 
 def registry_get(path, token):
     request = Request(REGISTRY + path, headers={"Accept": ACCEPT})
-    # Blob redirects point at signed storage URLs. Keep the bearer at nvcr.io.
     request.add_unredirected_header("Authorization", "Bearer " + token)
     return urlopen(request, timeout=45)
 
@@ -243,9 +239,6 @@ def image_inventory(version, token, layer_cache):
             if not any(not w or path == w or path.startswith(w.rstrip("/") + "/") for w in hidden):
                 visible.setdefault(path, data)
         hidden.update(whiteouts)
-        # A non-empty WORKDIR layer that actually creates /isaac-sim marks
-        # the start of the installation. An opaque/deleted tree also masks
-        # older entries. An ordinary patch with three matching files does not.
         if created_root and re.fullmatch(r"(?:/bin/sh -c #\(nop\) +)?WORKDIR /isaac-sim/?", step):
             break
         if hidden & {"", "isaac-sim", "isaac-sim/"}:
@@ -282,7 +275,6 @@ def command(*args):
 
 
 def open_items(endpoint):
-    # The issues endpoint includes PRs. Both endpoints paginate to exhaustion.
     pages = command("gh", "api", "--paginate", "--slurp",
                     f"repos/{{owner}}/{{repo}}/{endpoint}?state=open&per_page=100")
     return [item for page in json.loads(pages) for item in page
@@ -342,14 +334,11 @@ def run(override, dry_run=False):
                 "commit", "-m", title, "--", "Dockerfile")
         ref = "refs/heads/" + branch
         commit = command("git", "rev-parse", "HEAD").strip()
-        # Require the ref to be absent, including if someone created it during the scan.
         command("git", "push", f"--force-with-lease={ref}:", "origin", "HEAD:" + ref)
         try:
             command("gh", "pr", "create", "--base", os.environ["BASE_BRANCH"], "--head", branch,
                     "--title", title, "--body-file", str(body_file))
         except subprocess.CalledProcessError:
-            # Creation can succeed even if the response is lost. Only remove
-            # our orphaned commit after confirming there is no matching PR.
             if not any(pr["head"]["ref"] == branch for pr in open_items("pulls")):
                 command("git", "push", f"--force-with-lease={ref}:{commit}", "origin", ":" + ref)
                 raise

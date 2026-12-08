@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-"""Test-group bookkeeping (isaac#434): one scope per test, checked statically.
-
-CI runs per scope. The scopes are the five groups below; every pytest module
-and every bats spec belongs to exactly one:
-
-* pytest: a module-level ``pytestmark = pytest.mark.<group>``;
-* bats:   a ``# bats file_tags=<group>`` line (other non-group tags allowed).
-
-This module is the host-side half of the guard (it only parses text, so it
-needs neither pytest collection nor bats). The collection-time half lives in
-``test/group_markers.py``.
-
-Usage:
-  scope_groups.py check     # exit 1 and list every ungrouped / multi-group test
-  scope_groups.py counts    # bats count per group (JSON)
-"""
-
 import ast
 import json
 import re
@@ -38,11 +21,7 @@ _TEST_TAGS_RE = re.compile(r"^#\s*bats\s+test_tags\s*=\s*(.*?)\s*$")
 _BATS_TEST_RE = re.compile(r"^@test\b")
 
 
-# -- pytest -------------------------------------------------------------------
-
-
 def pytest_modules(dirs):
-    """Every ``test_*.py`` directly under each directory, sorted."""
     found = []
     for directory in dirs:
         found.extend(sorted(Path(directory).glob("test_*.py")))
@@ -50,7 +29,6 @@ def pytest_modules(dirs):
 
 
 def _group_of_mark(node):
-    """Return the group name when ``node`` is ``pytest.mark.<group>``."""
     if (
         isinstance(node, ast.Attribute)
         and isinstance(node.value, ast.Attribute)
@@ -64,7 +42,6 @@ def _group_of_mark(node):
 
 
 def _module_groups(tree):
-    """Groups named by the module-level ``pytestmark`` assignment(s)."""
     groups = []
     for stmt in tree.body:
         if not isinstance(stmt, ast.Assign):
@@ -82,7 +59,6 @@ def _module_groups(tree):
 
 
 def check_pytest_modules(dirs):
-    """Return one error string per module that is not in exactly one group."""
     errors = []
     for path in pytest_modules(dirs):
         tree = ast.parse(path.read_text(), filename=str(path))
@@ -109,11 +85,7 @@ def check_pytest_modules(dirs):
     return errors
 
 
-# -- bats ---------------------------------------------------------------------
-
-
 def bats_specs(directory):
-    """Every ``*.bats`` file directly under the directory, sorted."""
     return sorted(Path(directory).glob("*.bats"))
 
 
@@ -122,7 +94,6 @@ def _split_tags(raw):
 
 
 def bats_file_groups(path):
-    """Group names in the spec's ``file_tags`` lines (empty if none)."""
     groups = []
     for line in Path(path).read_text().splitlines():
         match = _FILE_TAGS_RE.match(line)
@@ -132,7 +103,6 @@ def bats_file_groups(path):
 
 
 def check_bats(directory):
-    """Return one error string per spec that is not in exactly one group."""
     errors = []
     for path in bats_specs(directory):
         text = path.read_text().splitlines()
@@ -159,7 +129,6 @@ def check_bats(directory):
 
 
 def count_bats(directory):
-    """``@test`` count per group; every group key is present."""
     counts = {g: 0 for g in GROUPS}
     for path in bats_specs(directory):
         groups = bats_file_groups(path)
@@ -170,11 +139,7 @@ def count_bats(directory):
     return counts
 
 
-# -- baseline / TEST.md -------------------------------------------------------
-
-
 def read_baseline(path):
-    """Parse ``KEY = N`` lines of the baseline file (comments ignored)."""
     values = {}
     for line in Path(path).read_text().splitlines():
         match = re.match(r"^\s*([A-Z0-9_]+)\s*=\s*(\d+)\b", line)
@@ -184,7 +149,6 @@ def read_baseline(path):
 
 
 def parse_test_md_groups(path):
-    """Rows of the 'Tests by group' table: ``{group: {bats, hosted, gpu}}``."""
     rows = {}
     for line in Path(path).read_text().splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]

@@ -1,5 +1,3 @@
-"""Build a lit red cube for the stream visual E2E and wait for a stable stage."""
-
 import asyncio
 
 import omni.kit.app
@@ -22,7 +20,6 @@ async def build_once():
 
     app = omni.kit.app.get_app()
     ctx = omni.usd.get_context()
-    # Creating a stage before the viewport exists can stall Kit startup.
     while get_active_viewport() is None or not app.is_app_ready():
         await app.next_update_async()
     for _ in range(30):
@@ -68,7 +65,6 @@ async def build_once():
 
 
 async def build():
-    """Rebuild if Kit loads its default stage during the stability window."""
     app = omni.kit.app.get_app()
     for attempt in range(1, 6):
         await build_once()
