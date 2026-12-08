@@ -57,7 +57,7 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
-Before playback, the driver sets `timeCodesPerSecond` in the session layer to the physics step rate if the root layer omits it, or keeps the authored value and reports its ratio to the physics step rate when the two differ.
+Before playback, the driver sets `timeCodesPerSecond` in the session layer to the physics step rate if the root layer omits it. If the root layer specifies a value, the driver preserves it and warns only when it differs from the physics step rate.
 
 After the USD opens and playback starts, look for the `[isaac_driver] scene` line in the terminal. It shows the USD path, the `defaultPrim` path (`<none>` if unset), the number of prims and articulation roots in the running stage, and the timeline state (`playing=True` during playback).
 
