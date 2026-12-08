@@ -37,6 +37,19 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- 四語首次啟動指南統一使用 just 建立 checkout 專用映像與 Compose project，分別說明 devel shell、映像內附 USD 的 headless 播放、WebRTC 畫面驗證和停止方式。進階操作移至[維運與 driver 參考](../operations.zh-TW.md)，單機顯存估算已交由 [multi_run#44](https://github.com/ycpss91255-lab/multi_run/issues/44) 評估。
+- 清除根目錄與 GUI 測試用 Dockerfile 的敘述性註解，保留六行 Hadolint 指令。
+- 將 Python runtime 內的說明註解與 docstring 從原始碼移至提交紀錄，四語維運與 driver 參考補上自訂 `IsaacDriver` 的啟動與 hook 呼叫順序。互動式 `help()` 不再顯示已移除的說明文字。
+- 清除 CI 工作流程、工具設定、忽略規則及測試基線中的歷史註解。現行門檻仍列在 `test/pytest-baseline.txt`，四語 README 連到測試指南的分組數量與歷史查詢方式。
+- 四語 README 整合 standalone 串流操作與 6.2 瀏覽器 viewer 指南。手動 smoke 現在會印出依主機設定解析的 viewer 網址，並將公開位址與物理引擎設定一併傳給 Kit。
+- CI 測試改讀 GPU 作業的 `uses` 與 `runner-labels`、Dependabot 排程及版本 bot 的有效權限。升版與授權步驟移至貢獻指南。
+- 精簡模型掛載與主機設定樣板。四語 README 說明如何保留既有掛載，並提供可直接複製的串流連接埠、介面及物理引擎設定。測試會解析樣板與文件範例，並驗證 TOML 合併後的掛載與環境值。
+- `just run scene` 的說明改由 recipe 的 `doc` 屬性提供，移除註解後仍可在 `just --list --list-submodules` 查到。
+- 官方 native Python 測試桶的 hosted 測試改為讀取執行中案例的輸出，再讓案例結束並核對成功與失敗的結束碼。移除依賴 watchdog 說明文字的斷言（#558）。
+- Dockerfile 移除未啟用的 builder、colcon、runtime 與建置 helper 範本。Hosted 測試改驗九個實際 stage 的繼承關係，CI 另驗產生的六組 Compose service 與 build target。通用範本由 [base#2593](https://github.com/ycpss91255-lab/base/issues/2593) 評估接手。
+- 容器入口的 hosted 測試改為執行 base orchestrator，驗證它載入下游 hook 後，watchdog 與工作命令都收到 hook 匯出的值。hook 的使用說明移至四語 README。
+- 感測器測試改驗 USD 深度產品指定多個相機目標時的分類，以及 RGB、深度相機在 50 Hz 與 60 Hz 的 callback 時間與步號。時間戳估算的量測與退場條件可回溯至 isaac-sim/IsaacSim#960 與 `a15529e6`。
+- 八個 Python CLI 在 `python -OO` 下也能顯示完整的 `--help`；`checkout_identity.sh` 直接輸出用法，無需從腳本註解擷取。
 - GUI 貢獻指南改列現行 `gui-runtime` 指令與人工畫面驗收所需的 GPU 型號、驅動版本。舊版 Xvfb 試跑讀數歸檔於 isaac#428。
 - RC 與 Z 修補標籤會將冷快取旗標傳到 GPU 工作。完整 gate 要求含串流畫面 E2E 的所有工作回報成功才發布（#673）。
 - **Python 感測器 callback 的時間來源與 `Frame` 解包方式變更（isaac#607）。**
@@ -104,6 +117,7 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- 移除舊 ROS 工作區的 `swc` 與 Isaac 自帶的 bashrc。互動式 Bash 現在沿用上游設定，會載入 `~/.bashrc.d/*.sh`，包括容器內處理群組名稱的腳本。
 
 - **修正 standalone Python 串流設定（isaac#589）。** `parse_livestream_env` 與 `kit_config` 現在透過 Kit 參數啟用 WebRTC 擴充套件，並套用串流畫面與公開位址設定。移除 Isaac Sim 6.2 啟動器未使用的 `livestream` 鍵。
 - **修正 Jetbot 首張 RGB 回呼的 GPU 暖機測試（isaac#651）。** 相機的 render product 第一次產出 `LdrColor` 時開始計算 300 秒回呼時限。冷啟動的 shader 編譯受既有 900 秒子程序上限約束。測試記錄首次渲染與首次 Python 回呼的牆鐘耗時。

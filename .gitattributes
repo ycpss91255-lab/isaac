@@ -33,6 +33,5 @@
 *.zip binary
 # managed by template: line endings end (do not remove)
 
-# Binary files specific to this repo.
 *.usd binary
 *.stl binary

@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Check that recursive Dockerfile ownership changes stay under HOME."""
-
 import argparse
 from collections.abc import Iterator
 import json
@@ -9,7 +7,6 @@ import re
 import shlex
 
 
-# Quoted and escaped separators belong to the command, e.g. find -exec ... \;.
 _SHELL_SYNTAX = re.compile(
     r"""'[^']*'|"(?:\\.|[^"\\])*"|\\.|(?P<separator>&&|\|\||[;&|()])"""
 )
@@ -19,7 +16,6 @@ _PREFIXES = {"if", "then", "else", "do", "sudo", "exec", "command"}
 
 
 def _commands(line: str) -> Iterator[tuple[str, str]]:
-    """Yields each shell command with its preceding control operator."""
     start = 0
     separator = ""
     for match in _SHELL_SYNTAX.finditer(line):
@@ -31,12 +27,10 @@ def _commands(line: str) -> Iterator[tuple[str, str]]:
 
 
 def _under_home(path: str) -> bool:
-    """Returns whether a literal target names a path under HOME."""
     return path.startswith(("${HOME}/", "$HOME/")) and ".." not in path.split("/")
 
 
 def _unsafe_chown(args: list[str], from_find: bool = False) -> bool:
-    """Checks recursive flags and file operands, including options after files."""
     recursive = False
     reference = False
     operands = []
@@ -63,7 +57,6 @@ def _unsafe_chown(args: list[str], from_find: bool = False) -> bool:
 
 
 def _find_under_home(args: list[str]) -> bool:
-    """Checks every find starting point before the search expression."""
     roots = []
     for arg in args:
         if not roots and arg in {"-H", "-L", "-P", "--"}:
@@ -75,7 +68,6 @@ def _find_under_home(args: list[str]) -> bool:
 
 
 def _unsafe_find_exec(args: list[str], under_home: bool) -> bool:
-    """Checks chown invocations embedded in a find expression."""
     for i, arg in enumerate(args[:-1]):
         if arg not in {"-exec", "-execdir"} or Path(args[i + 1]).name != "chown":
             continue
@@ -90,12 +82,11 @@ def _unsafe_find_exec(args: list[str], under_home: bool) -> bool:
 
 
 def _invocations(shell: str) -> Iterator[tuple[str, str, list[str]]]:
-    """Yields the operator, source text, and argv for each invocation."""
     if shell.startswith("["):
         try:
             words = json.loads(shell)
         except json.JSONDecodeError:
-            pass  # A shell-form instruction can start with the test command [.
+            pass
         else:
             if isinstance(words, list) and all(isinstance(w, str) for w in words):
                 yield "", shell, words
@@ -111,14 +102,6 @@ def _invocations(shell: str) -> Iterator[tuple[str, str, list[str]]]:
 
 
 def violations(dockerfile_text: str) -> list[str]:
-    """Returns commands that can recursively chown paths outside HOME.
-
-    Args:
-        dockerfile_text: Contents of the Dockerfile to check.
-
-    Returns:
-        Offending commands in source order, with line continuations joined.
-    """
     lines = (
         line for line in dockerfile_text.splitlines()
         if not line.lstrip().startswith("#")
@@ -156,8 +139,9 @@ def violations(dockerfile_text: str) -> list[str]:
 
 
 def main() -> int:
-    """Prints offending commands and returns a nonzero status if any are found."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Check that recursive Dockerfile ownership changes stay under HOME."
+    )
     parser.add_argument("dockerfile", nargs="?", type=Path, default=Path("Dockerfile"))
     errors = violations(parser.parse_args().dockerfile.read_text(encoding="utf-8"))
     for command in errors:
