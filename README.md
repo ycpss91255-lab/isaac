@@ -156,7 +156,7 @@ Available GPU memory sets the practical instance count. On a 32607 MiB card, eac
 
 ## Mounting local USD models
 
-Isaac ships no example models. Use USD models from `sim_asset` or the output of `asset_converter`.
+Mount a directory of USD models, such as [sim_asset](https://github.com/ycpss91255-lab/sim_asset) or the output of `asset_converter`. Scene YAML resolves relative model paths under the container directories in `MODEL_PATH`, searching from left to right.
 
 If your scene YAML sets `environment.ground_plane: true`, set `environment.ground_overrides.usd_path` to the ground USD as well. For example, convert the `sim_asset` model `env/room/ground` and use the exported USD path. Omitting the path raises a `ValueError`. Remove the old `ground_overrides.size` setting and define the dimensions in the asset.
 

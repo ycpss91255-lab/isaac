@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1339 tests**.
+**275 tests** total (bats). Hosted pytest collects **1332 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -12,7 +12,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
-| docs | 0 | 136 | 0 | 136 |
+| docs | 0 | 129 | 0 | 129 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
 
@@ -684,7 +684,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_no_ros_isaaclab_residue.py` | 10 | `docs` (#475, #576). Checks that the rc1 checklist names the current driver launcher and omits the retired one. Checks that the convergence PRD draft is absent and scans tracked text files for its filename stem, excluding the changelog and this test inventory. Checks that the retired Action Graph guide is absent and scans active repository text files for references to it. Checks the standalone helper and no-ROS integration README for ROS and Isaac Lab terms, the image smoke test for the ROS extension, and both UID matrix files for the Lab path variable. |
 | `test_readme_multi_instance.py` | 24 | `docs`. Six checks per README across four languages (isaac#289) cover section placement, the ADR-0019 and multi_run#15 links, per-instance cache, memory and project guidance, headless ports, and the absence of personal identifiers. |
 | `test_no_ai_attribution.py` | 30 | PR commit checks (isaac#413, isaac#414). Clean commits, ordinary mentions, and human co-author names containing Claude pass. Model names and versions, anthropic.com co-author, author, or committer addresses, generation notices (including Markdown links), and session trailers flag the offending commit SHAs. Coverage includes indentation, mixed case, and versions written without a space (`Claude Sonnet4.5`, `Claude Opus4`, and `Claude-3`). With a stubbed git log, an empty range succeeds and an invalid range reports an error with exit code 2. Omitting both the range and `--stdin` is a usage error. |
-| `test_model_readme_layout.py` | 11 | `docs`. Checks the four current paths for the two listed robots, the removal of stale paths, and the sim_asset repository and README links (isaac#363). |
+| `test_model_mount_docs.py` | 4 | `docs`. Checks that the USD mount instructions in each README link to the asset repository alongside the setup sample and `MODEL_PATH`. |
 | `test_standalone_smoke_matrix.py` | 12 | `core`. Three parametrized checks guard against reintroducing the USD gate. Two more verify that each case has three fields and that the runner passes `bash -n` (isaac#359). Two parser cases verify that both an empty matrix and a matrix containing only a comment yield an empty list. Four more checks cover the empty matrix exit, default paths from outside the checkout, environment overrides, and inclusion in Docker ShellCheck. One regression test expects PASS when the first marker check misses and the probe writes READY and exits before the liveness check (isaac#562). |
 | `test_standalone_scripts.py` | 9 | Checks that the standalone config enables WebRTC, rejects unsupported modes and omits the obsolete livestream key. Covers periodic timers and the smoke script’s workspace path. Guards against reintroducing `run_and_exit` and the retired OpenBase attributes. Also checks that the USD inspector stays removed and that tracked Python files contain no references to the retired extension. |
 | `test_ros_scripts_removed.py` | 24 | Guards against restoring retired ROS scripts and cross-container tests, checks the no-ROS integration layout, and verifies the documentation updates. |

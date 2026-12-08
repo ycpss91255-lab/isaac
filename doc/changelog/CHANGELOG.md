@@ -62,6 +62,7 @@
 
 ### Removed
 
+- 移除 `src/model/` 的機器人路徑表及四個空目錄。四語 README 說明如何唯讀掛載外部 USD，並依 `MODEL_PATH` 搜尋場景模型。舊對照表由 [sim_asset#148](https://github.com/ycpss91255-lab/sim_asset/issues/148) 留存供維護者評估。
 - **移除 `output_mode.py` 與 `ISAAC_OUTPUT_MODE`（isaac#593）。** `setup_output` 固定使用 Python callback，移除 `environ` 參數與回傳物件上的 `mode` 屬性。設定舊環境變數已無作用，包括原本會觸發 `ValueError` 的 `ros` 與 `both`。
 - **移除 standalone 腳本已無呼叫端的 `run_and_exit`（isaac#587）。** 最後兩個 ROS 2 腳本已在 #429 移除。以一項防止重新匯出此函式的測試取代四項舊測試。
 - **移除 `src/script/isaac_driver.py` 相容層（isaac#645）。** 無頭相機整合測試改從 `isaac_devkit.driver` 匯入 `IsaacDriver`。原本使用 `parse_livestream_env` 或 `resolve_repo_relative_usd` 的呼叫端也可從同一模組匯入。

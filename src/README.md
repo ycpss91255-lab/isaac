@@ -16,9 +16,10 @@ src/
 ├── doc/           # Documentation, ADRs, SOPs
 │   ├── readme/    # README translations
 │   └── adr/       # Architecture Decision Records
-├── script/        # Driver scripts (run inside Isaac Sim Kit / standalone Python)
-└── model/         # Model locations in sim_asset (see model/README.md)
+└── script/        # Driver scripts (run inside Isaac Sim Kit / standalone Python)
 ```
+
+For external assets, see [Mounting local USD models](../README.md#mounting-local-usd-models).
 
 ## Getting Started
 
