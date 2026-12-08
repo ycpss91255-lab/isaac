@@ -30,7 +30,6 @@ if [ -n "${PROJECT_NAME:-}" ] && [ "${PROJECT_NAME}" != "${_default_project}" ];
 else
   _viewer_suffix=""
 fi
-isaac_container="${ISAAC_STREAM_CONTAINER:-${USER_NAME}-${IMAGE_NAME}-stream}"
 wv_container="${USER_NAME}-${IMAGE_NAME}-owv${_viewer_suffix}"
 wv_image="${OWV_IMAGE:-ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0}"
 host_yaml="${repo_root}/config/host.yaml"
@@ -56,6 +55,13 @@ port_api="$(resolve_port "${host_yaml}" api)"       || exit 1
 
 hy_mount=()
 if [ -f "${host_yaml}" ]; then
+  isaac_container="${ISAAC_STREAM_CONTAINER:-}"
+  if [[ -z "${isaac_container}" && "${POST_RUN_DRYRUN:-0}" != 1 ]]; then
+    isaac_container="$(docker ps --filter "label=com.docker.compose.project=${PROJECT_NAME:-${_default_project}}" \
+      --filter label=com.docker.compose.service=stream --format '{{.Names}}')"
+    isaac_container="${isaac_container%%$'\n'*}"
+  fi
+  isaac_container="${isaac_container:-${USER_NAME}-${IMAGE_NAME}-stream}"
   _docker cp "${host_yaml}" "${isaac_container}:/etc/host.yaml"
   hy_mount=(-v "${host_yaml}:/etc/host.yaml:ro")
 fi

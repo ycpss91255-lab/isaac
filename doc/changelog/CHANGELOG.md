@@ -133,6 +133,8 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- 直接執行 `just docker run -t stream -d` 時，post-run hook 依 Compose 專案與服務標籤找到執行中的 stream 容器，再複製主機設定。明確指定的 `ISAAC_STREAM_CONTAINER` 優先；查無容器或使用 dry-run 時沿用原本的名稱（#754）。
+- `host.yaml` 依完整鍵路徑讀取 `network.public_ip` 與 `livestream.ports`，其他區塊的同名鍵不再覆蓋設定。純量可以使用單引號或雙引號。連接埠僅接受 1 到 65535 的十進位整數，超長數字及含前導零的值（如 `00080`）都會回傳錯誤碼 1（#754）。
 - `just run scene` 載入 USD 時，會針對有 `Physics` 變體集但尚未選取變體的 prim 發出警告，列出該 prim 的可用變體名稱（#734）。
 - 四語操作指南說明平行執行所需的獨立 checkout、手動 Compose 專案的停止方式與 `USER_NAME` 來源。同步校正架構總覽的輸出介面與 GUI 測試說明，以及 ADR 與工作流程指南的過時引用（#754）。
 - 修正中斷前景的 `just run scene` 後播放程序仍留在容器內的問題。按 Ctrl+C 或終止該指令都會關閉該次播放，headless 容器可繼續使用（#729）。

@@ -22,10 +22,12 @@ teardown() {
 }
 
 @test "host_yaml: strips a trailing inline comment (#104)" {
-  printf 'network:\n  public_ip: "127.0.0.1"  # host IP\n' > "${YAML}"
-  run --separate-stderr resolve_public_ip "${YAML}"
-  [ "$status" -eq 0 ]
-  [ "${output}" = "127.0.0.1" ]
+  for suffix in '  # host IP' '# host IP'; do
+    printf 'network:\n  public_ip: "127.0.0.1"%s\n' "${suffix}" > "${YAML}"
+    run --separate-stderr resolve_public_ip "${YAML}"
+    [ "$status" -eq 0 ]
+    [ "${output}" = "127.0.0.1" ]
+  done
 }
 
 @test "host_yaml: trims whitespace on an unquoted value" {
@@ -35,9 +37,10 @@ teardown() {
 }
 
 @test "host_yaml: accepts a hostname" {
-  printf 'network:\n  public_ip: isaac-host.local\n' > "${YAML}"
+  printf "network:\n  public_ip: 'stream.example'\n" > "${YAML}"
   run --separate-stderr resolve_public_ip "${YAML}"
-  [ "${output}" = "isaac-host.local" ]
+  [ "$status" -eq 0 ]
+  [ "${output}" = "stream.example" ]
 }
 
 @test "host_yaml: absent file -> empty, rc 0" {
@@ -47,7 +50,7 @@ teardown() {
 }
 
 @test "host_yaml: key absent -> empty, no warning" {
-  printf 'network:\n  other: 1\n' > "${YAML}"
+  printf 'other:\n  public_ip: ""\nnetwork:\n  other: 1\n' > "${YAML}"
   run --separate-stderr resolve_public_ip "${YAML}"
   [ "$status" -eq 0 ]
   [ -z "${output}" ]
@@ -71,10 +74,23 @@ teardown() {
 
 
 @test "host_yaml: resolve_port reads a numeric livestream port" {
-  printf 'livestream:\n  ports:\n    signal: 49200\n' > "${YAML}"
+  cat > "${YAML}" <<'YAML'
+other:
+  signal: 1000
+  public_ip: first.example
+network:
+  public_ip: "right.example"
+livestream:
+  signal: 2000
+  ports:
+    signal: 49200
+YAML
   run --separate-stderr resolve_port "${YAML}" signal
   [ "$status" -eq 0 ]
   [ "${output}" = "49200" ]
+  run --separate-stderr resolve_public_ip "${YAML}"
+  [ "$status" -eq 0 ]
+  [ "${output}" = "right.example" ]
 }
 
 @test "host_yaml: resolve_port resolves each of signal/media/serve/api" {
@@ -123,10 +139,19 @@ teardown() {
 }
 
 @test "host_yaml: resolve_port out-of-range -> rc 1 + error" {
-  printf 'livestream:\n  ports:\n    signal: 99999\n' > "${YAML}"
-  run --separate-stderr resolve_port "${YAML}" signal
-  [ "$status" -eq 1 ]
-  [[ "${stderr}" == *ERROR* ]]
+  for port in 1234567890123456789012345 00080 0 65536 99999; do
+    printf 'livestream:\n  ports:\n    signal: %s\n' "${port}" > "${YAML}"
+    run --separate-stderr resolve_port "${YAML}" signal
+    [ "$status" -eq 1 ]
+    [[ "${stderr}" == *"invalid signal port"* ]]
+    [[ "${stderr}" != *"integer expression expected"* ]]
+  done
+  for port in 1 65535; do
+    printf 'livestream:\n  ports:\n    signal: %s\n' "${port}" > "${YAML}"
+    run --separate-stderr resolve_port "${YAML}" signal
+    [ "$status" -eq 0 ]
+    [ "${output}" = "${port}" ]
+  done
 }
 
 @test "host_yaml: resolve_stream_ui accepts scene and ui" {
