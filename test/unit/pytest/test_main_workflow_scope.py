@@ -9,15 +9,14 @@ Structural guards for the things a path-filtered CI can silently get wrong:
   hold the required check and a failed one cannot slip through;
 * every scoped job is gated on its own group flag from `changes`, the GPU
   jobs included, so a docs-only PR never reaches the GPU runner;
-* release waits for `gate`, and a tag runs every group.
+* release waits for `gate`, including the RC tree check for formal tags.
 """
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 import pytest
 import yaml
-
 from gpu_pin import CORE_GPU_PARTS
 
 pytestmark = pytest.mark.core
@@ -25,7 +24,7 @@ pytestmark = pytest.mark.core
 _MAIN = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "main.yaml"
 
 SCOPED = {
-    "docs-unit": None,
+    "docs-unit": "docs",
     "core-unit": "core",
     "stream-unit": "stream",
     "gui-unit": "gui",
@@ -65,9 +64,9 @@ def test_job_set_is_exactly_the_scoped_jobs_plus_changes_gate_release(jobs):
     assert set(jobs) == {"changes", "gate", "release", *SCOPED}
 
 
-def test_only_changes_and_docs_unit_run_unconditionally_before_gate(jobs):
+def test_only_changes_runs_unconditionally_before_gate(jobs):
     unconditional = {name for name in jobs["gate"]["needs"] if "if" not in jobs[name]}
-    assert unconditional == {"changes", "docs-unit"}
+    assert unconditional == {"changes"}
 
 
 def _concurrency_group(doc, event_name, run_id, pr_number=None):
@@ -152,7 +151,7 @@ def test_gate_runs_the_gate_script_with_needs_json(jobs):
     assert "toJSON(needs)" in text
 
 
-@pytest.mark.parametrize("job", sorted(set(SCOPED) - {"docs-unit"}))
+@pytest.mark.parametrize("job", sorted(SCOPED))
 def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
     cfg = jobs[job]
     needs = cfg["needs"] if isinstance(cfg["needs"], list) else [cfg["needs"]]
@@ -168,12 +167,6 @@ def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
             "github.event.pull_request.head.repo.full_name == github.repository)"
         )
     assert _condition(cfg) == expected
-
-
-def test_docs_unit_always_runs_after_changes(jobs):
-    cfg = jobs["docs-unit"]
-    assert "if" not in cfg
-    assert "changes" in (cfg["needs"] if isinstance(cfg["needs"], list) else [cfg["needs"]])
 
 
 def test_stream_smoke_is_a_stream_group_job_that_waits_for_stream_unit(jobs):
