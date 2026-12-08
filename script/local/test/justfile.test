@@ -1,0 +1,10 @@
+set working-directory := '../../..'
+set positional-arguments
+
+[doc('Run the hosted pytest suite in Docker and verify its baseline.')]
+hosted:
+    @./test/assert_pytest_baseline.sh
+
+[doc('Measure hosted pytest coverage and write the release SVG.')]
+coverage-badge version:
+    @./test/assert_pytest_baseline.sh --coverage-badge "$1"

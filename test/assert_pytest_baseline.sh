@@ -8,9 +8,18 @@ PY_IMAGE="${PY_IMAGE:-python:3.12}"
 ALL_GROUPS="core gui stream headless docs"
 MODE="hosted"
 GROUP=""
+BADGE_VERSION=""
 while (( $# > 0 )); do
   case "$1" in
     --gpu) MODE="gpu" ;;
+    --coverage-badge)
+      if [[ -z "${2:-}" || "$2" == -* ]]; then
+        echo "error: --coverage-badge needs a release version" >&2
+        exit 2
+      fi
+      BADGE_VERSION="$2"
+      shift
+      ;;
     --group)
       if [[ -z "${2:-}" ]]; then
         echo "error: --group needs a value (one of: ${ALL_GROUPS})" >&2
@@ -20,12 +29,16 @@ while (( $# > 0 )); do
       shift
       ;;
     *)
-      echo "usage: $0 [--gpu | --group <${ALL_GROUPS// /|}>]" >&2
+      echo "usage: $0 [--gpu | --group <${ALL_GROUPS// /|}> | --coverage-badge VERSION]" >&2
       exit 2
       ;;
   esac
   shift
 done
+if [[ -n "${BADGE_VERSION}" && ( -n "${GROUP}" || "${MODE}" == "gpu" ) ]]; then
+  echo "error: --coverage-badge requires the full hosted suite" >&2
+  exit 2
+fi
 if [[ -n "${GROUP}" ]]; then
   if [[ "${MODE}" == "gpu" ]]; then
     echo "error: --group cannot be combined with --gpu" >&2
@@ -129,6 +142,12 @@ if [[ -n "${GROUP}" ]]; then
   PYTEST_SELECT="-m ${GROUP}"
   [[ "${GROUP}" == "core" ]] || PYTEST_COV=""
 fi
+if [[ -n "${BADGE_VERSION}" ]]; then
+  mkdir -p "${REPO_ROOT}/coverage"
+  badge_dir="$(mktemp -d "${REPO_ROOT}/coverage/badge.XXXXXXXX")"
+  trap 'rm -f -- "${badge_dir}/report.json"; rmdir -- "${badge_dir}"' EXIT
+  PYTEST_COV+=" --cov-report=json:/w/coverage/${badge_dir##*/}/report.json"
+fi
 git_mount_args=()
 if [[ -e "${REPO_ROOT}/.git" ]]; then
   mount_output="$("${REPO_ROOT}/script/ci/git_common_mount.sh" "${REPO_ROOT}")"
@@ -159,7 +178,7 @@ if any(int(suite.attrib["skipped"]) > 0 for suite in report.iter("testsuite")):
     sys.exit("core group has skipped tests (a skipped test is not a pass)")
 PY
   fi
-  [ "${rc}" -eq 0 ] || [ "${rc}" -eq 5 ] || exit "${rc}"
+  [ "${rc}" -eq 0 ] || { [ -n "${GROUP}" ] && [ "${rc}" -eq 5 ]; } || exit "${rc}"
 '
 
 GROUPS_LIST="${GROUP:-${ALL_GROUPS}}"
@@ -212,5 +231,9 @@ if (( group_sum != collected )); then
   echo "error: groups sum to ${group_sum} but ${collected} tests collected;" \
     "some test has no group (set pytestmark = pytest.mark.<group>)" >&2
   exit 1
+fi
+if [[ -n "${BADGE_VERSION}" ]]; then
+  python3 "${REPO_ROOT}/script/ci/coverage_badge.py" "${badge_dir}/report.json" \
+    "${BADGE_VERSION}" "${REPO_ROOT}/doc/badge/coverage.svg"
 fi
 echo "OK: hosted-unit ${collected} >= baseline ${baseline}, every group >= its floor, all green, coverage >= 80%"
