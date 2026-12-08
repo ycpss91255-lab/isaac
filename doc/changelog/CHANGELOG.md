@@ -131,6 +131,7 @@
 
 ### Fixed
 - `just run scene` 載入 USD 時，會針對有 `Physics` 變體集但尚未選取變體的 prim 發出警告，列出該 prim 的可用變體名稱（#734）。
+- CI 在選取 headless 群組時執行 6 個 hosted 測試並逐項列出結果。GPU smoke 與 gate 均須等待這個 job；RC 與修補版缺少其結果時會阻擋發版（#716）。
 - `just run scene --outputs rgb,depth` 可從同一台深度相機讀取彩色與深度影格，並共用該相機的 RenderProduct。
 - 2D 光達收到沒有回波的新掃描時，回傳固定角度網格與全為 -1 的距離。終端可用時間戳及命中數 0 區別空掃描與等待資料。
 - 修正工作區的 `PYTHONPATH`，移除會印出 hello 的本機腳本範例，並恢復對 checkout 身分腳本和 ADR-0014 的舊名稱掃描。
