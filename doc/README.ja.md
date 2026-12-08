@@ -380,7 +380,7 @@ cap = "MKNOD"
 
 GUI の実行時テストは Docker 内で GLX 対応の Xvfb を起動し、Cube メニューのアクションを実行し、 USD ステージに追加されたことを確認します。[ローカルでの実行手順](test/TEST.md#gui-runtime-428)を参照してください。
 
-stream グループの GPU ジョブ `stream-visual-e2e` は stream ステージを起動し、赤いテスト用キューブが映ったフレームを Chromium が継続して受信できることを確認します。
+GPU ジョブ `stream-smoke` はクライアントを接続し、ストリームが動作し続けることを確認します。`stream-visual-e2e` は、赤いテスト用キューブが映ったフレームを Chromium が継続して受信できることを確認します。
 
 `core-gpu-pythontests-asset` ジョブは Isaac Sim 公式の `asset` と `deprecated` の Python テストを順に実行し、両方の JUnit レポートを `official-tests-pythontests-asset` アーティファクトに保存します。
 
