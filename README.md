@@ -157,6 +157,7 @@ Available GPU memory sets the practical instance count. On a 32607 MiB card, eac
 ## Mounting local USD models
 
 Isaac ships no example models. Use USD models from `sim_asset` or the output of `asset_converter`.
+Keep the scene YAML in your project. Set `robot.model` to the path of the robot USD relative to a directory in `MODEL_PATH`.
 
 If your scene YAML sets `environment.ground_plane: true`, set `environment.ground_overrides.usd_path` to the ground USD as well. For example, convert the `sim_asset` model `env/room/ground` and use the exported USD path. Omitting the path raises a `ValueError`. Remove the old `ground_overrides.size` setting and define the dimensions in the asset.
 

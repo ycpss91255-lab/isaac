@@ -435,6 +435,7 @@ HOSTED_UNIT_BASELINE = 1338
 #   isaac#605 adds 6 core cases (1064 -> 1070).
 #   isaac#612 replaces hosted tests for YAML sensor creation with USD migration checks.
 #   isaac#672 adds seven local selection and pre-push cases.
+#   The temporary scene replaces one bench-specific core case (1131 collected).
 HOSTED_UNIT_BASELINE_CORE = 1131
 HOSTED_UNIT_BASELINE_GUI = 8
 HOSTED_UNIT_BASELINE_STREAM = 57
