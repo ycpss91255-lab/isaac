@@ -25,6 +25,10 @@ cleanup() {
   if [[ -f "${kit_log}" ]]; then
     cp "${kit_log}" "${out}/kit.log" || status=1
   fi
+  if [[ -n "${env_backup:-}" ]]; then
+    cp "${env_backup}" .env.generated || status=1
+    rm -f "${env_backup}"
+  fi
   exit "${status}"
 }
 
@@ -32,7 +36,6 @@ smoke_alive() {
   [[ "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "${cid}")" == 'true 0' ]]
 }
 
-sed -i "s|^PROJECT_NAME=.*|PROJECT_NAME=${project}|" .env.generated
 mkdir -p "${out}"
 chmod a+rwx "${out}"
 ports="$(python3 "${source_dir}/ports.py")"
@@ -41,6 +44,10 @@ echo "Starting ${project} with signal=${signal} media=${media} api=${api} viewer
 trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
+
+env_backup="$(mktemp)"
+cp .env.generated "${env_backup}"
+sed -i "s|^PROJECT_NAME=.*|PROJECT_NAME=${project}|" .env.generated
 
 ISAAC_SKIP_STREAM_POST_RUN=1 ./script/run.sh -t stream -d
 cid="$(compose ps -q stream)"

@@ -40,7 +40,10 @@ WS_PATH=""
 
 _default_project="${DOCKER_HUB_USER:-local}-${IMAGE_NAME}"
 smoke_project="${SMOKE_PROJECT:-${PROJECT_NAME:-${_default_project}}-smoke}"
+env_backup=""
 if [ -f "${repo_root}/.env.generated" ]; then
+  env_backup="$(mktemp)"
+  cp "${repo_root}/.env.generated" "${env_backup}"
   sed -i "s|^PROJECT_NAME=.*|PROJECT_NAME=${smoke_project}|" \
     "${repo_root}/.env.generated"
 fi
@@ -99,6 +102,10 @@ cleanup() {
     cp "${compose_backup}" "${compose_file}" 2>/dev/null || true
     rm -f "${compose_backup}"
   fi
+  if [[ -n "${env_backup}" ]]; then
+    cp "${env_backup}" "${repo_root}/.env.generated" 2>/dev/null || true
+    rm -f "${env_backup}"
+  fi
 }
 trap cleanup EXIT INT TERM
 
@@ -119,6 +126,10 @@ reap_stale_smoke_projects() {
       *) continue ;;
     esac
     [ "${_p}" != "${smoke_project}" ] || continue
+    if [ -n "$(docker ps -q --filter "label=com.docker.compose.project=${_p}")" ]; then
+      echo "[smoke] reap skipped: ${_p} still has running containers"
+      continue
+    fi
     _ids="$(docker ps -aq --filter "label=com.docker.compose.project=${_p}")"
     if [ -n "${_ids}" ]; then
       echo "[smoke] reap stale smoke project ${_p}"
@@ -136,6 +147,10 @@ reap_stale_smoke_projects() {
         | "${_prefix}"*-client-browser) ;;
       *) continue ;;
     esac
+    if [ -n "$(docker ps -q --filter "name=^${_name}\$")" ]; then
+      echo "[smoke] reap skipped: ${_name} is still running"
+      continue
+    fi
     echo "[smoke] reap stale smoke container ${_name}"
     docker rm -f "${_name}" >/dev/null 2>&1 || true
   done < <(docker ps -a --format '{{.Names}}')
