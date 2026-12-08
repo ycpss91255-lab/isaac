@@ -1,9 +1,9 @@
-<svg aria-label="coverage: 91.7% (v1.0.0)" xmlns="http://www.w3.org/2000/svg" width="178" height="20" role="img">
-  <title>coverage: 91.7% (v1.0.0)</title>
+<svg aria-label="coverage: 91.75% (v1.0.0)" xmlns="http://www.w3.org/2000/svg" width="185" height="20" role="img">
+  <title>coverage: 91.75% (v1.0.0)</title>
   <rect width="68" height="20" fill="#555" />
-  <rect x="68" width="110" height="20" fill="#4c1" />
-  <g font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11" text-anchor="middle" fill="#fff">
+  <rect x="68" width="117" height="20" fill="#4c1" />
+  <g fill="#fff" font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11" text-anchor="middle">
     <text x="34" y="14">coverage</text>
-    <text x="123" y="14">91.7% (v1.0.0)</text>
+    <text x="126" y="14">91.75% (v1.0.0)</text>
   </g>
 </svg>

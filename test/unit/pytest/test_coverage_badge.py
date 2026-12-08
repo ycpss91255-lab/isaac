@@ -22,8 +22,8 @@ def test_release_badge_displays_pytest_coverage_and_version(tmp_path):
     )
 
     svg = ET.parse(badge).getroot()
-    assert svg.attrib["aria-label"] == "coverage: 87.7% (v1.2.3)"
-    assert "87.7% (v1.2.3)" in svg.itertext()
+    assert svg.attrib["aria-label"] == "coverage: 87.65% (v1.2.3)"
+    assert "87.65% (v1.2.3)" in svg.itertext()
 
 
 @pytest.mark.parametrize("selector", [["--group", "core"], ["--gpu"]])

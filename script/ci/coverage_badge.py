@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 def write_badge(report: Path, version: str, output: Path) -> None:
     rate = json.loads(report.read_text(encoding="utf-8"))["totals"]["percent_covered"]
-    value = f"{rate:.1f}% ({version})"
+    value = f"{rate:.2f}% ({version})"
     title = f"coverage: {value}"
     width = len(value) * 7 + 12
     svg = ET.Element(
