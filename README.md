@@ -30,7 +30,7 @@ Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](http
 
 **Prerequisites**
 
-Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. `just run scene` requires Python 3 (`python3`) on the host. Ubuntu includes it by default. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. The just installer below needs `curl`, and `just run scene` requires Python 3 (`python3`) on the host. Ubuntu includes `python3` by default but not always `curl`. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 Clone [isaac](https://github.com/ycpss91255-lab/isaac) outside directories ending in `_ws` so the checkout mounts at `~/work`. Open a terminal at the checkout root. Install the project’s pinned just version and include `~/.local/bin` in your `PATH`.
 
@@ -38,12 +38,16 @@ Clone [isaac](https://github.com/ycpss91255-lab/isaac) outside directories endin
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
+If just is already installed, compare `just --version` with the output of `./.base/dist/script/base/just-version.sh`. When they differ, the installer exits 1 with `already exists`. Add `--force` after `bash -s --` to replace it. Non-interactive shells need `~/.local/bin` in `PATH` as well.
+
 Configure this checkout once for all launch modes.
 
 ```bash
 just setup slug
 just docker setup apply
 ```
+
+The first build pulls the base image `nvcr.io/nvidia/isaac-sim:6.2.0.1` from NGC. It is about 10.7 GB to download and 31.9 GB on disk. On a host with no image cache and no `docker login`, the pull needed no NGC credentials and the first build took 12 minutes (729 s) in one measurement. Time depends on your network.
 
 Play the USD bundled with Isaac Sim.
 
@@ -57,7 +61,7 @@ Before playback, the driver sets `timeCodesPerSecond` in the session layer to th
 
 After the USD opens and playback starts, look for the `[isaac_driver] scene` line in the terminal. It shows the USD path, the `defaultPrim` path (`<none>` if unset), the number of prims and articulation roots in the running stage, and the timeline state (`playing=True` during playback).
 
-Press Ctrl+C to stop playback. Terminating the foreground `just run scene` command also shuts down that scene and leaves the headless container ready for the next run.
+Press Ctrl+C to stop playback. `just run scene` then exits with code 130 and just prints `recipe scene failed`. This is expected and does not indicate a failure. Terminating the foreground `just run scene` command also shuts down that scene and leaves the headless container ready for the next run.
 
 Before switching modes, stop this checkout’s containers from the host.
 
@@ -67,7 +71,7 @@ just docker stop
 
 ## Desktop GUI
 
-From a local X11 desktop with `DISPLAY` set, start the GUI container and open the Isaac Sim window.
+From a local X11 desktop with `DISPLAY` set, start the GUI container and open the Isaac Sim window. Without `DISPLAY`, setup sets `GUI=false` automatically. The container still starts, but `isaac-sim.sh` fails with `GLFW initialization failed` and no window opens.
 
 ```bash
 just docker build -t gui
@@ -84,7 +88,7 @@ just docker build -t stream
 just run stream
 ```
 
-This launches Isaac Sim and the browser viewer supplied by [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). While the session runs, open <http://localhost:5173> in Chrome or Chromium on the same host.
+This launches Isaac Sim and the browser viewer supplied by [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). While the session runs, open <http://localhost:5173> in Chrome or Chromium on the same host. If port 5173 is already in use, the viewer falls back to a random port and `just run stream` does not print the actual address. Find it with `docker logs` on the viewer container.
 
 ## Import a model and read its outputs
 
@@ -123,7 +127,7 @@ just docker run -d
 just docker exec bash
 ```
 
-Leave the shell with Ctrl+D. From the host, run the hosted pytest suite in Docker. At release time, regenerate the badge with `just test coverage-badge v1.0.0` using the version being measured.
+Leave the shell with Ctrl+D. `just test` without arguments runs the full hosted pytest suite, which takes about 85 to 95 seconds or more depending on the host. From the host, run the hosted pytest suite in Docker. At release time, regenerate the badge with `just test coverage-badge v1.0.0` using the version being measured.
 
 ```bash
 just test hosted
@@ -137,7 +141,7 @@ just test hosted
 | --- | --- |
 | Pinned image | `nvcr.io/nvidia/isaac-sim:6.2.0.1` fixes the Kit and sensor versions for repeatable runs. Matching the host UID/GID keeps bind-mounted files writable. [Dockerfile](Dockerfile) |
 | Launch commands | NVIDIA documents direct container launches. The `just` recipes select the stage and reuse the checkout’s Compose settings. [NVIDIA installation](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html) · [Recipes](script/docker/justfile.docker) |
-| Checkout isolation | `just setup slug` sets the image and Compose project names to `isaac-<first 12 hex digits of the checkout path’s SHA-256>` so stopping one clone leaves another running. Check the names with `./script/checkout_identity.sh show` or find the built image with `docker images`. [Slug recipe](script/local/setup/justfile.setup) · [ADR-0019](doc/adr/0019-remove-same-repo-multi-instance.md) |
+| Checkout isolation | `just setup slug` sets the image and Compose project names to `isaac-<first 12 hex digits of the checkout path’s SHA-256>` so stopping one clone leaves another running. If the guard detects a shared name, it suggests `just setup slug`. `./script/checkout_identity.sh isolate` is an alias for that command. Check the names with `./script/checkout_identity.sh show` or find the built image with `docker images`. [Slug recipe](script/local/setup/justfile.setup) · [ADR-0019](doc/adr/0019-remove-same-repo-multi-instance.md) |
 | Test scene | `--ground` adds collision geometry at runtime so a robot-only USD can produce depth and lidar returns. [Scene change](https://github.com/ycpss91255-lab/isaac/pull/747) |
 | Python output API | `setup_output` delivers joint and sensor samples to callbacks so downstream code can consume them without ROS. [Base contract](doc/adr/0017-isaac-base-repo-convergence-contract.md) · [ADR-0023](doc/adr/0023-python-sole-external-interface.md) |
 | Camera tests | CI waits for data readiness and releases cameras before closing the stage to avoid intermittent upstream test failures. [#732](https://github.com/ycpss91255-lab/isaac/issues/732) |

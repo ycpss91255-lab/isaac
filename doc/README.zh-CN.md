@@ -30,7 +30,7 @@
 
 **先决条件**
 
-Linux x86_64 主机需要 NVIDIA 驱动程序 595.58.03 或更高版本、RTX 4080 或同级 GPU、至少 16 GB 显存，以及约 50 GB 可用磁盘空间。请安装 Docker Engine、Compose v2 和 NVIDIA Container Toolkit。`just run scene` 需要主机上的 Python 3（`python3`），Ubuntu 默认已安装。用户须能运行 Docker，并从 NGC 和 GHCR 拉取镜像。[NVIDIA 硬件要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Linux x86_64 主机需要 NVIDIA 驱动程序 595.58.03 或更高版本、RTX 4080 或同级 GPU、至少 16 GB 显存，以及约 50 GB 可用磁盘空间。请安装 Docker Engine、Compose v2 和 NVIDIA Container Toolkit。下方安装 just 的命令需要 `curl`，`just run scene` 需要主机上的 Python 3（`python3`）。Ubuntu 默认已安装 `python3`，但不一定有 `curl`。用户须能运行 Docker，并从 NGC 和 GHCR 拉取镜像。[NVIDIA 硬件要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 将 [isaac](https://github.com/ycpss91255-lab/isaac) 克隆到名称以 `_ws` 结尾的目录之外，让容器将这份工作副本挂载到 `~/work`。在仓库根目录打开终端，安装项目指定版本的 just，并确认 `~/.local/bin` 在 `PATH` 中。
 
@@ -38,12 +38,16 @@ Linux x86_64 主机需要 NVIDIA 驱动程序 595.58.03 或更高版本、RTX 40
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
+若主机已安装 just，请比对 `just --version` 与 `./.base/dist/script/base/just-version.sh` 的输出。两者不同时，安装命令会以 `already exists` 结束并返回 1。在 `bash -s --` 后面加上 `--force` 即可覆盖。非交互式 shell 也需要在 `PATH` 中包含 `~/.local/bin`。
+
 所有启动模式共用以下设置，每份工作副本执行一次。
 
 ```bash
 just setup slug
 just docker setup apply
 ```
+
+第一次构建会从 NGC 拉取基础镜像 `nvcr.io/nvidia/isaac-sim:6.2.0.1`，下载约 10.7 GB，占用磁盘约 31.9 GB。在没有镜像缓存也没有 `docker login` 的主机上，拉取不需要 NGC 凭据，第一次构建实测耗时 12 分钟（729 秒）。实际时间取决于网络。
 
 运行 Isaac Sim 自带的 USD。
 
@@ -57,7 +61,7 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 USD 打开并开始播放后，终端会输出一行 `[isaac_driver] scene`，列出 USD 路径、`defaultPrim` 路径（未设置时为 `<none>`）、运行中场景的 prim 和 articulation root 数量，以及时间轴状态（播放中为 `playing=True`）。
 
-按 Ctrl+C 即可停止播放。终止前台的 `just run scene` 命令也会关闭该场景，headless 容器会继续运行，可直接播放下一个场景。
+按 Ctrl+C 即可停止播放。此时 `just run scene` 会以退出码 130 结束，just 会输出 `recipe scene failed`，这是预期行为，并非失败。终止前台的 `just run scene` 命令也会关闭该场景，headless 容器会继续运行，可直接播放下一个场景。
 
 切换模式前，请在主机上停止这份工作副本的容器。
 
@@ -67,7 +71,7 @@ just docker stop
 
 ## 桌面 GUI
 
-在已设置 `DISPLAY` 的本地 X11 桌面启动 GUI 容器，打开 Isaac Sim 窗口。
+在已设置 `DISPLAY` 的本地 X11 桌面启动 GUI 容器，打开 Isaac Sim 窗口。没有 `DISPLAY` 时，setup 会自动设为 `GUI=false`，容器仍能启动，但 `isaac-sim.sh` 会出现 `GLFW initialization failed`，不会打开窗口。
 
 ```bash
 just docker build -t gui
@@ -84,7 +88,7 @@ just docker build -t stream
 just run stream
 ```
 
-此流程会启动 Isaac Sim 和由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供的浏览器客户端。串流期间，在同一台主机上用 Chrome 或 Chromium 打开 <http://localhost:5173>。
+此流程会启动 Isaac Sim 和由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供的浏览器客户端。串流期间，在同一台主机上用 Chrome 或 Chromium 打开 <http://localhost:5173>。若 5173 已被占用，客户端会改用随机端口，`just run stream` 不会输出实际地址，请用 `docker logs` 查看 viewer 容器的日志。
 
 ## 导入模型与读取输出
 
@@ -123,7 +127,7 @@ just docker run -d
 just docker exec bash
 ```
 
-按 Ctrl+D 退出 shell，回到主机运行 Docker 中的 hosted pytest。发布时用 `just test coverage-badge v1.0.0` 重新测量并生成徽章，版本参数填写本次测量的版本。
+按 Ctrl+D 退出 shell。不带参数的 `just test` 会运行完整的 hosted pytest，视主机而定约需 85 到 95 秒以上。回到主机运行 Docker 中的 hosted pytest。发布时用 `just test coverage-badge v1.0.0` 重新测量并生成徽章，版本参数填写本次测量的版本。
 
 ```bash
 just test hosted
@@ -137,7 +141,7 @@ just test hosted
 | --- | --- |
 | 镜像版本 | 固定 `nvcr.io/nvidia/isaac-sim:6.2.0.1`，使重复运行使用相同的 Kit 与传感器版本。构建时匹配主机 UID/GID，保留挂载文件的写入权限。[Dockerfile](../Dockerfile) |
 | 启动命令 | NVIDIA 文档直接启动容器。本项目用 `just` 选择运行阶段，并复用当前工作副本的 Compose 设置。[NVIDIA 安装文档](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html) · [Recipes](../script/docker/justfile.docker) |
-| checkout 隔离 | `just setup slug` 将镜像与 Compose 项目名称设为 `isaac-<checkout 路径 SHA-256 的前 12 位>`，停止其中一份时，其他 checkout 可继续运行。用 `./script/checkout_identity.sh show` 查看名称，或用 `docker images` 查看已构建的镜像。 [Slug recipe](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
+| checkout 隔离 | `just setup slug` 将镜像与 Compose 项目名称设为 `isaac-<checkout 路径 SHA-256 的前 12 位>`，停止其中一份时，其他 checkout 可继续运行。如果 guard 检测到共用名称，会提示运行 `just setup slug`。`./script/checkout_identity.sh isolate` 是该命令的别名。用 `./script/checkout_identity.sh show` 查看名称，或用 `docker images` 查看已构建的镜像。 [Slug recipe](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
 | 测试场景 | `--ground` 在运行时添加碰撞几何体，让只有机器人的 USD 也能产生深度与激光雷达读数。[场景变更](https://github.com/ycpss91255-lab/isaac/pull/747) |
 | Python 输出 API | `setup_output` 通过回调传递关节与传感器样本，下游程序无需 ROS 即可读取数据。[Base 接口约定](adr/0017-isaac-base-repo-convergence-contract.md) · [ADR-0023](adr/0023-python-sole-external-interface.md) |
 | 相机测试 | CI 等待数据就绪，并在关闭 stage 前释放相机，避免上游测试间歇性失败。[#732](https://github.com/ycpss91255-lab/isaac/issues/732) |

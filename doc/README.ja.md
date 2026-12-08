@@ -30,7 +30,7 @@ NVIDIA Isaac Sim で USD シーンを再生し、関節やセンサーのデー�
 
 **前提条件**
 
-Linux x86_64 ホストに NVIDIA ドライバー 595.58.03 以降、RTX 4080 相当以上の GPU、16 GB 以上の VRAM、約 50 GB の空きディスク容量が必要です。Docker Engine、Compose v2、NVIDIA Container Toolkit をインストールしてください。`just run scene` にはホスト側の Python 3（`python3`）が必要です。Ubuntu には標準でインストールされています。Docker の実行権限と、NGC および GHCR からイメージを取得できる環境が必要です。[NVIDIA の動作要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Linux x86_64 ホストに NVIDIA ドライバー 595.58.03 以降、RTX 4080 相当以上の GPU、16 GB 以上の VRAM、約 50 GB の空きディスク容量が必要です。Docker Engine、Compose v2、NVIDIA Container Toolkit をインストールしてください。下記の just インストールには `curl` が、`just run scene` にはホスト側の Python 3（`python3`）が必要です。Ubuntu には `python3` が標準で入っていますが、`curl` は入っていないことがあります。Docker の実行権限と、NGC および GHCR からイメージを取得できる環境が必要です。[NVIDIA の動作要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 名前が `_ws` で終わるディレクトリの外に [isaac](https://github.com/ycpss91255-lab/isaac) をクローンすると、チェックアウトがコンテナの `~/work` にマウントされます。リポジトリのルートで端末を開き、指定バージョンの just をインストールしてください。`~/.local/bin` を `PATH` に含めてください。
 
@@ -38,12 +38,16 @@ Linux x86_64 ホストに NVIDIA ドライバー 595.58.03 以降、RTX 4080 相
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
+すでに just がインストールされている場合は、`just --version` と `./.base/dist/script/base/just-version.sh` の出力を比べてください。異なるとインストーラーは `already exists` を出して終了コード 1 で終わります。`bash -s --` の後ろに `--force` を付けると上書きできます。非対話シェルでも `~/.local/bin` を `PATH` に含める必要があります。
+
 以下の初回設定はすべての起動モードで共通です。
 
 ```bash
 just setup slug
 just docker setup apply
 ```
+
+初回ビルドでは NGC からベースイメージ `nvcr.io/nvidia/isaac-sim:6.2.0.1` を取得します。ダウンロードは約 10.7 GB、ディスク使用量は約 31.9 GB です。イメージキャッシュも `docker login` もないホストでは、取得に NGC の認証情報は不要で、初回ビルドは実測で 12 分（729 秒）でした。実際の時間はネットワークに依存します。
 
 Isaac Sim に付属する USD を再生します。
 
@@ -57,7 +61,7 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 USD が開いて再生が始まると、端末に `[isaac_driver] scene` の行が表示されます。USD のパス、`defaultPrim` のパス（未設定の場合は `<none>`）、実行中のステージに含まれる prim 数と articulation root 数、タイムラインの状態（再生中は `playing=True`）を確認できます。
 
-Ctrl+C で再生を停止できます。フォアグラウンドの `just run scene` コマンドを終了した場合も、そのシーンは終了します。headless コンテナは起動したままなので、続けて次のシーンを再生できます。
+Ctrl+C で再生を停止できます。このとき `just run scene` は終了コード 130 で終わり、just は `recipe scene failed` を表示します。これは想定どおりの動作で、失敗ではありません。フォアグラウンドの `just run scene` コマンドを終了した場合も、そのシーンは終了します。headless コンテナは起動したままなので、続けて次のシーンを再生できます。
 
 モードを切り替える前に、ホストからこのチェックアウトのコンテナを停止してください。
 
@@ -67,7 +71,7 @@ just docker stop
 
 ## デスクトップ GUI
 
-`DISPLAY` を設定したローカルの X11 デスクトップで GUI コンテナを起動し、Isaac Sim のウィンドウを開きます。
+`DISPLAY` を設定したローカルの X11 デスクトップで GUI コンテナを起動し、Isaac Sim のウィンドウを開きます。`DISPLAY` がない場合、setup は自動で `GUI=false` にします。コンテナは起動しますが、`isaac-sim.sh` は `GLFW initialization failed` で失敗し、ウィンドウは開きません。
 
 ```bash
 just docker build -t gui
@@ -84,7 +88,7 @@ just docker build -t stream
 just run stream
 ```
 
-Isaac Sim と、[omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) が提供するブラウザービューアーが起動します。配信中に同じホストの Chrome または Chromium で <http://localhost:5173> を開いてください。
+Isaac Sim と、[omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) が提供するブラウザービューアーが起動します。配信中に同じホストの Chrome または Chromium で <http://localhost:5173> を開いてください。5173 がすでに使用中の場合、ビューアーはランダムなポートに切り替わり、`just run stream` は実際のアドレスを表示しません。ビューアーのコンテナで `docker logs` を実行して確認してください。
 
 ## モデルの読み込みと出力の確認
 
@@ -123,7 +127,7 @@ just docker run -d
 just docker exec bash
 ```
 
-Ctrl+D でシェルを終了し、ホストから Docker 内の hosted pytest を実行します。リリース時は `just test coverage-badge v1.0.0` の引数に計測対象のバージョンを指定し、バッジを再生成してください。
+Ctrl+D でシェルを終了します。引数なしの `just test` は hosted pytest をすべて実行し、ホストにより約 85 から 95 秒以上かかります。ホストから Docker 内の hosted pytest を実行します。リリース時は `just test coverage-badge v1.0.0` の引数に計測対象のバージョンを指定し、バッジを再生成してください。
 
 ```bash
 just test hosted
@@ -137,7 +141,7 @@ just test hosted
 | --- | --- |
 | イメージの固定 | `nvcr.io/nvidia/isaac-sim:6.2.0.1` に固定し、毎回同じ Kit とセンサーバージョンで実行します。ビルド時にホストの UID/GID に合わせることで、マウントしたファイルに書き込めます。[Dockerfile](../Dockerfile) |
 | 起動コマンド | NVIDIA の手順ではコンテナを直接起動します。本リポジトリでは `just` でステージを選び、チェックアウトの Compose 設定を再利用します。[NVIDIA のインストール手順](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html) · [レシピ](../script/docker/justfile.docker) |
-| checkout の分離 | `just setup slug` はイメージ名と Compose プロジェクト名を `isaac-<checkout パスの SHA-256 の先頭 12 桁>` に設定するため、あるクローンを停止しても別のクローンは実行を継続できます。`./script/checkout_identity.sh show` で名前を、`docker images` でビルド済みのイメージを確認できます。 [Slug レシピ](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
+| checkout の分離 | `just setup slug` はイメージ名と Compose プロジェクト名を `isaac-<checkout パスの SHA-256 の先頭 12 桁>` に設定するため、あるクローンを停止しても別のクローンは実行を継続できます。guard が共有名を検出すると `just setup slug` の実行を案内します。`./script/checkout_identity.sh isolate` はこのコマンドのエイリアスです。`./script/checkout_identity.sh show` で名前を、`docker images` でビルド済みのイメージを確認できます。 [Slug レシピ](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
 | テストシーン | `--ground` は実行時に衝突形状を追加し、ロボットだけの USD でも深度カメラや LiDAR が値を取得できるようにします。[シーンの変更](https://github.com/ycpss91255-lab/isaac/pull/747) |
 | Python 出力 API | `setup_output` は関節とセンサーのサンプルをコールバックに渡します。利用側は ROS を介さずデータを読み取れます。[基本インターフェース](adr/0017-isaac-base-repo-convergence-contract.md) · [ADR-0023](adr/0023-python-sole-external-interface.md) |
 | カメラテスト | CI ではデータの準備を待ち、ステージを閉じる前にカメラを解放することで、上流テストの断続的な失敗を防ぎます。[#732](https://github.com/ycpss91255-lab/isaac/issues/732) |
