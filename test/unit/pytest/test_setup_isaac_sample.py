@@ -83,7 +83,10 @@ def test_sample_excludes_personal_paths_email_and_urdf_references():
 
 def _mount_commands(readme):
     text = (_REPO_ROOT / readme).read_text(encoding="utf-8")
-    section = next(s for s in text.split("\n## ") if "USD" in s.splitlines()[0])
+    section, = (
+        part for part in text.split("\n## ")
+        if "\njust docker setup add --local volumes.mount " in part
+    )
     blocks = re.findall(r"^```bash\n(.*?)^```", section, re.MULTILINE | re.DOTALL)
     return [shlex.split(line) for block in blocks for line in block.splitlines() if line]
 
@@ -125,8 +128,10 @@ def test_documented_setup_preserves_mounts(readme, custom_mount, tmp_path):
 def test_readme_documents_scene_recipe(readme):
     commands = _mount_commands(readme)
     assert all(command[0] == "just" for command in commands)
-    assert commands[-3:] == [
+    assert commands[-4:] == [
         ["just", "docker", "setup", "apply"],
+        ["just", "docker", "build", "-t", "headless"],
         ["just", "docker", "run", "-t", "headless", "-d"],
-        ["just", "run", "scene", "/models/my robot.usd"],
+        ["just", "run", "scene", "/models/my robot.usd", "--ground", "--outputs",
+         "joint_state,rgb,depth,imu,lidar_3d,lidar_2d"],
     ]
