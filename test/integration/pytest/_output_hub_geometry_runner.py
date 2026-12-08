@@ -32,7 +32,6 @@ def _wall_scene(stage):
     scan_mount.AddTranslateOp().Set(Gf.Vec3d(0, 3.25, 1.5))
     lidar(stage, scan_path, [0])
     output = setup_output(
-        {"ISAAC_OUTPUT_MODE": "python"},
         lidars_3d=[Lidar3dOutput("cloud", cloud_path)],
         lidars_2d=[Lidar2dOutput("scan", scan_path)],
     )

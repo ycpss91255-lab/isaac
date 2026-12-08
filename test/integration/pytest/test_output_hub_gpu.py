@@ -1,8 +1,8 @@
 """OutputHub GPU delivery test (isaac#365).
 
 Boots a headless Isaac scene inside the devel-test GPU container with the
-official Jetbot USD (``test/test_assets.py``), builds the python-mode
-output (RGB, depth, joint state, IMU and both lidars) through
+official Jetbot USD (``test/test_assets.py``), connects Python callbacks
+to sensor outputs (RGB, depth, joint state, IMU and both lidars) through
 ``setup_output``, steps the app and asserts every registered callback fired
 with the documented dtypes. Pass criterion is marker lines from
 ``_output_hub_runner.py`` (Kit's ``app.close`` swallows the exit code).

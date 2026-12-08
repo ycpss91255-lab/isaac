@@ -60,7 +60,7 @@ def rotary_scan(lidar_stage):
     readings["/Bumper"] = SimpleNamespace(
         timestampNs=1, x=[180.0, 0.01, -180.0, 0.09], z=[4.0, 2.0, 3.0, 8.0]
     )
-    output = setup_output({}, lidars_2d=[Lidar2dOutput("scan", "/Bumper")])
+    output = setup_output(lidars_2d=[Lidar2dOutput("scan", "/Bumper")])
     frames = []
     output.register(frames.append)
     output.step(1.0)
@@ -101,7 +101,7 @@ def test_solid_state_scan_uses_authored_emitter_span(lidar_stage):
         [240, 120, 160, 200]
     )
     readings["/Bumper"] = SimpleNamespace(timestampNs=1, x=[59, -45], z=[2, 5])
-    output = setup_output({}, lidars_2d=[Lidar2dOutput("scan", "/Bumper")])
+    output = setup_output(lidars_2d=[Lidar2dOutput("scan", "/Bumper")])
     frames = []
     output.register(frames.append)
     output.step(1.0)
@@ -115,7 +115,7 @@ def test_solid_state_scan_uses_authored_emitter_span(lidar_stage):
     ([Lidar3dOutput("roof", "/Roof")], [Lidar2dOutput("bumper", "/Bumper")]),
 ], ids=["3d-only", "2d-only", "both"])
 def test_setup_output_delivers_from_resolved_lidars(lidar_stage, clouds, scans):
-    output = setup_output({}, lidars_3d=clouds, lidars_2d=scans)
+    output = setup_output(lidars_3d=clouds, lidars_2d=scans)
     frames = []
     output.register(frames.append)
     output.step(1.0)
@@ -134,4 +134,4 @@ def test_setup_output_delivers_from_resolved_lidars(lidar_stage, clouds, scans):
 @pytest.mark.parametrize("path", ["/Empty", "/Missing"])
 def test_setup_output_reports_unresolved_lidar(lidar_stage, path):
     with pytest.raises(ValueError, match=path):
-        setup_output({}, lidars_3d=[Lidar3dOutput("roof", path)])
+        setup_output(lidars_3d=[Lidar3dOutput("roof", path)])
