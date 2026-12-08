@@ -133,6 +133,7 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- 四語 README 與維運指南補上 `just setup slug` 和 `isolate` 各自的命名格式，清理步驟改用 `./script/checkout_identity.sh show` 顯示的映像名稱（Refs #754）。
 - `just run scene --outputs` 每種輸出只保留最新一筆樣本。取樣後若未收到新資料，下一輪會顯示 `waiting for sample`（#754）。
 - 場景啟用地面時，`ground_overrides.usd_path` 現在與機器人及物件使用相同的模型搜尋路徑。找不到相對路徑指定的 USD 時，錯誤訊息會列出搜尋目錄（#754）。
 - `OutputHub.register` 支援用一次性迭代器指定輸出種類，回呼可收到訂閱的影格（#754）。
