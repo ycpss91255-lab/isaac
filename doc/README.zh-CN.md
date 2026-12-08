@@ -27,7 +27,7 @@ NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；为何不�
 | Kit 启动（`devel`） | 在 `/isaac-sim` 下预建 `extsUser`、`kit/exts` 和 `kit/extsPhysics`，让 Kit 能找到扩展目录，避免扫描工作目录。 |
 | 运行模式 | 官方入口执行 `runheadless.sh`。`gui`、`headless` 和 `stream` 三个阶段启动后待命，用户通过 `just docker exec` 启动驱动程序。只有 `gui` 挂载 X11。串流驱动程序使用官方的 `isaacsim.exp.full.streaming.kit`，可从 `config/host.yaml` 读取提供给客户端的连接地址。 |
 | 驱动程序扩展点 | `ISAAC_KIT_EXTRA_ARGS` 传入额外的 Kit 参数。`ISAAC_IO_PLUGIN` 在模拟时间轴开始前加载应用程序的插件。 |
-| 开发与测试 | `sys` 设置语言环境和时区，`devel-base` 加入 Git、Vim、tmux 等工具。`devel-test` 另提供 pytest、Bats、ShellCheck 和 Hadolint。 |
+| 开发与测试 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 软件包镜像站，并设置语言环境和时区。`devel-base` 加入 Git、Vim、tmux 等工具。`devel-test` 另提供 pytest、Bats、ShellCheck 和 Hadolint。 |
 
 `devel` 停用官方通过 Kit 日志判断健康状态的检查，因为容器等候驱动程序时，Kit 尚未启动也属于正常情况。
 
