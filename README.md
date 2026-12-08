@@ -179,43 +179,40 @@ Base replaces the entire `[[volumes]]` list when it applies the local configurat
 
 ## Connecting to the WebRTC livestream
 
-Isaac Sim 6.2.0 uses the NVCF (`omni.services.livestream.nvcf`) livestream protocol. Connect with the desktop client or a browser-based viewer:
+<a id="stream-viewer"></a>
 
-1. Download the **Isaac Sim WebRTC Streaming Client** from [NVIDIA docs — manual livestream clients](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html). Use the client version NVIDIA lists there for your Isaac Sim release.
-2. While `stream` is running, launch the client and enter Server: `<server-ip>` (use `localhost` for same-machine, the server's LAN IP otherwise). **Do not add `:8011` or any port suffix** — the client manages signaling/data ports internally; appending a port routes through the wrong path and yields a black screen.
-3. Click Connect. First-time shader compile takes 1–3 min before the viewport renders.
+### Browser viewer and standalone drivers
 
-### Browser-based viewer (omniverse_web_viewer)
-
-The [`omniverse_web_viewer`](https://github.com/ycpss91255-lab/omniverse_web_viewer) repo provides a browser-based client as a sidecar container. The post-run hook pulls the pinned image `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0` if it is missing locally.
-
-For first-time setup, copy the host sample. Its loopback address supports a browser on the same host. For remote access, set `network.public_ip` to an address the client can reach.
+Run these commands from the checkout root with the checkout mounted as the container’s working directory. For LAN clients, first copy `config/host.yaml.example` to `config/host.yaml` and set `network.public_ip` to the server address reachable from the client. Local viewing works with the defaults.
 
 ```bash
-cp config/host.yaml.example config/host.yaml
-
-# Bring up the idle stream container + host.yaml + web-viewer.
-# The post-run hook (base #440) copies host.yaml in and starts the viewer.
+just docker build -t stream
 just docker run -t stream -d
+```
 
-# Launch Isaac Sim into the container -- an explicit step (run = infra,
-# exec = workload). Either a driver script:
-just docker exec -t stream /isaac-sim/python.sh <driver.py>
-# ...or, for a no-driver quick stream, the livestream wrapper:
-#   just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
+The stream stage starts idle. Its post-run hook starts the browser viewer using `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0`. Run one Kit workload at a time. The wrapper below starts an interactive session.
 
-# Watch Isaac Sim load: Kit's session log on the host (docker logs only
-# shows the container's idle main process)
-tail -f "$(ls -t isaac-sim/kit/logs/Kit/*/*/kit_*.log | head -1)"
+```bash
+just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
+```
 
-# Open Chrome -> http://<host-ip>:5173
-# Boots straight into the live stream (stream-only auto-launch; no UI Option screen)
+For a 30-second smoke test, run the standalone driver in the idle container.
 
-# Stop everything (the post-stop hook removes the web-viewer)
+```bash
+just docker exec -t stream /isaac-sim/python.sh src/script/standalone_livestream_smoke.py
+```
+
+Open Chrome or Chromium while Kit is running. On the server, open `http://localhost:5173`. From another LAN device, open `http://<server-address>:5173`. Use `livestream.ports.serve` if you configured another HTTP port. With the smoke driver, look for a lit cube on the ground and `[smoke] DONE` in the terminal. For a custom driver, substitute its mounted script path in the same command.
+
+To end an interactive workload, press Ctrl+C in its terminal. Stop the containers from the same checkout.
+
+```bash
 just docker stop
 ```
 
-`config/host.yaml` is a gitignored, per-host file mounted in both containers. The web-viewer entrypoint uses `network.public_ip` for `SIGNALING_SERVER`. On the Isaac side, `runheadless-host-config.sh` passes the address to Kit as `--/exts/omni.kit.livestream.app/primaryStream/publicIp`. The Python `IsaacDriver` also sets this argument when `ISAAC_LIVESTREAM` is `1` or `2`. For the driver, `PUBLIC_IP` overrides the file value, and an explicit endpoint in `ISAAC_KIT_EXTRA_ARGS` takes precedence over both.
+The [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) also accepts the server hostname without a port. Connect one client at a time.
+
+`config/host.yaml` is a gitignored, per-host file. The post-run hook copies it into Isaac and mounts it in the viewer. The web-viewer entrypoint uses `network.public_ip` for `SIGNALING_SERVER`. On the Isaac side, `runheadless-host-config.sh` passes the address to Kit as `--/exts/omni.kit.livestream.app/primaryStream/publicIp`. The Python `IsaacDriver` also sets this argument when `ISAAC_LIVESTREAM` is `1` or `2`. For the driver, `PUBLIC_IP` overrides the file value, and an explicit endpoint in `ISAAC_KIT_EXTRA_ARGS` takes precedence over both.
 
 For `SimulationApp(config)` scripts, `parse_livestream_env` enables the WebRTC extension in headless mode for `ISAAC_LIVESTREAM=1` or `2`. `IsaacDriver` loads NVIDIA’s bundled streaming experience for both values.
 When the driver uses `PUBLIC_IP`, it raises `ValueError` if the value contains characters outside `[A-Za-z0-9.-]`.
@@ -247,17 +244,7 @@ Headless containers and scripts run directly skip the stream post-run hook, so s
 
 Run the [dual-engine GPU test](doc/test/TEST.md#same-usd-on-physx-and-newton-420) to check joint motion over ten simulated seconds on the same NVIDIA Cartpole USD. Each engine prints its measurements as a `[REFERENCE_PHYSICS]` JSON record.
 
-To use a different viewer version, set `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` in the environment or the `.env` overlay when running `just docker run -t stream -d`.
-
-Requirements: Chrome or Chromium (Firefox incompatible). One interactive client per running Isaac Sim.
-
-Notes:
-
-- The streaming kit app simultaneously listens on `8011` (NVCF signaling, FastAPI/uvicorn), `49100` (self-host WebRTC), and `8211` (kit API / streaming viewer). The WebRTC Streaming Client picks the right one — leave the port off.
-- **Only one client can connect at a time** (NVIDIA limitation). A second connection attempt is rejected.
-- `[network]` sets `mode = "host"` in `setup.toml`, so the container's listen port = host's listen port. Make sure the host firewall allows `8011/tcp` and `49100/tcp` (e.g. `sudo ufw allow 8011/tcp && sudo ufw allow 49100/tcp`).
-- In `setup.toml`, `[deploy]` sets `gpu_capabilities = "all"`, which includes `video` — without it, nvidia-container-runtime does not mount NVENC libs (`libnvidia-encode.so`, `libnvcuvid.so`), so the server connects but cannot encode frames → black screen.
-- Verify the listeners from the server: `ss -tln | grep -E ':8011|:49100'` should show both `LISTEN ... :8011` and `LISTEN ... :49100`.
+To override the viewer image, set `OWV_IMAGE` in the environment when starting the stream container. For LAN viewing, allow the viewer HTTP port, WebRTC signaling (TCP) and negotiated media (UDP) between client and server.
 
 ## Driver configuration
 
@@ -398,7 +385,7 @@ See [doc/test/TEST.md](doc/test/TEST.md).
 
 For a manual CI run, set `groups` to a comma-separated list such as `gui,stream`. CI includes the `docs` group automatically.
 
-Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headless`, `docs`): a pytest module sets `pytestmark = pytest.mark.<group>` (run one group with `pytest -m <group>`), a bats spec carries `# bats file_tags=<group>`. A test with no group fails collection. `test/pytest-baseline.txt` keeps one floor per group. See the group table in TEST.md.
+Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headless`, `docs`): a pytest module sets `pytestmark = pytest.mark.<group>` (run one group with `pytest -m <group>`), a bats spec carries `# bats file_tags=<group>`. A test with no group fails collection. `test/pytest-baseline.txt` keeps one floor per group. See the [test guide](doc/test/TEST.md#tests-by-group-isaac434) for the current counts and how to trace a change to a floor.
 
 The GUI runtime test uses Xvfb with GLX in Docker to trigger the Cube menu action and verify the new USD prim. See the [local test commands](doc/test/TEST.md#gui-runtime-428).
 

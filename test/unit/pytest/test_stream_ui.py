@@ -98,3 +98,43 @@ def test_smoke_passes_picture_to_simulation_app(monkeypatch, value, hide_ui):
     monkeypatch.setenv("ISAAC_STREAM_UI", value)
     with pytest.raises(KitStartup):
         runpy.run_path(str(SMOKE_SCRIPT))
+
+
+@pytest.mark.parametrize("host_yaml, url", [
+    ("", "http://localhost:5173"),
+    ("network:\n  public_ip: sim.example\nlivestream:\n  ports:\n    serve: 6517\n",
+     "http://sim.example:6517"),
+])
+def test_smoke_announces_browser_viewer(tmp_path, monkeypatch, stub_module, capsys, host_yaml, url):
+    config_file = tmp_path / "host.yaml"
+    if host_yaml:
+        config_file.write_text(host_yaml, encoding="utf-8")
+    monkeypatch.setenv("HOST_YAML_FILE", str(config_file))
+    monkeypatch.setenv("HOST_YAML_LIB", str(REPO_ROOT / "script/host_yaml.sh"))
+    monkeypatch.delenv("PUBLIC_IP", raising=False)
+    kit_args = []
+
+    def launch(config, experience):
+        kit_args.extend(config["extra_args"])
+
+    stub_module("isaacsim").SimulationApp = launch
+    stub_module("isaacsim.core.simulation_manager").SimulationManager = SimpleNamespace(
+        get_active_physics_engine=lambda: "physx")
+    pxr = stub_module("pxr")
+    pxr.Gf = pxr.UsdGeom = pxr.UsdLux = None
+    monkeypatch.setattr("signal.signal", lambda *args: None)
+
+    class SceneStartup(Exception):
+        pass
+
+    def stop_at_scene():
+        raise SceneStartup
+
+    stub_module("omni.usd").get_context = stop_at_scene
+    smoke = tmp_path / SMOKE_SCRIPT.name
+    smoke.write_bytes(SMOKE_SCRIPT.read_bytes())
+    with pytest.raises(SceneStartup):
+        runpy.run_path(str(smoke))
+    assert url in capsys.readouterr().out.split()
+    if host_yaml:
+        assert "--/exts/omni.kit.livestream.app/primaryStream/publicIp=sim.example" in kit_args
