@@ -135,6 +135,7 @@
 ### Fixed
 - 直接執行 `just docker run -t stream -d` 時，post-run hook 依 Compose 專案與服務標籤找到執行中的 stream 容器，再複製主機設定。明確指定的 `ISAAC_STREAM_CONTAINER` 優先；查無容器或使用 dry-run 時沿用原本的名稱（#754）。
 - `host.yaml` 依完整鍵路徑讀取 `network.public_ip` 與 `livestream.ports`，其他區塊的同名鍵不再覆蓋設定。純量可以使用單引號或雙引號。連接埠僅接受 1 到 65535 的十進位整數，超長數字及含前導零的值（如 `00080`）都會回傳錯誤碼 1（#754）。
+- 相對 USD 路徑改以儲存庫根目錄解析，不再插入已不存在的 `src/`，自訂 driver 開啟 stage 與傳給 I/O plugin 的路徑一致。移除未被讀取的 `IsaacDriver.SCENE` 屬性。Hosted 基準與 core 組各增加 1 項（#754）。
 - 測試資產先下載至同目錄的暫存檔。啟用驗證時，SHA-256 通過才會取代正式檔案。既有快取損壞時重新下載一次，中斷或驗證失敗會清除暫存檔（#754）。
 - 補齊 devkit 模組匯入檢查，涵蓋模組層級的巢狀區塊。輸出模式測試逐一確認物件型別與讀取器，容器身分測試以數字 UID、官方 GID 與實際目錄權限判定。修正測試工具與 CI 腳本的 Ruff 診斷。Hosted pytest 實收 1368 例，其中 core 1136 例（#754）。
 - 四語 README 與維運指南補上 `just setup slug` 和 `isolate` 各自的命名格式，清理步驟改用 `./script/checkout_identity.sh show` 顯示的映像名稱（Refs #754）。
