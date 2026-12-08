@@ -97,6 +97,8 @@ just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,i
 
 `--ground` 会添加地面，并在机器人前方放置三个方块，供深度相机和激光雷达探测。每个有数据的来源每秒打印一行 JSON 摘要。比较不同时刻的 `names` 与 `positions` 可观察关节运动，也可查看传感器数据的形状和取值范围。「無此輸出」表示 USD 中没有该类型的数据源。
 
+加载模型时，如果 prim 有 `Physics` 变体集但尚未选择变体，`just run scene` 会针对该 prim 发出警告，列出可用的变体名称。请在 USD 中选择所需的变体，再重新加载场景。
+
 如需禁用可选的 OmniHub 缓存并关闭 `Hub failed to launch` 警告，请在应用挂载设置前运行 `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"`。
 
 ## ROS 2

@@ -97,6 +97,8 @@ just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,i
 
 `--ground` adds a floor and three boxes in front of the robot so depth cameras and lidar have surfaces to detect. Each active source prints a JSON summary once per second. Compare `names` and `positions` across joint samples, or inspect the shape and range of sensor data. `無此輸出` means the USD has no source of the requested kind.
 
+When loading a model, `just run scene` warns for each prim whose `Physics` variant set has no selection. The warning lists the variants available on that prim. Select the variant you need in the USD before reloading the scene.
+
 To suppress `Hub failed to launch` warnings, disable the optional OmniHub cache with `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` before applying the mount.
 
 ## ROS 2

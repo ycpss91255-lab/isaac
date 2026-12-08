@@ -97,6 +97,8 @@ just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,i
 
 `--ground` 會加入地面，並在機器人前方放置三個方塊，供深度相機和光達偵測。每個有資料的來源每秒印一行 JSON 摘要。比較不同時間的 `names` 與 `positions` 可觀察關節運動，也可查看感測資料的形狀與數值範圍。「無此輸出」表示 USD 中沒有該種類的來源。
 
+載入模型時，若 prim 有 `Physics` 變體集但尚未選取變體，`just run scene` 會針對該 prim 發出警告，列出可用的變體名稱。請在 USD 中選取需要的變體，再重新載入場景。
+
 如要停用選用的 OmniHub 快取並關閉 `Hub failed to launch` 警告，請在套用掛載設定前執行 `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"`。
 
 ## ROS 2

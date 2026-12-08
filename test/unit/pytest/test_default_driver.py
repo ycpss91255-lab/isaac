@@ -39,7 +39,7 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
     calls = []
     usd = tmp_path / "robot.usda"
     usd.touch()
-    stage = object()
+    stage = types.SimpleNamespace(Traverse=lambda: ())
 
     class SimulationApp:
         def __init__(self, launch_config, experience=None):
