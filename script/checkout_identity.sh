@@ -4,71 +4,33 @@ set -euo pipefail
 
 _ISAAC_SHARED_IMAGE="isaac"
 
-_identity_repo_root() {
+_identity_cd_root() {
   local _root="${1:-${FILE_PATH:-}}"
   if [[ -z "${_root}" ]]; then
-    _root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+    _root="$(dirname -- "${BASH_SOURCE[0]}")/.."
   fi
-  (cd -- "${_root}" && pwd -P)
+  CDPATH='' cd -P -- "${_root}"
 }
 
-isaac_checkout_slug() {
-  local _root
-  _root="$(_identity_repo_root "${1:-}")"
+_identity_repo_root() {
+  (_identity_cd_root "${1:-}" && pwd -P)
+}
+
+isaac_checkout_slug() (
+  _identity_cd_root "${1:-}" || return 1
   local _hash
-  _hash="$(printf '%s' "${_root}" | sha256sum | cut -c1-8)"
-  local _base
-  _base="$(basename -- "${_root}" | tr '[:upper:]' '[:lower:]' \
-    | tr -c 'a-z0-9' '-' | tr -s '-')"
-  _base="${_base#-}"
-  _base="${_base%-}"
-  _base="${_base#isaac}"
-  _base="${_base#-}"
-  _base="${_base:0:24}"
-  _base="${_base%-}"
-  if [[ -n "${_base}" ]]; then
-    printf 'isaac-%s-%s\n' "${_base}" "${_hash}"
-  else
-    printf 'isaac-%s\n' "${_hash}"
-  fi
-}
+  _hash="$(printf '%s\n' "${PWD}" | sha256sum | cut -c1-12)" || return 1
+  printf 'isaac-%s\n' "${_hash}"
+)
 
-isaac_isolate_checkout() {
-  local _root
-  _root="$(_identity_repo_root "${1:-}")"
-  local _local="${_root}/setup.local.toml"
-  local _slug
-  _slug="$(isaac_checkout_slug "${_root}")"
-
-  if [[ -f "${_local}" ]] \
-    && grep -Eq '^[[:space:]]*\[\[?image(\.[A-Za-z0-9_.-]+)?\]\]?[[:space:]]*(#.*)?$' "${_local}"; then
-    printf '[checkout_identity] %s already defines image; leaving it as is.\n' \
-      "${_local}"
-    return 0
+isaac_isolate_checkout() (
+  _identity_cd_root "${1:-}" || return 1
+  if ! command -v just >/dev/null; then
+    printf '[checkout_identity] ERROR: just is required to run just setup slug.\n' >&2
+    return 127
   fi
-  local _sep=0 _has_project=0
-  [[ -s "${_local}" ]] && _sep=1
-  if [[ -f "${_local}" ]] \
-    && grep -Eq '^[[:space:]]*\[project\][[:space:]]*(#.*)?$' "${_local}"; then
-    _has_project=1
-  fi
-  {
-    if (( _sep )); then
-      printf '\n'
-    fi
-    printf '# Per-checkout image name (isaac script/checkout_identity.sh):\n'
-    printf '# keeps this checkout'"'"'s image tag, compose project and containers\n'
-    printf '# apart from every other checkout on this host (base#1550, base#1551).\n'
-    printf '[[image.rules]]\n'
-    printf 'rule = "string:%s"\n' "${_slug}"
-    if (( ! _has_project )); then
-      printf '\n[project]\n'
-      printf 'name = "%s"\n' "${_slug}"
-    fi
-  } >> "${_local}"
-  printf '[checkout_identity] this checkout now builds and runs as "%s"\n' "${_slug}"
-  printf '[checkout_identity] (written to %s)\n' "${_local}"
-}
+  just setup slug
+)
 
 _identity_load() {
   local _env="${1}/.env.generated"
@@ -128,7 +90,7 @@ isaac_identity_guard() {
       "${_verb}"
     printf '  (base#1550, base#1551).\n'
     printf '  Fix, once per checkout:\n'
-    printf '    ./script/checkout_identity.sh isolate\n'
+    printf '    just setup slug\n'
     printf '  To proceed on the shared name anyway:\n'
     printf '    ISAAC_ALLOW_SHARED_IDENTITY=1 just docker %s ...\n' "${_verb}"
   } >&2
@@ -158,7 +120,7 @@ _identity_main() {
       cat <<'USAGE'
 Usage:
   checkout_identity.sh slug    [REPO_ROOT]   print this checkout's name
-  checkout_identity.sh isolate [REPO_ROOT]   write it to setup.local.toml
+  checkout_identity.sh isolate [REPO_ROOT]   run just setup slug
   checkout_identity.sh guard <build|run|stop> [REPO_ROOT]
   checkout_identity.sh show    [REPO_ROOT]   print the resolved identity
 

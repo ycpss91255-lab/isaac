@@ -134,6 +134,7 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- 統一 checkout 的映像與 Compose 專案名稱，以 `isaac-` 接上 checkout 根目錄的 `pwd -P` 輸出（含結尾換行）的 SHA-256 前 12 碼。guard 偵測到共用名稱時會提示執行 `just setup slug`，`./script/checkout_identity.sh isolate` 也會在 checkout 根目錄執行同一個指令（#779）。
 - 直接執行 `just docker run -t stream -d` 時，post-run hook 依 Compose 專案與服務標籤找到執行中的 stream 容器，再複製主機設定。明確指定的 `ISAAC_STREAM_CONTAINER` 優先；查無容器或使用 dry-run 時沿用原本的名稱（#754）。
 - `host.yaml` 依完整鍵路徑讀取 `network.public_ip` 與 `livestream.ports`，其他區塊的同名鍵不再覆蓋設定。純量可以使用單引號或雙引號。連接埠僅接受 1 到 65535 的十進位整數，超長數字及含前導零的值（如 `00080`）都會回傳錯誤碼 1（#754）。
 - 修正 USD 未明寫 `timeCodesPerSecond` 時的播放步率。Driver 在 session layer 將它設為第一個物理場景的步率（缺省為 60 Hz），並在播放前同步 Kit timeline。根圖層已明寫時保留原值，僅在步率不同時提示比值（#768）。

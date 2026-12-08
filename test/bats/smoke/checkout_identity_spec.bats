@@ -18,6 +18,25 @@ _env_generated() {
     "$1" "$2" > "${REPO}/.env.generated"
 }
 
+_stub_just() {
+  export JUST_CALL="${BATS_TEST_TMPDIR}/just-call"
+  local bin="${BATS_TEST_TMPDIR}/bin"
+  mkdir -p "${bin}"
+  cat > "${bin}/just" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+pwd -P >> "${JUST_CALL}"
+printf '%s\n' "$@" >> "${JUST_CALL}"
+[[ "$#" == 2 && "$1" == setup && "$2" == slug ]]
+if [[ -n "${JUST_EXIT:-}" ]]; then
+  exit "${JUST_EXIT}"
+fi
+bash "${ISAAC_IDENTITY_LIB}" slug "$PWD" > "${JUST_CALL}.slug"
+STUB
+  chmod +x "${bin}/just"
+  export PATH="${bin}:${PATH}"
+}
+
 @test "checkout_identity: script is baked into the test stage" {
   [ -f "${LIB}" ]
 }
@@ -28,6 +47,7 @@ _env_generated() {
   run bash "${script}" --help
   assert_success
   assert_output --partial "checkout_identity.sh guard <build|run|stop>"
+  assert_line --regexp 'checkout_identity.sh isolate .*run just setup slug'
   [[ "${lines[-1]}" == *. ]]
 }
 
@@ -44,8 +64,10 @@ _env_generated() {
   local _other="${BATS_TEST_TMPDIR}/elsewhere/isaac"
   mkdir -p "${_other}"
   run bash "${LIB}" slug "${REPO}"
+  assert_success
   local _a="${output}"
   run bash "${LIB}" slug "${_other}"
+  assert_success
   local _b="${output}"
   [ -n "${_a}" ]
   [ -n "${_b}" ]
@@ -60,77 +82,91 @@ _env_generated() {
   for _p in "${REPO}" "${_odd}"; do
     run bash "${LIB}" slug "${_p}"
     assert_success
-    [[ "${output}" =~ ^[a-z0-9][a-z0-9-]*[a-z0-9]$ ]] \
+    [[ "${output}" =~ ^isaac-[0-9a-f]{12}$ ]] \
       || { echo "invalid slug: '${output}'" >&2; return 1; }
-    [[ "${output}" == isaac-* ]]
   done
 }
 
-@test "checkout_identity: isolate writes a per-checkout image rule to setup.local.toml" {
+@test "checkout_identity: slug hashes the physical path including its trailing newline" {
+  local alias_path="${BATS_TEST_TMPDIR}/checkout link" digest
+  ln -s "${REPO}" "${alias_path}"
+  digest="$(cd "${REPO}" && pwd -P | sha256sum | cut -c1-12)"
+  run bash "${LIB}" slug "${alias_path}"
+  assert_success
+  assert_output "isaac-${digest}"
+}
+
+@test "checkout_identity: isolate runs just setup slug in the checkout root" {
+  _stub_just
+  local slug
+  slug="$(bash "${LIB}" slug "${REPO}")"
+  cd "${BATS_TEST_TMPDIR}"
   run bash "${LIB}" isolate "${REPO}"
   assert_success
-  local _slug
-  _slug="$(bash "${LIB}" slug "${REPO}")"
-  run cat "${REPO}/setup.local.toml"
-  assert_output --partial "[[image.rules]]"
-  assert_output --partial "rule = \"string:${_slug}\""
+  run cat "${JUST_CALL}"
+  assert_success
+  assert_output "$(cd "${REPO}" && pwd -P)"$'\nsetup\nslug'
+  run cat "${JUST_CALL}.slug"
+  assert_success
+  assert_output "${slug}"
+}
+
+@test "checkout_identity: isolate leaves setup.local.toml creation to just" {
+  _stub_just
+  run bash "${LIB}" isolate "${REPO}"
+  assert_success
+  [ ! -e "${REPO}/setup.local.toml" ]
   [ ! -e "${REPO}/.setup.conf.local" ]
 }
 
-@test "checkout_identity: isolate puts the slug rule first, so the resolved name is not the shared one" {
-  bash "${LIB}" isolate "${REPO}" >/dev/null
-  local _slug _rule
-  _slug="$(bash "${LIB}" slug "${REPO}")"
-  _rule="$(grep -m1 '^rule = ' "${REPO}/setup.local.toml")"
-  [ "${_rule}" = "rule = \"string:${_slug}\"" ]
-  [ "${_rule}" != 'rule = "string:isaac"' ]
-}
-
-@test "checkout_identity: isolate pins [project] name so run/stop leave the shared project at once" {
-  bash "${LIB}" isolate "${REPO}" >/dev/null
-  local _slug
-  _slug="$(bash "${LIB}" slug "${REPO}")"
-  run grep -c '^\[project\]$' "${REPO}/setup.local.toml"
-  assert_output "1"
-  run grep -x "name = \"${_slug}\"" "${REPO}/setup.local.toml"
-  assert_success
-}
-
-@test "checkout_identity: isolate keeps an operator-written [project] name" {
-  printf '[project]\nname = "my-own-project"\n' > "${REPO}/setup.local.toml"
-  bash "${LIB}" isolate "${REPO}" >/dev/null
-  run grep -c '^\[project\]$' "${REPO}/setup.local.toml"
-  assert_output "1"
-  run cat "${REPO}/setup.local.toml"
-  assert_output --partial 'name = "my-own-project"'
-  assert_output --partial "[[image.rules]]"
-}
-
-@test "checkout_identity: isolate is idempotent and keeps other local sections" {
-  printf '[network]\nmode = "host"\n' > "${REPO}/setup.local.toml"
-  bash "${LIB}" isolate "${REPO}" >/dev/null
-  bash "${LIB}" isolate "${REPO}" >/dev/null
-  run grep -c '^\[\[image\.rules\]\]$' "${REPO}/setup.local.toml"
-  assert_output "1"
-  run grep -c '^\[network\]$' "${REPO}/setup.local.toml"
-  assert_output "1"
-}
-
-@test "checkout_identity: isolate leaves an operator-written image rule alone" {
-  printf '[[image.rules]]\nrule = "string:my-own-name"\n' > "${REPO}/setup.local.toml"
+@test "checkout_identity: isolate adds no Per-checkout comment or rules to existing settings" {
+  _stub_just
+  local config="${REPO}/setup.local.toml"
+  printf '[network]\nmode = "host"\n' > "${config}"
+  cp "${config}" "${config}.before"
+  run grep -E '^#.*Per-checkout' "${config}"
+  assert_failure 1
   run bash "${LIB}" isolate "${REPO}"
   assert_success
-  run cat "${REPO}/setup.local.toml"
-  assert_output --partial 'rule = "string:my-own-name"'
-  refute_output --partial "string:isaac-"
+  run grep -E '^#.*Per-checkout' "${config}"
+  assert_failure 1
+  cmp "${config}.before" "${config}"
 }
 
-@test "checkout_identity: isolate leaves an operator-written [image] table alone" {
-  printf '[image]\nrules = ["string:my-own-name"]\n' > "${REPO}/setup.local.toml"
-  run bash "${LIB}" isolate "${REPO}"
-  assert_success
-  run cat "${REPO}/setup.local.toml"
-  refute_output --partial "string:isaac-"
+@test "checkout_identity: isolate reports a missing just command" {
+  local bin="${BATS_TEST_TMPDIR}/bin" tool
+  mkdir -p "${bin}"
+  for tool in dirname basename sha256sum cut tr; do
+    ln -s "$(command -v "${tool}")" "${bin}/${tool}"
+  done
+  run env PATH="${bin}" /bin/bash "${LIB}" isolate "${REPO}"
+  assert_failure
+  assert_output --partial "just"
+  [ ! -e "${REPO}/setup.local.toml" ]
+}
+
+@test "checkout_identity: isolate fails when just setup slug fails" {
+  _stub_just
+  JUST_EXIT=23 run bash "${LIB}" isolate "${REPO}"
+  assert_failure
+  [ ! -e "${REPO}/setup.local.toml" ]
+}
+
+@test "guard: following the suggested command clears build run and stop" {
+  _stub_just
+  _env_generated isaac alice-isaac
+  cd "${REPO}"
+  run bash "${LIB}" guard build "${REPO}"
+  assert_failure
+  assert_line --regexp '^[[:space:]]*just setup slug[[:space:]]*$'
+  just setup slug
+  local applied
+  applied="$(cat "${JUST_CALL}.slug")"
+  _env_generated "${applied}" "${applied}"
+  for verb in build run stop; do
+    run bash "${LIB}" guard "${verb}" "${REPO}"
+    assert_success
+  done
 }
 
 @test "guard: build refuses the shared isaac image tag" {
@@ -138,7 +174,7 @@ _env_generated() {
   run bash "${LIB}" guard build "${REPO}"
   assert_failure
   assert_output --partial "alice/isaac"
-  assert_output --partial "checkout_identity.sh isolate"
+  assert_line --regexp '^[[:space:]]*just setup slug[[:space:]]*$'
 }
 
 @test "guard: build passes for a per-checkout image name" {
@@ -153,6 +189,7 @@ _env_generated() {
     run bash "${LIB}" guard "${_verb}" "${REPO}"
     assert_failure
     assert_output --partial "alice-isaac"
+    assert_line --regexp '^[[:space:]]*just setup slug[[:space:]]*$'
   done
 }
 
