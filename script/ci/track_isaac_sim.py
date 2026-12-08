@@ -90,7 +90,7 @@ def parse_test_config(config, scripts):
             inventory[group(suite["name"], bucket)] = set()
 
     for script in scripts:
-        def matches(patterns):
+        def matches(patterns, script=script):
             return any(fnmatch.fnmatchcase(script, pattern) for pattern in patterns)
 
         for suite in suites:
@@ -201,7 +201,7 @@ def image_layers(version, token):
         history = [h for h in json.load(response).get("history", []) if not h.get("empty_layer")]
     if len(history) != len(layers):
         history = [{}] * len(layers)
-    return [(descriptor_digest(layer), step.get("created_by", "")) for layer, step in zip(layers, history)]
+    return [(descriptor_digest(layer), step.get("created_by", "")) for layer, step in zip(layers, history, strict=True)]
 
 
 def read_layer(blob):
