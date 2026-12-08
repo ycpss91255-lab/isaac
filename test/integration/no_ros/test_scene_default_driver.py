@@ -50,8 +50,10 @@ def test_scene_outputs_inspect_authored_sensors(tmp_path):
     samples = {r["kind"]: r for r in records if "stamp" in r}
     assert samples.keys() == {"rgb", "depth", "imu", "lidar_2d", "lidar_3d"}, records[-20:]
     assert samples["rgb"]["shape"] == [480, 640, 3]
-    assert samples["depth"]["shape"] == [480, 640]
+    assert samples["depth"]["shape"] == [240, 320]
+    assert samples["depth"]["min"] == pytest.approx(2, abs=0.01)
     assert samples["imu"]["shape"]["orientation"] == [4]
     assert samples["lidar_2d"]["count"] > 0
     assert samples["lidar_3d"]["shape"][1] == 3
+    assert samples["lidar_3d"]["shape"][0] > 0
     assert all(r["prim"].startswith("/World/Robot/") for r in records if "prim" in r)

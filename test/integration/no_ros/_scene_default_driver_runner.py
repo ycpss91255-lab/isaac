@@ -18,7 +18,10 @@ def main():
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pytest"))
         from _usd_sensor_fixtures import write_sensor_scene
 
-        write_sensor_scene(Path(driver.USD))
+        path = Path(driver.USD)
+        if path.exists():
+            raise FileExistsError(path)
+        write_sensor_scene(path)
         return DefaultSceneDriver._open_stage(driver)
 
     def observe_main(driver):

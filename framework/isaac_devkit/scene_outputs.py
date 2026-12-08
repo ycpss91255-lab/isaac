@@ -1,13 +1,22 @@
 import json
-import time
-
-import numpy as np
+from time import monotonic
 
 from isaac_devkit.default_driver import DefaultSceneDriver
 from isaac_devkit.output import (
     CameraOutput, ImuOutput, JointOutput, Lidar2dOutput, Lidar3dOutput, setup_output,
 )
 from isaac_devkit.sensor_dispatch import classify_sensors
+
+_KIT_CAMERAS = {
+    "/OmniverseKit_Persp", "/OmniverseKit_Front", "/OmniverseKit_Right", "/OmniverseKit_Top",
+}
+_SENSOR_KINDS = {
+    "camera": "rgb",
+    "depth_camera": "depth",
+    "imu": "imu",
+    "2d_lidar": "lidar_2d",
+    "3d_lidar": "lidar_3d",
+}
 
 
 def _scene_sources(stage, kinds):
@@ -21,15 +30,10 @@ def _scene_sources(stage, kinds):
 
     if set(kinds) == {"joint_state"}:
         return
-    sensor_kinds = {"camera": "rgb", "depth_camera": "depth", "imu": "imu",
-                    "2d_lidar": "lidar_2d", "3d_lidar": "lidar_3d"}
-    session_layers = set(stage.GetLayerStack()) - set(stage.GetLayerStack(False))
     for sensor in classify_sensors(stage):
-        kind = sensor_kinds[sensor.type]
+        kind = _SENSOR_KINDS[sensor.type]
         path = sensor.path
-        if kind not in kinds:
-            continue
-        if all(spec.layer in session_layers for spec in stage.GetPrimAtPath(path).GetPrimStack()):
+        if kind not in kinds or path in _KIT_CAMERAS:
             continue
         if kind in ("rgb", "depth"):
             config = {"cameras": [CameraOutput(path, path, 640, 480, kind == "depth")]}
@@ -43,6 +47,8 @@ def _scene_sources(stage, kinds):
 
 
 def _summary(frame):
+    import numpy as np
+
     data = frame.data
     if frame.kind == "joint_state":
         return dict(shape=[len(data["names"])], names=data["names"],
@@ -57,22 +63,24 @@ def _summary(frame):
 
 
 class OutputSceneDriver(DefaultSceneDriver):
-    BOOT_EXTENSIONS = (*DefaultSceneDriver.BOOT_EXTENSIONS,
-                       "isaacsim.sensors.experimental.physics", "isaacsim.sensors.experimental.rtx")
+    BOOT_EXTENSIONS = (
+        *DefaultSceneDriver.BOOT_EXTENSIONS,
+        "isaacsim.sensors.experimental.physics",
+        "isaacsim.sensors.experimental.rtx",
+    )
 
     def __init__(self, usd_path, kinds):
         super().__init__(usd_path)
         self.kinds = kinds
         self.outputs = {}
-        self.frames = {}
 
     def setup(self, stage):
         for kind, path, config in _scene_sources(stage, self.kinds):
-            key = (kind, path)
             output = setup_output(**config)
-            output.register(lambda frame, key=key: self.frames.update({key: frame}), [kind])
-            self.outputs[key] = output
-        available = {kind for kind, path in self.outputs}
+            frames = []
+            output.register(frames.append, [kind])
+            self.outputs[kind, path] = output, frames
+        available = {kind for kind, _ in self.outputs}
         for kind in self.kinds:
             if kind not in available:
                 print(json.dumps(dict(kind=kind, status="無此輸出"), ensure_ascii=False), flush=True)
@@ -81,17 +89,16 @@ class OutputSceneDriver(DefaultSceneDriver):
         next_sample = 0.0
         while not self._should_quit and self._app.is_running():
             self._app.update()
-            now = time.monotonic()
+            now = monotonic()
             if now < next_sample:
                 continue
             next_sample = now + 1.0
-            for key, output in self.outputs.items():
+            for (kind, path), (output, frames) in self.outputs.items():
                 output.step()
-                frame = self.frames.pop(key, None)
-                kind, path = key
                 record = dict(kind=kind, prim=path)
-                if frame is None:
-                    record["status"] = "waiting for sample"
-                else:
+                if frames:
+                    frame = frames.pop()
                     record.update(stamp=frame.stamp, **_summary(frame))
+                else:
+                    record["status"] = "waiting for sample"
                 print(json.dumps(record, ensure_ascii=False), flush=True)
