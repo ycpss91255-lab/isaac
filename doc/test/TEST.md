@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1246 tests**.
+**275 tests** total (bats). Hosted pytest collects **1286 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,11 +8,11 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1051 | 56 | 1248 |
+| core | 141 | 1087 | 56 | 1284 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
-| docs | 0 | 132 | 0 | 132 |
+| docs | 0 | 136 | 0 | 136 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `gui` group has no runtime tests. The `headless` group has the boot check (#461). The GPU integration tests run in `core` because they boot Isaac on the shared `devel` layer.
 
@@ -628,6 +628,8 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_ros_scripts_removed.py` | 24 | Guards against restoring retired ROS scripts and cross-container tests, checks the no-ROS integration layout, and verifies the documentation updates. |
 | `test_repo_config.py` | 3 | Repo-level config found by onboarding. `.dockerignore` keeps the host Isaac Sim cache tree `isaac-sim/` out of the build context; Kit creates `isaac-sim/documents/Kit/shared/screenshots` with mode 000, which made `just docker build` fail with `permission denied` after the first launch. `setup.toml` `[deploy]` uses `gpu_runtime`, not the deprecated `runtime` that base warns about on every setup. The Dockerfile pre-creates `/isaac-sim/extsUser`: the experience file lists it as an extension folder, the NGC image does not ship it, and the non-root user cannot create it, so Kit scanned `~/work` instead and warned `Extensions config 'extension.toml' doesn't exist` once per top-level directory. Pure file reads. |
 | `test_test_assets.py` | 12 | Official Isaac test-asset fetch helper (`test/test_assets.py`, #324). Pins the NVIDIA Jetbot USD URL on the Omniverse S3 bucket with a version segment and SHA-256 digest; cache-hit path returns without calling `_download`; cache-miss path calls `_download`; the return value is a `Path`; an empty cache with a simulated `ConnectionError` raises `RuntimeError` naming the asset; an unknown asset name raises `KeyError`. #325 adds the pinned `nvidia_cube` entry (URL on the same bucket/version, SHA-256) and a structural guard that `test_build_scene_adapter.py` / `_build_scene_runner.py` no longer reference the removed bundled simulation example and use `fetch_test_asset`. Pure -- mocked HTTP, filesystem only. |
+| `test_output_cost_runner.py` | 36 | `core`. Pure helpers of the Kit-side cost runner `test/integration/pytest/_output_cost_runner.py` (isaac#385): seven-case table (five camera, depth and joint/IMU cases plus `lidar_3d` and `lidar_2d`) with budgets (33.3 / 16.7 / 5.0 ms), USD sensor selection for every case, `budget_ms`, `summarize`, `share_of_budget`, `is_contaminated` (host load or relative spread), `render_table` column header and one row per case, the `--noise-floor` paired-baseline mode (`noise_floor_ms`, mode-split rendering), CLI parser, and import safety (no Isaac / ROS import at module top). |
+| `test_output_cost_doc.py` | 4 | `docs`. Structure of `doc/test/output-api-cost.md` (isaac#385): the exact column header, five case rows each with `n >= 3`, at least six table lines, budgets equal to the runner's `CASES`, and the noise floor / contaminated / host load / #365 link statements. |
 | `test_headless_smoke_wiring.py` | 6 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. |
 | `test_producer_stage_removed.py` | 22 | `docs`。確認串流來源映像的 Docker stage、驅動腳本、發佈流程與 README 版本表均已移除，並檢查 CI 設定、架構圖與受版本控制的檔案是否仍有舊引用（isaac#432）。 |
 
