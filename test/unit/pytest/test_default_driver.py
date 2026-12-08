@@ -93,11 +93,12 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
     driver = DefaultSceneDriver(usd)
     monkeypatch.setattr(driver, "_ensure_scene_defaults",
                         lambda stage: calls.append(("defaults", stage)))
+    monkeypatch.setattr(driver, "_align_timeline", lambda stage: calls.append(("align", stage)))
     monkeypatch.setattr(driver, "_play_timeline", lambda: calls.append("play"))
 
     driver.run()
     assert calls == [
-        "boot", ("open", str(usd)), ("defaults", stage), "play",
+        "boot", ("open", str(usd)), ("defaults", stage), ("align", stage), "play",
         "update", "update", "update", ("close", 0),
     ]
 
