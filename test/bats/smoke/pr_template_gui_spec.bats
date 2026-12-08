@@ -32,17 +32,17 @@ setup() {
   grep -Ei '場景|scene' CONTRIBUTING.md
 }
 
-@test "contributor guide records the Xvfb Kit screenshot experiment" {
-  grep -Fi 'Xvfb' CONTRIBUTING.md
-  grep -F -- '--no-window' CONTRIBUTING.md
-  grep -Ei '選單|menu' CONTRIBUTING.md
-  grep -F 'capture_app_screenshot_async' CONTRIBUTING.md
-  awk -v RS='' '{ gsub(/\n/, " "); print }' CONTRIBUTING.md |
-    grep -Ei '(尚未|還沒|未|暫不|not|outside|pending).*CI|CI.*(尚未|還沒|未|暫不|not|pending)'
+@test "contributor guide points to the GUI runtime command and its instructions" {
+  grep -F './script/ci/gui_runtime.sh' CONTRIBUTING.md
+  grep -F '(doc/test/TEST.md#gui-runtime-428)' CONTRIBUTING.md
 }
 
-@test "contributor guide uses a generic machine label and omits personal identifiers" {
-  grep -E '電腦規格|test_1 server' CONTRIBUTING.md
-  run grep -Ei '/home/[a-z_][a-z0-9_-]*|[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}' CONTRIBUTING.md
+@test "GUI evidence instructions request GPU and driver details and omit personal identifiers" {
+  local file
+  for file in CONTRIBUTING.md .github/pull_request_template.md; do
+    grep -Fi 'GPU' "${file}"
+    grep -Ei '驅動|driver' "${file}"
+  done
+  run grep -Ei '/home/[a-z_][a-z0-9_-]*|[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}' CONTRIBUTING.md .github/pull_request_template.md
   [ "${status}" -eq 1 ]
 }
