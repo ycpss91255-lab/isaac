@@ -1,19 +1,3 @@
-# Dependabot: automated version-bump PRs for GitHub Actions references.
-#
-# Covers both pinned actions (actions/checkout@v6, docker/login-action@v4,
-# etc.) and pinned reusable workflows (gpu-self-hosted.yml@v0.4.0,
-# and the base build and release workers).
-# A Dependabot bump of gpu-self-hosted.yml must also update GPU_REUSABLE_TAG in
-# test/unit/pytest/gpu_pin.py (pytest and the bats pin spec both read the tag from
-# there). The caller workflows (main, ci-stream-smoke, ci-headless-smoke,
-# ci-stream-visual-e2e, ci-official-native-python) and the tag in line 4 of this
-# comment are the only other places that carry it.
-#
-# The base subtree version (.base/.version vs the latest base release) is
-# tracked by base-version-monitor.yaml, NOT by dependabot -- they are
-# complementary: dependabot handles workflow/action refs, the monitor
-# handles the subtree pin.
-
 version: 2
 updates:
   - package-ecosystem: github-actions

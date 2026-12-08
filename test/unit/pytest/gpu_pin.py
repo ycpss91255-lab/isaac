@@ -2,10 +2,19 @@
 
 import re
 
+import yaml
+
 GPU_REUSABLE_TAG = "v0.4.0"
 GPU_REUSABLE_MIN_TAG = "v0.4.0"
 GPU_REUSABLE_PATH = "ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml"
 GPU_REUSABLE = f"{GPU_REUSABLE_PATH}@{GPU_REUSABLE_TAG}"
+GPU_CALLER_FILES = {
+    "main.yaml",
+    "ci-stream-smoke.yaml",
+    "ci-stream-visual-e2e.yaml",
+    "ci-headless-smoke.yaml",
+    "ci-official-native-python.yaml",
+}
 
 
 # main.yaml keeps core-gpu as the job ID for the pytest part.
@@ -16,6 +25,14 @@ CORE_GPU_PARTS = {
     "core-gpu-pythontests-core": "pythontests-core",
     "core-gpu-pythontests-sensors": "pythontests-sensors",
 }
+
+
+def gpu_reusable_jobs(workflows):
+    for path in sorted(workflows.glob("*.y*ml")):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        for name, job in workflow.get("jobs", {}).items():
+            if job.get("uses", "").partition("@")[0] == GPU_REUSABLE_PATH:
+                yield path.name, name, job
 
 
 def tag_at_least_min(tag: str) -> bool:
