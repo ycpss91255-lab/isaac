@@ -9,22 +9,15 @@ coverage/
 
 .docker.xauth
 
-# Docker bind-mount auto-mkdir artifacts (root-owned ghost dirs)
 isaac_ws/
-# Isaac Sim kit/ov/nvidia caches: devel-test compose mounts
-# ${WS_PATH}/isaac-sim/* into the container. When WS_PATH is the repo
-# checkout (self-CI), these land here; the CI workflow pre-creates them
-# writable before the GPU run and clears stale ones pre-checkout.
 isaac-sim/
 
-# Per-host deployment config (use config/host.yaml.example as template)
 config/host.yaml
 
 runtime.env
 
 .env.generated
 
-# Python artifacts (isaac_devkit framework + pytest, #130)
 __pycache__/
 *.py[cod]
 .coverage
@@ -32,23 +25,18 @@ __pycache__/
 .pytest_cache/
 htmlcov/
 
-# GPU integration JUnit report (assert_pytest_baseline.sh --gpu, M2 gate, #132)
 test/.gpu-pytest-report.xml
 
 .setup.conf.bak
 .setup.conf.local
 /deploy/
 
-# vendored CJK font for review-PDF generation (not committed; 19MB)
 test/.notocjk.ttc
 
-# rendered verification / experiment videos (local artifacts, not committed)
 viz/
 
-# stills the review PDF extracts from those videos (regenerable cache)
 test/.still_*.png
 
-# Official Isaac test assets downloaded at test time (test/test_assets.py, #324)
 .cache/test-assets/
 .env.local
 .env.local.toml
