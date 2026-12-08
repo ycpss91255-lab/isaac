@@ -6,6 +6,8 @@
 
 CI runs per scope, so every test belongs to exactly one group: core (framework, shared Docker layers, shared scripts, CI tooling), gui, stream, headless, docs. A pytest module declares its group with a module-level `pytestmark = pytest.mark.<group>` (select with `pytest -m <group>`); a bats spec with `# bats file_tags=<group>` (select with `bats --filter-tags <group>`). A test with no group fails collection (`test/group_markers.py`) and the static check (`script/ci/scope_groups.py check`, pinned by `test_test_groups.py`). Floors per group are in `test/pytest-baseline.txt`; `test_test_groups.py` pins this table to the specs and to the baseline file.
 
+To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` from the repository root. Each patch shows the previous and new values alongside the commit message.
+
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
 | core | 116 | 1089 | 58 | 1263 |
