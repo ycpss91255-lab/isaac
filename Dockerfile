@@ -141,8 +141,6 @@ RUN mkdir -p "${HOME}/.cache" "${HOME}/.nv" && \
 
 WORKDIR "${HOME}/work"
 
-EXPOSE 22
-
 HEALTHCHECK NONE
 
 ENTRYPOINT ["/usr/local/lib/base/entrypoint.sh"]

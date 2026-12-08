@@ -286,7 +286,7 @@ cap = "MKNOD"
 
 ## EULA
 
-`ACCEPT_EULA=Y` 与 `PRIVACY_CONSENT=Y` 通过 `setup.toml [environment]` 注入。注意：Isaac Sim 6.x 用 `OMNI_ENV_PRIVACY_CONSENT` 读取 privacy consent（此名称自 5.1 起采用，跟 5.1 之前的版本不同）；目前设的 `PRIVACY_CONSENT=Y` 无害但实际无作用，要 telemetry opt-in 请另设正确的变量。
+Setup 默认通过 `ACCEPT_EULA=Y` 接受许可条款。遥测需要单独同意。如需加入，请在 `setup.toml` 的 `[environment]` 中添加 `env_2 = "PRIVACY_CONSENT=Y"`，运行 `./script/setup.sh apply` 后再启动新容器。[NVIDIA 容器环境变量](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html#environment-variables)
 
 ## 将候选版升为正式版
 

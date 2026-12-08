@@ -286,7 +286,7 @@ cap = "MKNOD"
 
 ## EULA
 
-`ACCEPT_EULA=Y` and `PRIVACY_CONSENT=Y` are injected via `setup.toml [environment]`. Note: Isaac Sim 6.x reads privacy consent from `OMNI_ENV_PRIVACY_CONSENT` (the name adopted in 5.1, different from pre-5.1 versions); the `PRIVACY_CONSENT=Y` we currently set is harmless but has no effect — set explicitly if you want telemetry opt-in.
+Setup sets `ACCEPT_EULA=Y` by default to accept the license. Telemetry requires a separate opt-in. To opt in, add `env_2 = "PRIVACY_CONSENT=Y"` under `[environment]` in `setup.toml` and run `./script/setup.sh apply` before starting a new container. [NVIDIA container environment variables](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html#environment-variables)
 
 ## Promoting a release candidate
 
