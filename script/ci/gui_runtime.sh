@@ -4,11 +4,18 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 run_id="cc-gui-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-$$}"
+cleanup_images() {
+  docker rmi "${run_id}:test" "${run_id}:gui" || true
+}
+trap cleanup_images EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 docker build --target gui --tag "${run_id}:gui" .
 docker build --build-arg "GUI_IMAGE=${run_id}:gui" --tag "${run_id}:test" \
   test/gui
 
-exec docker run --rm --init --name "${run_id}" --gpus all --shm-size=2g \
+docker run --rm --init --name "${run_id}" --gpus all --shm-size=2g \
   --label "com.docker.compose.project=${run_id}" \
   --tmpfs /isaac-sim/kit/logs:mode=1777 --tmpfs /var/cache/hub:mode=1777 \
   -e ACCEPT_EULA=Y -e PRIVACY_CONSENT=Y -e NVIDIA_DRIVER_CAPABILITIES=all \
