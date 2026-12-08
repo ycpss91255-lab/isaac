@@ -17,6 +17,22 @@
 
 NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；为何不用 `:6.2.0` 见 `Dockerfile` `BASE_IMAGE` 注释）公开可拉，无需 `docker login nvcr.io`。
 
+## 与 NVIDIA 官方镜像的差异
+
+默认的 `BASE_IMAGE` 是 `nvcr.io/nvidia/isaac-sim:6.2.0.1`。Isaac Sim 的 Python 运行环境、Newton 组件和 ROS 2 bridge 扩展均由 NVIDIA 提供。需要 Isaac Lab 的任务使用独立的 `isaac_lab` 项目。这里的运行镜像沿用内置 NumPy，没有额外安装 Isaac Lab 或 Torch。
+
+| 项目 | 本项目的调整 |
+|---|---|
+| 身份与存储（`sys`、`devel`） | 官方镜像使用 UID/GID 1234，主目录为 `/isaac-sim`。构建时对齐宿主机的 UID/GID，让挂载目录中的文件保留相同的所有者。用户有可写入的主目录、`~/.cache` 和 `~/.nv`，也能写入 Kit 数据、缓存和测试输出目录。 |
+| Kit 启动（`devel`） | 在 `/isaac-sim` 下预建 `extsUser`、`kit/exts` 和 `kit/extsPhysics`，让 Kit 能找到扩展目录，避免扫描工作目录。 |
+| 运行模式 | 官方入口执行 `runheadless.sh`。`gui`、`headless` 和 `stream` 三个阶段启动后待命，用户通过 `just docker exec` 启动驱动程序。只有 `gui` 挂载 X11。串流驱动程序使用官方的 `isaacsim.exp.full.streaming.kit`，可从 `config/host.yaml` 读取提供给客户端的连接地址。 |
+| 驱动程序扩展点 | `ISAAC_KIT_EXTRA_ARGS` 传入额外的 Kit 参数。`ISAAC_IO_PLUGIN` 在模拟时间轴开始前加载应用程序的插件。 |
+| 开发与测试 | `sys` 设置语言环境和时区，`devel-base` 加入 Git、Vim、tmux 等工具。`devel-test` 另提供 pytest、Bats、ShellCheck 和 Hadolint。 |
+
+`devel` 停用官方通过 Kit 日志判断健康状态的检查，因为容器等候驱动程序时，Kit 尚未启动也属于正常情况。
+
+实现见 [Dockerfile](../Dockerfile)、[各阶段配置](../setup.toml)和[驱动程序](../framework/isaac_devkit/driver.py)。
+
 ## Quick Start
 
 从刚 clone 下来的 repo 开始，先在 repo root 跑这两个首次步骤：
@@ -125,7 +141,7 @@ Kit 每次启动都会打印几种不影响运行的警告：
   ```
 
   filter 精确匹配 project 和 image slug。用 `docker rmi` 移除 tag 时，如果其他 checkout 仍使用共享层，在移除引用这些层的最后一个 tag 前，不会释放这些层占用的空间。不要放宽成 `isaac*`，也不要运行 `docker image prune -a`：共用的 `test-tools:<base 版本>` image（下一条）不可被此流程移除。
-- 有一个 image 仍然共用：每次 build 也会 build lint/bats 工具 image `test-tools:<base 版本>`（目前是 `test-tools:v0.42.0`），名称只由 pin 住的 base 版本决定。host 上所有 pin 同一个 base 版本的 checkout 与 repo 都写同一个 tag，所以别的 checkout 可能正在 build 时不要删它。`just docker build --clean-tools` 会替所有人把它删掉。它来自 base 的 `build.sh`，上游追踪在 [base#1551](https://github.com/ycpss91255-lab/base/issues/1551)。
+- 有一个 image 仍然共用：每次 build 也会 build lint/bats 工具 image `test-tools:<base 版本>`，名称只由 pin 住的 base 版本决定。host 上所有 pin 同一个 base 版本的 checkout 与 repo 都写同一个 tag，所以别的 checkout 可能正在 build 时不要删它。`just docker build --clean-tools` 会替所有人把它删掉。它来自 base 的 `build.sh`，上游追踪在 [base#1551](https://github.com/ycpss91255-lab/base/issues/1551)。
 - isolate 之前启动的 container 还留在共用 project 里。用 `docker compose -p <hub>-isaac ps -a` 列出，按名称停掉自己的。`ISAAC_ALLOW_SHARED_IDENTITY=1 just docker stop` 会停掉整个共用 project，包含别的 checkout 的 container。
 
 ### 运行多个 instance
@@ -141,6 +157,8 @@ Kit 每次启动都会打印几种不影响运行的警告：
 ## 挂载本地 USD 模型
 
 Isaac 不附带示例模型。请使用 `sim_asset` 中的 USD 模型或 `asset_converter` 的转换输出。
+
+如果场景 YAML 设置了 `environment.ground_plane: true`，请在 `environment.ground_overrides.usd_path` 中填写地面的 USD 路径。例如，可以转换 `sim_asset` 的 `env/room/ground` 模型，再填入导出的 USD 路径。省略路径会引发 `ValueError`。请移除旧的 `ground_overrides.size` 设置，改在资产中定义尺寸。
 
 如需验证 USD 资产，请使用 Isaac Sim 官方的 [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html) 工具。
 
@@ -253,11 +271,12 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 
 ### Python 输出 API（isaac#365）
 
-`isaac_devkit.output.setup_output` 不经 ROS，直接把仿真数据交给 Python callback。类型：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`，顺序 `w, x, y, z`）、`lidar_3d`（C 连续的 float32 `(N, 3)` 数组，每行是一组以米为单位的 XYZ 坐标）、`lidar_2d`（`ranges` 为距离，单位为米，`angles` 为角度，单位为弧度，两者均为长度为 N 的 float32 向量）。只有已注册 consumer 的类型才会做 GPU 到 CPU 复制。`ISAAC_OUTPUT_MODE` 仅支持默认值 `python`。其他值（包括 `ros`）都会引发 `ValueError`。`isaac_ros_io` 通过 `ISAAC_IO_PLUGIN` 提供 ROS 输出（ADR-0025 已被取代）。
+`isaac_devkit.output.setup_output` 不经 ROS，直接把仿真数据交给 Python callback。类型：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`，顺序 `w, x, y, z`）、`lidar_3d`（C 连续的 float32 `(N, 3)` 数组，每行是一组以米为单位的 XYZ 坐标）、`lidar_2d`（`ranges` 为距离，单位为米，`angles` 为角度，单位为弧度，两者均为长度为 N 的 float32 向量，按 USD 激光雷达配置的固定网格以角度递增排列。无回波格填 `-1`，同格保留最后一条 GMO 回波）。只有已注册 consumer 的类型才会做 GPU 到 CPU 复制。`ISAAC_OUTPUT_MODE` 仅支持默认值 `python`。其他值（包括 `ros`）都会引发 `ValueError`。`isaac_ros_io` 通过 `ISAAC_IO_PLUGIN` 提供 ROS 输出（ADR-0025 已被取代）。
+RGB、深度、2D 和 3D 激光雷达的 callback 各自只交付同一个样本一次。渲染后若只执行物理步进，这些 callback 会等到有新样本才再次触发。
 
 深度值按官方 API 的返回值原样传递。没有物体的像素值为 `+inf`（请用 `np.isfinite` 判断有效深度，不要用 `== 0`）。
 
-每个回调都带有 `stamp`（模拟秒数，`float`）、`physics_step`（物理步号，`int`）和 `stamp_estimated`（`bool`）。IMU 和关节状态使用各自读数的时间和步号。默认的 `SimulationApp.update()` 循环用读取时的模拟时钟减去实测延迟，估算相机和 RTX 激光雷达的时间和步号，两者都标为估计值。60 Hz 移动墙实验中，相机滞后 1–3 个物理步，首次读到的新激光雷达扫描滞后 4–6 步。估算采用合并样本的中位数 2 步和 5 步。两台主机的延迟分布不同，单条时间戳的误差随主机和驱动方式可达 ±1 步或更大。重复读取的扫描可能更早。hub 逐条发送，不做跨传感器对齐。待 IsaacSim#960 官方 API 提供每帧或每次扫描所对应的时间或步号后移除此临时修补。
+每个回调都带有 `stamp`（模拟秒数，`float`）、`physics_step`（物理步号，`int`）和 `stamp_estimated`（`bool`）。IMU 和关节状态使用各自读数的时间和步号。默认的 `SimulationApp.update()` 循环用读取时的模拟时钟减去实测延迟，估算相机和 RTX 激光雷达的时间和步号，两者都标为估计值。60 Hz 移动墙实验中，相机滞后 1–3 个物理步，首次读到的新激光雷达扫描滞后 4–6 步。估算采用合并样本的中位数 2 步和 5 步。两台主机的延迟分布不同，单条时间戳的误差随主机和驱动方式可达 ±1 步或更大。激光雷达 reader 重读相同 GMO timestampNs 时跳过回调。hub 逐条发送，不做跨传感器对齐。待 IsaacSim#960 官方 API 提供每帧或每次扫描所对应的时间或步号后移除此临时修补。
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output

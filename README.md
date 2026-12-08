@@ -17,6 +17,22 @@ Scene spawning and articulation drive defaults use Isaac Sim Core Experimental (
 
 NGC image (`nvcr.io/nvidia/isaac-sim:6.2.0.1`, the 6.2.0 GA build -- see the `Dockerfile` `BASE_IMAGE` comment for why not `:6.2.0`) is publicly pullable — no `docker login nvcr.io` required.
 
+## Differences from the official NVIDIA image
+
+The default `BASE_IMAGE` is `nvcr.io/nvidia/isaac-sim:6.2.0.1`. Its Isaac Sim Python runtime, Newton components and ROS 2 bridge extension come from NVIDIA. Isaac Lab workloads use the separate `isaac_lab` project. The runtime stages use the bundled NumPy and add no separate Isaac Lab or Torch installation.
+
+| Area | What this repository changes |
+|---|---|
+| Identity and storage (`sys`, `devel`) | The official image runs with UID/GID 1234 and uses `/isaac-sim` as its home. At build time we match the host UID/GID so bind-mounted files keep their owner. The user gets a writable home with `~/.cache` and `~/.nv`, plus write access to Kit data, cache and test output. |
+| Kit startup (`devel`) | The build creates `extsUser`, `kit/exts` and `kit/extsPhysics` under `/isaac-sim` so Kit finds its extension directories without scanning the working directory. |
+| Launch modes | The official entrypoint runs `runheadless.sh`. Our `gui`, `headless` and `stream` stages start idle so you can launch the driver with `just docker exec`. Only `gui` mounts X11. The stream driver uses NVIDIA’s `isaacsim.exp.full.streaming.kit` and can read the advertised address from `config/host.yaml`. |
+| Driver hooks | `ISAAC_KIT_EXTRA_ARGS` passes extra arguments to Kit. `ISAAC_IO_PLUGIN` loads an application hook before the simulation timeline starts. |
+| Development and tests | `sys` configures locale and time zone. `devel-base` adds Git, Vim, tmux and other shell tools. `devel-test` adds pytest, Bats, ShellCheck and Hadolint. |
+
+The `devel` stage disables the official Kit log health check because the container can be healthy while it waits for a driver.
+
+See the [Dockerfile](Dockerfile), [stage settings](setup.toml) and [driver](framework/isaac_devkit/driver.py).
+
 ## Quick Start
 
 From a fresh clone, run these two first-time steps from the repo root:
@@ -125,7 +141,7 @@ Every checkout of this repo on a host used to resolve the same image tag (`<hub>
   ```
 
   Untagging an image with `docker rmi` frees nothing from shared layers another checkout still uses until the last tag referencing them is gone. The filters match the exact project and image slug. Do not widen them to `isaac*` and do not run `docker image prune -a`: the shared `test-tools:<base version>` image (next bullet) must not be removed by this procedure.
-- One image stays shared: every build also builds the lint/bats tool image `test-tools:<base version>` (now `test-tools:v0.42.0`), named by the pinned base version only. Every checkout and every repo on the host that pins the same base version writes the same tag, so do not delete it while another checkout may be building. `just docker build --clean-tools` removes it for all of them. It comes from base's `build.sh` and is tracked upstream on [base#1551](https://github.com/ycpss91255-lab/base/issues/1551).
+- One image stays shared: every build also builds the lint/bats tool image `test-tools:<base version>`, named by the pinned base version only. Every checkout and every repo on the host that pins the same base version writes the same tag, so do not delete it while another checkout may be building. `just docker build --clean-tools` removes it for all of them. It comes from base's `build.sh` and is tracked upstream on [base#1551](https://github.com/ycpss91255-lab/base/issues/1551).
 - Containers started before isolating stay in the shared project. List them with `docker compose -p <hub>-isaac ps -a` and stop yours by name. `ISAAC_ALLOW_SHARED_IDENTITY=1 just docker stop` stops the whole shared project, other checkouts' containers included.
 
 ### Running multiple instances
@@ -141,6 +157,8 @@ Available GPU memory sets the practical instance count. On a 32607 MiB card, eac
 ## Mounting local USD models
 
 Isaac ships no example models. Use USD models from `sim_asset` or the output of `asset_converter`.
+
+If your scene YAML sets `environment.ground_plane: true`, set `environment.ground_overrides.usd_path` to the ground USD as well. For example, convert the `sim_asset` model `env/room/ground` and use the exported USD path. Omitting the path raises a `ValueError`. Remove the old `ground_overrides.size` setting and define the dimensions in the asset.
 
 To validate a USD asset, use Isaac Sim’s [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html) tool.
 
@@ -253,11 +271,12 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 
 ### Python output API (isaac#365)
 
-`isaac_devkit.output.setup_output` delivers simulation data to Python callbacks without ROS. Kinds: `rgb` (uint8 `(H, W, 3)`), `depth` (float32 `(H, W)`), `joint_state` (`names` / `positions` / `velocities` / `efforts`), `imu` (`lin_acc` / `ang_vel` / `orientation`, order `w, x, y, z`), `lidar_3d` (C-contiguous float32 `(N, 3)` XYZ points in meters), and `lidar_2d` (paired float32 `(N,)` vectors of `ranges` in meters and `angles` in radians). The GPU to CPU copy happens only for kinds that have a registered consumer. `ISAAC_OUTPUT_MODE` supports only `python` (the default). Any other value, including `ros`, raises `ValueError`. The `isaac_ros_io` plugin provides ROS output through `ISAAC_IO_PLUGIN` (ADR-0025 has been superseded).
+`isaac_devkit.output.setup_output` delivers simulation data to Python callbacks without ROS. Kinds: `rgb` (uint8 `(H, W, 3)`), `depth` (float32 `(H, W)`), `joint_state` (`names` / `positions` / `velocities` / `efforts`), `imu` (`lin_acc` / `ang_vel` / `orientation`, order `w, x, y, z`), `lidar_3d` (C-contiguous float32 `(N, 3)` XYZ points in meters), and `lidar_2d` (paired float32 `(N,)` vectors of `ranges` in meters and increasing `angles` in radians on a fixed grid from the USD lidar profile; unfilled ranges are `-1`, and each bin keeps the last GMO return). The GPU to CPU copy happens only for kinds that have a registered consumer. `ISAAC_OUTPUT_MODE` supports only `python` (the default). Any other value, including `ros`, raises `ValueError`. The `isaac_ros_io` plugin provides ROS output through `ISAAC_IO_PLUGIN` (ADR-0025 has been superseded).
+RGB, depth, and both lidar callbacks deliver each sample once. Physics-only steps after a render produce no more callbacks for that sample.
 
 Depth is delivered as the official API returns it. Pixels with no object are `+inf` (use `np.isfinite`, not `== 0`).
 
-Each callback carries `stamp` (simulation seconds, `float`), `physics_step` (`int`) and `stamp_estimated` (`bool`). IMU and joint state use the time and step in their own sensor reading. For the default `SimulationApp.update()` loop, camera and RTX lidar subtract an empirical lag from the readout clock. Both fields are estimates on these frames. The hub delivers samples as read, without cross-sensor realignment. At 60 Hz, camera readouts lagged by 1–3 physics steps and newly observed lidar scans by 4–6. The estimates use the pooled medians of 2 and 5 steps. The distributions differed by host. A given timestamp can be off by ±1 step or more depending on the host and driver loop. Repeated scans can be older. Remove this workaround when IsaacSim#960 exposes the represented time or step for each frame or scan.
+Each callback carries `stamp` (simulation seconds, `float`), `physics_step` (`int`) and `stamp_estimated` (`bool`). IMU and joint state use the time and step in their own sensor reading. For the default `SimulationApp.update()` loop, camera and RTX lidar subtract an empirical lag from the readout clock. Both fields are estimates on these frames. The hub delivers samples as read, without cross-sensor realignment. At 60 Hz, camera readouts lagged by 1–3 physics steps and newly observed lidar scans by 4–6. The estimates use the pooled medians of 2 and 5 steps. The distributions differed by host. A given timestamp can be off by ±1 step or more depending on the host and driver loop. Each lidar reader skips a repeated GMO timestampNs. Remove this workaround when IsaacSim#960 exposes the represented time or step for each frame or scan.
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output

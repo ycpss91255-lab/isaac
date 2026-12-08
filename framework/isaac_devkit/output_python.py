@@ -3,7 +3,7 @@
 臨時修補：待 IsaacSim#960 官方 API 提供逐影格／逐掃描的代表時間或步號。
 
 Isaac imports are function-local (ADR-0017 section 8 / ADR-0023). Each reader
-returns a timed Reading for OutputHub to normalize, or None during warm-up.
+returns a timed Reading for OutputHub to normalize, or None when no new reading is ready.
 """
 
 from isaac_devkit.output_hub import Reading
@@ -11,7 +11,7 @@ from isaac_devkit.output_hub import Reading
 # 臨時修補：待 IsaacSim#960 官方 API
 # https://github.com/isaac-sim/IsaacSim/issues/960
 # 移除條件：支援的 Isaac Sim 版本提供逐影格／逐掃描的代表時間或步號。
-# 移除步驟：相機與光達改讀官方值，刪除延遲常數與 _render_clock 及光達估時快取。
+# 移除步驟：相機與光達改讀官方值，刪除延遲常數與 _render_clock。
 # 60 Hz moving-wall calibration: camera readouts lagged 1–3 steps and new
 # lidar scans 4–6. The pooled medians below can err by ±1 step or more
 # depending on the host and driver loop.
@@ -24,6 +24,7 @@ def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
     sources = []
     if cameras:
         from isaacsim.sensors.experimental.rtx import CameraSensor
+        from omni.replicator.core import annotators as rep_annotators
 
         annotators_by_camera = {}
         camera_sources = []
@@ -35,14 +36,16 @@ def make_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
             camera_sources.append((cam.name, kind, key, annotator))
 
         # One sensor per camera and resolution shares one render product, as in the legacy path.
-        sensors = {
-            (prim, width, height): CameraSensor(
-                prim, resolution=(height, width), annotators=list(annotators)
-            )
-            for (prim, width, height), annotators in annotators_by_camera.items()
-        }
+        sensors = {}
+        for key, annotators in annotators_by_camera.items():
+            prim, width, height = key
+            sensor = CameraSensor(prim, resolution=(height, width), annotators=list(annotators))
+            clock = rep_annotators.get("rpFabricTime")
+            clock.attach(str(sensor.render_product.GetPath()))
+            sensors[key] = (sensor, clock)
         for name, kind, key, annotator in camera_sources:
-            sources.append((name, kind, _camera_reader(sensors[key], annotator)))
+            sensor, clock = sensors[key]
+            sources.append((name, kind, _camera_reader(sensor, annotator, clock)))
     if joint is not None:
         from isaacsim.sensors.experimental.physics import JointStateSensor
 
@@ -85,15 +88,30 @@ def _render_clock(lag_steps):
     return max(0.0, stamp), step - lag
 
 
-def _camera_reader(sensor, annotator):
+def _camera_reader(sensor, annotator, clock):
+    from fractions import Fraction
+
     import numpy as np
 
+    last_time = None
+
     def read():
+        nonlocal last_time
+        timing = clock.get_data()
+        denominator = timing.get("fabricFrameTimeDenominator")
+        numerator = timing.get("fabricFrameTimeNumerator")
+        if not denominator or numerator is None:
+            return None
+        sample_time = Fraction(int(numerator), int(denominator))
+        if sample_time == last_time:
+            return None
         data, _ = sensor.get_data(annotator)
         if data is None:
             return None
+        pixels = np.ascontiguousarray(data.numpy())
         stamp, step = _render_clock(_CAMERA_LAG_STEPS)
-        return Reading(np.ascontiguousarray(data.numpy()), stamp, step, True)
+        last_time = sample_time
+        return Reading(pixels, stamp, step, True)
 
     return read
 
@@ -147,30 +165,79 @@ def _resolve_lidar_path(stage, path):
     raise ValueError(f"No OmniLidar prim found at or below {path}")
 
 
+def _flat_scan_decoder(prim):
+    """Build the fixed grid once from the resolved OmniLidar profile."""
+    import numpy as np
+
+    # 6.2 臨時修補，IsaacSim#957，官方等價 API 可用並通過同一組測試後移除。
+    # https://github.com/isaac-sim/IsaacSim/issues/957
+    # NVIDIA v6.2.0, OgnIsaacComputeRTXLidarFlatScan.cpp:144-169 (initialize):
+    # rotary uses one turn at the firing rate; solid-state uses the emitter
+    # span divided by the emitter count and shifts spans ending above 180°.
+    def attribute(name):
+        return prim.GetAttribute("omni:sensor:Core:" + name).Get()
+
+    if attribute("scanType") == "SOLID_STATE":
+        emitters = np.asarray(attribute("emitterState:s001:azimuthDeg"), dtype=np.float32)
+        start, end = emitters.min(), emitters.max()
+        span = end - start
+        resolution = span / np.float32(emitters.size)
+        if end > 180:
+            start -= np.float32(180)
+    else:
+        start, span = np.float32(-180), np.float32(360)
+        resolution = span * np.float32(attribute("scanRateBaseHz")) / np.float32(
+            attribute("patternFiringRateHz")
+        )
+    if not np.isfinite(resolution) or not 0 < resolution <= span:
+        raise ValueError(f"Invalid 2D lidar angular resolution at {prim.GetPath()}: {resolution}")
+
+    # FlatScan.cpp:202,256 and FlatScan.ogn linearDepthData: truncate FoV/resolution to count
+    # columns, ordered from the minimum azimuth in steps of horizontalResolution.
+    count = int(span / resolution)
+    angles = np.deg2rad(start + resolution * np.arange(count, dtype=np.float32))
+
+    def decode(gmo):
+        azimuth = np.asarray(gmo.x, dtype=np.float32)
+        if not azimuth.size:
+            return None  # FlatScan skips an empty GMO buffer.
+        # FlatScan.cpp:259-281: prefill -1 m, truncate the float32 offset to
+        # size_t, send overflowing indices to the final column, then write
+        # distances in GMO input order (the final return in each column wins).
+        indices = ((azimuth - start) / resolution).astype(np.intp)
+        indices[(indices < 0) | (indices >= count)] = count - 1
+        ranges = np.full(count, -1, dtype=np.float32)
+        np.put(ranges, indices, gmo.z)
+        return {"ranges": ranges, "angles": angles.copy()}
+
+    return decode
+
+
 def _lidar_reader(sensor, kind):
     import numpy as np
     from isaacsim.sensors.experimental.rtx import parse_generic_model_output_data
 
-    last_frame = None
-    last_clock = None
+    flat_scan = _flat_scan_decoder(sensor.lidar.prims[0]) if kind == "lidar_2d" else None
+    last_timestamp_ns = None
 
     def read():
-        nonlocal last_frame, last_clock
+        nonlocal last_timestamp_ns
         data, _info = sensor.get_data("generic-model-output")
         if data is None:
             return None
         gmo = parse_generic_model_output_data(data)
-        clock = _render_clock(_NEW_LIDAR_SCAN_LAG_STEPS)
-        if gmo.frameId != last_frame or last_clock is None or clock[1] < last_clock[1]:
-            last_frame = gmo.frameId
-            last_clock = clock
-        if kind == "lidar_2d":
-            azimuth = np.deg2rad(gmo.x, dtype=np.float32)
-            payload = {"ranges": np.array(gmo.z, dtype=np.float32), "angles": azimuth}
+        if gmo.timestampNs == last_timestamp_ns:
+            return None
+        if flat_scan is not None:
+            sample = flat_scan(gmo)
+            if sample is None:
+                return None
         else:
             points = np.column_stack((gmo.x, gmo.y, gmo.z)).astype(np.float32, copy=False)
             # RTX can flag a zero-range row as valid even with invalid-point dropping enabled.
-            payload = points[points.any(axis=1)]
-        return Reading(payload, *last_clock, True)
+            sample = points[points.any(axis=1)]
+        stamp, step = _render_clock(_NEW_LIDAR_SCAN_LAG_STEPS)
+        last_timestamp_ns = gmo.timestampNs
+        return Reading(sample, stamp, step, True)
 
     return read

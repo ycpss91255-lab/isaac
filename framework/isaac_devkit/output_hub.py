@@ -17,7 +17,8 @@ Payloads by kind:
   ``w, x, y, z``.
 * ``lidar_3d``: C-contiguous ``float32`` ``(N, 3)`` XYZ points in meters.
 * ``lidar_2d``: Paired ``float32`` ``(N,)`` vectors of ``ranges`` in meters
-  and ``angles`` in radians.
+  and increasing ``angles`` in radians on the sensor's fixed grid.
+  An unfilled range is -1; the last GMO return in a bin supplies its range.
 
 Pure: no Isaac or ROS import at module top (ADR-0017 section 8 /
 ADR-0023); numpy is imported inside the normalisers.
