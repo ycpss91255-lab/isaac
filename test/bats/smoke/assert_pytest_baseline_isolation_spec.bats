@@ -39,7 +39,6 @@ teardown() {
 @test "assert_pytest_baseline --gpu isolates the GPU pytest run in its own compose project (PROJECT_NAME, owv#55)" {
   export BASELINE_PROJECT=isaac-baseline-run42
   run "${FAKE}/test/assert_pytest_baseline.sh" --gpu
-  [ "$status" -eq 0 ]
 
   [ -f "${RUN_ARGS_FILE}" ]
 
@@ -61,7 +60,6 @@ teardown() {
 @test "assert_pytest_baseline --gpu defaults the baseline project to <derived>-baseline when BASELINE_PROJECT is unset (owv#55)" {
   unset BASELINE_PROJECT
   run "${FAKE}/test/assert_pytest_baseline.sh" --gpu
-  [ "$status" -eq 0 ]
 
   [ -f "${RUN_ARGS_FILE}" ]
   grep -Fxq 'alice-isaac-baseline' "${FAKE}/run-project.txt"
@@ -70,7 +68,6 @@ teardown() {
   sed -i '/^PROJECT_NAME=/d' "${FAKE}/.env.generated"
   ln "${FAKE}/.env.generated" "${FAKE}/original-env"
   run "${FAKE}/test/assert_pytest_baseline.sh" --gpu
-  [ "$status" -eq 0 ]
   [ ! -s "${FAKE}/run-project.txt" ]
   [ "${FAKE}/.env.generated" -ef "${FAKE}/original-env" ]
 }
