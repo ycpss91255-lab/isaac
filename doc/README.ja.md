@@ -10,17 +10,22 @@
 - GPU `>= RTX 4080`（または同等）、VRAM `>= 16 GB`
 - 約 50 GB の空きディスク容量
 
-ホストに [just](https://just.systems/man/en/installation.html) 1.33.0 以降、Docker Engine、Compose v2 以降、NVIDIA Container Toolkit をインストールします。Docker を実行でき、NGC と GHCR からイメージを取得できることが必要です。
+ホストに Docker Engine、Compose v2 以降、NVIDIA Container Toolkit をインストールします。Docker を実行でき、NGC と GHCR からイメージを取得できることが必要です。
 
 名前が `_ws` で終わるディレクトリの外に[このリポジトリ](https://github.com/ycpss91255-lab/isaac)をクローンし、リポジトリのルートで端末を開きます。コンテナにはこのディレクトリが `~/work` としてマウントされます。
 
-## NVIDIA Isaac Sim を起動する
-
-NVIDIA Isaac Sim EULA（`ACCEPT_EULA=Y`）に同意する場合は、このホストで未使用の名前を選び、以下の 2 か所の `isaac-lab1` を置き換えます。
+レシピを実行する前に、指定バージョンの just を `~/.local/bin` にインストールし、このディレクトリが `PATH` に含まれていることを確認してください。
 
 ```bash
-just docker setup set --local image.rule_1 string:isaac-lab1
-just docker setup set --local project.name isaac-lab1
+curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
+```
+
+## NVIDIA Isaac Sim を起動する
+
+NVIDIA Isaac Sim EULA（`ACCEPT_EULA=Y`）に同意する場合は、このチェックアウトを設定します。
+
+```bash
+just setup slug
 just docker setup apply
 ```
 
@@ -54,8 +59,7 @@ USD が開いて再生が始まると、端末に `[isaac_driver] scene` の行�
 
 ```bash
 just docker build -t stream
-just docker run -t stream -d
-just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
+just run stream
 ```
 
 セッションの実行中に、同じホストの Chrome または Chromium で <http://localhost:5173> を開きます。

@@ -10,17 +10,22 @@ See the [base contract](doc/adr/0017-isaac-base-repo-convergence-contract.md) fo
 - GPU `>= RTX 4080` (or equivalent), VRAM `>= 16 GB`
 - ~50 GB of free disk space
 
-Install [just](https://just.systems/man/en/installation.html) 1.33.0 or newer, Docker Engine with Compose v2 or later, and NVIDIA Container Toolkit. Your user needs Docker access and pull access to NGC and GHCR.
+Install Docker Engine with Compose v2 or later and NVIDIA Container Toolkit. Your user needs Docker access and pull access to NGC and GHCR.
 
 Clone [this repository](https://github.com/ycpss91255-lab/isaac) outside any directory ending in `_ws` and open a terminal in the checkout. This mounts the checkout at `~/work` in the container.
 
-## Start NVIDIA Isaac Sim
-
-If you accept the NVIDIA Isaac Sim EULA (`ACCEPT_EULA=Y`), choose a name unique on this host. Replace `isaac-lab1` in both commands.
+Before running the recipes, install the pinned version of just into `~/.local/bin` and ensure that directory is on your `PATH`.
 
 ```bash
-just docker setup set --local image.rule_1 string:isaac-lab1
-just docker setup set --local project.name isaac-lab1
+curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
+```
+
+## Start NVIDIA Isaac Sim
+
+If you accept the NVIDIA Isaac Sim EULA (`ACCEPT_EULA=Y`), configure this checkout.
+
+```bash
+just setup slug
 just docker setup apply
 ```
 
@@ -54,8 +59,7 @@ After the USD opens and playback starts, look for the `[isaac_driver] scene` lin
 
 ```bash
 just docker build -t stream
-just docker run -t stream -d
-just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
+just run stream
 ```
 
 Open <http://localhost:5173> in Chrome or Chromium on the same host while the session is running.
