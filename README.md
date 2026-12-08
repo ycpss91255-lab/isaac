@@ -90,7 +90,7 @@ Mount the USD from `asset_converter` or `sim_asset` and start headless as above.
 just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
-An empty scene gives depth cameras and lidar nothing to hit, so `--ground` adds a floor and three boxes in front of the robot.
+`--ground` adds a floor and three boxes in front of the robot for depth and lidar returns, and supplies lighting for RGB cameras if the scene has no lights.
 
 Each source prints one JSON line per second with its kind, prim path, simulation timestamp, shape and values or range. Compare `names` and `positions` across lines to see joint motion. `無此輸出` means the model has no source of that kind.
 

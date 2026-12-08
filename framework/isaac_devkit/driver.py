@@ -291,6 +291,7 @@ class IsaacDriver:
             from isaac_devkit.scene_ground import add_ground
 
             add_ground(stage)
+            return
         for existing in ("/World/light", "/World/SunLight"):
             if stage.GetPrimAtPath(existing).IsValid():
                 return

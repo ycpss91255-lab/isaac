@@ -99,25 +99,58 @@ def test_main_requires_usd(launcher, monkeypatch):
 @pytest.mark.parametrize("options", [[], ["--outputs", "depth"]], ids=["play", "outputs"])
 @pytest.mark.parametrize("ground", [False, True], ids=["empty", "ground"])
 def test_scene_ground_is_opt_in(launcher, monkeypatch, options, ground):
-    from pxr import Usd, UsdGeom, UsdPhysics
+    from pxr import Usd, UsdGeom, UsdLux, UsdPhysics
 
     stage = Usd.Stage.CreateInMemory()
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(stage, 1)
+    original_layer = stage.GetRootLayer().ExportToString()
     monkeypatch.setattr(
         launcher.IsaacDriver, "run", lambda driver: driver._ensure_scene_defaults(stage)
     )
     launcher.main(["robot.usda", *options, *(["--ground"] if ground else [])])
 
     root = stage.GetPrimAtPath("/SceneGround")
+    lights = [prim for prim in stage.Traverse() if prim.HasAPI(UsdLux.LightAPI)]
     if not ground:
         assert not root
+        assert [str(light.GetPath()) for light in lights] == ["/World/SunLight"]
+        assert lights[0].IsA(UsdLux.DistantLight)
         return
-    shapes = {child.GetName(): child.GetTypeName() for child in root.GetChildren()}
+    assert sorted(light.GetTypeName() for light in lights) == ["DistantLight", "DomeLight"]
+    assert stage.GetRootLayer().ExportToString() == original_layer
+    geometry = [child for child in root.GetChildren() if child.IsA(UsdGeom.Gprim)]
+    shapes = {child.GetName(): child.GetTypeName() for child in geometry}
     assert shapes == {"Floor": "Mesh", "Box1": "Cube", "Box2": "Cube", "Box3": "Cube"}
-    for shape in root.GetChildren():
+    for shape in geometry:
         assert shape.HasAPI(UsdPhysics.CollisionAPI)
         assert UsdPhysics.CollisionAPI(shape).GetCollisionEnabledAttr().Get()
+
+
+@pytest.mark.parametrize("instanceable", [False, True], ids=["reference", "instance"])
+def test_scene_ground_preserves_existing_lighting(launcher, monkeypatch, instanceable):
+    from pxr import Usd, UsdGeom, UsdLux
+
+    asset = Usd.Stage.CreateInMemory()
+    UsdGeom.Xform.Define(asset, "/Rig")
+    UsdLux.SphereLight.Define(asset, "/Rig/Lamp").CreateIntensityAttr(75.0)
+    stage = Usd.Stage.CreateInMemory()
+    rig = stage.DefinePrim("/Warehouse/Lighting")
+    rig.GetReferences().AddReference(asset.GetRootLayer().identifier, "/Rig")
+    rig.SetInstanceable(instanceable)
+    monkeypatch.setattr(
+        launcher.IsaacDriver, "run", lambda driver: driver._ensure_scene_defaults(stage)
+    )
+
+    launcher.main(["robot.usda", "--ground", "--outputs", "rgb"])
+
+    lights = [
+        prim for prim in stage.Traverse(Usd.TraverseInstanceProxies())
+        if prim.HasAPI(UsdLux.LightAPI)
+    ]
+    assert [str(light.GetPath()) for light in lights] == ["/Warehouse/Lighting/Lamp"]
+    assert UsdLux.LightAPI(lights[0]).GetIntensityAttr().Get() == 75.0
+    assert stage.GetPrimAtPath("/SceneGround/Floor").IsA(UsdGeom.Mesh)
 
 
 def test_scene_ground_follows_robot_heading_in_stage_units():

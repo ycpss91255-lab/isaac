@@ -90,7 +90,7 @@ just run scene "/models/my robot.usd"
 just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
-空場景沒有可命中的物體，深度相機和光達就沒有有效讀值；`--ground` 會加入地面，並在機器人前方放置三個方塊。
+`--ground` 會加入地面，並在機器人前方放置三個方塊供深度相機和光達偵測，場景沒有燈時也會為 RGB 相機補光。
 
 每個來源每秒印一行 JSON，包含種類、prim 路徑、模擬時間戳、形狀與數值或範圍。比對相鄰兩行關節資料的 `names` 和 `positions` 即可觀察關節運動。模型缺少指定來源時會印出「無此輸出」。
 

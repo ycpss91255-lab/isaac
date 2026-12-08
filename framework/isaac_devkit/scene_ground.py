@@ -20,7 +20,7 @@ def _ground_frame(stage):
 
 
 def add_ground(stage):
-    from pxr import Usd, UsdGeom, UsdPhysics
+    from pxr import Usd, UsdGeom, UsdLux, UsdPhysics
 
     with Usd.EditContext(stage, stage.GetSessionLayer()):
         root_name = "/SceneGround"
@@ -43,3 +43,11 @@ def add_ground(stage):
             box.CreateSizeAttr(1)
             box.AddTranslateOp().Set((x, y, 0.5))
             UsdPhysics.CollisionAPI.Apply(box.GetPrim())
+
+        prims = stage.Traverse(Usd.TraverseInstanceProxies())
+        if not any(prim.HasAPI(UsdLux.LightAPI) for prim in prims):
+            sun = UsdLux.DistantLight.Define(stage, root.AppendChild("Sun"))
+            sun.CreateIntensityAttr(1500.0)
+            sun.AddRotateYOp().Set(-45.0)
+            dome = UsdLux.DomeLight.Define(stage, root.AppendChild("Dome"))
+            dome.CreateIntensityAttr(400.0)

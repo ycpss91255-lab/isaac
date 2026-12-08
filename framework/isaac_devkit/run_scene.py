@@ -48,8 +48,10 @@ def main(argv: list[str] | None = None) -> None:
         description="Launch a USD scene with the default driver or a user-defined IsaacDriver."
     )
     parser.add_argument("usd", help="USD file to open")
-    parser.add_argument("--ground", action="store_true",
-                        help="Add a ground plane and three static obstacles in front of the robot")
+    parser.add_argument(
+        "--ground", action="store_true",
+        help="Add a floor and three obstacles. Add lighting if the scene has no lights.",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--driver", help="Python file defining one IsaacDriver subclass")
     mode.add_argument("--outputs", metavar="KINDS",
