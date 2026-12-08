@@ -60,6 +60,7 @@ ARG TEST_TOOLS_IMAGE="test-tools:local"
 
 ############################## base ##############################
 # Probe under the inherited USER. The compose generator skips the base stage.
+# hadolint ignore=DL3006
 FROM ${BASE_IMAGE} AS base
 RUN id -u > /tmp/base-uid && id -g > /tmp/base-gid
 
