@@ -1,12 +1,9 @@
-"""Exercise the official camera tests with late or permanently empty frames."""
-
 import asyncio
 import builtins
 import runpy
 import shutil
 import subprocess
 import unittest
-from itertools import takewhile
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -19,35 +16,38 @@ SOURCE = ROOT / "test/fixtures/official-camera-6.2.0.1"
 PATCH = ROOT / "script/ci/patches/camera-readiness.patch"
 
 
-@pytest.mark.parametrize("filename", ["camera-readiness.patch", "prepare_camera_tests.sh"])
-def test_temporary_patch_header(filename):
-    lines = PATCH.with_name(filename).read_text(encoding="utf-8").splitlines()
-    if lines[0].startswith("#!"):
-        lines = lines[1:]
-    assert lines[0] == "# 臨時修補（temporary patch）"
-    header = "\n".join(takewhile(lambda line: line.startswith("#"), lines))
-    for reference in (
-        "test_camera_sensor_pointcloud.py",
-        "test_camera_view_sensor.py",
-        "https://github.com/isaac-sim/IsaacSim/issues/966",
-        "移除條件",
-        "移除步驟",
-        "official_pythontests.sh",
-    ):
-        assert reference in header
+def prepare(source_dir, overlay):
+    subprocess.run(
+        ["bash", PATCH.with_name("prepare_camera_tests.sh"), source_dir, overlay, PATCH],
+        check=True, capture_output=True, text=True,
+    )
+
+
+@pytest.mark.parametrize(
+    "filename", ["test_camera_sensor_pointcloud.py", "test_camera_view_sensor.py"],
+)
+def test_prepare_rejects_changed_official_file(tmp_path, filename):
+    source_dir = tmp_path / "upstream"
+    shutil.copytree(SOURCE, source_dir)
+    with (source_dir / filename).open("a", encoding="utf-8") as changed:
+        changed.write("\n")
+    overlay = tmp_path / "overlay"
+    overlay.mkdir()
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        prepare(source_dir, overlay)
+    assert f"{filename}: FAILED" in error.value.stdout
+    assert not list(overlay.iterdir())
 
 
 @pytest.fixture
 def source(tmp_path):
-    directory = tmp_path / "camera"
-    shutil.copytree(SOURCE, directory)
-    if PATCH.exists():
-        subprocess.run(["git", "apply", PATCH], cwd=directory, check=True)
-    return directory
+    overlay = tmp_path / "overlay"
+    overlay.mkdir()
+    prepare(SOURCE, overlay)
+    return overlay
 
 
 class RenderClock:
-    """Advance only on Kit updates, and fail a runaway poll deterministically."""
 
     def __init__(self):
         self.frame = 0
@@ -59,7 +59,6 @@ class RenderClock:
 
 
 def load_suite(source, filename, clock):
-    """Run the actual test module with its simulation dependencies stubbed."""
     sim = MagicMock()
     sim.kit.test.AsyncTestCase = unittest.TestCase
     sim.kit.app.get_app.return_value.next_update_async = clock.update
@@ -136,7 +135,6 @@ def test_non_square_view_waits_for_both_channels(source, ready):
     run = run_case(case, case.test_non_square_resolution)
     if ready:
         asyncio.run(run)
-        # tearDown advances Kit once after closing the stage.
         assert clock.frame - started[0] == 9
     else:
         with pytest.raises(AssertionError, match="RGB batched shape"):

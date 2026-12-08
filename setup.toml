@@ -48,7 +48,7 @@ shm_size = "16g"
 [environment]
 env_1 = "ACCEPT_EULA=Y"
 env_2 = "PRIVACY_CONSENT=Y"
-env_8 = "PYTHONPATH=/home/${USER_NAME}/work/framework:/home/${USER_NAME}/work/src/docker/framework"
+env_8 = "PYTHONPATH=/home/${USER_NAME}/work/framework"
 
 [devices]
 cgroup_rules = []

@@ -5,6 +5,8 @@ from pathlib import Path
 
 from isaac_devkit.default_driver import DefaultSceneDriver
 from isaac_devkit.driver import IsaacDriver
+from isaac_devkit.output_hub import KINDS
+from isaac_devkit.scene_outputs import OutputSceneDriver
 
 
 def load_driver_class(driver_path: str | Path) -> type[IsaacDriver]:
@@ -46,9 +48,18 @@ def main(argv: list[str] | None = None) -> None:
         description="Launch a USD scene with the default driver or a user-defined IsaacDriver."
     )
     parser.add_argument("usd", help="USD file to open")
-    parser.add_argument("--driver", help="Python file defining one IsaacDriver subclass")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--driver", help="Python file defining one IsaacDriver subclass")
+    mode.add_argument("--outputs", metavar="KINDS",
+                      help=f"Print samples once per second. Comma-separated: {', '.join(KINDS)}")
     args = parser.parse_args(argv)
-    build_driver(args.usd, driver_path=args.driver).run()
+    if args.outputs is None:
+        build_driver(args.usd, driver_path=args.driver).run()
+        return
+    kinds = tuple(dict.fromkeys(kind.strip() for kind in args.outputs.split(",")))
+    if any(kind not in KINDS for kind in kinds):
+        parser.error(f"--outputs expects a comma-separated selection from {', '.join(KINDS)}")
+    OutputSceneDriver(args.usd, kinds).run()
 
 
 if __name__ == "__main__":
