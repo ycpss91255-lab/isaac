@@ -66,6 +66,7 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
+- 移除 Shell 腳本與 Bats 測試中解釋實作、舊版行為及測試安排的註解。Bats 分組標籤與 ShellCheck 指令保留。
 - 移除 PR 合併、單筆與批次 worktree 清理腳本、`just cleanup-merged` 及 28 個專屬 Bats。原始實作與測試已交 [software_factory#618](https://github.com/ycpss91255-lab/software_factory/issues/618) 評估接手。
 - 移除沒有案例的 `src/script/test/standalone_smoke.sh`、四語專用說明、Docker lint 的 `COPY` 與 13 項專屬測試。串流連線與畫面分別由 `stream-smoke` 和 `stream-visual-e2e` 驗證（#687）。
 - 移出 OutputHub 每步成本的量測腳本、歷史報表與 41 項專用測試。原始讀數見 [isaac#385](https://github.com/ycpss91255-lab/isaac/issues/385)，工具與重跑步驟見 [isaac_physics_test#37](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)。

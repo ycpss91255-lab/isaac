@@ -391,6 +391,8 @@ cap = "MKNOD"
 
 每个测试只属于一个范围组别（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模块设置 `pytestmark = pytest.mark.<组别>`（用 `pytest -m <组别>` 只跑一组），bats spec 写 `# bats file_tags=<组别>`。没有组别的测试会让收集失败。`test/pytest-baseline.txt` 每组各有一个下限。各组数量见 TEST.md 的组别表。
 
+要在测试镜像中单独运行一组 Bats，可执行 `bats --filter-tags core /smoke_test/`，将 `core` 换成目标组名。
+
 GUI 运行时测试在 Docker 内使用带 GLX 的 Xvfb，触发 Cube 菜单操作并确认 USD stage 新增 Cube。参见[本地测试命令](test/TEST.md#gui-runtime-428)。
 
 GUI 变更须附上场景已加载的截图或录屏，并注明运行命令、GPU 型号和驱动程序版本。详见[贡献指南](../CONTRIBUTING.md)。
