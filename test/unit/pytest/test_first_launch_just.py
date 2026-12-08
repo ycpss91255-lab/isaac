@@ -20,7 +20,12 @@ def checkout(tmp_path):
     return root
 
 
-def test_setup_slug_persists_checkout_identity(checkout):
+def test_setup_slug_persists_checkout_identity(checkout, monkeypatch):
+    monkeypatch.delenv("FILE_PATH", raising=False)
+    shutil.copy(ROOT / "script/checkout_identity.sh", checkout / "script")
+    recipe = (checkout / "script/local/setup/justfile.setup").read_text(encoding="utf-8")
+    assert "./script/checkout_identity.sh slug" in recipe
+    assert "sha256sum" not in recipe
     docker_lib = Path(".base/dist/script/docker")
     shutil.copytree(ROOT / docker_lib, checkout / docker_lib, symlinks=True)
     (checkout / "script/docker").mkdir()
@@ -31,18 +36,19 @@ def test_setup_slug_persists_checkout_identity(checkout):
     shutil.copy(ROOT / ".base/dockerfile/toml_bridge.py", bridge)
     bridge.chmod(0o755)
     local = checkout / "setup.local.toml"
-    local.write_text('[network]\nmode = "host"\n', encoding="utf-8")
     digest = hashlib.sha256(f"{checkout.resolve()}\n".encode()).hexdigest()
     slug = f"isaac-{digest[:12]}"
-    for _ in range(2):
-        subprocess.run(
-            ["just", "setup", "slug"], cwd=checkout, check=True,
-            env={**os.environ, "PATH": f"{checkout}:{os.environ['PATH']}"},
-        )
-        config = tomllib.loads(local.read_text(encoding="utf-8"))
-        assert config["image"]["rules"][0] == {"rule": f"string:{slug}"}
-        assert config["project"]["name"] == slug
-        assert config["network"]["mode"] == "host"
+    env = {**os.environ, "PATH": f"{checkout}:{os.environ['PATH']}"}
+    for command in (["just", "setup", "slug"], ["./script/checkout_identity.sh", "isolate"]):
+        local.write_text('[network]\nmode = "host"\n', encoding="utf-8")
+        for _ in range(2):
+            subprocess.run(command, cwd=checkout, env=env, check=True)
+            settings = local.read_text(encoding="utf-8")
+            assert not re.search(r"^#.*Per-checkout", settings, re.MULTILINE)
+            config = tomllib.loads(settings)
+            assert config["image"]["rules"][0] == {"rule": f"string:{slug}"}
+            assert config["project"]["name"] == slug
+            assert config["network"]["mode"] == "host"
 
 
 def test_run_stream_targets_generated_project_then_launches_kit(checkout):
