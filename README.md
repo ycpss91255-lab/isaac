@@ -17,6 +17,22 @@ Scene spawning and articulation drive defaults use Isaac Sim Core Experimental (
 
 NGC image (`nvcr.io/nvidia/isaac-sim:6.2.0.1`, the 6.2.0 GA build -- see the `Dockerfile` `BASE_IMAGE` comment for why not `:6.2.0`) is publicly pullable — no `docker login nvcr.io` required.
 
+## Differences from the official NVIDIA image
+
+The default `BASE_IMAGE` is `nvcr.io/nvidia/isaac-sim:6.2.0.1`. Its Isaac Sim Python runtime, Newton components and ROS 2 bridge extension come from NVIDIA. Isaac Lab workloads use the separate `isaac_lab` project. The runtime stages use the bundled NumPy and add no separate Isaac Lab or Torch installation.
+
+| Area | What this repository changes |
+|---|---|
+| Identity and storage (`sys`, `devel`) | The official image runs with UID/GID 1234 and uses `/isaac-sim` as its home. At build time we match the host UID/GID so bind-mounted files keep their owner. The user gets a writable home with `~/.cache` and `~/.nv`, plus write access to Kit data, cache and test output. |
+| Kit startup (`devel`) | The build creates `extsUser`, `kit/exts` and `kit/extsPhysics` under `/isaac-sim` so Kit finds its extension directories without scanning the working directory. |
+| Launch modes | The official entrypoint runs `runheadless.sh`. Our `gui`, `headless` and `stream` stages start idle so you can launch the driver with `just docker exec`. Only `gui` mounts X11. The stream driver uses NVIDIA’s `isaacsim.exp.full.streaming.kit` and can read the advertised address from `config/host.yaml`. |
+| Driver hooks | `ISAAC_KIT_EXTRA_ARGS` passes extra arguments to Kit. `ISAAC_IO_PLUGIN` loads an application hook before the simulation timeline starts. |
+| Development and tests | `sys` configures locale and time zone. `devel-base` adds Git, Vim, tmux and other shell tools. `devel-test` adds pytest, Bats, ShellCheck and Hadolint. |
+
+The `devel` stage disables the official Kit log health check because the container can be healthy while it waits for a driver.
+
+See the [Dockerfile](Dockerfile), [stage settings](setup.toml) and [driver](framework/isaac_devkit/driver.py).
+
 ## Quick Start
 
 From a fresh clone, run these two first-time steps from the repo root:
