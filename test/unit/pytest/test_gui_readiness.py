@@ -1,5 +1,3 @@
-"""Exercise Kit readiness with recorded menu and window observations."""
-
 from pathlib import Path
 
 import pytest

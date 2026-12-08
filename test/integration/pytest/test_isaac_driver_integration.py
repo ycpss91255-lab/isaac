@@ -1,18 +1,9 @@
-"""IsaacDriver integration smoke test.
-
-Verifies a minimal subclass walks the full lifecycle (Kit boot, stage
-open, scene defaults, timeline play, setup hook, main loop, shutdown
-hook, app.close) without raising. Asserted via stdout markers because
-Kit's ``app.close`` calls ``_exit(0)`` on the way out and swallows
-``sys.exit`` (see ``_minimal_driver_runner.py``).
-"""
-
 import subprocess
 import sys
 import textwrap
 from pathlib import Path
 
-import pytest  # noqa: F401  (kept for fixture style consistency)
+import pytest  # noqa: F401
 
 pytestmark = pytest.mark.core
 
@@ -24,7 +15,6 @@ SUBPROC_TIMEOUT_SEC = 180
 
 
 def _write_stub_usd(tmp_path: Path) -> Path:
-    """Write the smallest USD Kit will open without complaining."""
     p = tmp_path / "stub.usda"
     p.write_text(
         textwrap.dedent("""\
@@ -65,7 +55,6 @@ def test_minimal_driver_runs_and_exits(tmp_path):
     assert "[OK] minimal driver main reached" in result.stdout, (
         "IsaacDriver.run() did not reach the subclass main() hook."
     )
-    # And no exception was reported.
     assert "[RAISED]" not in result.stdout, (
         "IsaacDriver.run() raised inside the lifecycle. "
         + result.stdout[-1000:]

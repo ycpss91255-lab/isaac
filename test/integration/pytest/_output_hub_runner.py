@@ -1,29 +1,3 @@
-"""Kit-side runner for the OutputHub GPU delivery test (isaac#365).
-
-Run with Isaac's python:
-
-    /isaac-sim/python.sh _output_hub_runner.py \\
-        --repo-root <repo> --robot-usd <official jetbot.usd> --scene-usd <temporary scene.usda>
-
-Builds a ground + the official Jetbot, adds a sky-facing camera, IMU and
-two lidars, calls ``setup_output`` for the Python output path, registers
-one callback per kind, steps the app and prints marker lines (Kit's
-``app.close`` calls ``_exit(0)``, so the test asserts on markers, not the
-exit code):
-
-    [HUB RGB] count=N dtype=... shape=...
-    [HUB DEPTH] count=N dtype=... shape=...
-    [HUB DEPTH_EMPTY] count=N total=T finite=F inf=K zero=Z nan=M
-    [HUB JOINT] count=N names=K
-    [HUB IMU] count=N orientation_len=4
-    [HUB LIDAR3D] count=N dtype=... shape=...
-    [HUB LIDAR3D_GEOM] points=N finite=F ground=G ground_z_mean_abs=... ground_z_max_abs=... ground_z_rms=... range_min=... range_max=...
-    [HUB LIDAR2D] count=N dtype=... shape=... angles_dtype=... angles_shape=...
-    [HUB FRESHNESS] <callback counts before, during, and after physics-only steps>
-    [HUB EXIT CLEAN]
-    [HUB RAISED] <exception>
-"""
-
 import argparse
 import json
 import os
@@ -66,7 +40,7 @@ def _build_stage(robot_usd, stage=None):
     cam = UsdGeom.Camera.Define(stage, _CAMERA)
     xf = UsdGeom.Xformable(cam.GetPrim())
     xf.AddTranslateOp().Set(Gf.Vec3d(0, 0, 5))
-    xf.AddRotateXOp().Set(180)  # Point the camera's local -Z axis up.
+    xf.AddRotateXOp().Set(180)
     return stage
 
 
@@ -84,14 +58,13 @@ def _write_hub_scene(robot_usd, path):
     imu(stage, _IMU)
     mount = UsdGeom.Xform.Define(stage, f"{_CHASSIS}/HubLidars")
     mount.AddTranslateOp().Set((0, 0, 0.3))
-    mount.AddRotateYOp().Set(15)  # Both scans intersect the ground.
+    mount.AddRotateYOp().Set(15)
     lidar(stage, f"{mount.GetPath()}/Cloud", list(range(-15, 16, 2)))
     lidar(stage, f"{mount.GetPath()}/Scan", [0])
     stage.GetRootLayer().Save()
 
 
 def hub_sensor_paths(stage):
-    """Return the authored hub sensors, excluding sensors on the robot asset."""
     from isaac_devkit.sensor_dispatch import classify_sensors
 
     return {
@@ -106,7 +79,6 @@ def _array_shape(array):
 
 
 def _wait_for_sources(app, out, counts, kinds, *, deadline):
-    """Stop at the first complete set of samples, or report what is missing."""
     renders = 0
     while time.monotonic() < deadline:
         app.update()
@@ -119,7 +91,6 @@ def _wait_for_sources(app, out, counts, kinds, *, deadline):
 
 
 def _check_render_pause(app, out, rendered_counts):
-    """Count every RTX callback, including scans with zero returns."""
     from isaacsim.core.simulation_manager import SimulationManager
 
     kinds = ("rgb", "depth", "lidar_3d", "lidar_2d")
@@ -150,14 +121,10 @@ def _check_render_pause(app, out, rendered_counts):
 
 
 def _print_lidar_3d_geometry(points, local_to_world):
-    """Report local ranges and world-space residuals from the ground plane."""
     import numpy as np
 
-    # Gf.Matrix4d uses row vectors: [x, y, z, 1] * M translates by M[3, :3].
     matrix = np.asarray(local_to_world)
     world = points @ matrix[:3, :3] + matrix[3, :3]
-    # The 1–9 m annulus clears the Jetbot and lies inside the 20 m slab.
-    # Select by XY only so an incorrect height still contributes to the error.
     radius = np.linalg.norm(world[:, :2], axis=1)
     ground = np.abs(world[(radius >= 1.0) & (radius <= 9.0), 2])
     mean_abs = ground.mean() if ground.size else np.nan
@@ -238,7 +205,6 @@ def _main():
         def record(kind, frame):
             nonlocal cloud_to_world
             assert frame.kind == kind
-            # Between scans a lidar may have no returns on this tick.
             if kind == "lidar_3d":
                 if frame.data.size == 0:
                     return
@@ -300,7 +266,7 @@ def _main():
         _check_render_pause(app, out, counts.copy())
         print("[HUB EXIT CLEAN]", flush=True)
         app.close()
-    except Exception as exc:  # noqa: BLE001 -- surfaced as a marker
+    except Exception as exc:  # noqa: BLE001
         import traceback
 
         traceback.print_exc()

@@ -1,5 +1,3 @@
-"""Hosted tests for the pure helpers in standalone_common.py."""
-
 import importlib.util
 import subprocess
 import sys
@@ -69,7 +67,6 @@ def test_periodic_timer_fires_once_per_period_regardless_of_tick_rate():
     now = [100.0]
     timer = helper.PeriodicTimer(1.0, clock=lambda: now[0])
     fired = 0
-    # 600 updates/s for 3.5 s: a tick-count gate (every 60) would fire 35x.
     for _ in range(2100):
         now[0] += 1.0 / 600.0
         if timer.due():
@@ -81,7 +78,7 @@ def test_periodic_timer_does_not_burst_after_a_stall():
     helper = _load_helper()
     now = [0.0]
     timer = helper.PeriodicTimer(1.0, clock=lambda: now[0])
-    now[0] = 10.0  # a 10 s hitch (shader compile, first frame)
+    now[0] = 10.0
     assert timer.due() is True
     assert timer.due() is False
 

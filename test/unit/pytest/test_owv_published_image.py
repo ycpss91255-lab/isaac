@@ -1,5 +1,3 @@
-"""Check the published stream viewer image and its documentation (isaac#284)."""
-
 import re
 from pathlib import Path
 

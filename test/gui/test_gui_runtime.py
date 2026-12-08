@@ -1,5 +1,3 @@
-"""Trigger the Cube menu in a fresh Isaac Sim desktop on the container's Xvfb."""
-
 import json
 import os
 from pathlib import Path

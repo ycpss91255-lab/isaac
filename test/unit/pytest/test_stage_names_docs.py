@@ -1,5 +1,3 @@
-"""Check Docker stage names in the driver and streaming guides (isaac#86)."""
-
 from pathlib import Path
 
 import pytest

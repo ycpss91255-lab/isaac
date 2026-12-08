@@ -1,5 +1,3 @@
-"""CLI and hosted workflow contracts for the tracked-file account-name scan."""
-
 import os
 import re
 import subprocess
@@ -63,7 +61,6 @@ def test_hits_report_only_locations_and_pattern_indices(checkout, flags):
         line, index = map(int, match.groups())
         assert line not in indices
         indices[line] = index
-    # Both zero- and one-based indices identify the configured pattern.
     assert indices in ({2: 1, 3: 0}, {2: 2, 3: 1})
 
 

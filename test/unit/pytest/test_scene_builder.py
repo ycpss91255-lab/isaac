@@ -1,8 +1,3 @@
-"""Unit tests for isaac_devkit.scene — host-runnable, no Isaac Sim required.
-
-Tests cover: YAML loading, validation, model path resolution and multi-instance generation.
-"""
-
 import math
 import sys
 from contextlib import nullcontext
@@ -27,7 +22,6 @@ GROUND_ENVIRONMENT = {
 
 @pytest.fixture
 def model_root(tmp_path, monkeypatch):
-    """Mount a temporary model repository through MODEL_PATH."""
     root = tmp_path / "sim_asset"
     robot = root / ROBOT_MODEL
     robot.parent.mkdir(parents=True)
@@ -43,9 +37,7 @@ def model_root(tmp_path, monkeypatch):
 
 @pytest.fixture
 def repo_root(tmp_path, model_root):
-    """Create the scene repository alongside the mounted models."""
     root = tmp_path / "isaac"
-    # Material YAML paths are relative to the scene repository.
     (root / "model" / "usd" / "object" / "pallet").mkdir(parents=True)
     return root
 
@@ -161,7 +153,6 @@ class TestResolveModelPath:
         assert resolved == model_root / "object/pallet/pallet.usd"
 
     def test_missing_prefixed_model_does_not_match_unprefixed_file(self, repo_root):
-        # Only object/pallet/pallet.usd exists under the mount.
         with pytest.raises(FileNotFoundError):
             scene_builder.resolve_model_path(PREFIXED_OBJECT_MODEL, repo_root)
 
@@ -177,10 +168,8 @@ class TestResolveModelPath:
 
 
 class TestModelPathSearch:
-    """MODEL_PATH env var: colon-separated search roots for models."""
 
     def test_model_path_search_order(self, tmp_path, monkeypatch):
-        """First matching root in MODEL_PATH wins."""
         root_a = tmp_path / "a"
         root_b = tmp_path / "b"
         (root_a / "bot").mkdir(parents=True)
@@ -192,7 +181,6 @@ class TestModelPathSearch:
         assert resolved == root_a / "bot" / "bot.usd"
 
     def test_model_path_second_root_found(self, tmp_path, monkeypatch):
-        """Model in the second root is found when not in the first."""
         root_a = tmp_path / "a"
         root_a.mkdir()
         root_b = tmp_path / "b"
@@ -203,7 +191,6 @@ class TestModelPathSearch:
         assert resolved == root_b / "bot" / "bot.usd"
 
     def test_model_path_absolute_bypasses_search(self, tmp_path, monkeypatch):
-        """An absolute model path is used as-is, ignoring MODEL_PATH."""
         abs_model = tmp_path / "direct" / "my.usd"
         abs_model.parent.mkdir(parents=True)
         abs_model.write_text("#usda 1.0")
@@ -224,7 +211,6 @@ class TestModelPathSearch:
             scene_builder.resolve_model_path("bot.usd", tmp_path)
 
     def test_model_path_error_lists_all_roots(self, tmp_path, monkeypatch):
-        """The error for a missing model names every root that was searched."""
         root_a = tmp_path / "a"
         root_b = tmp_path / "b"
         root_a.mkdir()
@@ -236,11 +222,9 @@ class TestModelPathSearch:
 
 
 class TestPackageUriResolve:
-    """package:// URIs resolved by scanning package.xml under MODEL_PATH."""
 
     @staticmethod
     def _make_pkg(root, pkg_name, model_rel="urdf/robot.usd"):
-        """Create a minimal ROS package with a model file under *root*."""
         pkg_dir = root / pkg_name
         model = pkg_dir / model_rel
         model.parent.mkdir(parents=True, exist_ok=True)
@@ -251,7 +235,6 @@ class TestPackageUriResolve:
         return pkg_dir
 
     def test_package_uri_resolved_from_model_path(self, tmp_path, monkeypatch):
-        """package://pkg/rel resolves to <root>/pkg/rel."""
         root = tmp_path / "models"
         self._make_pkg(root, "my_robot", "urdf/robot.usd")
         monkeypatch.setenv("MODEL_PATH", str(root))
@@ -261,12 +244,10 @@ class TestPackageUriResolve:
         assert resolved == root / "my_robot" / "urdf" / "robot.usd"
 
     def test_package_uri_requires_package_xml(self, tmp_path, monkeypatch):
-        """A directory without package.xml is not treated as a package."""
         root = tmp_path / "models"
         pkg_dir = root / "fake_pkg"
         (pkg_dir / "urdf").mkdir(parents=True)
         (pkg_dir / "urdf" / "robot.usd").write_text("#usda 1.0")
-        # No package.xml!
         monkeypatch.setenv("MODEL_PATH", str(root))
         with pytest.raises(FileNotFoundError):
             scene_builder.resolve_model_path(
@@ -274,7 +255,6 @@ class TestPackageUriResolve:
             )
 
     def test_package_uri_searches_multiple_roots(self, tmp_path, monkeypatch):
-        """package:// scans each MODEL_PATH root in order."""
         root_a = tmp_path / "a"
         root_a.mkdir()
         root_b = tmp_path / "b"
@@ -286,7 +266,6 @@ class TestPackageUriResolve:
         assert resolved == root_b / "bot_desc" / "meshes" / "bot.usd"
 
     def test_package_uri_error_names_package(self, tmp_path, monkeypatch):
-        """The error for an unresolved package:// URI names the package."""
         root = tmp_path / "models"
         root.mkdir()
         monkeypatch.setenv("MODEL_PATH", str(root))
@@ -388,26 +367,22 @@ def test_build_scene_reports_reference_variant_errors(repo_root, stub_module, va
 
 
 class TestRpyToQuat:
-    """Pure rpy(deg) -> (w,x,y,z) quaternion, XYZ intrinsic order."""
 
     def test_identity(self):
         w, x, y, z = scene_builder.rpy_to_quat([0, 0, 0])
         assert (w, x, y, z) == pytest.approx((1.0, 0.0, 0.0, 0.0))
 
     def test_yaw_90(self):
-        # 90 deg about Z -> (cos45, 0, 0, sin45).
         w, x, y, z = scene_builder.rpy_to_quat([0, 0, 90])
         s = math.sqrt(2) / 2
         assert (w, x, y, z) == pytest.approx((s, 0.0, 0.0, s))
 
     def test_roll_90(self):
-        # 90 deg about X -> (cos45, sin45, 0, 0).
         w, x, y, z = scene_builder.rpy_to_quat([90, 0, 0])
         s = math.sqrt(2) / 2
         assert (w, x, y, z) == pytest.approx((s, s, 0.0, 0.0))
 
     def test_pitch_90(self):
-        # 90 deg about Y -> (cos45, 0, sin45, 0).
         w, x, y, z = scene_builder.rpy_to_quat([0, 90, 0])
         s = math.sqrt(2) / 2
         assert (w, x, y, z) == pytest.approx((s, 0.0, s, 0.0))
@@ -445,7 +420,6 @@ def _scene_dict(robot=None, objects=None, environment=None):
 
 
 class TestToSpawnSpecs:
-    """Pure YAML -> SpawnSpec mapping; asserted without a live stage."""
 
     @pytest.mark.parametrize("overrides", [
         {},
@@ -476,7 +450,6 @@ class TestToSpawnSpecs:
             scene_builder.to_spawn_specs(scene, repo_root)
 
     def test_default_environment_emits_light_only(self, repo_root):
-        # No environment block -> no ground, but a default light is emitted.
         specs = scene_builder.to_spawn_specs(_scene_dict(), repo_root)
         kinds = [s.kind for s in specs]
         assert "ground_plane" not in kinds
@@ -529,7 +502,6 @@ class TestToSpawnSpecs:
             repo_root,
         )
         kinds = [s.kind for s in specs]
-        # ground, light, robot usd, object usd -- in that order.
         assert kinds == ["ground_plane", "distant_light", "usd", "usd"]
 
     def test_robot_usd_spec(self, repo_root):
@@ -668,7 +640,6 @@ class TestToSpawnSpecs:
         specs = scene_builder.to_spawn_specs(
             _scene_dict(environment=GROUND_ENVIRONMENT), repo_root
         )
-        # NamedTuple -> list of fields; every field is plain data.
         json.dumps([list(s) for s in specs])
 
 

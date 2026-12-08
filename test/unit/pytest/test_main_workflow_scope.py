@@ -1,17 +1,3 @@
-"""Shape of `.github/workflows/main.yaml` after the scope split (isaac#434).
-
-Structural guards for the things a path-filtered CI can silently get wrong:
-
-* no workflow-level `paths:` filter: GitHub leaves a required check pending
-  forever when the whole workflow is skipped by a trigger filter, so the
-  filtering happens in the `changes` job instead;
-* `gate` needs every other job and runs `always()`, so a skipped job cannot
-  hold the required check and a failed one cannot slip through;
-* every scoped job is gated on its own group flag from `changes`, the GPU
-  jobs included, so a docs-only PR never reaches the GPU runner;
-* release waits for `gate`, including the RC tree check for formal tags.
-"""
-
 import re
 from pathlib import Path
 
@@ -49,7 +35,6 @@ def jobs(doc):
 
 
 def _triggers(doc):
-    # PyYAML (YAML 1.1) parses the bare key `on` as boolean True.
     return doc.get("on", doc.get(True))
 
 
@@ -70,7 +55,6 @@ def test_only_changes_runs_unconditionally_before_gate(jobs):
 
 
 def _concurrency_group(doc, event_name, run_id, pr_number=None):
-    """Expand dotted context names and || fallbacks in the group template."""
     context = {
         "github.workflow": "CI",
         "github.event_name": event_name,
@@ -156,7 +140,6 @@ def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
     cfg = jobs[job]
     needs = cfg["needs"] if isinstance(cfg["needs"], list) else [cfg["needs"]]
     assert "changes" in needs
-    # Merge groups select every flag and have no pull_request payload.
     expected = f"needs.changes.outputs.{SCOPED[job]} == 'true'"
     if job in {
         *CORE_GPU_PARTS, "core-official-nativepython", "stream-smoke",
@@ -173,7 +156,6 @@ def test_stream_smoke_is_a_stream_group_job_that_waits_for_stream_unit(jobs):
     cfg = jobs["stream-smoke"]
     assert "stream-unit" in cfg["needs"]
     assert cfg["uses"] == "./.github/workflows/ci-stream-smoke.yaml"
-    # Same fork guard as core-gpu: fork code never reaches the GPU host.
     assert "github.event.pull_request.head.repo.full_name == github.repository" in str(
         cfg["if"]
     )

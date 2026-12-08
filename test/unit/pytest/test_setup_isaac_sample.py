@@ -1,5 +1,3 @@
-"""Guard the copyable Isaac setup layer and its README references."""
-
 import json
 import os
 import re

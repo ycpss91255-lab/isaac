@@ -1,11 +1,3 @@
-"""ISAAC_KIT_EXTRA_ARGS reaches Kit through IsaacDriver.run (isaac#422).
-
-A ``--/app/isaac_test/marker=1`` Kit setting passed through the variable
-is read back via carb settings inside Isaac; without the variable the
-setting is absent. Asserted via stdout markers (Kit's ``app.close`` calls
-``_exit(0)``).
-"""
-
 import os
 import subprocess
 from pathlib import Path

@@ -1,5 +1,3 @@
-"""Hosted lidar wiring tests using a USD stage and a fake RTX sensor."""
-
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -80,8 +78,6 @@ def test_lidar_callbacks_timestamp_each_new_scan_once(lidar_stage, simulation_cl
 @pytest.fixture
 def rotary_scan(lidar_stage):
     _, readings = lidar_stage
-    # Deliberately unordered. Both positive near-zero angles truncate into
-    # the forward bin in the 6.2 FlatScan node, and +180 clamps to the end.
     readings["/Bumper"] = SimpleNamespace(
         timestampNs=1, x=[180.0, 0.01, -180.0, 0.09], z=[4.0, 2.0, 3.0, 8.0]
     )

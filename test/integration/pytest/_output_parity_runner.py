@@ -14,7 +14,6 @@ _AA_OP = "/rtx/post/aa/op"
 
 
 def _legacy_sources(cameras, joint, imu):
-    """Frozen camera, joint and IMU source construction from before #590."""
     sources = []
     if cameras:
         import omni.replicator.core as rep
@@ -116,7 +115,6 @@ def _measure_raw_camera():
 
 
 def _check_capture_aa(stage, settings):
-    """Read the effective AA configuration for every product rendering HubCam."""
     from pxr import UsdRender
 
     products = {
@@ -154,13 +152,11 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
     stage = omni.usd.get_context().get_stage()
     products = {}
     omni.timeline.get_timeline_interface().play()
-    for tick in range(_STEPS * 2):  # RTX warm-up takes ~190 ticks on a cold run
+    for tick in range(_STEPS * 2):
         app.update()
         if tick >= compare_from:
             products = _check_capture_aa(stage, settings)
         frames.clear()
-        # The frozen legacy readers only provide payloads. Use readout time
-        # for those frames; parity compares payloads at each polled tick.
         hub.emit(SimulationManager.get_simulation_time(), sources,
                  physics_step=SimulationManager.get_num_physics_steps())
         for kind, data in frames.items():
@@ -172,10 +168,8 @@ def _capture_ticks(app, sources, out_dir, compare_from, camera_before, camera_af
                     "c_contiguous": data.flags.c_contiguous,
                 }
                 if tick >= compare_from:
-                    # The sensor can reuse the buffer on subsequent updates.
                     saved_frames[f"{kind}_{tick}"] = data.copy()
             else:
-                # Convert any NumPy scalars left in the hub's lists to JSON values.
                 physics[kind][tick] = {
                     field: np.asarray(values).tolist() for field, values in data.items()
                 }
@@ -213,7 +207,6 @@ def _compare_images(legacy_frames, new_frames, keys):
         mismatched += int(has_difference or reference.dtype != current.dtype)
         difference = 0.0
         if has_difference:
-            # Promote RGB before subtracting and skip equal depth infinities.
             with np.errstate(invalid="ignore"):
                 delta = reference[different].astype(np.float64) - current[different]
             abs_delta = np.nan_to_num(np.abs(delta), nan=np.inf, posinf=np.inf)
@@ -317,7 +310,6 @@ def _capture(args):
         from isaac_devkit.output import CameraOutput, ImuOutput, JointOutput
 
         extra_args = [
-            # Match the AA settings in omni.syntheticdata's sensors test suite.
             "--/rtx-transient/post/aa/limitedOps=false",
             "--/rtx-defaults/post/aa/op=0",
             "--/rtx/post/aa/op=0",
@@ -332,8 +324,6 @@ def _capture(args):
         from pxr import Gf, UsdGeom
 
         stage = _build_stage(args.robot_usd)
-        # The shared depth test points HubCam at the sky. For parity, point it
-        # back down at the lit ground from 3 m above the stage origin.
         camera = UsdGeom.Xformable(stage.GetPrimAtPath(_CAMERA))
         ops = {op.GetOpType(): op for op in camera.GetOrderedXformOps()}
         if UsdGeom.XformOp.TypeTranslate not in ops:
@@ -363,7 +353,7 @@ def _capture(args):
 
         _capture_ticks(app, sources, args.out_dir, args.compare_from, before, after, raw_camera)
         print("[PARITY EXIT CLEAN]", flush=True)
-    except Exception as exc:  # noqa: BLE001 -- Kit reports failures via markers
+    except Exception as exc:  # noqa: BLE001
         import traceback
 
         traceback.print_exc()

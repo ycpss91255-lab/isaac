@@ -1,5 +1,3 @@
-"""Check the container permissions shipped in setup.toml (isaac#549)."""
-
 import re
 import tomllib
 from pathlib import Path

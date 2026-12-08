@@ -1,5 +1,3 @@
-"""Regression tests for the tracked-file naming scan and its hosted CI step."""
-
 import importlib.util
 import shutil
 import subprocess
@@ -62,15 +60,8 @@ NEGATIVE_ASSERTIONS = (
     ("test/bats/smoke/checkout_identity_spec.bats", ('[ ! -e "${REPO}/.setup.conf.local" ]',)),
     ("test/bats/smoke/init_isaac_dirs_spec.bats", NEGATIVE_ASSERTIONS),
     ("doc/test/TEST.md", NEGATIVE_ASSERTIONS),
-    ("src/doc/adr/0011-ci-architecture-with-self-hosted-gpu-runner.md",
-     ("compose, `.setup.conf`, config, the base subtree",)),
     ("src/doc/adr/0022-conform-bats-smoke-to-base-canonical-layout.md",
      ("+ `.setup.conf` relocation",)),
-    ("src/doc/adr/0025-output-mode-ros-or-python.md", (
-        "key in `.setup.conf` `[environment]` (section-replaced by",
-        "`.setup.conf.local`).",
-        "UNVERIFIED; avoided by not defining the key in `.setup.conf`",
-    )),
 ])
 def test_removes_only_one_copy_of_each_allowed_phrase_in_its_own_file(scanner, path, phrases):
     text = "\n".join(phrases)
@@ -82,13 +73,22 @@ def test_removes_only_one_copy_of_each_allowed_phrase_in_its_own_file(scanner, p
         assert scanner.find_stale({path: line}) == [f"{path}:1:{line}"]
 
 
+@pytest.mark.parametrize(("number", "line"), [
+    ("0007", "make run"),
+    ("0011", "compose, `.setup.conf`, config, the base subtree"),
+    ("0025", "`.setup.conf.local`)."),
+])
+def test_retired_commands_are_reported_in_adr_redirects(scanner, number, line):
+    decision, = (ROOT / "src/doc/adr").glob(f"{number}-*.md")
+    path = decision.relative_to(ROOT).as_posix()
+    assert scanner.find_stale({path: line}) == [f"{path}:1:{line}"]
+
+
 def test_excluded_paths(scanner):
-    # The scanner and its regression tests contain retired names as pattern data.
     excluded = (
         ".base/nested/run.sh", "CHANGELOG", "doc/CHANGELOG.md",
         ".gitignore", "nested/.gitignore", ".dockerignore", "nested/.dockerignore",
         "src/doc/adr/0005-standalone-with-livestream-as-default-dev-entrypoint.md",
-        "src/doc/adr/0007-custom-streaming-experience-for-simulationapp.md",
         "src/doc/adr/0014-sim-runtime-stage-taxonomy-stream-vs-headless.md",
         SCRIPT, TEST,
     )

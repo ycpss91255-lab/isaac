@@ -1,5 +1,3 @@
-"""Measure headless Jetbot RGB output via the Python output path (isaac#390)."""
-
 import argparse
 import math
 import os
@@ -17,12 +15,6 @@ _STEPS = 300
 
 
 def _warm_up_rgb(step, first_rgb_at, warmup_ticks, wait_sec, clock=time.monotonic):
-    """Wait for a callback within wait_sec of the first native color render.
-
-    Each step returns the monotonic time of that first render, or None while
-    RTX is starting. first_rgb_at() returns the timestamp recorded by the
-    callback. The enclosing Kit subprocess timeout bounds renderer startup.
-    """
     if not math.isfinite(wait_sec) or wait_sec < 0:
         raise ValueError("RGB wait must be a finite, nonnegative number of seconds")
     ticks = 0
@@ -65,7 +57,6 @@ def _main():
 
     _build_stage(args.robot_usd)
     out = setup_output(cameras=[CameraOutput("rgb", _CAMERA, _WIDTH, _HEIGHT)])
-    # Replicator reuses the CameraSensor's product for this camera/resolution.
     texture = rep.create.render_product(_CAMERA, (_WIDTH, _HEIGHT)).hydra_texture
     first_render_at = None
     first_rgb_at = None

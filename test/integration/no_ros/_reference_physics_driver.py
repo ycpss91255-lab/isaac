@@ -1,5 +1,3 @@
-"""Observe the Cartpole's live joint state after the normal USD open and play."""
-
 import hashlib
 import json
 from pathlib import Path
@@ -8,7 +6,6 @@ from isaac_devkit.driver import IsaacDriver
 
 
 class CartpoleProbe(IsaacDriver):
-    """Release a tilted pole and sample both joints for ten physics seconds."""
 
     def setup(self, stage):
         from isaacsim.core.experimental.prims import Articulation

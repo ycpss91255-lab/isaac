@@ -1,5 +1,3 @@
-"""Guard against reintroducing the ROS-era devkit helpers (#593)."""
-
 import importlib.util
 import sys
 from pathlib import Path

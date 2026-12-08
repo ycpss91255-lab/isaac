@@ -1,5 +1,3 @@
-"""Git metadata mounts for the hosted pytest containers (isaac#574)."""
-
 import shlex
 import subprocess
 from pathlib import Path

@@ -1,11 +1,3 @@
-"""The headless boot check is wired into CI (isaac#461).
-
-The headless stage was only ever built. These guard the wiring that makes the
-boot check run: the workflow, the main.yaml job, the gate, the image bake and
-the scope rule. The verdict logic itself is in
-test/bats/smoke/headless_smoke_spec.bats.
-"""
-
 import importlib.util
 import sys
 from pathlib import Path

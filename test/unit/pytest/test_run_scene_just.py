@@ -1,5 +1,3 @@
-"""Check the repo-local scene recipe and its container command (#336)."""
-
 import json
 import re
 import shutil

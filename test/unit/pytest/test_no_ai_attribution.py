@@ -1,16 +1,3 @@
-"""Contract for the PR commit AI-attribution check (isaac#413).
-
-The local hooks only see what an agent types on this machine. A commit that
-reaches a PR branch another way, or the message GitHub assembles at merge
-time, is invisible to them; main carried one such `Co-authored-by: Claude`
-trailer (commit 52978e2) and the repo's Contributors list showed it. CI is the
-only place that sees every commit of the PR, so the check lives there.
-
-The script reads `git log` records on stdin (or runs git for a revision
-range), so these tests feed records directly and need no git binary in the
-slim hosted-unit container.
-"""
-
 import importlib.util
 import subprocess
 import sys
@@ -131,7 +118,6 @@ def test_anthropic_committer_email_fails():
 
 
 def test_mentioning_claude_without_attribution_form_passes():
-    # A bare word is not attribution; only the trailer / marker forms are.
     result = _run(_record("2" * 40, "docs: explain the claude.md layout"))
     assert result.returncode == 0, result.stderr
 

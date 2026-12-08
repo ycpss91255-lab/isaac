@@ -1,5 +1,3 @@
-"""Host identity, importer permissions, and CI contracts for the Isaac bases (#474)."""
-
 import re
 import shlex
 import subprocess
@@ -13,7 +11,6 @@ pytestmark = pytest.mark.core
 
 _ROOT = Path(__file__).resolve().parents[3]
 _DOCKERFILE = (_ROOT / "Dockerfile").read_text()
-# Drop Dockerfile comments before joining continued shell commands.
 _ACTIVE = "\n".join(
     line for line in _DOCKERFILE.splitlines() if not line.lstrip().startswith("#")
 ).replace("\\\n", " ")
@@ -32,7 +29,6 @@ def test_account_commands_do_not_name_the_isaac_sim_group():
 
 
 def test_sys_consumes_ids_probed_as_the_base_image_user():
-    # A COPY mode for the probe files also applies to the directory it creates.
     for copy in re.findall(r"(?im)^COPY[ \t]+(.+)$", _SYS):
         args = shlex.split(copy)
         if args[-1].rstrip("/") == "/etc/isaac" and "/tmp/base-gid" in args:
@@ -59,14 +55,11 @@ def test_sudoers_grants_passwordless_sudo_by_host_uid():
 
 
 def test_host_user_joins_the_group_resolved_from_the_official_gid():
-    # Permit either the numeric GID itself or a group looked up by that GID.
     joins = re.findall(r"\b(?:usermod|useradd)\s+[^;&\n]*?"
                        r"(?:-[a-zA-Z]*G\s+|--groups[= ])([^;&\n]+?)\s+[\"']?\${?USER_NAME\b",
                        _SYS)
     assignments = dict(re.findall(r"\b(\w+)=([^;&\n]+)", _SYS))
     for group in joins:
-        # Follow assignments such as group=$(getent group "$gid" | cut ...)
-        # and gid=$(cat /path/copied/from/base) without prescribing their names.
         pending = [group]
         seen = set()
         while pending:
@@ -79,7 +72,6 @@ def test_host_user_joins_the_group_resolved_from_the_official_gid():
                 seen.add(var)
                 if var in assignments:
                     pending.append(assignments[var])
-                # Probe files can also be sourced, or consumed by shell read.
                 elif "gid" in var.lower() and re.search(r"(?:^|\s)(?:source|\.|read)\s", _SYS):
                     return
     pytest.fail("expected a supplementary group derived from the base GID for USER_NAME")
@@ -123,13 +115,11 @@ def test_mjcf_group_write_rule_is_nonrecursive_and_inherited_by_both_targets():
     assert write_rules, "both matrix targets must inherit group write on the MJCF data directories"
     assert any(re.search(r"isaacsim\.asset\.importer\.mjcf(?:\.ui|\*|\{[^}]*\.ui)", rule)
                for rule in write_rules), "include the UI extension's data directory"
-    # The default import writes next to nv_ant.xml, one directory below data.
     assert any("/mjcf" in rule for rule in write_rules), "include the existing data/mjcf directory"
 
 
 @pytest.mark.parametrize("path", ["/isaac-sim/kit/data", "/isaac-sim/kit/cache", "/isaac-sim/_testoutput"])
 def test_kit_directory_is_created_and_writable_by_runtime_user(path, tmp_path):
-    # Model the requested modes on a local directory without privileged chown.
     directory = tmp_path / "kit-dir"
     owner_is_user = group_is_base = False
     for header, stage in _STAGES:
@@ -137,7 +127,6 @@ def test_kit_directory_is_created_and_writable_by_runtime_user(path, tmp_path):
         for run in re.findall(r"(?im)^RUN\s+(.+)$", stage):
             if path not in run:
                 continue
-            # Resolve the probed GID whether used inline or saved in a shell variable.
             run = re.sub(r'\$\(\s*cat\s+"?/etc/isaac/base-gid"?\s*\)', "BASE-GID", run)
             gid_vars = re.findall(r'\b(\w+)="?BASE-GID"?(?=[;&\s]|$)', run)
             targets = {path}

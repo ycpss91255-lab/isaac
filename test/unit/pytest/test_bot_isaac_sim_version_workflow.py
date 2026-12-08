@@ -1,5 +1,3 @@
-"""Workflow contract for the weekly official Isaac Sim version check (#442)."""
-
 import re
 import subprocess
 from pathlib import Path
@@ -68,7 +66,6 @@ def test_tracker_receives_dry_run_flag_only_when_requested(tracker, tmp_path, dr
     _, step = tracker
 
     def render(text):
-        # The step can select the flag in an Actions expression or in Bash.
         text = re.sub(
             r"\$\{\{\s*inputs\.dry_run\s*&&\s*'--dry-run'\s*\|\|\s*''\s*\}\}",
             "--dry-run" if dry_run else "", text,
@@ -150,7 +147,6 @@ def _expressions(node):
         yield from re.findall(r"\$\{\{(.*?)\}\}", node, re.DOTALL)
     elif isinstance(node, dict):
         for key, value in node.items():
-            # An Actions "if" condition can omit the expression delimiters.
             if key == "if" and isinstance(value, str):
                 yield value
             else:

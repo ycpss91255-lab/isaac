@@ -1,5 +1,3 @@
-"""Guard against reintroducing the bundled Isaac simulation example (#327)."""
-
 import os
 import re
 from pathlib import Path

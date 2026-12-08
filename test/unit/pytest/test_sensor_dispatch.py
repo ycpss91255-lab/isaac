@@ -1,5 +1,3 @@
-"""Host-side contract for classifying authored USD sensor prims (isaac#610)."""
-
 import ast
 import re
 import shlex
@@ -120,7 +118,6 @@ def test_sensor_info_is_a_frozen_dataclass():
     "operation", ["explicitItems", "prependedItems", "appendedItems", "addedItems"]
 )
 def test_raw_schemas_and_sorted_sensor_paths(stage, operation):
-    # The default prim excludes /Render. Author sensors in reverse path order.
     robot = stage.DefinePrim("/World/Robot", "Xform")
     stage.SetDefaultPrim(stage.GetPrimAtPath("/World"))
     link = robot.GetPath().AppendChild("link")
@@ -214,7 +211,6 @@ def test_lidar_uses_authored_elevations(stage, states, expected):
     _schemas(lidar, LIDAR)
     for index, values in enumerate(states):
         _elevations(lidar, f"s{index:03d}", values)
-    # Identical descriptive fields across both geometries cannot distinguish them.
     lidar.CreateAttribute("omni:sensor:modelName", Sdf.ValueTypeNames.String).Set("planar")
     for field in ("numberOfChannels", "numberOfEmitters"):
         lidar.CreateAttribute(f"omni:sensor:Core:{field}", Sdf.ValueTypeNames.Int).Set(1)

@@ -1,5 +1,3 @@
-"""Author temporary sensor USDs with pxr, using the minimal profiles from asset_converter#22."""
-
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdRender
 
 RIG = "/World/Robot"
@@ -67,7 +65,6 @@ def write_sensor_scene(path, *, cameras_only=False):
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(stage, 1.0)
     stage.SetDefaultPrim(UsdGeom.Xform.Define(stage, "/World").GetPrim())
-    # Both optical axes point straight down at a lit floor two metres away.
     mount = UsdGeom.Xform.Define(stage, RIG + "/Mount")
     mount.AddTranslateOp().Set((0, 0, 2))
     camera(stage, RIG + "/Mount/color")
@@ -95,7 +92,6 @@ def write_sensor_scene(path, *, cameras_only=False):
     UsdPhysics.RigidBodyAPI.Apply(body.GetPrim())
     imu(stage, RIG + "/Body/Imu")
 
-    # A wall at x=4 spans every authored lidar elevation.
     wall = UsdGeom.Cube.Define(stage, "/World/Wall")
     wall.CreateSizeAttr(1)
     wall.AddTranslateOp().Set((4.5, 0, 2))

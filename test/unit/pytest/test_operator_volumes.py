@@ -1,5 +1,3 @@
-"""Exercise the run hook with real base TOML parsing and stubbed host setup."""
-
 import os
 import shlex
 import subprocess

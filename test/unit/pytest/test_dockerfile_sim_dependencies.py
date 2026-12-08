@@ -1,5 +1,3 @@
-"""Keep NVIDIA's bundled simulation dependencies intact."""
-
 import re
 from pathlib import Path
 

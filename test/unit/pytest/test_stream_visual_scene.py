@@ -1,5 +1,3 @@
-"""Check the Kit --exec scene without importing omni or pxr on a hosted runner."""
-
 import ast
 import asyncio
 from pathlib import Path
@@ -59,8 +57,6 @@ def test_scene_has_the_known_content_and_uses_its_camera():
 
 
 def test_ready_marker_follows_a_stable_watch_and_rebuild_on_stage_replacement():
-    # Run just the prototype's monitor coroutine. build_once represents Kit
-    # stage construction; the fake app advances one frame per awaited update.
     monitor = next(n for n in _scene().body if isinstance(n, ast.AsyncFunctionDef)
                    and n.name == "build")
     builds = []

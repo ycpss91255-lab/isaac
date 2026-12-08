@@ -1,5 +1,3 @@
-"""Guard the removal of the devkit's sim version helper (isaac#593)."""
-
 import importlib
 import subprocess
 import sys
@@ -39,5 +37,4 @@ def test_sources_do_not_reference_sim_version():
         text=True,
         check=False,
     )
-    # git grep exits with 1 when it finds no matches.
     assert result.returncode == 1, result.stderr or result.stdout

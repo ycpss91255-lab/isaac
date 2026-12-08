@@ -1,5 +1,3 @@
-"""Hosted contract for USD-owned sensors (#612)."""
-
 import importlib.util
 import os
 import subprocess
@@ -32,7 +30,6 @@ def test_scene_rejects_sensor_yaml_with_usd_migration_message(tmp_path, monkeypa
 
 
 def test_no_references_to_yaml_sensor_creation():
-    # Spell the patterns so git grep can include this test in the search.
     pattern = "|".join(("setup_" + "sensor", "sensor_" + "prim", r"isaac_devkit[.]sensors"))
     result = subprocess.run(
         ["git", "grep", "-nIE", pattern, "--", ".", ":!.base",

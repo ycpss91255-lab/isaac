@@ -1,33 +1,10 @@
 #!/usr/bin/env python3
-"""Kit-side runner for test_capture_noise.py (isaac#266). Not collected.
-
-Boots one headless ``SimulationApp``, builds a small lit room (a large lit
-surface is what makes the speckle visible -- a nearly empty scene hides it),
-and captures the SAME static scene twice through the SAME render product:
-
-  1. as replicator creates it -- the Isaac Sim 6.0 default RealTimePathTracing,
-     one path-traced sample per pixel denoised by NGX (available since
-     isaac#285);
-  2. after ``apply_converged_render_settings`` (inlined from the former
-     ``viz_render`` module) authors the converged-still recipe on the
-     RenderProduct prim.
-
-Prints one ``[CAPTURE NOISE]`` marker line per capture. The noise metric is the
-mean absolute difference between horizontally neighbouring pixels: sampling
-noise dominates it, smooth shading barely registers, and unlike ``std`` it does
-not move when the mode change legitimately changes the exposure of the image.
-"""
 
 import os
 import sys
 import traceback
 from pathlib import Path
 
-# ---------------------------------------------------------------------------
-# Converged-still render recipe (inlined from the former viz_render.py,
-# which moved to ycpss91255-lab/isaac_physics_test with the experiment
-# drivers).  Only the subset _capture_noise_runner actually calls is kept.
-# ---------------------------------------------------------------------------
 _CONVERGED_RENDER_MODE = "PathTracing"
 _DEFAULT_SAMPLES_PER_PIXEL = 512
 CONVERGE_RENDER_TICKS = 16
@@ -40,7 +17,6 @@ _RENDER_VAR_SDF_TYPE_NAMES = {
 
 
 def _converged_still_render_vars(samples_per_pixel=_DEFAULT_SAMPLES_PER_PIXEL):
-    """RenderProduct-prim attributes that make a still converge (isaac#266)."""
     budget = int(samples_per_pixel)
     if budget < 1:
         raise ValueError(
@@ -55,7 +31,6 @@ def _converged_still_render_vars(samples_per_pixel=_DEFAULT_SAMPLES_PER_PIXEL):
 
 def apply_converged_render_settings(render_product_path, stage=None,
                                     samples_per_pixel=_DEFAULT_SAMPLES_PER_PIXEL):
-    """Author the converged-still recipe on one render product's prim."""
     if stage is None:
         import omni.usd
         stage = omni.usd.get_context().get_stage()
@@ -79,7 +54,6 @@ def apply_converged_render_settings(render_product_path, stage=None,
 
 
 def _look_at(eye, target, up=(0.0, 0.0, 1.0)):
-    """Row-major 4x4 (flat 16) camera-to-world for a USD camera."""
     import math
 
     def sub(a, b):
@@ -101,7 +75,6 @@ def _look_at(eye, target, up=(0.0, 0.0, 1.0)):
 
 
 def _room(stage):
-    """Floor + three walls + one box, grey diffuse, lit by a dome and a key."""
     from pxr import Gf, Sdf, UsdGeom, UsdLux, UsdShade
 
     UsdGeom.Xform.Define(stage, "/World")
@@ -193,8 +166,6 @@ def main():
             app.update()
 
         width, height = 640, 360
-        # Deliberately the RAW replicator call, not the repo's
-        # create_converged_render_product: this leg IS the defect.
         render_product = rep.create.render_product(cam, (width, height))
         rp_path = str(render_product.path)
         annot = rep.AnnotatorRegistry.get_annotator("rgb")
@@ -228,8 +199,6 @@ def main():
             app.close()
         except Exception:  # noqa: BLE001
             pass
-        # 6.0.1 cold shutdown can abort a TaskGroup on the way out and mask
-        # the real exit status (isaac#248).
         os._exit(1 if failed else 0)
 
 

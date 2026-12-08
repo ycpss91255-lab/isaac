@@ -1,21 +1,3 @@
-"""Workflow naming rule and its lint (isaac#443).
-
-The rule lives in `doc/workflow-naming.md`; `script/ci/lint_workflow_names.py`
-enforces it over `.github/workflows/*.yaml`:
-
-* file:  `<category>-<feature>.yaml`, category one of ci / release / bot / tool;
-* name:  `<Category>: <Feature Words>` matching the file name;
-* jobs:  kebab-case ids; in CI workflows (`main.yaml`, `ci-*.yaml`) either one
-  of changes / gate / release or prefixed by a scope group
-  (core- / gui- / stream- / headless- / docs-); no job-level `name:` (the
-  check name is the job id, which is what branch protection refers to);
-* a short list of files is exempt by exact name, each with a reason, because
-  base's `init.sh` owns them.
-
-The lint also scans the documentation for workflow / job names the rule
-retired, so a rename cannot leave a stale name behind.
-"""
-
 import importlib.util
 import sys
 import textwrap
@@ -58,9 +40,6 @@ _GOOD_CI = """
 """
 
 
-# -- the real tree ------------------------------------------------------------
-
-
 def test_the_real_workflows_follow_the_rule(lint):
     assert lint.lint(_REPO_ROOT) == []
 
@@ -72,9 +51,6 @@ def test_the_real_workflow_dir_is_not_empty(lint):
 
 def test_the_retired_stream_smoke_name_is_gone(lint):
     assert not (_REPO_ROOT / ".github" / "workflows" / "stream-smoke.yaml").exists()
-
-
-# -- file names ---------------------------------------------------------------
 
 
 def test_a_good_ci_workflow_passes(lint, tmp_path):
@@ -93,9 +69,6 @@ def test_a_bad_file_name_is_reported(lint, tmp_path, filename):
     assert any(filename in e and "file name" in e for e in errors), errors
 
 
-# -- display names ------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "name",
     ["Stream Smoke (GPU)", "CI: Stream smoke", "Bot: Stream Smoke", "ci: Stream Smoke", ""],
@@ -111,9 +84,6 @@ def test_the_display_name_category_follows_the_file_category(lint, tmp_path):
     body = _GOOD_CI.replace("CI: Stream Smoke", "Bot: Base Watch")
     root = _tree(tmp_path, {"bot-base-watch.yaml": body.replace("stream-smoke", "base-watch")})
     assert lint.lint(root) == []
-
-
-# -- job ids ------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("job", ["Stream_Smoke", "streamSmoke", "stream--smoke", "-stream"])
@@ -160,9 +130,6 @@ def test_a_job_level_name_is_reported(lint, tmp_path):
     assert any("stream-smoke" in e and "name:" in e for e in errors), errors
 
 
-# -- exemptions ---------------------------------------------------------------
-
-
 def test_every_exemption_has_a_reason(lint):
     assert lint.EXEMPT_FILES
     for filename, reason in lint.EXEMPT_FILES.items():
@@ -205,16 +172,9 @@ def test_the_base_generated_monitor_keeps_its_name(lint):
 
 
 def test_base_init_still_generates_the_monitor_under_its_original_name_and_never_overwrites():
-    # Why the monitor keeps its file name: init.sh creates exactly this path
-    # when it is absent, so a renamed file would be regenerated beside the
-    # renamed one on the next base upgrade. It only creates, never overwrites,
-    # so the content is ours -- but the name is not.
     text = _INIT_SH.read_text()
     assert ".github/workflows/base-version-monitor.yaml" in text
     assert '[[ -e "${_wf}" ]] && return 0' in text
-
-
-# -- documentation ------------------------------------------------------------
 
 
 def test_the_rule_is_documented_with_every_exemption_and_reason(lint):

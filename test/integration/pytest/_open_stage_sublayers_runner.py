@@ -1,5 +1,3 @@
-"""Headless Kit runner for the stage completion and error contracts in #588."""
-
 import json
 import os
 import sys
@@ -30,7 +28,6 @@ def write_sublayer_chain(directory):
 
 
 def snapshot(ctx, updates, payload_prim=None):
-    """Read the composed layer stack without opening any missing layer."""
     from pxr import Sdf
 
     state = ctx.get_stage_state()
@@ -108,7 +105,6 @@ def observe_driver_open(app, driver, report, payload_prim=None):
 def delayed_payload_server(directory, requests):
     class DelayedHandler(SimpleHTTPRequestHandler):
         def send_head(self):
-            # SimpleHTTPRequestHandler routes both HEAD and GET through send_head.
             requests.append(f"{self.command} {self.path}")
             time.sleep(1)
             return super().send_head()
@@ -125,7 +121,6 @@ def delayed_payload_server(directory, requests):
 
 
 def check_delayed_payload(app, driver, directory):
-    """Check that the HTTP payload is composed when the driver returns."""
     import omni.usd
 
     served = directory / "http"
@@ -135,7 +130,6 @@ def check_delayed_payload(app, driver, directory):
     )
     requests = []
     with delayed_payload_server(served, requests) as url:
-        # Write USDA directly so the driver issues the first payload request.
         root = directory / "payload_root.usda"
         root.write_text(
             f'#usda 1.0\ndef Xform "World" (\n    prepend payload = @{url}@</Asset>\n) {{}}\n',

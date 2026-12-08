@@ -1,5 +1,3 @@
-"""Local hosted selection and push rejection against a filesystem remote."""
-
 import os
 import re
 import shutil
@@ -29,12 +27,10 @@ def repo(tmp_path, monkeypatch):
     git(repo, "config", "user.email", "fixture@example.org")
     git(repo, "config", "core.hooksPath", ".githooks")
 
-    # Copy the checkout's command and hook, including the absent-hook red case.
     shutil.copytree(ROOT / "script", repo / "script", symlinks=True)
     if (ROOT / ".githooks").is_dir():
         shutil.copytree(ROOT / ".githooks", repo / ".githooks")
     (repo / "test").mkdir()
-    # A miniature hosted suite uses the baseline's public --group interface.
     for group in GROUPS:
         (repo / "test" / f"test_{group}.py").write_text(
             "from pathlib import Path\nimport pytest\n"
@@ -52,7 +48,6 @@ def repo(tmp_path, monkeypatch):
     (repo / "framework/isaac_devkit/driver.py").touch()
     (repo / "framework/pyproject.toml").touch()
 
-    # Already inside the hosted container. Run the selector without a daemon.
     docker = tmp_path / "docker"
     docker.write_text(
         "#!/bin/sh\nset -eu\nwhile [ \"$1\" != fixture-image ]; do shift; done\n"
@@ -99,7 +94,6 @@ def test_push_checks_the_outgoing_commit(repo, failure):
     git(repo, "add", ".")
     git(repo, "commit", "-m", "outgoing commit")
     outgoing = git(repo, "rev-parse", "HEAD").stdout.strip()
-    # The checked-out main branch is clean even when the outgoing topic is bad.
     git(repo, "switch", "main")
     push = git(repo, "push", "origin", "topic", check=False)
     remote_ref = git(repo, "ls-remote", "origin", "refs/heads/topic").stdout

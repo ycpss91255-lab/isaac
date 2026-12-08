@@ -1,5 +1,3 @@
-"""Guard the boundary between the devkit and downstream ROS I/O plugins."""
-
 import ast
 import subprocess
 import sys
@@ -40,7 +38,6 @@ def _is_banned(name):
 
 
 def _module_top_ros_imports(source):
-    """Return ``(lineno, name)`` of banned imports at module level."""
     offenders = []
     for node in ast.parse(source).body:
         if isinstance(node, ast.Import):

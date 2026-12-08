@@ -1,5 +1,3 @@
-"""USD-authored sensor delivery via the official APIs selected by #610."""
-
 import json
 import subprocess
 from pathlib import Path
@@ -17,7 +15,6 @@ def samples(tmp_path_factory):
         ["/isaac-sim/python.sh", str(runner), str(path)],
         capture_output=True, text=True, timeout=900,
     )
-    # Kit can exit zero on exception. Only a completed probe prints this marker.
     marker = "[USD SENSOR DATA] "
     lines = [line for line in result.stdout.splitlines() if line.startswith(marker)]
     assert result.returncode == 0 and len(lines) == 1, result.stdout + result.stderr
