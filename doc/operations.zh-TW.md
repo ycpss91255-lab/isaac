@@ -149,7 +149,7 @@ physics_engine: newton
 省略此設定或設為 `physx` 即使用 PhysX。選擇 `newton` 也會啟用 Kit 擴充套件 `isaacsim.physics.newton`。
 使用無頭容器或直接執行腳本時會略過串流的 post-run hook，請在執行環境中將環境變數 `ISAAC_PHYSICS_ENGINE` 設為 `physx` 或 `newton`。
 
-執行[雙引擎 GPU 測試](test/TEST.md#same-usd-on-physx-and-newton-420)，即可用同一份 NVIDIA Cartpole USD 檢查十秒模擬期間的關節運動。每個引擎的測試各輸出一筆標記為 `[REFERENCE_PHYSICS]` 的當次量測 JSON。
+執行 [driver GPU 測試](../test/integration/pytest/test_driver_joint_motion.py)，確認實際啟用的引擎符合設定，且 Jetbot 的兩個車輪都會依指令轉動。
 
 若要指定 viewer 映像，請在啟動串流容器時設定環境變數 `OWV_IMAGE`。區域網路觀看需要用戶端與伺服器之間放行 viewer 的 HTTP 連接埠、WebRTC 信令（TCP）與協商的媒體連接埠（UDP）。
 
