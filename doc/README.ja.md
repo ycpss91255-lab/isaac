@@ -19,7 +19,7 @@ NGC イメージ（`nvcr.io/nvidia/isaac-sim:6.2.0.1`、6.2.0 GA ビルド；`:6
 
 ## NVIDIA 公式イメージとの違い
 
-既定の `BASE_IMAGE` は `nvcr.io/nvidia/isaac-sim:6.2.0.1` です。Isaac Sim の Python 実行環境、Newton コンポーネント、ROS 2 bridge 拡張機能は NVIDIA が提供しています。Isaac Lab が必要な場合は別プロジェクトの `isaac_lab` を使用します。この実行イメージでは同梱の NumPy を使い、Isaac Lab、Torch、xacro は追加インストールしません。
+既定の `BASE_IMAGE` は `nvcr.io/nvidia/isaac-sim:6.2.0.1` です。Isaac Sim の Python 実行環境、Newton コンポーネント、ROS 2 bridge 拡張機能は NVIDIA が提供しています。Isaac Lab が必要な場合は別プロジェクトの `isaac_lab` を使用します。この実行イメージでは同梱の NumPy を使い、Isaac Lab や Torch は追加インストールしません。
 
 | 項目 | このプロジェクトでの変更 |
 |---|---|

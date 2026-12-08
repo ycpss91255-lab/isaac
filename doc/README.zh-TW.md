@@ -19,7 +19,7 @@ NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；為何不�
 
 ## 與 NVIDIA 官方映像的差異
 
-預設的 `BASE_IMAGE` 是 `nvcr.io/nvidia/isaac-sim:6.2.0.1`。Isaac Sim 的 Python 執行環境、Newton 元件與 ROS 2 bridge 擴充套件皆由 NVIDIA 提供。需要 Isaac Lab 的工作使用獨立的 `isaac_lab` 專案。此處的執行映像沿用內建 NumPy，沒有額外安裝 Isaac Lab、Torch 或 xacro。
+預設的 `BASE_IMAGE` 是 `nvcr.io/nvidia/isaac-sim:6.2.0.1`。Isaac Sim 的 Python 執行環境、Newton 元件與 ROS 2 bridge 擴充套件皆由 NVIDIA 提供。需要 Isaac Lab 的工作使用獨立的 `isaac_lab` 專案。此處的執行映像沿用內建 NumPy，沒有額外安裝 Isaac Lab 或 Torch。
 
 | 項目 | 本專案的調整 |
 |---|---|
