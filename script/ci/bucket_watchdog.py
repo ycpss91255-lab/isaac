@@ -1,12 +1,3 @@
-"""Run the official bucket with a time limit on each case's process group.
-
-The watchdog replaces subprocess.run globally in the interpreter that runs
-NVIDIA's run_tests.py. It relies on the runner launching each case through
-subprocess.run. Both of the runner's call sites are in the print_live_output=True
-path used by its main(). Any new subprocess.run call in the runner would also
-inherit the limit. Recheck these assumptions when upgrading Isaac Sim.
-"""
-
 import os
 import runpy
 import signal
