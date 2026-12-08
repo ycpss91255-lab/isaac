@@ -15,7 +15,7 @@
 - Docker + nvidia-container-toolkit
 - 約 50 GB の空き領域。実行用イメージは約 21 GB で、20.7 GB の NGC ベースイメージを含みます。各 stage はレイヤーを共有します。BuildKit 用の領域に加え、初回起動後のキャッシュ用に 5–10 GB を確保してください。
 
-NGC イメージ（`nvcr.io/nvidia/isaac-sim:6.2.0.1`、6.2.0 GA ビルド；`:6.2.0` を使わない理由は `Dockerfile` の `BASE_IMAGE` コメント参照）は公開取得可能、`docker login nvcr.io` 不要。
+NGC イメージ（`nvcr.io/nvidia/isaac-sim:6.2.0.1`、6.2.0 GA ビルド）は公開取得可能、`docker login nvcr.io` 不要。
 
 ## NVIDIA 公式イメージとの違い
 
@@ -419,7 +419,7 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest --cov=<pkg> test/
 
 ホストのリポジトリルートで `./test/assert_pytest_baseline.sh` を実行すると、Docker 内で `framework/pyproject.toml` の除外設定を使って `isaac_devkit` のカバレッジを測定できます。
 
-テストコンテナ内で `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` を実行すると、ホスト側テストで使用するフィクスチャとその説明を確認できます。
+テストコンテナ内で `/isaac-sim/python.sh -m pytest --fixtures -v test/unit/pytest/` を実行すると、ホスト側テストで使用するフィクスチャとその定義位置を確認できます。
 
 hosted core テストの実行前に、カンマ区切りの名前リストを `FORBIDDEN_NAMES` としてエクスポートすると、Git の追跡対象ファイルをスキャンできます。未設定の場合、スキャナーは `SKIPPED` と表示し、テストは続行します。
 

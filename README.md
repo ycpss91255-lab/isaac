@@ -15,7 +15,7 @@ Scene spawning and articulation drive defaults use Isaac Sim Core Experimental (
 - Docker + nvidia-container-toolkit
 - ~50 GB free disk. A runtime image is about 21 GB, including the 20.7 GB NGC base. Stages share layers. Allow extra space for BuildKit and 5–10 GB for caches after the first launch.
 
-NGC image (`nvcr.io/nvidia/isaac-sim:6.2.0.1`, the 6.2.0 GA build -- see the `Dockerfile` `BASE_IMAGE` comment for why not `:6.2.0`) is publicly pullable — no `docker login nvcr.io` required.
+NGC image (`nvcr.io/nvidia/isaac-sim:6.2.0.1`, the 6.2.0 GA build) is publicly pullable — no `docker login nvcr.io` required.
 
 ## Differences from the official NVIDIA image
 
@@ -419,7 +419,7 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest --cov=<pkg> test/
 
 From the repository root on the host, run `./test/assert_pytest_baseline.sh` to measure `isaac_devkit` coverage in Docker using the exclusions in `framework/pyproject.toml`.
 
-In the test container, `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` lists hosted fixtures and their descriptions.
+In the test container, `/isaac-sim/python.sh -m pytest --fixtures -v test/unit/pytest/` lists hosted fixtures and their source locations.
 
 Export `FORBIDDEN_NAMES` as a comma-separated list before running the hosted core tests to scan tracked files. If the variable is unset, the scanner reports `SKIPPED` and the tests continue.
 

@@ -15,7 +15,7 @@
 - Docker + nvidia-container-toolkit
 - 約 50 GB 空閒空間。執行映像約 21 GB，包含 20.7 GB 的 NGC 基底。各 stage 共用映像層。請預留 BuildKit 空間，以及首次啟動後的 5–10 GB 快取。
 
-NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；為何不用 `:6.2.0` 見 `Dockerfile` `BASE_IMAGE` 註解）公開可拉，不需 `docker login nvcr.io`。
+NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build）公開可拉，不需 `docker login nvcr.io`。
 
 ## 與 NVIDIA 官方映像的差異
 
@@ -419,7 +419,7 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest --cov=<pkg> test/
 
 在主機的 repo 根目錄執行 `./test/assert_pytest_baseline.sh`，即可在 Docker 內依 `framework/pyproject.toml` 的排除規則量測 `isaac_devkit` 覆蓋率。
 
-在測試容器內執行 `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` 可列出 hosted 測試使用的 fixture 與說明。
+在測試容器內執行 `/isaac-sim/python.sh -m pytest --fixtures -v test/unit/pytest/` 可列出 hosted 測試使用的 fixture 及其定義位置。
 
 執行 hosted core 測試前，可用 `export FORBIDDEN_NAMES` 傳入以逗號分隔的名稱清單，掃描 Git 追蹤的檔案。未設定時，掃描程式會顯示 `SKIPPED`，測試繼續執行。
 

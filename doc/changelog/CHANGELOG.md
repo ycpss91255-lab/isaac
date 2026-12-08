@@ -37,8 +37,9 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- 移除 11 段 pytest fixture 說明、WebRTC 探針的兩行註解、換行規則的四行註解，以及重述測試總數的一行註解。四語 README 與測試指南改用 `pytest --fixtures -v` 查詢 fixture 的定義位置。
 - 清除根目錄與 GUI 測試用 Dockerfile 的敘述性註解，保留六行 Hadolint 指令。四語 README 補上 GUI 測試映像的建置來源。
-- 清除 Python 測試及輔助程式中的敘述性註解與 docstring。保留 pytest 會列出的 fixture 說明，並在四語 README 補上查詢指令。
+- 清除 Python 測試及輔助程式中的敘述性註解與 docstring。fixture 的定義位置可透過四語 README 的查詢指令取得。
 - 將 Python runtime 內的說明註解與 docstring 從原始碼移至提交紀錄，四語 README 補上自訂 `IsaacDriver` 的啟動與 hook 呼叫順序。互動式 `help()` 不再顯示已移除的說明文字。
 - 清除 CI 工作流程、工具設定、忽略規則及測試基線中的歷史註解。現行門檻仍列在 `test/pytest-baseline.txt`，四語 README 連到測試指南的分組數量與歷史查詢方式。
 - 四語 README 整合 standalone 串流操作與 6.2 瀏覽器 viewer 指南。手動 smoke 現在會印出依主機設定解析的 viewer 網址，並將公開位址與物理引擎設定一併傳給 Kit。
