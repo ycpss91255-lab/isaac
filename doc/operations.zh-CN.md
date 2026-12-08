@@ -94,9 +94,9 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 运行多个 instance
 
-本 repo 默认每个 checkout 只运行一个 instance，这是有意的设计。原先在同一 checkout 内管理多个 instance 的机制已移除（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)）。要运行 N 个 instance，请通过 multi_run 用本 repo 的 `compose.yaml` 启动 N 次。设计记录见 [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15)。
+每个 checkout 运行一个 instance，并行运行时请使用独立的 checkout，并在各自的目录运行 `just setup slug`（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)、[multi_run#15 设计讨论](https://github.com/ycpss91255-lab/multi_run/issues/15)）。
 
-- 用 `-p <name>` 为每个 instance 指定不同的 compose project 名称，这样 `just docker stop` 只会停止自己的 instance，启动时也不会接管上次遗留的 instance。
+- 手动通过 Compose 启动的项目，请用 `docker compose -p <name> down` 停止，其中 `<name>` 须与启动时的项目名称相同。
 - 每个 instance 都必须有独立的 `isaac-sim/` 缓存和数据目录树。共享可写的缓存目录会损坏正在运行的 instance 的 Kit 缓存，而且不会出现警告。详见 [Cache 路径](#cache-路径)。
 - 并行运行 headless instance 无需覆盖端口配置。只有串流时才需要覆盖。
 
@@ -204,7 +204,7 @@ ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 
 ### Python 输出 API（isaac#365）
 
-`isaac_devkit.output.setup_output` 始终通过 Python callback 传递仿真数据，不经 ROS，也不读取环境变量来选择输出方式。类型：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`，顺序 `w, x, y, z`）、`lidar_3d`（C 连续的 float32 `(N, 3)` 数组，每行是一组以米为单位的 XYZ 坐标）、`lidar_2d`（`ranges` 为距离，单位为米，`angles` 为角度，单位为弧度，两者均为长度为 N 的 float32 向量，按 USD 激光雷达配置的固定网格以角度递增排列。无回波格填 `-1`，同格保留最后一条 GMO 回波）。只有已注册 consumer 的类型才会做 GPU 到 CPU 复制。`isaac_ros_io` 通过 `ISAAC_IO_PLUGIN` 提供 ROS 输出（ADR-0025 已被取代）。
+`isaac_devkit.output.setup_output` 始终通过 Python callback 传递仿真数据，不经 ROS，也不读取环境变量来选择输出方式。类型：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`，顺序 `w, x, y, z`）、`lidar_3d`（C 连续的 float32 `(N, 3)` 数组，每行是一组以米为单位的 XYZ 坐标）、`lidar_2d`（`ranges` 为距离，单位为米，`angles` 为角度，单位为弧度，两者均为长度为 N 的 float32 向量，按 USD 激光雷达配置的固定网格以角度递增排列。无回波格填 `-1`，同格保留最后一条 GMO 回波）。只有已注册 consumer 的类型才会做 GPU 到 CPU 复制。`isaac_ros_io` 通过 `ISAAC_IO_PLUGIN` 提供 ROS 输出。
 RGB、深度、2D 和 3D 激光雷达的 callback 各自只交付同一个样本一次。渲染后若只执行物理步进，这些 callback 会等到有新样本才再次触发。
 
 深度值按官方 API 的返回值原样传递。没有物体的像素值为 `+inf`（请用 `np.isfinite` 判断有效深度，不要用 `== 0`）。
@@ -259,7 +259,7 @@ Kit 将运行状态写入 `${WS_PATH}/isaac-sim/`。请在 `.env.generated` 确�
 
 ## 容器 User
 
-容器以对齐 host UID 的非 root user 跑（`USER_NAME` 从 `.env` 读取，默认 UID 1000）。该 user 以数字 gid 加进 base image 官方账号（从其 `USER` 探测，不写死）的 group，可读取 `/isaac-sim/*`（mode `0750`）。该组可写入 MJCF 导入器与 UI 的 `data` 目录，以及导入器的 `data/mjcf`，让 UI 能在输入 XML 旁导出 USD。通过 `~/work`（mount 到 host `${WS_PATH}`）写的文件保留 host 端 owner，无需 `chown`。
+容器以对齐 host UID 的非 root user 跑（`USER_NAME` 从 `.env.generated` 读取，默认 UID 1000）。该 user 以数字 gid 加进 base image 官方账号（从其 `USER` 探测，不写死）的 group，可读取 `/isaac-sim/*`（mode `0750`）。该组可写入 MJCF 导入器与 UI 的 `data` 目录，以及导入器的 `data/mjcf`，让 UI 能在输入 XML 旁导出 USD。通过 `~/work`（mount 到 host `${WS_PATH}`）写的文件保留 host 端 owner，无需 `chown`。
 
 交互式 Bash 会通过上游配置加载 `~/.bashrc.d/*.sh`。旧 ROS 工作区的 `swc` 命令已移除。
 

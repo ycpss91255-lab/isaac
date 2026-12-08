@@ -84,8 +84,9 @@ def test_links_to_existing_adr(readme):
     assert (path.parent / _ADR).resolve().is_file()
 
 
-def test_mentions_multi_run_and_links_to_issue_15(readme):
+def test_documents_checkout_setup_and_links_to_multi_run_design(readme):
     section = _section(readme)
+    assert "`just setup slug`" in section
     assert "multi_run#15" in section
     assert re.search(r"\[[^\]]+\]\(" + re.escape(_ISSUE) + r"\)", section)
 
@@ -98,8 +99,7 @@ def test_documents_per_instance_cache_and_project(readme):
     )
     assert "isaac-sim/" in section
     assert re.search(per_instance, section, re.IGNORECASE)
-    assert "compose" in section.casefold()
-    assert re.search(r"(?<![\w-])-p(?![\w-])", section, re.ASCII)
+    assert "`docker compose -p <name> down`" in section
 
 
 def test_headless_runs_need_no_port_overrides(readme):
