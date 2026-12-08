@@ -1,7 +1,6 @@
-"""GPU smoke tests for Python output mode with the official Jetbot."""
+"""GPU smoke tests for the Python output path with the official Jetbot."""
 
 import math
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -18,7 +17,7 @@ from test_assets import fetch_test_asset  # noqa: E402
 pytestmark = pytest.mark.core
 
 REPO_ROOT = _TEST_DIR.parent
-RUNNER = Path(__file__).with_name("_output_mode_runner.py")
+RUNNER = Path(__file__).with_name("_output_runner.py")
 PYTHON_SH = "/isaac-sim/python.sh"
 SUBPROC_TIMEOUT_SEC = 900
 
@@ -29,7 +28,7 @@ requires_isaac = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def runner_output():
-    """Run one Python-mode scene and check Kit's completion markers."""
+    """Run the Python output path and check Kit's completion markers."""
     result = subprocess.run(
         [
             PYTHON_SH,
@@ -39,7 +38,6 @@ def runner_output():
             "--robot-usd",
             str(fetch_test_asset("jetbot")),
         ],
-        env={**os.environ, "ISAAC_OUTPUT_MODE": "python"},
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

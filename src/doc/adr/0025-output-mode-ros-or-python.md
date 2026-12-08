@@ -5,8 +5,9 @@
 Superseded (2026-11-27)
 
 The owner's decision of 2026-11-27 (#388, implemented in #514) supersedes
-this ADR. isaac does not touch ROS. `ISAAC_OUTPUT_MODE` supports only
-`python`, and `isaac_ros_io` provides ROS I/O through `ISAAC_IO_PLUGIN`.
+this ADR. #514 restricted `ISAAC_OUTPUT_MODE` to `python`. #593 removed the
+switch. isaac delivers Python callbacks, and `isaac_ros_io` provides ROS I/O
+through `ISAAC_IO_PLUGIN`.
 
 Previously: Proposed (2026-11-18).
 

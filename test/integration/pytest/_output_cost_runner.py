@@ -29,7 +29,7 @@ def budget_ms(hz):
 
 
 CASES = {
-    name: dict(kind=kind, resolution=size, hz=hz, budget_ms=budget_ms(hz))
+    name: {"kind": kind, "resolution": size, "hz": hz, "budget_ms": budget_ms(hz)}
     for name, kind, size, hz in (
         ("cam_640_30hz", "rgb", (640, 480), 30),
         ("cam_640_60hz", "rgb", (640, 480), 60),
@@ -46,7 +46,11 @@ def case_outputs(stage, name):
     """Select the OutputHub inputs and callback kinds for one measurement."""
     from _output_hub_runner import _CHASSIS, hub_sensor_paths
     from isaac_devkit.output import (
-        CameraOutput, ImuOutput, JointOutput, Lidar2dOutput, Lidar3dOutput,
+        CameraOutput,
+        ImuOutput,
+        JointOutput,
+        Lidar2dOutput,
+        Lidar3dOutput,
     )
 
     paths = hub_sensor_paths(stage)
@@ -68,7 +72,7 @@ def case_outputs(stage, name):
 def summarize(values):
     """Return the mean, endpoints and width of a range of measurements."""
     low, high = min(values), max(values)
-    return dict(mean=fmean(values), min=low, max=high, spread=high - low)
+    return {"mean": fmean(values), "min": low, "max": high, "spread": high - low}
 
 
 def share_of_budget(extra_ms, budget):
@@ -90,8 +94,8 @@ def is_contaminated(load, spread, mean, load_threshold=14.0,
 def render_table(results):
     """Format the per-case summaries as a Markdown table."""
     lines = [
-        "| case | budget ms | extra ms | share of budget | n | "
-        "warm-up seconds |",
+        ("| case | budget ms | extra ms | share of budget | n | "
+         "warm-up seconds |"),
         "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for name, row in results.items():
@@ -232,7 +236,7 @@ def _measure_blocks(steps, measure, register, unregister, noise_floor):
 
     baseline = fmean(first)
     other = fmean(second)
-    run = dict(baseline_ms=baseline, baseline_blocks_ms=first)
+    run = {"baseline_ms": baseline, "baseline_blocks_ms": first}
     if noise_floor:
         run.update(mode="noise_floor", second_baseline_ms=other,
                    second_baseline_blocks_ms=second, diff_ms=other - baseline)
@@ -246,10 +250,9 @@ def _run_repeats(app, args, name, scene_dir):
     """Open a fresh copy of the USD fixture for each pair-block measurement run."""
     import omni.timeline
     import omni.usd
-    from pxr import PhysxSchema
-
     from _output_hub_runner import _write_hub_scene
     from isaac_devkit.output import setup_output
+    from pxr import PhysxSchema
 
     timeline = omni.timeline.get_timeline_interface()
     context = omni.usd.get_context()
@@ -316,7 +319,6 @@ def _main():
         parser.error("--warmup-sec must be finite and nonnegative")
 
     name = "jsimu" if args.case == "jsimu_200hz" else args.case
-    os.environ["ISAAC_OUTPUT_MODE"] = "python"
     os.environ["ISAAC_LIVESTREAM"] = "0"
     sys.path.insert(0, str(args.repo_root.resolve() / "framework"))
     from _kit_boot import time_kit_boot
