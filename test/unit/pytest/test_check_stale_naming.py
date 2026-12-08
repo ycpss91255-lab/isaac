@@ -74,6 +74,7 @@ def test_removes_only_one_copy_of_each_allowed_phrase_in_its_own_file(scanner, p
 
 @pytest.mark.parametrize(("number", "line"), [
     ("0007", "make run"),
+    ("0014", "./run.sh"),
     ("0011", "compose, `.setup.conf`, config, the base subtree"),
     ("0025", "`.setup.conf.local`)."),
 ])
@@ -94,7 +95,6 @@ def test_excluded_paths(scanner):
         ".base/nested/run.sh", "CHANGELOG", "doc/CHANGELOG.md",
         ".gitignore", "nested/.gitignore", ".dockerignore", "nested/.dockerignore",
         "src/doc/adr/0005-standalone-with-livestream-as-default-dev-entrypoint.md",
-        "src/doc/adr/0014-sim-runtime-stage-taxonomy-stream-vs-headless.md",
         SCRIPT, TEST,
     )
     for path in excluded:

@@ -16,7 +16,6 @@ EXCLUDED = {
     "script/ci/check_stale_naming.py",
     "test/unit/pytest/test_check_stale_naming.py",
     "src/doc/adr/0005-standalone-with-livestream-as-default-dev-entrypoint.md",
-    "src/doc/adr/0014-sim-runtime-stage-taxonomy-stream-vs-headless.md",
 }
 
 NEGATIVE_ASSERTIONS = (
