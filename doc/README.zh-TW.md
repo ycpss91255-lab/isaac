@@ -385,7 +385,7 @@ cap = "MKNOD"
 
 手動執行 CI 時，可在 `groups` 輸入以逗號分隔的組別，例如 `gui,stream`。CI 會自動加入 `docs` 組。
 
-每個測試只屬於一個範圍組別（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模組設 `pytestmark = pytest.mark.<組別>`（用 `pytest -m <組別>` 只跑一組），bats spec 寫 `# bats file_tags=<組別>`。沒有組別的測試會讓收集失敗。`test/pytest-baseline.txt` 每組各有一個下限。各組數量見 TEST.md 的組別表。
+每個測試只屬於一個範圍組別（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模組設 `pytestmark = pytest.mark.<組別>`（用 `pytest -m <組別>` 只跑一組），bats spec 寫 `# bats file_tags=<組別>`。沒有組別的測試會讓收集失敗。`test/pytest-baseline.txt` 每組各有一個下限。各組目前的數量及歷次門檻的查詢方式見[測試指南](test/TEST.md#tests-by-group-isaac434)。
 
 GUI 執行時測試在 Docker 內使用含 GLX 的 Xvfb，觸發 Cube 選單動作並確認 USD stage 新增 Cube。詳見[本機測試指令](test/TEST.md#gui-runtime-428)。
 

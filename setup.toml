@@ -24,8 +24,6 @@ value = "Asia/Taipei"
 
 [deploy]
 gpu_mode = "auto"
-# Isaac Sim's container example uses --gpus all.
-# https://docs.isaacsim.omniverse.nvidia.com/latest/installation/install_container.html
 gpu_count = "all"
 gpu_capabilities = "all"
 gpu_runtime = "auto"
@@ -34,7 +32,6 @@ gpu_runtime = "auto"
 mode = "off"
 
 [network]
-# The same guide requires host networking for WebRTC livestreaming.
 mode = "host"
 ipc = "private"
 pid = "private"
@@ -46,8 +43,6 @@ privileged = false
 cap_drop = []
 
 [resources]
-# Docker honours shm_size only with private IPC. Keep 16g as headroom for the Kit media pipeline.
-# stream-smoke also passed with the default 64 MB /dev/shm on a local workstation (2026-11-28).
 shm_size = "16g"
 
 [environment]
@@ -103,7 +98,6 @@ source = "${WS_PATH}/isaac-sim/documents"
 target = "/home/${USER_NAME}/Documents"
 
 ["stage:gui"]
-# "auto" would inherit the top-level [gui] mode of "off".
 "gui.mode" = "force"
 
 ["stage:headless"]
@@ -119,4 +113,3 @@ target = "/home/${USER_NAME}/Documents"
 ["stage:devel-test"]
 "deploy.gpu_mode" = "force"
 "gui.mode" = "off"
-
