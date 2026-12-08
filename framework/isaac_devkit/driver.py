@@ -170,6 +170,20 @@ def resolve_repo_relative_usd(usd_path: str, *, module_file: str) -> Path:
     return repo_root / "src" / usd_path
 
 
+def _warn_unselected_physics_variants(stage: Any) -> None:
+    for prim in stage.Traverse():
+        sets = prim.GetVariantSets()
+        if not sets.HasVariantSet("Physics"):
+            continue
+        physics = sets.GetVariantSet("Physics")
+        if not physics.GetVariantSelection():
+            print(
+                f"[isaac_driver] Warning: {prim.GetPath()} has no Physics variant "
+                f"selected. Available variants: {', '.join(physics.GetVariantNames())}",
+                flush=True,
+            )
+
+
 class IsaacDriver:
     USD: str = ""
     SCENE: str = ""
@@ -262,6 +276,7 @@ class IsaacDriver:
         for updates in range(update_limit + 1):
             loading = is_stage_loading()
             if not loading and ctx.get_stage_state() == omni.usd.StageState.OPENED:
+                _warn_unselected_physics_variants(stage)
                 return stage
             if updates == update_limit:
                 break

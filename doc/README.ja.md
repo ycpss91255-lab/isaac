@@ -82,6 +82,8 @@ just run scene "/models/my robot.usd"
 
 USD モデルに `Payload/` サブディレクトリがある場合や、複数のモデルをまとめて使う場合は、共通の親ディレクトリを `/models` にマウントし、`just run scene` にコンテナ内のフルパス（例：`/models/tb3_waffle_pi_d457/turtlebot3_waffle_pi.usda`）を渡します。
 
+モデルの読み込み時に、`Physics` バリアントセットを持つ prim でバリアントが未選択の場合、`just run scene` はその prim ごとに警告を表示し、選択できるバリアント名を列挙します。USD で必要なバリアントを選択してから、シーンを読み込み直してください。
+
 ## モデルを読み込んで出力を確認する
 
 前節の手順で `asset_converter` または `sim_asset` の USD をマウントし、headless を起動します。再生には次のコマンドを使います。ファイル名を置き換え、確認したい出力の種類を指定してください。

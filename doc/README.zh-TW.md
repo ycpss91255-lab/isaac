@@ -82,6 +82,8 @@ just run scene "/models/my robot.usd"
 
 若 USD 模型帶有 `Payload/` 子目錄，或要一次掛載多個模型，請將共同的上層目錄掛載到 `/models`，再將容器內的完整路徑傳給 `just run scene`，例如 `/models/tb3_waffle_pi_d457/turtlebot3_waffle_pi.usda`。
 
+載入模型時，若 prim 有 `Physics` 變體集但尚未選取變體，`just run scene` 會針對該 prim 發出警告，列出可用的變體名稱。請在 USD 中選取需要的變體，再重新載入場景。
+
 ## 匯入模型並看到輸出
 
 依上一節掛載來自 `asset_converter` 或 `sim_asset` 的 USD 並啟動 headless。將播放指令換成下列指令，替換檔名並保留要看的輸出種類。

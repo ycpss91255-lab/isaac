@@ -82,6 +82,8 @@ just run scene "/models/my robot.usd"
 
 For USD models with `Payload/` subdirectories or several models in one mount, mount their common parent at `/models` and pass the full container path to `just run scene`, for example `/models/tb3_waffle_pi_d457/turtlebot3_waffle_pi.usda`.
 
+When loading a model, `just run scene` warns for each prim whose `Physics` variant set has no selection. The warning lists the variants available on that prim. Select the variant you need in the USD before reloading the scene.
+
 ## Import a model and inspect its outputs
 
 Mount the USD from `asset_converter` or `sim_asset` and start headless as above. Use this as the scene command, replacing the filename and selecting the outputs you need.

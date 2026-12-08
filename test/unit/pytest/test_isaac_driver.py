@@ -340,11 +340,13 @@ def _module_factory(monkeypatch):
 class TestOpenStage:
     @pytest.fixture
     def stage_env(self, monkeypatch):
+        from pxr import Usd
+
         module = _module_factory(monkeypatch)
         core = module("core", module("isaacsim"))
         utils = module("utils", module("experimental", core))
         stage_utils = module("stage", utils)
-        stage = object()
+        stage = Usd.Stage.CreateInMemory()
         stage_utils.open_stage = Mock(
             spec=lambda usd_path: None, return_value=(True, stage),
         )
@@ -362,6 +364,37 @@ class TestOpenStage:
         driver.USD = OMWR_MODEL
         driver._app = types.SimpleNamespace(update=Mock())
         return driver, stage_utils, stage, usd
+
+    @pytest.mark.parametrize(
+        ("set_name", "selection", "expect_warning"),
+        [("Physics", "", True), ("Physics", "none", False), ("Appearance", "", False)],
+        ids=["unselected", "selected-none", "other-set"],
+    )
+    def test_physics_variant_warning(
+        self, stage_env, capsys, set_name, selection, expect_warning
+    ):
+        driver, _, stage, _ = stage_env
+        robot = stage.DefinePrim("/World/Robot", "Xform")
+        variants = robot.GetVariantSets().AddVariantSet(set_name)
+        names = ("custom_solver", "none", "physx")
+        for name in names:
+            variants.AddVariant(name)
+        if selection:
+            variants.SetVariantSelection(selection)
+
+        driver._open_stage()
+
+        output = capsys.readouterr()
+        warnings = [
+            line for line in (output.out + output.err).splitlines()
+            if "warning" in line.lower() and "Physics" in line
+        ]
+        if expect_warning:
+            assert len(warnings) == 1
+            assert all(token in warnings[0] for token in ("/World/Robot", *names))
+        else:
+            assert warnings == []
+        assert variants.GetVariantSelection() == selection
 
     def test_opens_absolute_usd_with_stage_utils(self, stage_env):
         driver, stage_utils, stage, usd = stage_env
