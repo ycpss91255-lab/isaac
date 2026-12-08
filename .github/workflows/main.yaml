@@ -294,8 +294,17 @@ jobs:
     with:
       cold_cache: ${{ needs.changes.outputs.cold_cache }}
 
-  headless-smoke:
+  headless-unit:
     needs: changes
+    if: needs.changes.outputs.headless == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Hosted headless-group pytest + group floor
+        run: ./test/assert_pytest_baseline.sh --group headless
+
+  headless-smoke:
+    needs: [changes, headless-unit]
     if: >-
       needs.changes.outputs.headless == 'true' &&
       (github.event_name != 'pull_request' ||
@@ -330,6 +339,7 @@ jobs:
       - core-gpu-pythontests-sensors
       - stream-smoke
       - stream-visual-e2e
+      - headless-unit
       - headless-smoke
       - core-official-nativepython
     if: ${{ always() }}
