@@ -1,5 +1,3 @@
-"""Gate the official script-level JUnit and selected Kit unittest results."""
-
 import json
 from pathlib import Path
 import sys
@@ -10,8 +8,6 @@ MINIMUM = {"asset": 17, "deprecated": 2, "core": 18, "sensors": 14}
 RTX_EXTENSION = "isaacsim.sensors.experimental.rtx"
 ACTUATORS_EXTENSION = "isaacsim.core.experimental.actuators"
 
-# Isaac Sim 6.2.0.1 official image reproduces Warp CUDA error 700 on this
-# case. The shell runner excludes only that unittest ID.
 TILED_CASE = "test_tiled_camera_sensor.TestTiledCameraSensor.test_tiled_data"
 RTX_REGRESSIONS = (
     "test_rtx_camera.TestRtxCamera.test_camera_property",
@@ -19,8 +15,6 @@ RTX_REGRESSIONS = (
     "test_camera_sensor.TestCameraSensor.test_data",
     "test_single_view_depth_camera_sensor.TestSingleViewDepthCameraSensor.test_data",
 )
-# Both cases skip with this reason in the official 6.2.0.1 image, which lacks
-# torch. They may pass when torch is present, but failures still fail the gate.
 ACTUATOR_SKIP_REASON = "torch not installed"
 ACTUATOR_SKIPS = {
     f"test_usd_authoring.TestUsdAuthoring.test_neural_{kind}_controller_authored_and_discovered"

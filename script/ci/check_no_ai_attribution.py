@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""Fail when a commit in a PR range carries an AI attribution (isaac#413).
-
-Usage:
-  check_no_ai_attribution.py <base>..<head>   # runs git log over the range
-  git log --format=... | check_no_ai_attribution.py --stdin
-
-Checked per commit: the message, author name/email, committer name/email.
-All checks are case-insensitive. A Co-authored-by trailer matches an address
-at anthropic.com, the exact name "Claude", or a name starting with "Claude"
-followed by Opus, Sonnet, Haiku, Code, or a numeric version. The model name
-or version can follow "Claude" directly or after spaces, tabs, or hyphens.
-A version can also immediately follow the model name (e.g. "Claude Sonnet4.5").
-Other checks match "Generated with Claude Code", a Claude-Session trailer,
-or an author / committer address at anthropic.com.
-
-Commits already on the base branch are outside the range and are not
-examined.
-"""
-
 import argparse
 import re
 import subprocess
@@ -41,7 +22,6 @@ _IDENTITY_PATTERN = re.compile(r"@anthropic\.com\b", re.I)
 
 
 def parse_log(text):
-    """Parse GIT_FORMAT output into a list of commit dicts."""
     commits = []
     for record in text.split(RECORD_SEP):
         record = record.strip("\n")
@@ -54,7 +34,6 @@ def parse_log(text):
 
 
 def find_violations(commits):
-    """Return [(sha, reason)] for every offending commit."""
     found = []
     for commit in commits:
         reason = None

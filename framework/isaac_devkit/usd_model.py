@@ -1,12 +1,8 @@
-"""Structural summaries and runtime joint drives for USD robot models."""
-
 import math
 from typing import NamedTuple
 
 
 class PrimSummary(NamedTuple):
-    """Counts, link paths, and root prim for a robot in a USD stage."""
-
     prim_count: int
     joint_count: int
     link_paths: list
@@ -15,28 +11,6 @@ class PrimSummary(NamedTuple):
 
 
 def _summarize_prim_records(prim_records, usd_path):
-    """Fold ``(prim_path, type_name)`` records into a ``PrimSummary`` (pure).
-
-    Classification rules:
-
-    * ``root_prim`` = the first record at the minimum path depth;
-    * joints = records whose USD type name contains ``"Joint"`` (e.g.
-      ``PhysicsRevoluteJoint``);
-    * ``link_paths`` = Xform-typed records that are direct children of
-      ``root_prim``;
-    * ``prim_count`` = total number of records.
-
-    Args:
-        prim_records: Iterable of ``(prim_path, type_name)`` pairs, in
-            stage traversal order. Each pair describes a USD prim.
-        usd_path: Filesystem path recorded in ``PrimSummary.usd_path``.
-
-    Returns:
-        The actual ``PrimSummary``.
-
-    Raises:
-        ValueError: If ``prim_records`` is empty.
-    """
     records = [(str(path), str(type_name)) for path, type_name in prim_records]
     if not records:
         raise ValueError("empty prim record list; stage has no prims")
@@ -65,7 +39,6 @@ def _summarize_prim_records(prim_records, usd_path):
 
 
 def _resolve_joint_drive_gains(stiffness, damping):
-    """Return a validated pair of gains, or None when both are omitted."""
     if stiffness is None and damping is None:
         return None
     if stiffness is None or damping is None:
@@ -87,7 +60,6 @@ def _resolve_joint_drive_gains(stiffness, damping):
 def apply_joint_drive(
     prim_path, stiffness, damping, *, drive_type="force", stage=None
 ):
-    """Author default gains and drive mode on a revolute or prismatic joint."""
     gains = _resolve_joint_drive_gains(stiffness, damping)
     if gains is None:
         raise ValueError("apply_joint_drive needs both stiffness and damping")
@@ -135,8 +107,6 @@ def apply_joint_drive(
                     break
                 ancestor = ancestor.GetParent()
 
-    # Articulation has no joint-path authoring API for standalone joints or
-    # DOFs without a drive (the metadata query infers the axis from DriveAPI).
     drive = UsdPhysics.DriveAPI.Apply(joint, axis)
     if not drive:
         return False
