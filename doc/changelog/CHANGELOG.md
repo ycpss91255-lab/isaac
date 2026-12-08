@@ -32,6 +32,10 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- **Python 感測器 callback 的時間來源與 `Frame` 解包方式變更（isaac#607）。**
+  - 內建 reader 忽略 `Output.step(stamp)` 傳入的時間，呼叫端請改用 `out.step()`，從 callback 的 `frame.stamp` 與 `frame.physics_step` 取得該筆讀值的時間和步號。自訂未附時間的 reader 請改用 `out.step(stamp, physics_step=step)`。
+  - `Frame` 由四欄增為六欄。原本的 `name, kind, stamp, data = frame` 會拋出 `ValueError`，請改用 `frame.name`、`frame.kind`、`frame.stamp`、`frame.data` 屬性。
+  - IMU 與關節採用官方讀值。相機與 RTX 光達標記 `stamp_estimated=True`。60 Hz 實測中，相機落後 1–3 步，新光達掃描落後 4–6 步，補償取合併樣本的中位數 2、5 步。各主機的分布不同，單筆估計依主機與驅動方式可能偏差 ±1 步或更多。同一筆光達樣本以 GMO timestampNs 辨識，重讀時略過 callback。待 IsaacSim#960 提供逐影格或逐掃描的代表時間或步號後移除估算。
 - **Python 的 `lidar_2d` 回呼依 USD 掃描格網交付距離（#578）。** 角度以弧度遞增，無回波格填 `-1` 公尺，同格取 GMO 最後一筆回波。格數、解析度與分格規則依 Isaac Sim 6.2 官方 FlatScan 節點；待 [IsaacSim#957](https://github.com/isaac-sim/IsaacSim/issues/957) 提供等價 API 並通過相同測試後移除補法。新增 5 個 hosted core 案例，hosted 由 1232 增至 1237，core 由 1041 增至 1046。
 - 啟用 `environment.ground_plane` 的場景現在從 `environment.ground_overrides.usd_path` 載入地面。原先使用自動生成方塊的場景須改填地面 USD 路徑，例如由 asset_converter 轉換 sim_asset 的 `env/room/ground` 模型後取得的路徑。省略路徑會引發 `ValueError`（#592）。原有的 `ground_overrides.size` 須移除，尺寸改由資產定義。
 - **引用場景資產時套用 YAML 的 USD 變體選項（isaac#650）。** `robot` 與 `objects` 項目可以透過 `variant` 同時指定多個變體集。若 USD 未定義指定的變體集或選項，場景建立會拋出 `ValueError`，顯示 prim 路徑、YAML 鍵與可用選項。
