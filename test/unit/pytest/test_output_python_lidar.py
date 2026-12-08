@@ -13,6 +13,7 @@ _FRAMEWORK_DIR = Path(__file__).resolve().parents[3] / "framework"
 sys.path.insert(0, str(_FRAMEWORK_DIR))
 
 from isaac_devkit import output_python, sensor_dispatch  # noqa: E402
+from isaac_devkit.output_hub import OutputHub  # noqa: E402
 
 pytestmark = pytest.mark.core
 
@@ -33,6 +34,22 @@ def _sensor(data):
     return SimpleNamespace(get_data=get_data)
 
 
+@pytest.mark.parametrize("kind", ["lidar_2d", "lidar_3d"])
+def test_lidar_callbacks_deliver_each_sample_once(rtx, kind):
+    gmo = SimpleNamespace(timestampNs=0, x=[1], y=[2], z=[3])
+    sources = [("lidar", kind, output_python._lidar_reader(_sensor(gmo), kind))]
+    hub = OutputHub()
+    frames = []
+    hub.register(frames.append)
+
+    hub.emit(1, sources)
+    hub.emit(2, sources)
+    gmo.timestampNs = 100_000_000
+    hub.emit(3, sources)
+
+    assert [f.stamp for f in frames] == [1, 3]
+
+
 def test_lidar_3d_returns_cartesian_xyz_as_float32(rtx, monkeypatch):
     xyz = np.array([
         [3.8, -1.5, 0.25],
@@ -41,7 +58,7 @@ def test_lidar_3d_returns_cartesian_xyz_as_float32(rtx, monkeypatch):
         [90.0, -45.0, 12.0],
     ], dtype=np.float64)
     expected = xyz.astype(np.float32)
-    gmo = SimpleNamespace(x=xyz[:, 0], y=xyz[:, 1], z=xyz[:, 2])
+    gmo = SimpleNamespace(timestampNs=0, x=xyz[:, 0], y=xyz[:, 1], z=xyz[:, 2])
 
     # Catch an unused azimuth calculation before the 2D/3D branch, too.
     def unexpected_deg2rad(*args, **kwargs):
@@ -61,7 +78,7 @@ def test_lidar_3d_without_data_returns_none(rtx):
 
 def test_lidar_3d_omits_zero_range_returns(rtx):
     xyz = np.array([[0, 0, 0], [0, -2, 0], [0, 0, 0], [0, 0, 3]], dtype=np.float32)
-    gmo = SimpleNamespace(x=xyz[:, 0], y=xyz[:, 1], z=xyz[:, 2])
+    gmo = SimpleNamespace(timestampNs=0, x=xyz[:, 0], y=xyz[:, 1], z=xyz[:, 2])
 
     points = output_python._lidar_reader(_sensor(gmo), "lidar_3d")()
 
@@ -69,7 +86,7 @@ def test_lidar_3d_omits_zero_range_returns(rtx):
 
 
 def test_lidar_2d_returns_ranges_and_angles_in_radians(rtx):
-    gmo = SimpleNamespace(x=[-90, 0, 45], y=[1, 2, 3], z=[4.5, 2.0, 8.0])
+    gmo = SimpleNamespace(timestampNs=0, x=[-90, 0, 45], y=[1, 2, 3], z=[4.5, 2.0, 8.0])
     scan = output_python._lidar_reader(_sensor(gmo), "lidar_2d")()
 
     assert scan["ranges"].dtype == scan["angles"].dtype == np.float32
