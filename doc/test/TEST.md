@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1367 tests**.
+**250 tests** total (bats). Hosted pytest collects **1379 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,7 +16,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1127 | 57 | 1300 |
+| core | 116 | 1139 | 57 | 1312 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
@@ -403,9 +403,9 @@ Pass/fail decision logic of the Tier A stream smoke (`script/ci/stream_smoke_lib
 |------|-------------|
 | `isaac-sim launchers exist and are executable` | `/isaac-sim/runheadless.sh` and `/isaac-sim/runapp.sh` both `0755` |
 | `isaac-sim ships Python 3.12 in /isaac-sim/kit/python/bin/python3` | Isolated Python interpreter exists and reports `3.12` |
-| `runtime user is host-aligned (not root, not isaac-sim default)` | Container user is the host-UID-aligned `USER_NAME`, not the image default `isaac-sim` (UID 1234) |
-| `runtime user is in isaac-sim group (can read /isaac-sim/* mode 0750)` | Group membership unlocks read/exec on Isaac Sim binaries |
-| `HOME is writable` | `${HOME}` is owned by the runtime user — required for cache / logs / Documents writes |
+| `runtime user has a nonzero UID` | Checks the numeric runtime UID. |
+| `runtime user has the base GID and can access Isaac Sim directories` | Checks numeric membership in `/etc/isaac/base-gid`, lists `/isaac-sim` and verifies write access to `kit/data`, `kit/cache` and `_testoutput`. |
+| `HOME is writable` | Checks that the runtime user can write to `HOME`. |
 | `optional training and URDF packages are absent from standalone Sim Python` | Each package import raises a top-level `ModuleNotFoundError` in the NVIDIA Python launcher (isaac#480). |
 | `no pip_prebundle package lost its __init__.py (isaac#288)` | No dangling `__init__.py` symlink under any `pip_prebundle` -- the 6.0.1 build left `packaging` dangling under `omni.services.pip_archive`, breaking matplotlib plots and the Newton experience |
 
@@ -626,8 +626,8 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_check_stale_naming.py` | 16 | `core`. Checks name boundaries, scoped exceptions and file/line diagnostics, including retired names in checkout identity and archived ADR redirects. Also covers working-tree scans, unavailable Git metadata and CI integration. |
 | `test_cli_help.py` | 8 | `core`. Each Python CLI prints its command description and exits successfully under `python -OO`. |
 | `test_check_forbidden_names.py` | 12 | `core`. Checks case-insensitive matches, redaction in filenames and matched lines, tracked-file scope, the skip reason when the secret is unavailable, Git errors, and the current checkout. Checks the workflow secret bindings for the standalone scan and hosted core tests (isaac#487). |
-| `test_import_safety.py` | 8 | Hosted import of each listed `isaac_devkit.*` module (incl. `__init__`) leaves `sys.modules` free of `omni` / `pxr` / `isaacsim` (ADR-0017 section 8 / PRD A1). |
-| `test_no_module_top_isaac_import.py` | 15 | AST static guard: no module-top `import omni\|pxr\|isaacsim` in any package source (catches try/except-disguised module-top imports; mirrors the ruff TID253 config). The deprecated LiDAR API check always scans `framework/` and includes `src/config/` when present. |
+| `test_import_safety.py` | 14 | Imports the package and every module discovered by `pkgutil.iter_modules`, checks for leaked `omni`, `pxr` and `isaacsim` modules, and checks that the scene and sensor modules are included. |
+| `test_no_module_top_isaac_import.py` | 18 | Checks package sources for Isaac imports executed at module load. Regression cases cover try/except, nested control flow, class bodies and function-local imports. The deprecated LiDAR API check scans `framework/` and includes `src/config/` when present. |
 | `test_output_mode_warmup.py` | 11 | Exercises the first Jetbot RGB callback before, at, and after its deadline. Covers a cold renderer, a renderer that produces color without a callback, and a callback delivered before the drawable event or before a slow update returns (#636, #651). |
 | `test_output_hub_warmup.py` | 3 | Checks early completion, sources arriving after 900 fast renders, and missing sources at the wall-clock deadline (#609). |
 | `test_output_hub.py` | 31 | Fake sources exercise callback delivery for RGB, depth, joint state, IMU and both lidars (isaac#365, isaac#88). The float32 depth frame preserves both `+inf` and a finite input value (isaac#608). Lidar callbacks receive C-contiguous float32 `(N,3)` points or paired float32 `(N,)` ranges and angles. Tests cover filtered registration with a list or one-shot iterator, idle readers, unregistering, a shared copy for multiple consumers, skipped `None` readings, and `ValueError` for unknown kinds or malformed data, including non-finite lidar values. |
@@ -635,7 +635,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_output_python_lidar.py` | 9 | Checks 3D Cartesian points, zero-range filtering, polar 2D scans, and sensor configuration. Each lidar reader delivers identical geometry again only when the GMO timestamp changes (#609). |
 | `test_output_python_readers.py` | 16 | Checks independent physics sensor clocks and RGB and depth timing estimates at 50 and 60 Hz. Mock sensors check RGB and depth resolution order `(H, W)`, sensor sharing at matching prims and resolutions, separate sensors for different resolutions, contiguous pixel buffers, joint and IMU field mapping, and suppression of warm-up readings and stale IMU frames. Three AST guard cases check for legacy reader APIs (isaac#590). RGB and depth sharing a render product each deliver a given sample once, including when depth becomes ready later (#609). |
 | `test_output_python.py` | 11 | Checks the estimated time and step of each new 2D and 3D scan and skips a second read of the same sample. Delivers 3D and 2D callbacks separately and together through `setup_output` on a USD stage with fake RTX data. Checks direct and nested sensor paths and reports missing mounts and empty subtrees. Synthetic GMO checks rotary and solid-state grids, angle order, empty bins, and duplicate returns (isaac#578). |
-| `test_output.py` | 8 | Checks spec defaults, keyword-only sensor arguments, Python reader creation, callback delivery and unregistration. Confirms the resolver module is absent and setting `ISAAC_OUTPUT_MODE` to `ros` or `both` has no effect. |
+| `test_output.py` | 8 | Checks spec defaults, keyword-only sensor arguments, Python reader creation, callback delivery and unregistration. With `ISAAC_OUTPUT_MODE` unset or set to `ros` or `both`, checks the output type and calls the same registered reader. Checks the absence of the mode resolver module and the `mode` and `environ` parameters. |
 | `test_no_custom_exceptions.py` | 7 | Checks the public sensor error base, removal of five unused exports, and references to the removed classes in framework and test sources (isaac#593). |
 | `test_removed_modules.py` | 4 | Checks that both retired devkit helpers have no source file and cannot be found by Python’s import machinery (isaac#593). |
 | `test_no_ros_import_in_devkit.py` | 28 | 逐檔檢查原始碼（含註解與 docstring）沒有 `rclpy` 或 `isaacsim.ros2`。在新的 Python 程序中匯入整個套件及所有子模組，逐次確認未載入 ROS 模組。另檢查預設 Kit 擴充套件、已移除的兩個模組及三個公開名稱。 |
@@ -699,7 +699,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_ros_scripts_removed.py` | 19 | Guards against restoring retired ROS scripts and cross-container tests, checks the no-ROS integration layout, and verifies the documentation updates. |
 | `test_shell_startup.py` | 1 | `core`. Checks that interactive Bash loads `.bashrc.d` scripts and leaves the retired `swc` function undefined. |
 | `test_repo_config.py` | 4 | `core`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. |
-| `test_test_assets.py` | 12 | Official Isaac test-asset fetch helper (`test/test_assets.py`, #324). Pins the NVIDIA Jetbot USD URL on the Omniverse S3 bucket with a version segment and SHA-256 digest; cache-hit path returns without calling `_download`; cache-miss path calls `_download`; the return value is a `Path`; an empty cache with a simulated `ConnectionError` raises `RuntimeError` naming the asset; an unknown asset name raises `KeyError`. #325 adds the pinned `nvidia_cube` entry (URL on the same bucket/version, SHA-256) and a structural guard that `test_build_scene_adapter.py` / `_build_scene_runner.py` no longer reference the removed bundled simulation example and use `fetch_test_asset`. Pure -- mocked HTTP, filesystem only. |
+| `test_test_assets.py` | 15 | Checks Jetbot and NVIDIA cube URL and SHA-256 pins, adapter use of the fetch helper, hits, misses, offline errors and unknown names. Interrupted downloads leave the cache empty on both attempts. A corrupt cache triggers one download, and only a replacement with the expected digest takes its place. |
 | `test_headless_smoke_wiring.py` | 6 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. |
 | `test_producer_stage_removed.py` | 26 | `docs`. Checks the retired stream producer across build stages, CI, tracked files and the four workspace guides. |
 

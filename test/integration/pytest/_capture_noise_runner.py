@@ -3,7 +3,6 @@
 import os
 import sys
 import traceback
-from pathlib import Path
 
 _CONVERGED_RENDER_MODE = "PathTracing"
 _DEFAULT_SAMPLES_PER_PIXEL = 512

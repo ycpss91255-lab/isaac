@@ -2,6 +2,7 @@ import importlib
 import inspect
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -41,9 +42,22 @@ def test_setup_output_builds_python_sources(monkeypatch):
 
 @pytest.mark.parametrize("value", ["ros", "both"])
 def test_setup_output_ignores_output_mode(monkeypatch, value):
+    assert {"mode", "environ"}.isdisjoint(inspect.signature(setup_output).parameters)
+    reader = Mock(return_value=None)
+    monkeypatch.setattr(
+        output, "make_python_sources", lambda *args: [("joints", "joint_state", reader)]
+    )
+    monkeypatch.delenv("ISAAC_OUTPUT_MODE", raising=False)
+    baseline = setup_output()
     monkeypatch.setenv("ISAAC_OUTPUT_MODE", value)
     out = setup_output()
-    out.step(0.0)
+
+    assert type(out) is type(baseline)
+    for configured_output in (baseline, out):
+        reader.reset_mock()
+        configured_output.register(Mock(), kinds=["joint_state"])
+        configured_output.step(0.0)
+        reader.assert_called_once_with()
 
 
 def test_output_mode_module_is_absent():
