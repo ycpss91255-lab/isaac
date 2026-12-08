@@ -73,7 +73,7 @@ the plugin and leave the destination free of partial installs.
 
 Run one GUI container at a time on the workstation. On GPU runners without the local admission wrapper, the workflow runs `./script/ci/gui_runtime.sh` directly. The private Xvfb must advertise GLX. Kit starts the full desktop experience with `--no-window` and visible UI. The probe polls the Cube menu and both windows, rebuilding missing menus for up to 600 seconds after startup. A 900-second external watchdog also covers a blocked Kit update or startup. A readiness timeout reports `就緒逾時`. The test invokes the registered menu action with `trigger_menu_item` and compares the USD prim paths before the action and for up to 30 seconds afterward. It prints the new Cube paths and the time from Kit startup to readiness.
 
-For the negative control, prefix the GPU command with `GUI_TEST_MENU=Create/Shape/MissingCube`. The readiness check still uses the real Cube menu. Desktop screenshots remain a manual PR requirement.
+For the negative control, prefix the GPU command with `GUI_TEST_MENU=Create/Shape/MissingCube`. The readiness check still uses the real Cube menu. For GUI changes, attach a screenshot or recording of the loaded scene as described in the [contributor guide](../../CONTRIBUTING.md).
 
 ## Sensor sample time (#607)
 
@@ -540,8 +540,8 @@ Both #428 specs read files from the checkout when run locally. In the devel-test
 |------|-------------|
 | `PR template has an unchecked GUI screenshot item` | Checks that one unchecked Markdown item in the PR template mentions both GUI and a screenshot. |
 | `contributor guide requires visual evidence for GUI PRs` | Checks the merge rule and looks for the execution command, Isaac Sim, and the scene in the guide. |
-| `contributor guide records the Xvfb Kit screenshot experiment` | Checks for Xvfb, `--no-window`, menu readiness, the screenshot API, and CI status. |
-| `contributor guide uses a generic machine label and omits personal identifiers` | Requires an approved label and checks for home paths, email addresses, and the current username when set to a non-root account. |
+| `contributor guide points to the GUI runtime command and its instructions` | Checks that contributors can find the runtime command and its test instructions. |
+| `GUI evidence instructions request GPU and driver details and omit personal identifiers` | Checks that the guide and template request GPU and driver details and contain no personal home paths or email addresses. |
 
 ## test/bats/smoke/workflow_pin_spec.bats (4)
 

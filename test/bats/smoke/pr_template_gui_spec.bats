@@ -5,8 +5,8 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   case "${BATS_TEST_DIRNAME%/}" in
-    smoke_test|*/smoke_test) cd /lint ;;
-    *) cd "${BATS_TEST_DIRNAME}/../../.." ;;
+    smoke_test|*/smoke_test) cd /lint || return 1 ;;
+    *) cd "${BATS_TEST_DIRNAME}/../../.." || return 1 ;;
   esac
   local file
   for file in CONTRIBUTING.md .github/pull_request_template.md; do
@@ -42,7 +42,7 @@ setup() {
   for file in CONTRIBUTING.md .github/pull_request_template.md; do
     grep -Fi 'GPU' "${file}"
     grep -Ei '驅動|driver' "${file}"
+    run grep -Ei '/home/[a-z_][a-z0-9_-]*|[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}' "${file}"
+    [ "${status}" -eq 1 ]
   done
-  run grep -Ei '/home/[a-z_][a-z0-9_-]*|[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}' CONTRIBUTING.md .github/pull_request_template.md
-  [ "${status}" -eq 1 ]
 }
