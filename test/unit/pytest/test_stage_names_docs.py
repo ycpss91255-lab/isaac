@@ -21,21 +21,25 @@ def test_driver_has_no_retired_stream_stage():
 def test_viewer_guide_launches_one_interactive_session(readme, tmp_path):
     text = (_REPO_ROOT / readme).read_text(encoding="utf-8")
     guide = text.split('<a id="stream-viewer"></a>')[1].split("\n## ")[0]
-    commands = [shlex.split(line) for line in guide.splitlines() if line.startswith("just ")]
-    build = commands.index(["just", "docker", "build", "-t", "stream"])
-    start = commands.index(["just", "docker", "run", "-t", "stream", "-d"])
-    workloads = [i for i, cmd in enumerate(commands) if cmd[:3] == ["just", "docker", "exec"]]
-    launch, = workloads
-    assert build < start < launch
-    action, launcher = commands[launch][:-1], commands[launch][-1]
-    assert action == ["just", "docker", "exec", "-t", "stream"]
+    build, start, launch = [
+        shlex.split(line) for line in guide.splitlines() if line.lstrip().startswith("just ")
+    ]
+    assert build == ["just", "docker", "build", "-t", "stream"]
+    assert start == ["just", "docker", "run", "-t", "stream", "-d"]
     dockerfile = (_REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
-    assert f"COPY --chmod=0755 script/runheadless-host-config.sh {launcher}\n" in dockerfile
+    launcher = re.search(r"^COPY (?:--\S+ )*script/runheadless-host-config.sh (\S+)$",
+                         dockerfile, re.MULTILINE)
+    assert launcher
+    assert launch == ["just", "docker", "exec", "-t", "stream", launcher[1]]
 
     hook = subprocess.run(
         ["bash", _REPO_ROOT / "script/hooks/post/run.sh", "-t", "stream", "-d"],
-        env={**os.environ, "POST_RUN_DRYRUN": "1", "FILE_PATH": str(tmp_path),
-             "HOST_YAML_LIB": str(_REPO_ROOT / "script/host_yaml.sh")},
+        env={
+            "PATH": os.environ["PATH"],
+            "POST_RUN_DRYRUN": "1",
+            "FILE_PATH": str(tmp_path),
+            "HOST_YAML_LIB": str(_REPO_ROOT / "script/host_yaml.sh"),
+        },
         capture_output=True, check=True, text=True,
     )
     port = re.search(r"\bSERVE_PORT=(\d+)\b", hook.stdout)

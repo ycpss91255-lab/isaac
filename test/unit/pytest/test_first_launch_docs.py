@@ -1,6 +1,9 @@
+import os
 import re
 import shlex
+import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -38,14 +41,39 @@ def test_localized_commands_cover_first_launch(readme):
     assert lines == launch_lines(READMES[0])
     commands = [shlex.split(line) for line in lines]
     setup = commands.index(["just", "docker", "setup", "apply"])
-    for stage in ([], ["-t", "headless"], ["-t", "stream"]):
+    for stage, prefix in (
+        ([], ["just", "docker", "exec", "bash"]),
+        (["-t", "headless"], ["just", "run", "scene"]),
+        (["-t", "stream"], ["just", "docker", "exec", "-t", "stream"]),
+    ):
         build = commands.index(["just", "docker", "build", *stage])
         run = commands.index(["just", "docker", "run", *stage, "-d"])
-        prefix = ["just", "run", "scene"] if stage == ["-t", "headless"] else [
-            "just", "docker", "exec", *stage,
-        ]
         assert setup < build < run
-        assert any(command[:len(prefix)] == prefix for command in commands[run + 1:])
+        assert commands[run + 1][:len(prefix)] == prefix
     assert commands.count(["just", "docker", "stop"]) == 1
     for command in commands:
         subprocess.run(["just", "--dry-run", *command[1:]], cwd=ROOT, check=True)
+
+
+def test_documented_setup_isolates_both_names(tmp_path):
+    shutil.copy(ROOT / "setup.toml", tmp_path)
+    (tmp_path / ".base").symlink_to(ROOT / ".base", target_is_directory=True)
+    bridge = tmp_path / "toml-bridge"
+    shutil.copy(ROOT / ".base/dockerfile/toml_bridge.py", bridge)
+    bridge.chmod(0o755)
+    for line in launch_lines(READMES[0]):
+        command = shlex.split(line)
+        if command == ["just", "docker", "setup", "apply"]:
+            break
+        if command[:3] == ["just", "docker", "setup"]:
+            subprocess.run(
+                [*command, "--base-path", str(tmp_path)], cwd=ROOT, check=True,
+                env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
+            )
+    config = tomllib.loads((tmp_path / "setup.local.toml").read_text(encoding="utf-8"))
+    project = config["project"]["name"]
+    assert re.fullmatch(r"[a-z0-9][a-z0-9_-]*", project)
+    rule = config["image"]["rules"][0]
+    assert rule == {"rule": f"string:{project}"}
+    defaults = tomllib.loads((ROOT / "setup.toml").read_text(encoding="utf-8"))
+    assert rule != defaults["image"]["rules"][0]

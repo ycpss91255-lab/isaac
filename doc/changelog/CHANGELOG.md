@@ -37,6 +37,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- 四語 README 的首次啟動流程統一使用 `just` 設定 checkout 名稱、開啟開發 shell、播放無頭場景或連線本機 WebRTC viewer。串流快速開始只啟動一個互動工作階段。
 - 四語 README 改用 `just docker setup add --local volumes.mount` 保留既有掛載並追加唯讀模型目錄，再以 `just` 設定 `MODEL_PATH`、啟動 headless 並播放 USD。
 - 舊 ADR 保留原網址，提供原決策永久連結與現行 API、CI 或下游維護入口。ADR-0017 改列掛載框架、USD 輸入、Python I/O 與測試契約。
 - 清除 Python 測試及輔助程式中的敘述性註解與 docstring。保留 pytest 會列出的 fixture 說明，並在測試指南補上查詢指令。
