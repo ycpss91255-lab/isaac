@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1336 tests**.
+**247 tests** total (bats). Hosted pytest collects **1275 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,11 +8,11 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1130 | 58 | 1329 |
+| core | 113 | 1080 | 58 | 1251 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
-| docs | 0 | 135 | 0 | 135 |
+| docs | 0 | 124 | 0 | 124 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
 
@@ -74,7 +74,7 @@ the plugin and leave the destination free of partial installs.
 
 Run one GUI container at a time on the workstation. On GPU runners without the local admission wrapper, the workflow runs `./script/ci/gui_runtime.sh` directly. The private Xvfb must advertise GLX. Kit starts the full desktop experience with `--no-window` and visible UI. The probe polls the Cube menu and both windows, rebuilding missing menus for up to 600 seconds after startup. A 900-second external watchdog also covers a blocked Kit update or startup. A readiness timeout reports `就緒逾時`. The test invokes the registered menu action with `trigger_menu_item` and compares the USD prim paths before the action and for up to 30 seconds afterward. It prints the new Cube paths and the time from Kit startup to readiness.
 
-For the negative control, prefix the GPU command with `GUI_TEST_MENU=Create/Shape/MissingCube`. The readiness check still uses the real Cube menu. Desktop screenshots remain a manual PR requirement.
+For the negative control, prefix the GPU command with `GUI_TEST_MENU=Create/Shape/MissingCube`. The readiness check still uses the real Cube menu. For GUI changes, attach a screenshot or recording of the loaded scene as described in the [contributor guide](../../CONTRIBUTING.md).
 
 ## Sensor sample time (#607)
 
@@ -474,55 +474,6 @@ Behavioral guard for the self-hosted GPU job scripts (`gpu_integration_job.sh`, 
 | `concurrent successful jobs use separate runs and publish one complete seed` | Two overlapping jobs see the original seed. Both caches in the final seed come from the same successful job. |
 | `core GPU siblings in one run hold separate cache directories and identity locks` | Two parts of the same run (`pythontests-core`, `pythontests-sensors`) mount `run-<id>-<attempt>-<part>` directories and hold their own locks at the same time, so one never waits for or deletes the other (isaac#626). |
 
-## test/bats/smoke/cleanup_merged_worktree_spec.bats (14)
-
-Behavioral guard for `script/git/cleanup-merged-worktree.sh` (#368). Hermetic: a throwaway repo (bare origin + clone + sibling `worktree/` dir) is built in `BATS_TEST_TMPDIR` and `gh` is a stub printing a canned `state<TAB>branch<TAB>oid` line. No docker, no network, no real worktree is touched.
-
-| Test | Description |
-|------|-------------|
-| `cleanup: dirty worktree -> SKIP dirty, nothing removed` | A modified tracked file yields `SKIP dirty`; the worktree and branch remain. |
-| `cleanup: untracked file also counts as dirty` | An untracked file also yields `SKIP dirty`. |
-| `cleanup: unpushed commit -> SKIP unpushed, nothing removed` | A local commit beyond the PR `headRefOid` yields `SKIP unpushed`. |
-| `cleanup: PR not merged -> SKIP not-merged, nothing removed` | An OPEN PR yields `SKIP not-merged`. |
-| `cleanup: all checks pass -> worktree and branch removed, removed=1` | The worktree directory, its `git worktree list` entry and the local branch are gone; output carries `removed=1`. |
-| `cleanup: root-owned files -> SKIP root-owned files + fix command, nothing else removed` | A `git worktree remove` that fails with "Permission denied" (stub) prints `SKIP root-owned files` and a `chown -R` fix command; worktree and branch remain. |
-| `cleanup: --fix-owner runs chown once and retries removal` | The Docker stub receives the exact BusyBox chown arguments once, including the worktree mount and current UID:GID. The retry removes the worktree and branch and reports `removed=1`. |
-| `cleanup: --fix-owner skips removal when docker fails` | A failed chown yields `SKIP fix-owner-failed` and exit 0. The worktree and branch remain. |
-| `cleanup: --fix-owner reports remove-failed when the retry fails` | A second removal failure after chown yields `SKIP remove-failed:` and exit 0. The worktree remains. |
-| `cleanup: permission denied without --fix-owner never invokes docker` | A permission error leaves the Docker call log absent. |
-| `cleanup: --fix-owner skips docker when the first removal succeeds` | An ordinary successful removal prints `REMOVED` and leaves the Docker call log absent. |
-| `cleanup: worktree outside the worktree root -> SKIP outside-worktree-root` | A worktree not under `<main>/../worktree` is left alone. |
-| `cleanup: no PR number -> usage, exit 2` | Missing argument prints usage and exits 2. |
-| `cleanup: --dry-run on an all-pass worktree prints WOULD-REMOVE and removes nothing` | `--dry-run` runs every check and prints `WOULD-REMOVE <path> (<branch>)`; worktree and branch remain. |
-
-## test/bats/smoke/cleanup_merged_all_spec.bats (5)
-
-Behavioral guard for `script/git/cleanup-merged-all.sh`, the script behind `just cleanup-merged` (#368). Hermetic: throwaway repo + bare origin, stub `gh` answering `pr list --head` and `pr view` from files.
-
-| Test | Description |
-|------|-------------|
-| `cleanup-merged-all: removes merged worktrees, skips the rest, prints summary` | Merged+clean is removed; merged+dirty and OPEN are skipped; summary `removed=1 skipped=2`. |
-| `cleanup-merged-all: --dry-run removes nothing and still prints the summary` | `WOULD-REMOVE` is printed, summary `removed=0 skipped=1`, worktree and branch remain. |
-| `cleanup-merged-all: one worktree failing does not abort the batch` | A stub cleanup that exits 3 for one PR counts as skipped; the next worktree is still removed. |
-| `cleanup-merged-all: a worktree with no merged PR is skipped, not an error` | No merged PR for the branch is a skip, exit 0. |
-| `cleanup-merged-all: passes --fix-owner and the PR number to the cleanup script` | The per-PR stub receives `--fix-owner` followed by the merged PR number as separate arguments. |
-
-## test/bats/smoke/merge_train_spec.bats (9)
-
-Behavioral guard for `script/git/merge-train.sh` (#368). Hermetic: stub `gh` (canned `pr view` lines from a sequence file, `pr merge` recorded), no-op `sleep`, and a stub cleanup script that records its arguments.
-
-| Test | Description |
-|------|-------------|
-| `merge-train: cleanup runs once with the PR number after its own merge` | After `PR1: MERGED` the cleanup script was called exactly once with `1`. |
-| `merge-train: a PR already MERGED at start is not cleaned up` | A PR that is MERGED on first view triggers no merge call and no cleanup. |
-| `merge-train: gh merge error but PR ends MERGED still triggers cleanup once` | A non-zero `gh pr merge` followed by a MERGED view still cleans up once. |
-| `merge-train: cleanup SKIP does not change the exit code; each merged PR is cleaned` | Two PRs: exit 0 and both numbers passed to cleanup. |
-| `merge-train: a failing required check stops with FAIL and no cleanup` | A FAILURE check exits 1 with `PR1: FAIL`, no cleanup. |
-| `merge-train: merge method comes from the repo setting (squash allowed)` | `allow_squash_merge=true` leads to the squash flag in the `gh pr merge` call. |
-| `merge-train: merge method falls back to a merge commit when squash is off` | `allow_squash_merge=false` leads to `--merge`, never the squash flag. |
-| `merge-train: the script source never hard-codes the squash flag` | `grep -n -e "--squash" script/git/merge-train.sh` prints nothing. |
-| `merge-train: the one required check is the summary job gate (isaac#434)` | `REQUIRED_CHECKS` is exactly `gate`; the two pre-#434 required-check names are gone. |
-
 ## test/bats/smoke/gui_stage_static_spec.bats (3)
 
 In `setup.toml`, `stage:gui` sets `gui.mode = "force"` because `auto` would inherit the top-level `off`. The resolver test checks that only `gui` resolves to `gui=true`, enabling `DISPLAY` and the X11 socket mount for that service.
@@ -541,8 +492,8 @@ Both #428 specs read files from the checkout when run locally. In the devel-test
 |------|-------------|
 | `PR template has an unchecked GUI screenshot item` | Checks that one unchecked Markdown item in the PR template mentions both GUI and a screenshot. |
 | `contributor guide requires visual evidence for GUI PRs` | Checks the merge rule and looks for the execution command, Isaac Sim, and the scene in the guide. |
-| `contributor guide records the Xvfb Kit screenshot experiment` | Checks for Xvfb, `--no-window`, menu readiness, the screenshot API, and CI status. |
-| `contributor guide uses a generic machine label and omits personal identifiers` | Requires an approved label and checks for home paths, email addresses, and the current username when set to a non-root account. |
+| `contributor guide points to the GUI runtime command and its instructions` | Checks that contributors can find the runtime command and its test instructions. |
+| `GUI evidence instructions request GPU and driver details and omit personal identifiers` | Checks that the guide and template request GPU and driver details and contain no personal home paths or email addresses. |
 
 ## test/bats/smoke/workflow_pin_spec.bats (4)
 
@@ -601,7 +552,7 @@ Guard: every reusable-workflow reference to the org's `gpu-self-hosted.yml` must
 
 ## test/unit/pytest/ — hosted unit (pytest, not in the bats count above)
 
-The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the USD default driver and launcher and one GPU case. isaac#438 adds two core cases for Kit result validation. isaac#437 adds eleven core cases for the scoped standalone workflow and runner. isaac#416 adds two core checks for the CHANGELOG entry and this document's hosted count summary. isaac#440 adds nine core cases for the official Python buckets. isaac#399 adds four core cases for standalone smoke path portability and Docker lint coverage. Issue #528 adds seven core tests for the pre-run hook using base's TOML parser. They cover listing missing mounts while startup proceeds, a changed source at an existing target, a complete list with an extra mount and custom mode, inherited volumes with and without a local file, explicit empty lists, and advisory parse failures. isaac#478 adds 22 core cases for the scene backend and override contract. isaac#535 adds one stream case for camera framing. isaac#536 adds two core removal guards. isaac#429 adds 18 net core cases. isaac#474 adds 40 core cases for host UID/GID setup and the recursive ownership guard. isaac#375 adds 6 core cases for AST-based detection of hard-coded variants. isaac#480 replaces four NumPy pin cases with two base-dependency guards. Issue #484 adds two net stream tests for the official streaming experience and one core test for CI scope selection, bringing the total from 885 to 888 before isaac#276 removed 35 core tests. isaac#493 adds 6 core cases for PR scope and build selection. isaac#626 adds 49 core cases for the split core GPU jobs. isaac#491 adds 19 core cases, including checks that non-Markdown docs paths select only the `docs` group. CI runs `test/assert_pytest_baseline.sh` to enforce the per-group floors in `test/pytest-baseline.txt` and the 80% coverage floor for the framework’s pure Python code.
+The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the USD default driver and launcher and one GPU case. isaac#438 adds two core cases for Kit result validation. isaac#437 adds eleven core cases for the scoped standalone workflow and runner. isaac#416 adds two core checks for the CHANGELOG entry and this document's hosted count summary. isaac#440 adds nine core cases for the official Python buckets. Issue #528 adds seven core tests for the pre-run hook using base's TOML parser. They cover listing missing mounts while startup proceeds, a changed source at an existing target, a complete list with an extra mount and custom mode, inherited volumes with and without a local file, explicit empty lists, and advisory parse failures. isaac#478 adds 22 core cases for the scene backend and override contract. isaac#535 adds one stream case for camera framing. isaac#536 adds two core removal guards. isaac#429 adds 18 net core cases. isaac#474 adds 40 core cases for host UID/GID setup and the recursive ownership guard. isaac#375 adds 6 core cases for AST-based detection of hard-coded variants. isaac#480 replaces four NumPy pin cases with two base-dependency guards. Issue #484 adds two net stream tests for the official streaming experience and one core test for CI scope selection, bringing the total from 885 to 888 before isaac#276 removed 35 core tests. isaac#493 adds 6 core cases for PR scope and build selection. isaac#626 adds 49 core cases for the split core GPU jobs. isaac#491 adds 19 core cases, including checks that non-Markdown docs paths select only the `docs` group. CI runs `test/assert_pytest_baseline.sh` to enforce the per-group floors in `test/pytest-baseline.txt` and the 80% coverage floor for the framework’s pure Python code.
 
 | File | Collected | Scope |
 |------|:---------:|-------|
@@ -641,7 +592,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_sensor_removal.py` | 9 | Checks the scene YAML migration error and the removal of sensor creation modules, shims, configurations and active references (#612). |
 | `test_usd_sensor_runner.py` | 1 | Checks that the USD integration probe accepts finite positive lidar ranges when the default GMO buffer supplies no scan-completion flag (#612). |
 | `test_material_removal.py` | 5 | Checks that the material module, shim, obsolete tests and references are gone and that scene spawning does not construct or bind visual materials (#567). |
-| `test_scene_builder.py` | 99 | Checks YAML loading and validation, model path resolution (including `MODEL_PATH` and `package://`), instance expansion, and rejection of sensor settings in scene, robot and object entries. Both `load_scene` and `to_spawn_specs` reject an enabled ground without a USD path (#592). The pure `to_spawn_specs` adapter checks ordered ground, light, robot and prop specs, scalar-first orientation, mobility, structural variants, and JSON serialization. The YAML `variant` must be a mapping with string set names and selections. Missing USD variant sets and selections raise errors that identify the YAML key, prim path and available choices (#650). Before resolving models, scene loading rejects material fields at the top level, in `robot`, `environment`, and `environment.light`, in object entries, and in spawn overrides (#567). It also checks the override allowlist and rejects five physics keys across robot, prop, light and ground settings, with an error directing authors to sim_asset and asset_converter. |
+| `test_scene_builder.py` | 99 | Checks YAML loading and validation, model path resolution (including `MODEL_PATH` and `package://`), instance expansion, and rejection of sensor settings in scene, robot and object entries. A temporary scene YAML is loaded and its robot spawn spec is checked against the USD under the model mount. Both `load_scene` and `to_spawn_specs` reject an enabled ground without a USD path (#592). The pure `to_spawn_specs` adapter checks ordered ground, light, robot and prop specs, scalar-first orientation, mobility, structural variants, and JSON serialization. The YAML `variant` must be a mapping with string set names and selections. Missing USD variant sets and selections raise errors that identify the YAML key, prim path and available choices (#650). Before resolving models, scene loading rejects material fields at the top level, in `robot`, `environment`, and `environment.light`, in object entries, and in spawn overrides (#567). It also checks the override allowlist and rejects five physics keys across robot, prop, light and ground settings, with an error directing authors to sim_asset and asset_converter. |
 | `test_sensor_dispatch.py` | 31 | `core` (isaac#610). In-memory USD stages exercise all five sensor types and their official APIs, depth RenderProduct targets across the stage, authored schema list operations, lidar emitter elevations, and errors for indeterminate lidars. Three cases cover depth cameras in referenced robots and in loaded and unloaded payloads. Also checks RTX extension enablement, host import safety, source citations, and both hosted installs of `usd-core`. |
 | `test_no_urdf_import.py` | 6 | Enforces the USD-only boundary and verifies that the USD helpers remain importable. |
 | `test_isaac_driver.py` | 101 | Checks that the config-only API enables WebRTC for modes 1 and 2, honors both UI settings and passes the public endpoint. Checks that the former driver shim and imports of it are absent (#645). Checks the full streaming experience in both streaming modes, the default and explicit UI settings, and rejection of an invalid picture before Kit starts. Also checks that the physics engine arguments precede `ISAAC_KIT_EXTRA_ARGS`, that Newton is read from the handoff, and that a Kit fallback or an invalid engine stops the run before the lifecycle starts. Also covers both livestream helpers, including a launch config without `disable_viewport_updates` (exactly `{"headless": True}` outside streaming, plus `hide_ui` in streaming), USD resolution, boot extension ordering, Kit-free construction, and the `SCENE` class attribute. Endpoint tests cover shell resolver parity, missing or empty configuration, invalid values, disabled streaming, and overrides from `PUBLIC_IP` and explicit Kit arguments under either endpoint name. A fake `SimulationApp` records headless mode, streaming experience, and the boot arguments followed by whitespace-split `ISAAC_KIT_EXTRA_ARGS` in `extra_args`, including the injected endpoint. The tests check caller `sys.argv` during and after construction, invalid livestream rejection before startup, signal registration and lifecycle order, traceback output before close, and `ISAAC_IO_PLUGIN` invocation and error handling before timeline play. `TestPlayTimeline` checks implementation-first warm start, package fallback, and the warning when neither manager exposes `enable_default_callbacks`. It verifies the three 60 Hz pacing settings, timeline looping and end time, then `app_utils.play()` followed by one `app_utils.update_app(steps=10)` call. Direct `SimulationApp.update()` calls fail the test. Clean exit and SIGTERM close Kit with code 0 and no traceback. A failure in `setup()` or `main()` flushes the traceback before `close(exit_code=1)`. An engine mismatch also closes Kit with code 1 before the stage opens. `TestOpenStage` covers the official stage API, both readiness conditions, timeouts, and open errors. |
@@ -685,14 +636,11 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_no_ros_isaaclab_residue.py` | 9 | `docs` (#475, #576). Checks that the convergence PRD draft is absent and scans tracked text files for its filename stem, excluding the changelog and this test inventory. Checks that the retired Action Graph guide is absent and scans active repository text files for references to it. Checks the standalone helper and no-ROS integration README for ROS and Isaac Lab terms, the image smoke test for the ROS extension, and both UID matrix files for the Lab path variable. |
 | `test_readme_multi_instance.py` | 24 | `docs`. Six checks per README across four languages (isaac#289) cover section placement, the ADR-0019 and multi_run#15 links, per-instance cache, memory and project guidance, headless ports, and the absence of personal identifiers. |
 | `test_no_ai_attribution.py` | 30 | PR commit checks (isaac#413, isaac#414). Clean commits, ordinary mentions, and human co-author names containing Claude pass. Model names and versions, anthropic.com co-author, author, or committer addresses, generation notices (including Markdown links), and session trailers flag the offending commit SHAs. Coverage includes indentation, mixed case, and versions written without a space (`Claude Sonnet4.5`, `Claude Opus4`, and `Claude-3`). With a stubbed git log, an empty range succeeds and an invalid range reports an error with exit code 2. Omitting both the range and `--stdin` is a usage error. |
-| `test_model_readme_layout.py` | 11 | `docs`. Checks the four current paths for the two listed robots, the removal of stale paths, and the sim_asset repository and README links (isaac#363). |
-| `test_standalone_smoke_matrix.py` | 12 | `core`. Three parametrized checks guard against reintroducing the USD gate. Two more verify that each case has three fields and that the runner passes `bash -n` (isaac#359). Two parser cases verify that both an empty matrix and a matrix containing only a comment yield an empty list. Four more checks cover the empty matrix exit, default paths from outside the checkout, environment overrides, and inclusion in Docker ShellCheck. One regression test expects PASS when the first marker check misses and the probe writes READY and exits before the liveness check (isaac#562). |
-| `test_standalone_scripts.py` | 9 | Checks that the standalone config enables WebRTC, rejects unsupported modes and omits the obsolete livestream key. Covers periodic timers and the smoke script’s workspace path. Guards against reintroducing `run_and_exit` and the retired OpenBase attributes. Also checks that the USD inspector stays removed and that tracked Python files contain no references to the retired extension. |
+| `test_model_mount_docs.py` | 4 | `docs`. Checks that the USD mount instructions in each README link to the asset repository alongside the setup sample and `MODEL_PATH`. |
+| `test_standalone_scripts.py` | 8 | Checks that the standalone config enables WebRTC, rejects unsupported modes and omits the obsolete livestream key. Covers periodic timers. Guards against reintroducing `run_and_exit` and the retired OpenBase attributes. Also checks that the USD inspector stays removed and that tracked Python files contain no references to the retired extension. |
 | `test_ros_scripts_removed.py` | 23 | Guards against restoring retired ROS scripts and cross-container tests, checks the no-ROS integration layout, and verifies the documentation updates. |
 | `test_repo_config.py` | 3 | Repo-level config found by onboarding. `.dockerignore` keeps the host Isaac Sim cache tree `isaac-sim/` out of the build context; Kit creates `isaac-sim/documents/Kit/shared/screenshots` with mode 000, which made `just docker build` fail with `permission denied` after the first launch. `setup.toml` `[deploy]` uses `gpu_runtime`, not the deprecated `runtime` that base warns about on every setup. The Dockerfile pre-creates `/isaac-sim/extsUser`: the experience file lists it as an extension folder, the NGC image does not ship it, and the non-root user cannot create it, so Kit scanned `~/work` instead and warned `Extensions config 'extension.toml' doesn't exist` once per top-level directory. Pure file reads. |
 | `test_test_assets.py` | 12 | Official Isaac test-asset fetch helper (`test/test_assets.py`, #324). Pins the NVIDIA Jetbot USD URL on the Omniverse S3 bucket with a version segment and SHA-256 digest; cache-hit path returns without calling `_download`; cache-miss path calls `_download`; the return value is a `Path`; an empty cache with a simulated `ConnectionError` raises `RuntimeError` naming the asset; an unknown asset name raises `KeyError`. #325 adds the pinned `nvidia_cube` entry (URL on the same bucket/version, SHA-256) and a structural guard that `test_build_scene_adapter.py` / `_build_scene_runner.py` no longer reference the removed bundled simulation example and use `fetch_test_asset`. Pure -- mocked HTTP, filesystem only. |
-| `test_output_cost_runner.py` | 37 | `core`. Pure helpers of the Kit-side cost runner `test/integration/pytest/_output_cost_runner.py` (isaac#385): seven-case table (five camera, depth and joint/IMU cases plus `lidar_3d` and `lidar_2d`) with budgets (33.3 / 16.7 / 5.0 ms), USD sensor selection for every case, `budget_ms`, `summarize`, `share_of_budget`, `is_contaminated` (host load or relative spread), `render_table` column header and one row per case, the `--noise-floor` paired-baseline mode (`noise_floor_ms`, mode-split rendering), CLI parser, absence of the retired output-mode setting, and import safety (no Isaac / ROS import at module top). |
-| `test_output_cost_doc.py` | 4 | `docs`. Structure of `doc/test/output-api-cost.md` (isaac#385): the exact column header, five case rows each with `n >= 3`, at least six table lines, budgets equal to the runner's `CASES`, and the noise floor / contaminated / host load / #365 link statements. |
 | `test_headless_smoke_wiring.py` | 6 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. |
 | `test_producer_stage_removed.py` | 22 | `docs`。確認串流來源映像的 Docker stage、驅動腳本、發佈流程與 README 版本表均已移除，並檢查 CI 設定、架構圖與受版本控制的檔案是否仍有舊引用（isaac#432）。 |
 
