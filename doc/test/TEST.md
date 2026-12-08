@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1292 tests**.
+**250 tests** total (bats). Hosted pytest collects **1293 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -10,13 +10,15 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1089 | 58 | 1263 |
+| core | 116 | 1090 | 58 | 1264 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 130 | 0 | 130 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
+
+The core hosted shell startup test applies both configuration layers to a temporary home and starts interactive Bash. It checks that a drop-in sets a shell variable and that the legacy `swc` function is absent.
 
 ## Local pre-push timing (#672)
 
