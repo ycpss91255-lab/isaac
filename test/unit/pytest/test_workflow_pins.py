@@ -6,13 +6,15 @@ import shlex
 import shutil
 import subprocess
 
-import yaml
-
 import pytest
-
-import gpu_pin
+import yaml
 from gpu_pin import (
-    CORE_GPU_PARTS, GPU_REUSABLE_MIN_TAG, GPU_REUSABLE_PATH, GPU_REUSABLE_TAG,
+    CORE_GPU_PARTS,
+    GPU_CALLER_FILES,
+    GPU_REUSABLE_MIN_TAG,
+    GPU_REUSABLE_PATH,
+    GPU_REUSABLE_TAG,
+    gpu_reusable_jobs,
     tag_at_least_min,
 )
 
@@ -20,13 +22,6 @@ pytestmark = pytest.mark.core
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 _WORKFLOWS = _REPO_ROOT / ".github" / "workflows"
-_EXPECTED_CALLERS = {
-    "main.yaml",
-    "ci-stream-smoke.yaml",
-    "ci-stream-visual-e2e.yaml",
-    "ci-headless-smoke.yaml",
-    "ci-official-native-python.yaml",
-}
 
 
 @pytest.mark.parametrize("tag", ["v0.4.0", "v0.4.1", "v0.10.0", "v1.0.0"])
@@ -41,16 +36,6 @@ def test_tag_at_least_min_rejects_ineligible_tag(tag):
     assert tag_at_least_min(tag) is False
 
 
-def _gpu_reusable_jobs():
-    """逐一列出呼叫 GPU 共用工作流程的檔名、作業名稱與設定。"""
-    for path in sorted(_WORKFLOWS.glob("*.y*ml")):
-        doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        for name, job in (doc.get("jobs") or {}).items():
-            uses = (job or {}).get("uses") or ""
-            if uses.startswith(GPU_REUSABLE_PATH + "@"):
-                yield path.name, name, job
-
-
 def _gpu_integration_job(job_id):
     """讀取 main.yaml 的指定 GPU 作業。"""
     doc = yaml.safe_load(
@@ -60,7 +45,7 @@ def _gpu_integration_job(job_id):
 
 
 def test_gpu_reusable_callers_share_one_tag():
-    tags = {job["uses"].partition("@")[2] for _, _, job in _gpu_reusable_jobs()}
+    tags = {job["uses"].partition("@")[2] for _, _, job in gpu_reusable_jobs(_WORKFLOWS)}
     assert tags == {GPU_REUSABLE_TAG}
 
 
@@ -72,13 +57,12 @@ def test_gpu_callers_are_selected_by_job_uses(tmp_path):
         f"    steps:\n      - run: echo ok  # uses: {reference}\n",
         encoding="utf-8",
     )
-    assert [(file, name, job["uses"]) for file, name, job in gpu_pin.gpu_reusable_jobs(tmp_path)] == [
-        ("ci.yml", "caller", reference)
-    ]
+    callers = [(file, name, job["uses"]) for file, name, job in gpu_reusable_jobs(tmp_path)]
+    assert callers == [("ci.yml", "caller", reference)]
 
 
 def test_every_gpu_reusable_caller_meets_minimum_tag():
-    for name, _, job in _gpu_reusable_jobs():
+    for name, _, job in gpu_reusable_jobs(_WORKFLOWS):
         ref = job["uses"]
         assert tag_at_least_min(ref.partition("@")[2]), (
             f"{name} 的 {ref} 必須使用 {GPU_REUSABLE_MIN_TAG} 以上的正式版本"
@@ -86,25 +70,23 @@ def test_every_gpu_reusable_caller_meets_minimum_tag():
 
 
 def test_gpu_reusable_callers_match_the_expected_set():
-    callers = {name for name, _, _ in _gpu_reusable_jobs()}
-    assert callers == _EXPECTED_CALLERS, (
-        f"missing={_EXPECTED_CALLERS - callers}, extra={callers - _EXPECTED_CALLERS}. "
-        "When adding or removing a caller, update _EXPECTED_CALLERS and the "
+    callers = {name for name, _, _ in gpu_reusable_jobs(_WORKFLOWS)}
+    assert callers == GPU_CALLER_FILES, (
+        f"missing={GPU_CALLER_FILES - callers}, extra={callers - GPU_CALLER_FILES}. "
+        "When adding or removing a caller, update GPU_CALLER_FILES and the "
         "doc/test/TEST.md row."
     )
 
 
-def test_dependabot_comment_matches_gpu_reusable_tag():
-    text = (_REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
-    tags = {
-        tag
-        for line in text.splitlines() if line.lstrip().startswith("#")
-        for tag in re.findall(r"gpu-self-hosted\.yml@([\w./+-]+)", line)
-    }
-    assert tags == {GPU_REUSABLE_TAG}, (
-        f".github/dependabot.yml comments must mention gpu-self-hosted.yml@{GPU_REUSABLE_TAG}; "
-        f"found tags {tags}"
-    )
+def test_dependabot_checks_workflow_dependencies_weekly():
+    path = _REPO_ROOT / ".github" / "dependabot.yml"
+    updates = yaml.safe_load(path.read_text(encoding="utf-8"))["updates"]
+    [actions] = [
+        update for update in updates
+        if update["package-ecosystem"] == "github-actions" and update.get("directory") == "/"
+    ]
+    assert actions["schedule"]["interval"] == "weekly"
+    assert actions.get("open-pull-requests-limit", 1) > 0
 
 
 @pytest.mark.parametrize(("job_id", "part"), CORE_GPU_PARTS.items())
@@ -169,7 +151,7 @@ def _check_run_scoped_reap_filter(root, inputs, job_name):
 def test_run_scoped_project_callers_pass_reap_filter():
     """清理篩選器須符合各作業腳本依執行編號設定的 Compose 專案前綴。"""
     checked = set()
-    for workflow, name, job in _gpu_reusable_jobs():
+    for workflow, name, job in gpu_reusable_jobs(_WORKFLOWS):
         if _check_run_scoped_reap_filter(_REPO_ROOT, job["with"], f"{workflow}/{name}"):
             checked.add((workflow, name))
     assert {
