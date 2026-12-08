@@ -7,7 +7,6 @@ pytestmark = pytest.mark.docs
 
 _ROOT = Path(__file__).resolve().parents[3]
 _ADR = Path("adr/0019-remove-same-repo-multi-instance.md")
-_ISSUE = "https://github.com/ycpss91255-lab/multi_run/issues/15"
 _READMES = (
     (
         "doc/operations.md",
@@ -117,11 +116,12 @@ def test_links_to_existing_adr(readme):
     assert (path.parent / _ADR).resolve().is_file()
 
 
-def test_documents_checkout_setup_and_links_to_multi_run_design(readme):
-    section = _section(readme)
-    assert "`just setup slug`" in section
-    assert "multi_run#15" in section
-    assert re.search(r"\[[^\]]+\]\(" + re.escape(_ISSUE) + r"\)", section)
+def test_operations_documents_current_checkout_setup(readme):
+    assert "`just setup slug`" in _section(readme)
+    _, lines, _ = readme
+    guide = "\n".join(lines)
+    for historical_detail in ("multi_run/issues/15", "multi_run/issues/44", "2026-05-21"):
+        assert historical_detail not in guide
 
 
 def test_documents_per_instance_cache_and_project(readme):

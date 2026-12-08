@@ -94,13 +94,11 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 執行多個 instance
 
-每個 checkout 執行一個 instance，平行執行時請使用獨立的 checkout，並在各自的目錄執行 `just setup slug`（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)、[multi_run#15 設計討論](https://github.com/ycpss91255-lab/multi_run/issues/15)）。
+每個 checkout 執行一個 instance，平行執行時請使用獨立的 checkout，並在各自的目錄執行 `just setup slug`（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)）。
 
 - 手動以 Compose 啟動的專案，請用 `docker compose -p <name> down` 停止，其中 `<name>` 須與啟動時的專案名稱相同。
 - 每個 instance 都必須有獨立的 `isaac-sim/` 快取與資料目錄樹。共用可寫入的快取目錄會破壞執行中 instance 的 Kit 快取，而且不會出現警告。詳見 [Cache 路徑](#cache-路徑)。
 - 平行執行 headless instance 不需覆寫連接埠。只有串流時才需要覆寫。
-
-[歷史顯存量測紀錄（multi_run#44）](https://github.com/ycpss91255-lab/multi_run/issues/44)
 
 ## 模型掛載與場景 YAML
 
@@ -248,8 +246,6 @@ Kit 將執行狀態寫入 `${WS_PATH}/isaac-sim/`。請在 `.env.generated` 確�
 一般作業會將種子複製到同層的 `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>`。作業成功時取得鎖並替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 **final_acceptance** 或設定 `ISAAC_CI_COLD_CACHE=1` 都會使用空快取，結束後直接丟棄。Runner 會清理超過一天的殘留執行目錄，並保留最近使用的兩組鍵值。
 
 推送 RC 標籤（`vX.Y.Z-rcN`）或修補標籤（`vX.Y.Z`，Z > 0）會執行所有 CI 群組，並將 `ISAAC_CI_COLD_CACHE=1` 傳給 GPU 工作。`gate` 中每個工作都須成功，包括 `stream-visual-e2e`；缺少結果或略過工作都會擋下發布。
-
-2026-05-21 以前的 layout（`cache/{kit,ov,pip,glcache,computecache}`、flat `logs/`、flat `data/`)會在升版後第一次跑 `./script/init_isaac_dirs.sh` 自動 migrate 到新的 namespaced path(issue #21 fix-A）。已累積的 shader / pip / compute cache 透過 mv 保留。
 
 `isaac-sim/documents/Kit/shared/screenshots` 不存在時，Kit 會以 mode 000 建立它。`init_isaac_dirs.sh` 會預先以 0755 建立，並修復 mode 000 的目錄。
 

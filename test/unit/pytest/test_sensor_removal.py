@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 pytestmark = pytest.mark.core
 
@@ -39,21 +40,22 @@ def test_no_references_to_yaml_sensor_creation():
     assert result.returncode == 1, result.stdout or result.stderr
 
 
-@pytest.mark.parametrize(("directory", "module"), [
-    ("framework", "isaac_devkit." + "sensors"),
-    ("framework", "isaac_devkit.sensor_" + "prim"),
-    ("src/script", "camera_setup"),
-    ("src/script", "sensor_setup"),
+@pytest.mark.parametrize("module", [
+    "isaac_devkit." + "sensors",
+    "isaac_devkit.sensor_" + "prim",
 ])
-def test_yaml_sensor_modules_removed(directory, module, monkeypatch):
-    root = ROOT / directory
-    path = root / (module.replace(".", "/") + ".py")
-    monkeypatch.syspath_prepend(str(root))
+def test_yaml_sensor_modules_removed(module, monkeypatch):
+    path = FRAMEWORK / (module.replace(".", "/") + ".py")
+    monkeypatch.syspath_prepend(str(FRAMEWORK))
     assert not os.path.lexists(path), path
     assert importlib.util.find_spec(module) is None, module
 
 
-@pytest.mark.parametrize("kind", ["camera", "imu", "lidar"])
-def test_shipped_sensor_configs_removed(kind):
-    configs = ROOT / "src/config" / kind
-    assert not [p for p in configs.rglob("*") if p.suffix.lower() in {".yaml", ".yml"}]
+def test_shipped_sensor_configs_removed():
+    config_dir = ROOT / "config"
+    assert config_dir.is_dir()
+    for path in config_dir.rglob("*"):
+        name = path.name.lower().removesuffix(".example")
+        if path.is_file() and name.endswith((".yaml", ".yml")):
+            config = yaml.safe_load(path.read_text(encoding="utf-8"))
+            assert not (isinstance(config, dict) and "sensor" in config), path

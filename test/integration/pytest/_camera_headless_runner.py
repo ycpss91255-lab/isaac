@@ -2,7 +2,6 @@ import argparse
 import ctypes
 import os
 import sys
-from pathlib import Path
 
 from _kit_boot import time_kit_boot
 
@@ -27,10 +26,7 @@ def _main() -> None:
 
     os.environ["ISAAC_LIVESTREAM"] = "0"
 
-    script_dir = Path(args.script_dir).resolve()
-    framework_dir = script_dir.parents[1] / "framework"
-    if framework_dir.is_dir() and str(framework_dir) not in sys.path:
-        sys.path.insert(0, str(framework_dir))
+    sys.path.insert(0, args.script_dir)
 
     try:
         from isaac_devkit.driver import IsaacDriver
