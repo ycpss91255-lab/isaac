@@ -3,10 +3,10 @@
 _hy_extract_scalar() {
   awk -v key="$2" '
     $0 ~ ("^[[:space:]]*" key ":") {
-      sub(/^[[:space:]]*[^:]*:[[:space:]]*/, "")  # strip key + colon + ws
-      sub(/[[:space:]]*#.*$/, "")                 # drop inline comment
-      gsub(/"/, "")                               # drop quotes
-      gsub(/^[[:space:]]+|[[:space:]]+$/, "")     # trim
+      sub(/^[[:space:]]*[^:]*:[[:space:]]*/, "")
+      sub(/[[:space:]]*#.*$/, "")
+      gsub(/"/, "")
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "")
       print
       exit
     }
