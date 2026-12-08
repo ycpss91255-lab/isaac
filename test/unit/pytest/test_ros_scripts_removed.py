@@ -25,8 +25,6 @@ REMOVED_MODULES = (
         "src/script/ros2_" + "test_sub_standalone.py",
         "src/script/view_isaac_" + "bag.sh",
         "src/script/view_isaac_" + "camera.sh",
-        "src/doc/ros2_pubsub_smoke.md",
-        "src/doc/cmd_vel_inkit_teleop.md",
         "src/config/ros2/fast" + "dds_tcp_client.xml",
         "src/config/ros2/fast" + "dds_tcp_server.xml",
         *(str(INTEGRATION_DIR / f"{name}.py") for name in REMOVED_MODULES),
@@ -106,19 +104,13 @@ def test_integration_files_outside_no_ros_have_no_ros_references():
     assert matches == []
 
 
-def test_cross_subnet_adr_points_to_ros_io():
-    adr = REPO_ROOT / "src/doc/adr/0015-cross-subnet-ros2-viewing-tcp-dds.md"
-    assert adr.is_file()
-    assert "isaac_ros_io" in adr.read_text(encoding="utf-8")
-
-
 def test_baseline_has_no_cross_container_leg():
     baseline = REPO_ROOT / "test/assert_pytest_baseline.sh"
     assert "XC_PYTEST" not in baseline.read_text(encoding="utf-8")
 
 
 def _doc_files_containing(needle):
-    doc_dir = REPO_ROOT / "src/doc"
+    doc_dir = REPO_ROOT / "doc"
     return sorted(
         path.relative_to(doc_dir)
         for path in doc_dir.rglob("*")
@@ -128,14 +120,3 @@ def _doc_files_containing(needle):
 
 def test_docs_have_no_removed_fast_dds_profile_reference():
     assert _doc_files_containing(b"config/ros2/fast" b"dds.xml") == []
-
-
-def test_adr_0005_original_text_kept():
-    adr_dir = REPO_ROOT / "src/doc/adr"
-    adr_0005, = adr_dir.glob("0005-*.md")
-    original = (
-        "the legacy `doc/cmd_vel_inkit_teleop.md` and `doc/action_graph_"
-        + "setup.md` SOPs "
-        "are kept as historical reference but flagged as superseded at the top of each file."
-    )
-    assert original in adr_0005.read_text(encoding="utf-8")

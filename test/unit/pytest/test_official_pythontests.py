@@ -64,7 +64,6 @@ for index, arg in enumerate(args):
         paths[target] = source
 command = args[args.index("fixture/isaac:test") + 1:]
 if "--bucket" not in args:
-    # Execute the patch step with the same command and image inputs as CI.
     os.execv("/bin/bash", ["bash", *(paths.get(arg, arg) for arg in command)])
 bucket = args[args.index("--bucket") + 1]
 if bucket == "sensors":
@@ -117,7 +116,6 @@ mode = os.environ["MODE"] if bucket == os.environ.get("MODE_BUCKET", "asset") el
 if mode in ("hang-empty", "hang-truncated"):
     if mode == "hang-truncated":
         report.write_text("<testsuite")
-    # The named container survives termination of the fake Docker client.
     running = Path("running-" + os.environ["FIXTURE_CONTAINER_NAME"])
     running.touch()
     deadline = time.monotonic() + 10
@@ -163,7 +161,6 @@ if bucket == "core":
         names.append("test_other")
     write_kit_results("isaacsim.core.experimental.actuators", names, skipped=True)
 if bucket == "sensors":
-    # Isaac Sim 6.2.0.1 run_tests.py forwards the same script_args to each launcher.
     for script in Path(__file__).with_name("tests").glob("tests-isaacsim.sensors*.sh"):
         subprocess.run([str(script), "--no-window", *settings], check=True)
     names = [

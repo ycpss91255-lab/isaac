@@ -10,7 +10,7 @@ import pytest
 pytestmark = pytest.mark.stream
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SMOKE_SCRIPT = REPO_ROOT / "src/script/standalone_livestream_smoke.py"
+SMOKE_SCRIPT = REPO_ROOT / "script/standalone_livestream_smoke.py"
 sys.path.insert(0, str(REPO_ROOT / "framework"))
 
 from isaac_devkit import driver  # noqa: E402

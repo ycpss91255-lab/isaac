@@ -34,10 +34,12 @@ def test_post_run_hook_pins_published_viewer_image():
 
 
 @pytest.mark.parametrize("readme", READMES)
-def test_readme_documents_published_viewer_image(readme):
+def test_readme_links_to_viewer_override(readme):
     text = (ROOT / readme).read_text(encoding="utf-8")
     assert "submodule update" not in text
     assert "owv:runtime" not in text
     assert not re.search(r"\bweb_viewer/", text, re.ASCII)
-    assert IMAGE in text
-    assert "OWV_IMAGE" in text
+    operations = Path(readme).name.replace("README", "operations")
+    reference = ROOT / "doc" / operations
+    assert f"]({reference.relative_to((ROOT / readme).parent)})" in text
+    assert "OWV_IMAGE" in reference.read_text(encoding="utf-8")

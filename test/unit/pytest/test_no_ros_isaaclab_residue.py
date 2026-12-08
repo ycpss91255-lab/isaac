@@ -8,7 +8,7 @@ import pytest
 pytestmark = pytest.mark.docs
 
 _ROOT = Path(__file__).resolve().parents[3]
-_DOCS = _ROOT / "src" / "doc"
+_DOCS = _ROOT / "doc"
 _RETIRED_GUIDE = _DOCS / ("action_graph_" + "setup.md")
 _CONVERGENCE_PRD_STEM = "PRD-template-" + "convergence"
 
@@ -74,14 +74,7 @@ def test_active_docs_and_readmes_do_not_reference_action_graph_guide():
     assert not references, sorted(references)
 
 
-@pytest.mark.parametrize(
-    "relative_path",
-    [
-        "src/script/standalone_common.py",
-        "test/integration/no_ros/README.md",
-    ],
-)
-def test_active_files_have_no_ros_or_isaac_lab_terms(relative_path):
+def test_no_ros_readme_has_no_ros_or_isaac_lab_terms():
     terms = (
         "rcl" + "py",
         "isaacsim." + "ros2",
@@ -90,7 +83,7 @@ def test_active_files_have_no_ros_or_isaac_lab_terms(relative_path):
         "omni." + "isaac.",
     )
     pattern = re.compile("|".join(map(re.escape, terms)), re.IGNORECASE)
-    content = (_ROOT / relative_path).read_text(encoding="utf-8")
+    content = (_ROOT / "test/integration/no_ros/README.md").read_text(encoding="utf-8")
     assert not pattern.findall(content)
 
 

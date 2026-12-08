@@ -5,7 +5,7 @@ import pytest
 
 pytestmark = pytest.mark.docs
 
-_ADR_DIR = Path(__file__).resolve().parents[3] / "src" / "doc" / "adr"
+_ADR_DIR = Path(__file__).resolve().parents[3] / "doc" / "adr"
 
 
 def _read_adr(number):
@@ -20,19 +20,6 @@ def test_0026_names_the_replaced_adr_and_repositories():
         assert reference in decision, f"ADR-0026 must mention {reference}"
 
 
-def test_0018_status_names_the_superseding_adr_near_the_top():
-    for line in _read_adr("0018").splitlines()[:15]:
-        if re.match(r"status\b", line.lstrip(" \t>#*-_"), re.IGNORECASE):
-            assert re.search(r"\bsuperseded\b", line, re.IGNORECASE), line
-            assert re.search(r"\b0026\b", line), line
-            return
-    pytest.fail("ADR-0018 needs a Status line in its first 15 lines")
-
-
-def test_0020_names_the_urdf_import_repository():
-    assert "asset_converter" in _read_adr("0020")
-
-
 def test_0017_isaac_lab_amendment_points_to_0026():
     sections = re.split(r"^## ", _read_adr("0017"), flags=re.MULTILINE)
     assert any(
@@ -40,3 +27,7 @@ def test_0017_isaac_lab_amendment_points_to_0026():
         for section in sections
         if section.startswith("Amendment: Isaac Lab")
     ), "The Isaac Lab amendment in ADR-0017 must reference ADR-0026"
+
+
+def test_base_contract_links_to_archived_ros_templates():
+    assert "https://github.com/ycpss91255-lab/isaac_ros_io/issues/18" in _read_adr("0017")

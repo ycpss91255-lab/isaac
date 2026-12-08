@@ -51,7 +51,7 @@ _PATH_RULES = (
         "script/runheadless-host-config.sh",
         "script/host_yaml.sh",
         "script/hooks/post/*",
-        "src/script/standalone_livestream_smoke.py",
+        "script/standalone_livestream_smoke.py",
         ".github/workflows/ci-stream-*",
     )),
     ("gui", ("script/ci/gui_*", "test/gui/*", ".github/workflows/ci-gui-*")),
