@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1294 tests**.
+**250 tests** total (bats). Hosted pytest collects **1295 tests**.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -12,7 +12,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1087 | 58 | 1261 |
+| core | 116 | 1088 | 58 | 1262 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
@@ -589,7 +589,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_git_common_mount.py` | 3 | `core` (#574). Checks that a normal clone needs no extra mount, a linked worktree mounts its shared Git directory at the same absolute path, and both hosted pytest Docker commands reference the helper. |
 | `test_operator_volumes.py` | 20 | `core`. Checks the pre-run hook’s advisory volume coverage against base’s TOML merge rules (isaac#528). Checks that missing bind sources are reported after cache initialization with resolved paths and a mkdir hint. Covers existing files and directories, relative operator mounts, home-directory expansion, named volumes, undefined variables, multiple missing sources and TOML parse warnings (isaac#603). Checks mounts for the selected stage, the `test` service alias, and command arguments resembling a target flag. A missing source in an inactive stage allows startup (isaac#631). |
 | `test_dockerfile_sim_dependencies.py` | 2 | `core`. The Dockerfile omits optional training and URDF packages and uses the NumPy bundled by NVIDIA (isaac#480). |
-| `test_setup_isaac_sample.py` | 15 | `core`. Checks the model search path, read-only model mount, repository mounts and environment after merging TOML layers, absence of personal paths and URDF references, and the sample and scene recipe in all four READMEs (#338, #336). |
+| `test_setup_isaac_sample.py` | 16 | `core`. Checks the model search path, read-only model mount, repository mounts and environment after merging TOML layers, absence of personal paths and URDF references, and the documented just commands in all four READMEs. Runs the setup steps with inherited mounts and with a pre-existing local mount, then checks the headless launch sequence (#338, #336). |
 | `test_stage_names_docs.py` | 5 | `docs` (isaac#86). Checks the driver stage name and all four viewer guides for stream build, idle startup, workload commands, browser address and shutdown. |
 | `test_arch_overview.py` | 8 | `docs` (isaac#274). Checks the [architecture overview](../arch/overview.html), ADR rows and links, numbered sections, SVG labels and captions, dark mode, and restrictions on scripts, disclosures and external images. |
 | `test_check_stale_naming.py` | 14 | `core`. Checks retired-name boundaries, path exclusions, and one allowed occurrence per phrase per line. Covers working-tree edits, file and line diagnostics, missing Git or checkout, and the move from Bats to a `core-unit` step after checkout (isaac#458). |

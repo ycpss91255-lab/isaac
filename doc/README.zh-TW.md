@@ -127,12 +127,14 @@ just docker stop
 
 ## 掛載本機 USD 模型
 
-將 `setup.isaac_sample.toml` 的掛載與 `MODEL_PATH` 設定合併到現有的 `setup.local.toml`，保留映像與 project 設定。本機 `[[volumes]]` 會取代整份清單，請帶上原有的每個掛載。模型來源填已存在的目錄，容器內保留唯讀目標 `~/models/sim_asset`。額外模型目錄以冒號分隔加入 `MODEL_PATH`。[USD 資產](https://github.com/ycpss91255-lab/sim_asset)
-
-依上方步驟重新啟動 headless，套用新的掛載。下列檔名請換成自己的 USD。若要使用自訂 driver，在指令末尾加入 `--driver drivers/my_driver.py`。
+用 `just docker build -t headless` 建置 headless 映像。若此 checkout 的容器正在執行，先用 `just docker stop` 停止。將 `/path/to/models` 換成存放 [USD 資產](https://github.com/ycpss91255-lab/sim_asset) 的絕對路徑（不可含空白）。掛載只需新增一次。`my robot.usd` 請換成該目錄下的檔名。
 
 ```bash
-just run scene "../models/sim_asset/my robot.usd"
+just docker setup add --local volumes.mount "/path/to/models:/models:ro"
+just docker setup set --local environment.env_10 "MODEL_PATH=/models"
+just docker setup apply
+just docker run -t headless -d
+just run scene "/models/my robot.usd"
 ```
 
 ## 測試與發版驗證
