@@ -65,6 +65,16 @@ def test_first_launch_configures_checkout_before_apply():
 
 
 @pytest.mark.parametrize("readme", READMES)
+def test_prerequisites_list_host_python3(readme):
+    host_command = re.compile(r"^[ \t]+@?(?:exec[ \t]+)?python3\b", re.MULTILINE)
+    recipes = (ROOT / "script").rglob("justfile*")
+    if any(host_command.search(recipe.read_text(encoding="utf-8")) for recipe in recipes):
+        paragraphs = (ROOT / readme).read_text(encoding="utf-8").split("\n\n")
+        prerequisites = next(p for p in paragraphs if "NVIDIA Container Toolkit" in p)
+        assert re.search(r"\bpython3\b", prerequisites), f"{readme} prerequisites must list python3"
+
+
+@pytest.mark.parametrize("readme", READMES)
 def test_contents_link_to_each_workflow(readme):
     path = ROOT / readme
     content = path.read_text(encoding="utf-8")
