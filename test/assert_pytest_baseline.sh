@@ -162,20 +162,21 @@ docker run --rm --user "${RUN_AS}" -e HOME=/tmp -e FORBIDDEN_NAMES -e GROUP="${G
   pip install --quiet --user pyyaml pytest pytest-cov numpy usd-core "rust-just==${just_version}"
   export PATH="$HOME/.local/bin:$PATH"
   cd framework
-  if [ "${GROUP}" = core ]; then
-    set -- --junitxml=/tmp/hosted-junit.xml -rA
-  fi
+  case "${GROUP}" in
+    core|headless) set -- --junitxml=/tmp/hosted-junit.xml -rA ;;
+  esac
   rc=0
   python -m pytest ../test/unit/pytest/ '"${PYTEST_SELECT}"' \
     -p no:cacheprovider "$@" '"${PYTEST_COV}"' || rc=$?
-  if [ "${GROUP}" = core ]; then
+  if [ "$#" -gt 0 ]; then
     python - <<"PY"
+import os
 import sys
 import xml.etree.ElementTree as ET
 
 report = ET.parse("/tmp/hosted-junit.xml")
 if any(int(suite.attrib["skipped"]) > 0 for suite in report.iter("testsuite")):
-    sys.exit("core group has skipped tests (a skipped test is not a pass)")
+    sys.exit(os.environ["GROUP"] + " group has skipped tests (a skipped test is not a pass)")
 PY
   fi
   [ "${rc}" -eq 0 ] || { [ -n "${GROUP}" ] && [ "${rc}" -eq 5 ]; } || exit "${rc}"
