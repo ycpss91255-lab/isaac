@@ -78,35 +78,16 @@ def load_io_plugin(spec: str):
 
 
 def parse_livestream_env(env_value: Optional[str]) -> Dict[str, Any]:
-    """Translate the ``ISAAC_LIVESTREAM`` env value into SimulationApp kwargs.
+    """Build a launch config for callers using SimulationApp(config).
 
-    Values follow the docker stage convention introduced in
-    `ycpss91255-lab/isaac#28`:
-
-    - unset / empty / ``"0"`` -> headless, no streaming. Used by the
-      ``headless`` Docker stage where Kit boots without a window or
-      WebRTC publisher.
-    - ``"1"`` -> native streaming. Kit's legacy streaming protocol.
-    - ``"2"`` -> WebRTC streaming with raytraced lighting.
-
-    Raising on unknown values rather than silently defaulting catches
-    typos in compose / .env files at boot time instead of producing a
-    confused-looking idle container.
+    Modes 1 and 2 enable WebRTC on the default Python experience.
     """
-    if env_value is None or env_value == "" or env_value == "0":
-        return {"headless": True}
-    if env_value == "1":
-        return {"headless": False, "livestream": 1}
+    config, experience = parse_livestream_simulation_app(env_value)
+    if experience is not None:
+        config["extra_args"].extend(["--enable", "omni.kit.livestream.app"])
     if env_value == "2":
-        return {
-            "headless": False,
-            "livestream": 2,
-            "renderer": "RaytracedLighting",
-        }
-    raise ValueError(
-        f"unsupported ISAAC_LIVESTREAM value {env_value!r}; "
-        "expected one of '', '0', '1', '2'"
-    )
+        config["renderer"] = "RaytracedLighting"
+    return config
 
 
 def _host_setting(name: str) -> Optional[str]:
