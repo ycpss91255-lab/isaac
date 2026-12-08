@@ -1,6 +1,6 @@
 # TEST.md
 
-**251 tests** total (bats). Hosted pytest collects **1354 tests**.
+**251 tests** total (bats). Hosted pytest collects **1356 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,7 +16,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 117 | 1126 | 57 | 1300 |
+| core | 117 | 1128 | 57 | 1302 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
@@ -619,6 +619,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_repository_purity.py` | 1 | `core` (#136). Reports tracked text lines containing `forklift` or `modela` outside the documented exceptions. |
 | `test_git_common_mount.py` | 3 | `core` (#574). Checks that a normal clone needs no extra mount, a linked worktree mounts its shared Git directory at the same absolute path, and both hosted Docker invocations receive the common directory as a volume during execution and collection. |
 | `test_operator_volumes.py` | 20 | `core`. Checks the pre-run hook’s advisory volume coverage against base’s TOML merge rules (isaac#528). Checks that missing bind sources are reported after cache initialization with resolved paths and a mkdir hint. Covers existing files and directories, relative operator mounts, home-directory expansion, named volumes, undefined variables, multiple missing sources and TOML parse warnings (isaac#603). Checks mounts for the selected stage, the `test` service alias, and command arguments resembling a target flag. A missing source in an inactive stage allows startup (isaac#631). |
+| `test_dockerfile_apt_mirror.py` | 2 | `core`. Runs the Dockerfile mirror command on deb822 sources with and without a legacy `sources.list`. Checks the archive mirror and the original security URI. |
 | `test_dockerfile_sim_dependencies.py` | 2 | `core`. The Dockerfile omits optional training and URDF packages and uses the NumPy bundled by NVIDIA (isaac#480). |
 | `test_setup_isaac_sample.py` | 16 | `core`. Applies the documented model mount to TOML layers, checks existing volumes and environment settings, and verifies the headless scene command with ground and sensor outputs in all four READMEs (#338, #336). |
 | `test_readme_image_differences.py` | 4 | `docs`. Checks the pinned NVIDIA image, build stages, source links for the comparison rows and tracking issues for temporary workarounds. |

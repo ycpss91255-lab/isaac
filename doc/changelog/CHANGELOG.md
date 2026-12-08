@@ -133,6 +133,7 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- Ubuntu 映像建置會將傳統 `sources.list` 與 deb822 `*.sources` 的 archive URI 指向設定的 APT 鏡像站，並保留 `security.ubuntu.com`（#754）。
 - PR 變更 `script/local/run/` 下的檔案時，CI 會執行 core、headless 與 stream 測試，涵蓋場景與串流兩種啟動方式（#754）。
 - GPU 測試依 `GPU_JUNIT_PATH` 清除並讀取同一份 JUnit 報告。路徑以儲存庫根目錄為基準，指定絕對路徑時以狀態碼 2 結束（#754）。
 - `just run scene` 載入 USD 時，會針對有 `Physics` 變體集但尚未選取變體的 prim 發出警告，列出該 prim 的可用變體名稱（#734）。
