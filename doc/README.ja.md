@@ -84,6 +84,8 @@ just run scene "models/my robot.usd" --driver "drivers/my driver.py"
 
 ROS I/O を使うには、コンテナの環境変数に `ISAAC_IO_PLUGIN=module:function` を設定します。ドライバーは再生前にプラグインを呼び出します。未設定または空の場合、既定のドライバーは ROS モジュールを読み込みません。
 
+D455 のカラー画像と深度画像を RViz で表示するには、ロボットの ROS bring-up に合わせてトピックと固定フレームを設定してください。 [元の設定と引き継ぎ記録](https://github.com/ycpss91255-lab/isaac_ros_io/issues/20)
+
 単体の Python サンプルを実行する場合は、[Isaac Sim 公式サンプル](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/introduction/examples.html#standalone-examples)からヘッドレスで実行できるスクリプトを選び、`path/to/your_scene.py` をコンテナ内のパスに置き換えてください。相対パスの起点はリポジトリのルート（`~/work`）です。
 
 ```bash
@@ -144,6 +146,8 @@ Kit は起動のたびに、実行に影響しない警告をいくつか出力�
 - 1 つの image はまだ共有される：毎回の build で lint/bats 用ツール image `test-tools:<base バージョン>`も build され、その名前は pin した base バージョンだけで決まる。同じ base バージョンを pin する host 上のすべての checkout と repo が同じ tag を書き込むため、別の checkout が build 中かもしれないときは削除しないこと。`just docker build --clean-tools` は全員の分をまとめて削除する。これは base の `build.sh` に由来し、上流では [base#1551](https://github.com/ycpss91255-lab/base/issues/1551) で追跡している。
 - isolate 前に起動した container は共有 project に残る。`docker compose -p <hub>-isaac ps -a` で一覧し、自分のものを名前で停止する。`ISAAC_ALLOW_SHARED_IDENTITY=1 just docker stop` は共有 project 全体（別の checkout の container を含む）を停止する。
 
+削除対象の worktree を確認するには、[software_factory の worktree-tools](https://github.com/ycpss91255-lab/software_factory/tree/agent/worktree-tools) で `scripts/worktree-prune.sh <workspace> --dry-run` を実行します。従来の `just cleanup-merged` とマージ手順の移管状況は[引き継ぎの issue](https://github.com/ycpss91255-lab/software_factory/issues/618)で確認できます。
+
 ### 複数 instance の並列実行
 
 この repo は checkout ごとに 1 つの instance を起動する設計を採用し、同じ checkout で複数の instance を管理する独自の仕組みを削除した（[ADR-0019](../src/doc/adr/0019-remove-same-repo-multi-instance.md)）。N 個の instance を実行するには、multi_run からこの repo の `compose.yaml` を使って N 回起動する。設計の詳細は [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15) を参照。
@@ -156,7 +160,8 @@ Kit は起動のたびに、実行に影響しない警告をいくつか出力�
 
 ## ローカルの USD モデルをマウントする
 
-Isaac にはサンプルモデルが同梱されていません。`sim_asset` の USD モデル、または `asset_converter` で変換した USD モデルを使ってください。
+[sim_asset](https://github.com/ycpss91255-lab/sim_asset) や `asset_converter` の出力先など、USD モデルを格納したディレクトリをマウントします。シーン YAML 内の相対モデルパスは、`MODEL_PATH` に列挙したコンテナ内のディレクトリを左から順に検索して解決します。
+シーン YAML は利用側のプロジェクトに置き、`robot.model` には `MODEL_PATH` に含まれるディレクトリを起点としたロボット USD の相対パスを指定してください。
 
 シーン YAML で `environment.ground_plane: true` を指定する場合は、地面の USD ファイルのパスを `environment.ground_overrides.usd_path` に設定してください。例えば、`sim_asset` の `env/room/ground` モデルを変換し、出力した USD のパスを指定できます。パスを省略すると `ValueError` が発生します。従来の `ground_overrides.size` 設定は削除し、寸法はアセット側で指定してください。
 
@@ -286,6 +291,8 @@ export ISAAC_IO_PLUGIN='my_pkg.io:setup_io'
 ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 ```
 
+ベースリポジトリから ROS 2 アプリのテンプレートを削除しました。以前の Python と C++ のパッケージおよび移管の検討状況は[下流の Issue](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18)を参照してください。
+
 ### Python 出力 API（isaac#365）
 
 `isaac_devkit.output.setup_output` は常に ROS を介さずにシミュレーションデータを Python コールバックへ渡します。出力方式を選ぶために環境変数を読み取ることはありません。種別：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`、順序 `w, x, y, z`）、`lidar_3d`（C 連続の float32 `(N, 3)` 配列。各行はメートル単位の XYZ 座標）、`lidar_2d`（`ranges` は距離［メートル］、`angles` は角度［ラジアン］。どちらも長さ N の float32 ベクトルで、USD の LiDAR 設定に基づく固定グリッドを方位角の昇順に並べる。未検出のビンには `-1`、同じビンに複数の反射がある場合は最後の GMO の距離を格納する）。コンシューマが登録された種別だけ GPU から CPU へコピーします。ROS 出力は `isaac_ros_io` が `ISAAC_IO_PLUGIN` を通じて提供します（ADR-0025 は新しい決定に置き換えられました）。
@@ -307,6 +314,8 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 # per app.update():
 out.step()
 ```
+
+1 ステップあたりのコストの測定方法と再現手順は、[OutputHub ベンチマークの引き継ぎ記録](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)を参照してください。
 
 ## Cache レイアウト
 
@@ -384,7 +393,7 @@ GUI の実行時テストは Docker 内で GLX 対応の Xvfb を起動し、Cub
 
 GUI を変更した PR には、シーンを読み込んだ画面のスクリーンショットまたは録画を添付し、実行コマンド、GPU 型番、ドライバーのバージョンを記載してください。詳しくは[貢献ガイド](../CONTRIBUTING.md)を参照してください。
 
-stream グループの GPU ジョブ `stream-visual-e2e` は stream ステージを起動し、赤いテスト用キューブが映ったフレームを Chromium が継続して受信できることを確認します。
+GPU ジョブ `stream-smoke` はクライアントを接続し、ストリームが動作し続けることを確認します。`stream-visual-e2e` は、赤いテスト用キューブが映ったフレームを Chromium が継続して受信できることを確認します。
 
 `core-gpu-pythontests-asset` ジョブは Isaac Sim 公式の `asset` と `deprecated` の Python テストを順に実行し、両方の JUnit レポートを `official-tests-pythontests-asset` アーティファクトに保存します。
 
@@ -424,3 +433,5 @@ CI の `core-gpu-pythontests-core` と `core-gpu-pythontests-sensors` ジョブ�
 ## リリース候補から正式版を公開する
 
 メジャーまたはマイナーバージョン（`vX.Y.0`）の公開時、CI は正式タグと同じバージョンで番号が最大の `vX.Y.0-rcN` を比較します。Git tree が一致し、その RC タグとコミットに対する直近の push で `main.yaml` が成功した場合に公開します。正式タグではテストとイメージビルドを省略します。ローカルでは全タグを取得し、Actions の読み取り権限で `gh` にログインしてから、`script/ci/check_release_tree.sh v1.2.0` のバージョンを公開対象に置き換えて実行してください。
+
+昇格前に、[リリース候補とパッチ版の検証項目](test/TEST.md#rc-and-patch-release-checks-673)に沿って RC の CI 結果を確認してください。

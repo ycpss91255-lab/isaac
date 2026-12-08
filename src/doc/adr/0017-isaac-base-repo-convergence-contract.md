@@ -1,8 +1,10 @@
 # Isaac Base Repo Convergence: `isaac_devkit` Contract, Scene/Sensor Schema, and Test Contract
 
 This repo converges from a research+env monorepo into the Isaac robot-simulation **base repo**:
-env (Dockerfile / `.base` / compose) + a mounted `isaac_devkit` Python framework +
-ROS 2 application templates. Application assets are maintained in sim_asset. The convergence
+env (Dockerfile / `.base` / compose) and a mounted `isaac_devkit` Python framework.
+The original ROS 2 app templates are linked from
+[isaac_ros_io#18](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18).
+Application assets are maintained in sim_asset. The convergence
 PRD documented the full rationale before its deletion in #576. The decisions are recorded in
 [ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16). This ADR is
 the **committed architecture contract** (PRD "Finalized Issue Breakdown" row 2, issue #128):
@@ -135,8 +137,7 @@ The cross-container Jetbot test (#325) exercises both sides of the topology:
   OmniGraph -> ROS 2 publish chain. Inbound: `ros_io` uses an **OmniGraph ROS 2 Subscribe node
   whose output is read from a graph attribute** — no rclpy executor is spun up, which sidesteps
   the rclpy/Kit signal-init ordering conflict.
-- **App side**: an ament package (templates for both `ament_python` and `ament_cmake`) runs in
-  a sibling ROS 2 Humble container; algorithms stay standard ROS 2.
+- **App side**: a downstream ament package runs in a sibling ROS 2 Humble container.
 
 The framework owns the bridge wiring in both directions; controller logic stays in driver
 subclasses (controller abstraction deferred until a third robot — Rule of Three).
@@ -147,7 +148,7 @@ subclasses (controller abstraction deferred until a third robot — Rule of Thre
 
 | Axis | Scope | Runner |
 |---|---|---|
-| Lint | ShellCheck / Hadolint / ruff / mypy / ament_lint, zero tolerance | hosted |
+| Lint | ShellCheck / Hadolint / ruff / mypy, zero tolerance | hosted |
 | Smoke | env + wrapper + hooks (bats) | hosted |
 | Unit | framework pure surface + import-safety, no Isaac | hosted |
 | Integration | end-to-end Isaac scenes using official assets | self-hosted GPU |

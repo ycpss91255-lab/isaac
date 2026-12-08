@@ -17,7 +17,7 @@ from isaac_devkit import scene as scene_builder
 
 pytestmark = pytest.mark.core
 
-OPENBASE_MODEL = "usd/robot/guiritter/openbase/openbase.usda"
+ROBOT_MODEL = "usd/robot/test_robot.usda"
 PREFIXED_OBJECT_MODEL = Path("model") / "usd" / "object/pallet/pallet.usd"
 GROUND_ENVIRONMENT = {
     "ground_plane": True,
@@ -29,7 +29,7 @@ GROUND_ENVIRONMENT = {
 def model_root(tmp_path, monkeypatch):
     """Mount a temporary model repository through MODEL_PATH."""
     root = tmp_path / "sim_asset"
-    robot = root / OPENBASE_MODEL
+    robot = root / ROBOT_MODEL
     robot.parent.mkdir(parents=True)
     robot.write_text("#usda 1.0")
 
@@ -54,7 +54,7 @@ def repo_root(tmp_path, model_root):
 def minimal_scene(repo_root):
     cfg = {
         "robot": {
-            "model": OPENBASE_MODEL,
+            "model": ROBOT_MODEL,
             "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
         },
     }
@@ -68,7 +68,7 @@ def minimal_scene(repo_root):
 def full_scene(repo_root):
     cfg = {
         "robot": {
-            "model": OPENBASE_MODEL,
+            "model": ROBOT_MODEL,
             "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
         },
         "objects": [
@@ -91,18 +91,18 @@ def full_scene(repo_root):
     return path
 
 
-def test_sensor_test_bench_robot_model_is_mount_relative():
-    repo_root = Path(__file__).resolve().parents[3]
-    scene_path = repo_root / "src/scene/sensor_test_bench.yaml"
-    scene = yaml.safe_load(scene_path.read_text(encoding="utf-8"))
-    assert scene["robot"]["model"] == "usd/robot/guiritter/openbase/openbase_l2.usda"
+def test_scene_resolves_robot_model_from_mount(minimal_scene, repo_root, model_root):
+    scene = scene_builder.load_scene(minimal_scene, repo_root)
+    specs = scene_builder.to_spawn_specs(scene, repo_root)
+    robot = next(spec for spec in specs if spec.prim_path == "/World/Robot")
+    assert Path(robot.kwargs["usd_path"]) == model_root / ROBOT_MODEL
 
 
 class TestLoadScene:
     def test_loads_minimal_scene(self, minimal_scene, repo_root):
         scene = scene_builder.load_scene(minimal_scene, repo_root=repo_root)
         assert "robot" in scene
-        assert scene["robot"]["model"] == OPENBASE_MODEL
+        assert scene["robot"]["model"] == ROBOT_MODEL
 
     def test_loads_full_scene(self, full_scene, repo_root):
         scene = scene_builder.load_scene(full_scene, repo_root=repo_root)
@@ -132,7 +132,7 @@ class TestValidateScene:
             scene_builder.load_scene(path, repo_root=repo_root)
 
     def test_rejects_robot_without_pose(self, repo_root):
-        cfg = {"robot": {"model": OPENBASE_MODEL}}
+        cfg = {"robot": {"model": ROBOT_MODEL}}
         path = repo_root / "scene" / "bad.yaml"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(yaml.dump(cfg))
@@ -141,7 +141,7 @@ class TestValidateScene:
 
     def test_rejects_object_without_model(self, repo_root):
         cfg = {
-            "robot": {"model": OPENBASE_MODEL, "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
+            "robot": {"model": ROBOT_MODEL, "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
             "objects": [{"pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}}],
         }
         path = repo_root / "scene" / "bad.yaml"
@@ -153,8 +153,8 @@ class TestValidateScene:
 
 class TestResolveModelPath:
     def test_resolves_sim_asset(self, repo_root, model_root):
-        resolved = scene_builder.resolve_model_path(OPENBASE_MODEL, repo_root)
-        assert resolved == model_root / OPENBASE_MODEL
+        resolved = scene_builder.resolve_model_path(ROBOT_MODEL, repo_root)
+        assert resolved == model_root / ROBOT_MODEL
 
     def test_resolves_object_model(self, repo_root, model_root):
         resolved = scene_builder.resolve_model_path("object/pallet/pallet.usd", repo_root)
@@ -376,7 +376,7 @@ def test_build_scene_reports_reference_variant_errors(repo_root, stub_module, va
     with pytest.raises(ValueError) as exc:
         scene_builder.build_scene(scene, stage=object(), repo_root=repo_root)
 
-    model = scene_builder.resolve_model_path(OPENBASE_MODEL, repo_root)
+    model = scene_builder.resolve_model_path(ROBOT_MODEL, repo_root)
     stage.add_reference_to_stage.assert_called_once_with(
         str(model), "/World/Robot", variants=list(variant.items())
     )
@@ -431,7 +431,7 @@ def test_spawn_spec_orientation_is_scalar_first(repo_root, rpy, expected):
 
 def _scene_dict(robot=None, objects=None, environment=None):
     base_robot = {
-        "model": OPENBASE_MODEL,
+        "model": ROBOT_MODEL,
         "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
     }
     if robot:
@@ -539,7 +539,7 @@ class TestToSpawnSpecs:
         )
         robot = next(s for s in specs if s.prim_path == "/World/Robot")
         assert robot.kind == "usd"
-        assert robot.kwargs["usd_path"].endswith(OPENBASE_MODEL)
+        assert robot.kwargs["usd_path"].endswith(ROBOT_MODEL)
         assert robot.translation == pytest.approx((1.0, 2.0, 3.0))
         assert robot.orientation == pytest.approx((1.0, 0.0, 0.0, 0.0))
         assert robot.mobility is None
