@@ -130,7 +130,8 @@ def test_camera_reader(experimental, kind, annotator, channels, dtype):
 
 
 @pytest.mark.parametrize("depth", [False, True], ids=["rgb", "depth"])
-def test_camera_stamp_estimates_rendered_step(experimental, simulation_clock, depth):
+@pytest.mark.parametrize(("dt", "expected_stamp"), [(1 / 60, 2.0 - 2 / 60), (0.02, 1.96)])
+def test_camera_stamp_estimates_rendered_step(experimental, simulation_clock, depth, dt, expected_stamp):
     pixels = np.zeros((1, 1, 1 if depth else 3))
     experimental.rtx.CameraSensor.return_value.get_data.return_value = (
         SimpleNamespace(numpy=lambda: pixels), {},
@@ -139,15 +140,16 @@ def test_camera_stamp_estimates_rendered_step(experimental, simulation_clock, de
     frames = []
     out.register(frames.append)
     simulation_clock.get_simulation_time = lambda: 2.0
+    simulation_clock.get_physics_dt = lambda: dt
     out.step(999.0)
     (frame,) = frames
     assert type(frame.stamp) is float
-    assert frame.stamp == pytest.approx(2.0 - 2 / 60)
+    assert frame.stamp == pytest.approx(expected_stamp)
     assert type(frame.physics_step) is int and frame.physics_step == 58
     assert frame.stamp_estimated is True
 
     experimental.frame_clock.get_data.return_value["fabricFrameTimeNumerator"] = 1
-    simulation_clock.get_simulation_time = lambda: 1 / 60
+    simulation_clock.get_simulation_time = lambda: dt
     simulation_clock.get_num_physics_steps = lambda: 1
     out.step()
     assert (frames[-1].stamp, frames[-1].physics_step) == (0.0, 0)

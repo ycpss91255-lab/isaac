@@ -151,10 +151,11 @@ def test_raw_schemas_and_sorted_sensor_paths(stage, operation):
 @pytest.mark.parametrize(("product_type", "schema", "targets", "expected"), [
     ("RenderProduct", DEPTH, ["/World/Robot/link/a"], "depth_camera"),
     ("RenderProduct", DEPTH, ["/World/other"], "camera"),
+    ("RenderProduct", DEPTH, ["/World/Robot/link/a", "/World/other"], "camera"),
     ("RenderProduct", DEPTH, [], "camera"),
     ("RenderProduct", OMNI, ["/World/Robot/link/a"], "camera"),
     ("Xform", DEPTH, ["/World/Robot/link/a"], "camera"),
-], ids=["depth-target", "other-target", "no-target", "wrong-schema", "wrong-type"])
+], ids=["depth-target", "other-target", "multiple-targets", "no-target", "wrong-schema", "wrong-type"])
 def test_camera_without_omni_sensor_api(stage, product_type, schema, targets, expected):
     camera = stage.DefinePrim("/World/Robot/link/a", "Camera")
     product = stage.DefinePrim("/Render/Product", product_type)
