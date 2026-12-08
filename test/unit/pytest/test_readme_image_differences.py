@@ -4,7 +4,6 @@ import re
 from pathlib import Path
 
 import pytest
-
 from test_readme_multi_instance import _section_bounds
 
 pytestmark = pytest.mark.docs
@@ -20,7 +19,7 @@ _ROOT = Path(__file__).resolve().parents[3]
 ])
 def test_readme_compares_the_current_nvidia_image(path):
     dockerfile = (_ROOT / "Dockerfile").read_text(encoding="utf-8")
-    base_image = re.search(r'^ARG BASE_IMAGE="([^"]+)"$', dockerfile, re.M)
+    base_image = re.search(r'^ARG BASE_IMAGE="([^"]+)"$', dockerfile, re.MULTILINE)
     assert base_image, "Dockerfile must specify a default BASE_IMAGE"
 
     lines = (_ROOT / path).read_text(encoding="utf-8").splitlines()
