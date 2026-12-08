@@ -36,6 +36,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- GUI 貢獻指南改列現行 `gui-runtime` 指令與人工畫面驗收所需的 GPU 型號、驅動版本。舊版 Xvfb 試跑讀數歸檔於 isaac#428。
 - RC 與 Z 修補標籤會將冷快取旗標傳到 GPU 工作。完整 gate 要求含串流畫面 E2E 的所有工作回報成功才發布（#673）。
 - **Python 感測器 callback 的時間來源與 `Frame` 解包方式變更（isaac#607）。**
   - 內建 reader 忽略 `Output.step(stamp)` 傳入的時間，呼叫端請改用 `out.step()`，從 callback 的 `frame.stamp` 與 `frame.physics_step` 取得該筆讀值的時間和步號。自訂未附時間的 reader 請改用 `out.step(stamp, physics_step=step)`。
@@ -62,7 +63,11 @@
 
 ### Removed
 - 移除 PR 合併、單筆與批次 worktree 清理腳本、`just cleanup-merged` 及 28 個專屬 Bats。原始實作與測試已交 [software_factory#618](https://github.com/ycpss91255-lab/software_factory/issues/618) 評估接手。
+- 移除沒有案例的 `src/script/test/standalone_smoke.sh`、四語專用說明、Docker lint 的 `COPY` 與 13 項專屬測試。串流連線與畫面分別由 `stream-smoke` 和 `stream-visual-e2e` 驗證（#687）。
+- 移出 OutputHub 每步成本的量測腳本、歷史報表與 41 項專用測試。原始讀數見 [isaac#385](https://github.com/ycpss91255-lab/isaac/issues/385)，工具與重跑步驟見 [isaac_physics_test#37](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)。
+- 移除指定 OpenBase L2 模型的 `src/scene/sensor_test_bench.yaml`。原始 YAML 已[存檔於 isaac_physics_test#36](https://github.com/ycpss91255-lab/isaac_physics_test/issues/36)。使用自訂場景時，請在專案內提供 YAML，並透過 `MODEL_PATH` 掛載模型。
 
+- 移除 `src/model/` 的機器人路徑表及四個空目錄。四語 README 說明如何唯讀掛載外部 USD，並依 `MODEL_PATH` 搜尋場景模型。舊對照表由 [sim_asset#148](https://github.com/ycpss91255-lab/sim_asset/issues/148) 留存供維護者評估。
 - 移除 CI 的 `changes` job 無下游讀取的 `groups` 輸出。手動執行仍可用 `groups` 選組，各 job 依各組旗標執行。
 - **移除 `output_mode.py` 與 `ISAAC_OUTPUT_MODE`（isaac#593）。** `setup_output` 固定使用 Python callback，移除 `environ` 參數與回傳物件上的 `mode` 屬性。設定舊環境變數已無作用，包括原本會觸發 `ValueError` 的 `ros` 與 `both`。
 - **移除 standalone 腳本已無呼叫端的 `run_and_exit`（isaac#587）。** 最後兩個 ROS 2 腳本已在 #429 移除。以一項防止重新匯出此函式的測試取代四項舊測試。

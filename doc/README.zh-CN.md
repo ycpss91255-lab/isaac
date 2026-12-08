@@ -158,7 +158,8 @@ Kit 每次启动都会打印几种不影响运行的警告：
 
 ## 挂载本地 USD 模型
 
-Isaac 不附带示例模型。请使用 `sim_asset` 中的 USD 模型或 `asset_converter` 的转换输出。
+挂载存放 USD 模型的目录，例如 [sim_asset](https://github.com/ycpss91255-lab/sim_asset) 或 `asset_converter` 的输出目录。场景 YAML 中的相对模型路径会按 `MODEL_PATH` 从左到右依次在容器内的目录中查找。
+请将场景 YAML 放在自己的项目中，并将 `robot.model` 设为机器人 USD 相对于 `MODEL_PATH` 中某个目录的路径。
 
 如果场景 YAML 设置了 `environment.ground_plane: true`，请在 `environment.ground_overrides.usd_path` 中填写地面的 USD 路径。例如，可以转换 `sim_asset` 的 `env/room/ground` 模型，再填入导出的 USD 路径。省略路径会引发 `ValueError`。请移除旧的 `ground_overrides.size` 设置，改在资产中定义尺寸。
 
@@ -310,6 +311,8 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 out.step()
 ```
 
+每步开销的测量方法与复现步骤见 [OutputHub benchmark 交接记录](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)。
+
 ## Cache 路径
 
 所有 Isaac Sim runtime state 都持久化在 host 端的 `${WS_PATH}/isaac-sim/`。`WS_PATH` 解析为 repo root，所以就是你 checkout 里的 `isaac-sim/`。该目录已 gitignored，并由 `.dockerignore` 排除在 docker build context 之外：
@@ -384,7 +387,9 @@ cap = "MKNOD"
 
 GUI 运行时测试在 Docker 内使用带 GLX 的 Xvfb，触发 Cube 菜单操作并确认 USD stage 新增 Cube。参见[本地测试命令](test/TEST.md#gui-runtime-428)。
 
-stream 组的 `stream-visual-e2e` GPU job 会启动 stream stage，验证 Chromium 持续收到能看到红色测试方块的视频帧。
+GUI 变更须附上场景已加载的截图或录屏，并注明运行命令、GPU 型号和驱动程序版本。详见[贡献指南](../CONTRIBUTING.md)。
+
+`stream-smoke` GPU 作业会连接客户端，确认串流持续运行。`stream-visual-e2e` GPU 作业会验证 Chromium 持续收到能看到红色测试方块的视频帧。
 
 `core-gpu-pythontests-asset` 作业依次运行 Isaac Sim 官方 `asset` 和 `deprecated` Python 测试，并将两份 JUnit 报告上传至 `official-tests-pythontests-asset` 制品。
 

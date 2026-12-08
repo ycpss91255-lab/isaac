@@ -1,7 +1,0 @@
-# Sensor test bench — sensors are supplied by the robot USD.
-
-robot:
-  model: "usd/robot/guiritter/openbase/openbase_l2.usda"
-  pose:
-    xyz: [0, 0, 0]
-    rpy: [0, 0, 0]

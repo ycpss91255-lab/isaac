@@ -158,7 +158,8 @@ Kit は起動のたびに、実行に影響しない警告をいくつか出力�
 
 ## ローカルの USD モデルをマウントする
 
-Isaac にはサンプルモデルが同梱されていません。`sim_asset` の USD モデル、または `asset_converter` で変換した USD モデルを使ってください。
+[sim_asset](https://github.com/ycpss91255-lab/sim_asset) や `asset_converter` の出力先など、USD モデルを格納したディレクトリをマウントします。シーン YAML 内の相対モデルパスは、`MODEL_PATH` に列挙したコンテナ内のディレクトリを左から順に検索して解決します。
+シーン YAML は利用側のプロジェクトに置き、`robot.model` には `MODEL_PATH` に含まれるディレクトリを起点としたロボット USD の相対パスを指定してください。
 
 シーン YAML で `environment.ground_plane: true` を指定する場合は、地面の USD ファイルのパスを `environment.ground_overrides.usd_path` に設定してください。例えば、`sim_asset` の `env/room/ground` モデルを変換し、出力した USD のパスを指定できます。パスを省略すると `ValueError` が発生します。従来の `ground_overrides.size` 設定は削除し、寸法はアセット側で指定してください。
 
@@ -310,6 +311,8 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 out.step()
 ```
 
+1 ステップあたりのコストの測定方法と再現手順は、[OutputHub ベンチマークの引き継ぎ記録](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)を参照してください。
+
 ## Cache レイアウト
 
 すべての Isaac Sim runtime state は host 側の `${WS_PATH}/isaac-sim/` に永続化される。`WS_PATH` は repo root に解決されるため、checkout 内の `isaac-sim/` がこれに当たる。gitignore 済みで、`.dockerignore` により docker build context からも除外されている：
@@ -384,7 +387,9 @@ CI を手動で実行する際は、`groups` に `gui,stream` のようにグル
 
 GUI の実行時テストは Docker 内で GLX 対応の Xvfb を起動し、Cube メニューのアクションを実行し、 USD ステージに追加されたことを確認します。[ローカルでの実行手順](test/TEST.md#gui-runtime-428)を参照してください。
 
-stream グループの GPU ジョブ `stream-visual-e2e` は stream ステージを起動し、赤いテスト用キューブが映ったフレームを Chromium が継続して受信できることを確認します。
+GUI を変更した PR には、シーンを読み込んだ画面のスクリーンショットまたは録画を添付し、実行コマンド、GPU 型番、ドライバーのバージョンを記載してください。詳しくは[貢献ガイド](../CONTRIBUTING.md)を参照してください。
+
+GPU ジョブ `stream-smoke` はクライアントを接続し、ストリームが動作し続けることを確認します。`stream-visual-e2e` は、赤いテスト用キューブが映ったフレームを Chromium が継続して受信できることを確認します。
 
 `core-gpu-pythontests-asset` ジョブは Isaac Sim 公式の `asset` と `deprecated` の Python テストを順に実行し、両方の JUnit レポートを `official-tests-pythontests-asset` アーティファクトに保存します。
 

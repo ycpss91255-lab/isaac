@@ -163,7 +163,7 @@
       </svg>
     </div>
     <figcaption>上排是離線資產轉換。下排顯示 isaac 如何組裝場景。<code>build_scene()</code> 呼叫 <code>to_spawn_specs()</code> 產生有序的 <code>SpawnSpec</code>，再逐筆交給 <code>_spawn()</code>。
-      <span class="source">來源　<a href="../../framework/isaac_devkit/scene.py">framework/isaac_devkit/scene.py</a> · <a href="../../src/scene/sensor_test_bench.yaml">src/scene/sensor_test_bench.yaml</a> · <a href="#adr-0020">ADR-0020</a> · <a href="#adr-0026">ADR-0026</a></span>
+      <span class="source">來源　<a href="../../framework/isaac_devkit/scene.py">framework/isaac_devkit/scene.py</a> · <a href="../../test/unit/pytest/test_scene_builder.py">場景 YAML 載入與模型路徑解析測試</a> · <a href="#adr-0020">ADR-0020</a> · <a href="#adr-0026">ADR-0026</a></span>
     </figcaption>
   </figure>
   <p><code>load_scene()</code> 讀取一份 YAML，檢查機器人與物件的模型、姿態和覆寫欄位。相對模型路徑依序在 <code>MODEL_PATH</code> 以冒號分隔的掛載目錄下查找；未設定或為空字串時會拋出 <code>ValueError</code>。轉接器將角度制 RPY 換成 <code>(w, x, y, z)</code> 四元數，並依 <code>count</code> 與 <code>spacing</code> 展開物件實例。</p>
