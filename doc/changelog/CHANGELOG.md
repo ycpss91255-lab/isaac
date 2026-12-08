@@ -37,14 +37,15 @@
 
 ### Changed
 - 清除 CI 工作流程、工具設定、忽略規則及測試基線中的歷史註解。現行門檻仍列在 `test/pytest-baseline.txt`，四語 README 連到測試指南的分組數量與歷史查詢方式。
+- 四語 README 整合 standalone 串流操作與 6.2 瀏覽器 viewer 指南。手動 smoke 現在會印出依主機設定解析的 viewer 網址，並將公開位址與物理引擎設定一併傳給 Kit。
+- CI 測試改讀 GPU 作業的 `uses` 與 `runner-labels`、Dependabot 排程及版本 bot 的有效權限。升版與授權步驟移至貢獻指南。
+- 精簡模型掛載與主機設定樣板。四語 README 說明如何保留既有掛載，並提供可直接複製的串流連接埠、介面及物理引擎設定。測試會解析樣板與文件範例，並驗證 TOML 合併後的掛載與環境值。
+- `just run scene` 的說明改由 recipe 的 `doc` 屬性提供，移除註解後仍可在 `just --list --list-submodules` 查到。
 - 官方 native Python 測試桶的 hosted 測試改為讀取執行中案例的輸出，再讓案例結束並核對成功與失敗的結束碼。移除依賴 watchdog 說明文字的斷言（#558）。
 - Dockerfile 移除未啟用的 builder、colcon、runtime 與建置 helper 範本。Hosted 測試改驗九個實際 stage 的繼承關係，CI 另驗產生的六組 Compose service 與 build target。通用範本由 [base#2593](https://github.com/ycpss91255-lab/base/issues/2593) 評估接手。
 - 容器入口的 hosted 測試改為執行 base orchestrator，驗證它載入下游 hook 後，watchdog 與工作命令都收到 hook 匯出的值。hook 的使用說明移至四語 README。
 - 感測器測試改驗 USD 深度產品指定多個相機目標時的分類，以及 RGB、深度相機在 50 Hz 與 60 Hz 的 callback 時間與步號。時間戳估算的量測與退場條件可回溯至 isaac-sim/IsaacSim#960 與 `a15529e6`。
 - 八個 Python CLI 在 `python -OO` 下也能顯示完整的 `--help`；`checkout_identity.sh` 直接輸出用法，無需從腳本註解擷取。
-- `just run scene` 的說明改由 recipe 的 `doc` 屬性提供，移除註解後仍可在 `just --list --list-submodules` 查到。
-- 精簡模型掛載與主機設定樣板。四語 README 說明如何保留既有掛載，並提供可直接複製的串流連接埠、介面及物理引擎設定。測試會解析樣板與文件範例，並驗證 TOML 合併後的掛載與環境值。
-- CI 測試改讀 GPU 作業的 `uses` 與 `runner-labels`、Dependabot 排程及版本 bot 的有效權限。升版與授權步驟移至貢獻指南。
 - GUI 貢獻指南改列現行 `gui-runtime` 指令與人工畫面驗收所需的 GPU 型號、驅動版本。舊版 Xvfb 試跑讀數歸檔於 isaac#428。
 - RC 與 Z 修補標籤會將冷快取旗標傳到 GPU 工作。完整 gate 要求含串流畫面 E2E 的所有工作回報成功才發布（#673）。
 - **Python 感測器 callback 的時間來源與 `Frame` 解包方式變更（isaac#607）。**
