@@ -84,6 +84,8 @@ just run scene "models/my robot.usd" --driver "drivers/my driver.py"
 
 需要 ROS I/O 时，在容器环境中设置 `ISAAC_IO_PLUGIN=module:function`。driver 会在开始播放前调用插件。未设置或值为空时，默认 driver 不会加载 ROS 模块。
 
+要在 RViz 中查看 D455 彩色和深度图像，请按机器人的 ROS bring-up 设置话题和固定坐标系。 [原配置与交接记录](https://github.com/ycpss91255-lab/isaac_ros_io/issues/20)
+
 如需运行独立的 Python 示例，请从 [Isaac Sim 官方示例](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/introduction/examples.html#standalone-examples)中选择可在 headless 模式下运行的脚本。将 `path/to/your_scene.py` 换成容器内的脚本路径。相对路径从项目根目录（`~/work`）算起。
 
 ```bash

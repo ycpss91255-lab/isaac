@@ -12,7 +12,6 @@ NVIDIA Isaac Sim workspace 内容（scripts、文档），属于 `ycpss91255-lab
 src/
 ├── README.md      # 主 README（英文）
 ├── LICENSE
-├── config/        # RViz 配置
 ├── doc/           # 文档、ADR、SOP
 │   ├── readme/    # README 翻译版本
 │   └── adr/       # 架构决策记录（ADR）
