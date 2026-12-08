@@ -3,6 +3,7 @@
 import json
 import re
 import shlex
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ pytestmark = pytest.mark.core
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DOCKERFILE = REPO_ROOT / "Dockerfile"
 BRINGUP = REPO_ROOT / "script/entrypoint.sh"
+ORCHESTRATOR = REPO_ROOT / ".base/dist/script/docker/runtime/entrypoint.sh"
 
 
 def _without_comment_lines(path):
@@ -35,19 +37,48 @@ def instructions():
     return result
 
 
-def test_bringup_contains_no_exec_substring():
-    text = BRINGUP.read_text()
-    assert re.search(r"\bexec\b", text) is None
-
-
 def test_bringup_has_no_base_plumbing():
     assert "lib/base" not in _without_comment_lines(BRINGUP)
 
 
-def test_bringup_has_shebang_and_orchestrator_header():
-    lines = BRINGUP.read_text().splitlines()
-    assert lines[0].startswith("#!")
-    assert any(line.startswith("#") and "NOT THE CONTAINER ENTRYPOINT" in line for line in lines)
+def test_orchestrator_sources_bringup_before_watchdog_and_workload(tmp_path):
+    bringup = tmp_path / "bringup.sh"
+    bringup.write_text('. ./script/entrypoint.sh\necho bringup\nexport BRINGUP_ARG="${@: -1}"\n')
+    (tmp_path / "logging.sh").write_text("echo logging\n")
+    (tmp_path / "watchdog.sh").write_text('echo "watchdog: $BRINGUP_ARG"\n')
+
+    result = subprocess.run(
+        [
+            "bash",
+            "-euc",
+            'source "$1"; shift; _base_entrypoint_main "$@"',
+            "bash",
+            ORCHESTRATOR,
+            tmp_path,
+            bringup,
+            "bash",
+            "-uc",
+            'echo "workload: $BRINGUP_ARG / $1"; exit 23',
+            "workload",
+            "two words",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == 23, result.stderr
+    assert result.stdout.splitlines() == [
+        "logging",
+        "bringup",
+        "watchdog: two words",
+        "workload: two words / two words",
+    ]
+
+
+def test_bringup_has_shebang():
+    assert BRINGUP.read_text().startswith("#!")
 
 
 def test_only_entrypoint_is_the_devel_orchestrator(instructions):

@@ -1,19 +1,9 @@
-"""Classify authored USD sensors and identify their official Isaac Sim APIs.
-
-The USD probes in isaac#602, recorded in isaac#426, distinguish lidar
-scan planes by emitter elevation and find depth products across the stage.
-asset_converter#22 documents the Isaac Sim 6.2.0.1 source for these rules.
-physics_sensor_rules.py lines 120-143 require the lidar core API.
-In _sensor_base.py, lines 223-225 apply missing schemas at runtime,
-970-1012 match depth products by schema and camera target, and 1099-1137
-attach the render texture.
-"""
+"""Classify authored USD sensors and identify their official Isaac Sim APIs."""
 
 import re
 from dataclasses import dataclass
 
 from .exceptions import SensorTypeError
-
 
 _RTX = "isaacsim.sensors.experimental.rtx"
 OFFICIAL_API = {
