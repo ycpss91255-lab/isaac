@@ -157,6 +157,7 @@ Kit 每次启动都会打印几种不影响运行的警告：
 ## 挂载本地 USD 模型
 
 Isaac 不附带示例模型。请使用 `sim_asset` 中的 USD 模型或 `asset_converter` 的转换输出。
+请将场景 YAML 放在自己的项目中，并将 `robot.model` 设为机器人 USD 相对于 `MODEL_PATH` 中某个目录的路径。
 
 如果场景 YAML 设置了 `environment.ground_plane: true`，请在 `environment.ground_overrides.usd_path` 中填写地面的 USD 路径。例如，可以转换 `sim_asset` 的 `env/room/ground` 模型，再填入导出的 USD 路径。省略路径会引发 `ValueError`。请移除旧的 `ground_overrides.size` 设置，改在资产中定义尺寸。
 
@@ -307,6 +308,8 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 # per app.update():
 out.step()
 ```
+
+每步开销的测量方法与复现步骤见 [OutputHub benchmark 交接记录](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)。
 
 ## Cache 路径
 
