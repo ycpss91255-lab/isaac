@@ -133,6 +133,9 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- `just run scene --outputs` 每種輸出只保留最新一筆樣本。取樣後若未收到新資料，下一輪會顯示 `waiting for sample`（#754）。
+- 場景啟用地面時，`ground_overrides.usd_path` 現在與機器人及物件使用相同的模型搜尋路徑。找不到相對路徑指定的 USD 時，錯誤訊息會列出搜尋目錄（#754）。
+- `OutputHub.register` 支援用一次性迭代器指定輸出種類，回呼可收到訂閱的影格（#754）。
 - `just run scene` 載入 USD 時，會針對有 `Physics` 變體集但尚未選取變體的 prim 發出警告，列出該 prim 的可用變體名稱（#734）。
 - 四語操作指南說明平行執行所需的獨立 checkout、手動 Compose 專案的停止方式與 `USER_NAME` 來源。同步校正架構總覽的輸出介面與 GUI 測試說明，以及 ADR 與工作流程指南的過時引用（#754）。
 - 修正中斷前景的 `just run scene` 後播放程序仍留在容器內的問題。按 Ctrl+C 或終止該指令都會關閉該次播放，headless 容器可繼續使用（#729）。
