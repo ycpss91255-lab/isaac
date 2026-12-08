@@ -49,7 +49,12 @@ def test_scene_outputs_inspect_authored_sensors(tmp_path):
     assert {"kind": "joint_state", "status": "無此輸出"} in records
     samples = {r["kind"]: r for r in records if "stamp" in r}
     assert samples.keys() == {"rgb", "depth", "imu", "lidar_2d", "lidar_3d"}, records[-20:]
-    assert samples["rgb"]["shape"] == [480, 640, 3]
+    rgb_shapes = {r["prim"]: r["shape"] for r in records
+                  if r["kind"] == "rgb" and "stamp" in r}
+    assert rgb_shapes == {
+        "/World/Robot/Mount/color": [480, 640, 3],
+        "/World/Robot/Mount/depth": [240, 320, 3],
+    }
     assert samples["depth"]["shape"] == [240, 320]
     assert samples["depth"]["min"] == pytest.approx(2, abs=0.01)
     assert samples["imu"]["shape"]["orientation"] == [4]

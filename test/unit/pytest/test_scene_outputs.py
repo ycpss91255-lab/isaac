@@ -49,6 +49,49 @@ def test_scene_outputs_read_articulation_and_report_missing_sensor(monkeypatch, 
     assert missing["status"] == "無此輸出"
 
 
+@pytest.mark.parametrize("selection", ["rgb", "depth", "rgb,depth"])
+def test_depth_camera_reports_each_requested_output(selection, monkeypatch, capsys):
+    import numpy as np
+    from pxr import Sdf, Usd, UsdGeom, UsdRender
+
+    from isaac_devkit import output, run_scene
+    from isaac_devkit.driver import IsaacDriver
+    from isaac_devkit.output_hub import Reading
+
+    stage = Usd.Stage.CreateInMemory()
+    path = "/Robot/Camera"
+    UsdGeom.Camera.Define(stage, path)
+    product = UsdRender.Product.Define(stage, "/Robot/Range")
+    product.GetPrim().SetMetadata("apiSchemas", Sdf.TokenListOp.CreateExplicit(
+        ["OmniSensorDepthSensorSingleViewAPI"]
+    ))
+    product.CreateCameraRel().SetTargets([path])
+
+    def camera_sources(cameras, joint, imu):
+        sources = []
+        for camera in cameras:
+            kind = "depth" if camera.depth else "rgb"
+            shape = (2, 3) if camera.depth else (2, 3, 3)
+            read = Mock(return_value=Reading(np.ones(shape), 1.5, 90, True))
+            sources.append((camera.name, kind, read))
+        return sources
+
+    def play(driver):
+        driver._app = Mock()
+        driver._app.is_running.side_effect = [True, False]
+        driver.setup(stage)
+        driver.main()
+
+    monkeypatch.setattr(output, "make_python_sources", camera_sources)
+    monkeypatch.setattr(IsaacDriver, "run", play)
+    run_scene.main(["robot.usda", "--outputs", selection])
+
+    records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [(r["kind"], r.get("prim"), r.get("stamp")) for r in records] == [
+        (kind, path, 1.5) for kind in selection.split(",")
+    ]
+
+
 @pytest.mark.parametrize("args", [
     ["--outputs", "rgb,typo"],
     ["--outputs", ""],
