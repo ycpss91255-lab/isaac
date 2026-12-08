@@ -12,7 +12,6 @@ This directory holds the editable content (driver scripts, documentation) that r
 src/
 ├── README.md      # This file (English)
 ├── LICENSE
-├── config/        # RViz config
 ├── doc/           # Documentation, ADRs, SOPs
 │   ├── readme/    # README translations
 │   └── adr/       # Architecture Decision Records

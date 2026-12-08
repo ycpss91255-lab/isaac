@@ -12,7 +12,6 @@ NVIDIA Isaac Sim の workspace コンテンツ（scripts、ドキュメント）
 src/
 ├── README.md      # メイン README（英語）
 ├── LICENSE
-├── config/        # RViz 設定
 ├── doc/           # ドキュメント、ADR、SOP
 │   ├── readme/    # README 翻訳版
 │   └── adr/       # アーキテクチャ決定記録（ADR）
