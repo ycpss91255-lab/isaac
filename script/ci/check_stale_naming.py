@@ -8,7 +8,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 STALE = re.compile(
     r"(^|[^\w])setup\.conf([^\w-]|$)"
     r"|(^|[^\w-])make[ \t]+(build|run|exec|stop|test)([^\w-]|$)"
@@ -20,7 +19,6 @@ EXCLUDED = {
     "test/unit/pytest/test_check_stale_naming.py",
     # These ADRs preserve the original decision alongside an editorial update.
     "src/doc/adr/0005-standalone-with-livestream-as-default-dev-entrypoint.md",
-    "src/doc/adr/0007-custom-streaming-experience-for-simulationapp.md",
     "src/doc/adr/0014-sim-runtime-stage-taxonomy-stream-vs-headless.md",
 }
 
@@ -38,16 +36,8 @@ ALLOWED_PHRASES = {
     "test/bats/smoke/checkout_identity_spec.bats": ('[ ! -e "${REPO}/.setup.conf.local" ]',),
     "test/bats/smoke/init_isaac_dirs_spec.bats": NEGATIVE_ASSERTIONS,
     "doc/test/TEST.md": NEGATIVE_ASSERTIONS,
-    "src/doc/adr/0011-ci-architecture-with-self-hosted-gpu-runner.md": (
-        "compose, `.setup.conf`, config, the base subtree",
-    ),
     "src/doc/adr/0022-conform-bats-smoke-to-base-canonical-layout.md": (
         "+ `.setup.conf` relocation",
-    ),
-    "src/doc/adr/0025-output-mode-ros-or-python.md": (
-        "key in `.setup.conf` `[environment]` (section-replaced by",
-        "`.setup.conf.local`).",
-        "UNVERIFIED; avoided by not defining the key in `.setup.conf`",
     ),
 }
 
@@ -82,7 +72,7 @@ def tracked_files(root):
     try:
         result = subprocess.run(
             ["git", "grep", "-Ilz", "-e", "", "--", ".", ":!.base"],
-            cwd=root, capture_output=True,
+            cwd=root, capture_output=True, check=False,
         )
     except OSError as exc:
         raise NotAGitCheckout(f"could not run git in {root}: {exc}") from exc

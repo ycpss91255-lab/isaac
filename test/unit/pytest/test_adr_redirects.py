@@ -29,7 +29,10 @@ ADR_DIR = Path(__file__).resolve().parents[3] / "src/doc/adr"
 def test_decision_links_to_its_history_and_current_contract(number, current):
     decision, = ADR_DIR.glob(f"{number}-*.md")
     links = re.findall(r"\]\(([^)]+)\)", decision.read_text(encoding="utf-8"))
-    history = rf"https://github\.com/[^/]+/[^/]+/blob/[0-9a-f]{{40}}/src/doc/adr/{re.escape(decision.name)}"
+    history = (
+        r"https://github\.com/[^/]+/[^/]+/blob/[0-9a-f]{40}/src/doc/adr/"
+        + re.escape(decision.name)
+    )
     assert any(re.fullmatch(history, link) for link in links), decision.name
 
     target = ADR_DIR.parents[2] / current

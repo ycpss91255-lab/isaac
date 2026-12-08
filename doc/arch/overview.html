@@ -137,7 +137,7 @@
 
 <section id="spawn">
   <h2><span class="num">3.</span> 從 CAD 資產到 USD 場景</h2>
-  <p>模型匯入的交付格式是 USD。SolidWorks 匯出 URDF 後，由 <code>asset_converter</code> 轉換。模型的質量、碰撞與物理材質在 <code>sim_asset</code> 端設定，再由轉換器寫入 USD。ADR-0020 說明轉換保真度，例如有凹槽的零件可用多個 box 表示碰撞形狀，以保留實際間隙。早期 <code>model_import</code> 的 URDF 匯入職責已依 ADR-0026 移到轉換器，isaac 也已移除 Isaac Lab 依賴。</p>
+  <p>模型的交付格式是 USD。SolidWorks 匯出的 URDF 與 <code>sim_asset</code> 的物理設定由 <code>asset_converter</code> 轉成 USD。ADR-0020 提供舊保真度決策原文與轉換端的移交紀錄。isaac 依 ADR-0026 載入完成的 USD。</p>
   <figure>
     <div class="diagram">
       <svg viewBox="0 0 820 183" role="img" aria-label="上游由 SolidWorks 與 URDF 產生 USD。isaac 結合 USD 和場景 YAML，轉成 SpawnSpec 後寫入 stage">
@@ -206,7 +206,7 @@
 
 <section id="physics">
   <h2><span class="num">5.</span> PhysX 的 L2、L3 與接觸規則</h2>
-  <p>本庫的 ADR-0008 指向已移出的決策，ADR-0017 保留兩個物理層級的定義。選擇層級時，先判斷物體的位置是由 driver 指定，還是由物理求解器依受力與關節約束算出。</p>
+  <p>物理層級的定義保存在 isaac_physics_test 的 ADR-0008。選擇層級時，先判斷物體的位置是由 driver 指定，還是由物理求解器依受力與關節約束算出。</p>
   <figure>
     <div class="diagram">
       <svg viewBox="0 0 820 116" role="img" aria-label="L2 運動學剛體依指定目標移動，可單向推動由物理求解器控制的 L3 動態剛體">
@@ -221,7 +221,7 @@
       </svg>
     </div>
     <figcaption>L2 物體可推動 L3 物體，其自身軌跡仍由 kinematic target 決定。PhysX 預設會回報 L2 與 L3 之間的接觸；L2 對 L2、L2 對靜態物體的接觸預設不回報。
-      <span class="source">來源　<a href="#adr-0008">ADR-0008</a> · <a href="../../src/doc/adr/0017-isaac-base-repo-convergence-contract.md#from-adr-0008-l2l3-physics-level-vocabulary-and-coexistence-rules">ADR-0017 的 PhysX 共存規則</a></span>
+      <span class="source">來源　<a href="../../src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md">ADR-0008 的歷史決策與物理驗證紀錄</a></span>
     </figcaption>
   </figure>
   <p>L2 使用 <code>kinematicEnabled=true</code>，以 <code>set_kinematic_target</code> 驅動，讓接觸積分器處理碰撞。Articulation 的 link 須維持動態。場景 YAML 的 <code>mobility</code> 控制物件的 schema。指定 <code>static</code> 時套用碰撞 schema，指定 <code>dynamic</code> 時再套用剛體 schema。關節及其約束來自模型 USD。</p>
@@ -316,7 +316,7 @@
         <tr id="adr-0008">
           <td><a href="../../src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md">ADR-0008</a></td>
           <td><a href="#physics">§5 物理層級</a></td>
-          <td>保留原決策的移轉指引。ADR-0017 重述 L2、L3 的驅動方式、單向施力與接觸回報。</td>
+          <td>物理測試庫保存 L2、L3 的驅動與接觸規則。base 的場景 API 依 USD 與 mobility 設定生成物件。</td>
         </tr>
         <tr id="adr-0009">
           <td><a href="../../src/doc/adr/0009-isaac-driver-base-class-lifecycle-only-pattern.md">ADR-0009</a></td>
@@ -336,7 +336,7 @@
         <tr id="adr-0012">
           <td><a href="../../src/doc/adr/0012-research-org-split-dual-org-runners.md">ADR-0012</a></td>
           <td><a href="#ci">§7 Runner 歸屬</a></td>
-          <td>記錄組織層級的雙 runner 拓撲與存取邊界。儲存庫整併後的配置見 ADR-0011 與 ADR-0017 的修訂。</td>
+          <td>雙組織 runner 拓撲已退休。現行 runner 標籤與共用 GPU workflow 的呼叫參數見 main.yaml。</td>
         </tr>
         <tr id="adr-0013">
           <td><a href="../../src/doc/adr/0013-test-repo-ownership-and-tool-sublayer.md">ADR-0013</a></td>
@@ -376,7 +376,7 @@
         <tr id="adr-0020">
           <td><a href="../../src/doc/adr/0020-urdf-usd-ingestion-fidelity.md">ADR-0020</a></td>
           <td><a href="#spawn">§3 資產保真度</a></td>
-          <td>記錄 URDF 轉換時的網格、碰撞幾何與關節參數處理原則；轉換工作現由 asset_converter 負責。</td>
+          <td>isaac 載入完成的 USD。URDF 網格、碰撞幾何與關節處理的舊決策已交 asset_converter 評估。</td>
         </tr>
         <tr id="adr-0022">
           <td><a href="../../src/doc/adr/0022-conform-bats-smoke-to-base-canonical-layout.md">ADR-0022</a></td>

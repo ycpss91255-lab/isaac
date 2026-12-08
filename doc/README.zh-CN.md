@@ -8,6 +8,8 @@
 
 场景生成与 articulation drive 默认值使用 Isaac Sim Core Experimental（`isaacsim.core.experimental`）。资产物理参数在 sim_asset 中配置，由 asset_converter 写入 USD。`IsaacDriver` 通过 `isaacsim.SimulationApp` 启动 Kit。下游应用节点（CoreSAM、AGV bring-up）以及给 Noetic interop 用的 ROS 1 / ROS 2 bridge 放在相邻的 docker folder。
 
+[Base 契约](../src/doc/adr/0017-isaac-base-repo-convergence-contract.md) 列出 driver、USD 输入与 Python I/O 接口。[架构决策记录](../src/doc/adr/) 提供历史设计、现行实现与维护方的链接。
+
 ## 前置需求
 
 - NVIDIA Linux x86_64 驱动程序 `595.58.03`（NVIDIA 验证 Isaac Sim 6.2.0 的版本）。[官方要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
