@@ -36,6 +36,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- 清除根目錄與 GUI 測試用 Dockerfile 的敘述性註解，保留六行 Hadolint 指令。四語 README 補上 GUI 測試映像的建置來源。
 - Dockerfile 移除未啟用的 builder、colcon、runtime 與建置 helper 範本。Hosted 測試改驗九個實際 stage 的繼承關係，CI 另驗產生的六組 Compose service 與 build target。通用範本由 [base#2593](https://github.com/ycpss91255-lab/base/issues/2593) 評估接手。
 - 容器入口的 hosted 測試改為執行 base orchestrator，驗證它載入下游 hook 後，watchdog 與工作命令都收到 hook 匯出的值。hook 的使用說明移至四語 README。
 - 感測器測試改驗 USD 深度產品指定多個相機目標時的分類，以及 RGB、深度相機在 50 Hz 與 60 Hz 的 callback 時間與步號。時間戳估算的量測與退場條件可回溯至 isaac-sim/IsaacSim#960 與 `a15529e6`。
