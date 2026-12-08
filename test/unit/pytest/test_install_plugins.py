@@ -28,6 +28,7 @@ def install(tmp_path, monkeypatch):
         path.write_text(config)
         return subprocess.run(
             [sys.executable, INSTALLER, path, tmp_path / "plugins"],
+            check=False,
             capture_output=True,
             text=True,
         )

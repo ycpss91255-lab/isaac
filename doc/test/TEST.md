@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1285 tests**.
+**275 tests** total (bats). Hosted pytest collects **1292 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,13 +8,21 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1078 | 56 | 1275 |
+| core | 141 | 1085 | 56 | 1282 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 136 | 0 | 136 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
+
+## Plugin installer (#669)
+
+`test/unit/pytest/test_install_plugins.py` runs the build helper against local
+Git repositories. Seven cases cover absent and empty plugin tables, one and two
+tagged checkouts whose default branches have advanced, a missing version, a
+branch without a matching tag, and a failed download. Failures must identify
+the plugin and leave the destination free of partial installs.
 
 ## GUI runtime (#428)
 
