@@ -53,6 +53,8 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
+再生前に、ルートレイヤーに `timeCodesPerSecond` が未設定の場合はドライバーがセッションレイヤーで物理ステップ周波数に合わせ、設定済みの場合はその値を保持し、周波数と異なるときだけ両者の比を表示します。
+
 USD が開いて再生が始まると、端末に `[isaac_driver] scene` の行が表示されます。USD のパス、`defaultPrim` のパス（未設定の場合は `<none>`）、実行中のステージに含まれる prim 数と articulation root 数、タイムラインの状態（再生中は `playing=True`）を確認できます。
 
 Ctrl+C で再生を停止できます。フォアグラウンドの `just run scene` コマンドを終了した場合も、そのシーンは終了します。headless コンテナは起動したままなので、続けて次のシーンを再生できます。
@@ -135,7 +137,7 @@ just test hosted
 | --- | --- |
 | イメージの固定 | `nvcr.io/nvidia/isaac-sim:6.2.0.1` に固定し、毎回同じ Kit とセンサーバージョンで実行します。ビルド時にホストの UID/GID に合わせることで、マウントしたファイルに書き込めます。[Dockerfile](../Dockerfile) |
 | 起動コマンド | NVIDIA の手順ではコンテナを直接起動します。本リポジトリでは `just` でステージを選び、チェックアウトの Compose 設定を再利用します。[NVIDIA のインストール手順](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html) · [レシピ](../script/docker/justfile.docker) |
-| checkout の分離 | `just setup slug` はイメージ名と Compose プロジェクト名を `isaac-<checkout パスの SHA-256 の先頭 12 桁>` に設定するため、あるクローンを停止しても別のクローンは実行を継続できます。`./script/checkout_identity.sh show` で名前を、`docker images` でビルド済みのイメージを確認できます。 [Slug レシピ](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
+| checkout の分離 | `just setup slug` はイメージ名と Compose プロジェクト名を `isaac-<checkout パスの SHA-256 の先頭 12 桁>` に設定するため、あるクローンを停止しても別のクローンは実行を継続できます。guard が共有名を検出すると `just setup slug` の実行を案内します。`./script/checkout_identity.sh isolate` はこのコマンドのエイリアスです。`./script/checkout_identity.sh show` で名前を、`docker images` でビルド済みのイメージを確認できます。 [Slug レシピ](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
 | テストシーン | `--ground` は実行時に衝突形状を追加し、ロボットだけの USD でも深度カメラや LiDAR が値を取得できるようにします。[シーンの変更](https://github.com/ycpss91255-lab/isaac/pull/747) |
 | Python 出力 API | `setup_output` は関節とセンサーのサンプルをコールバックに渡します。利用側は ROS を介さずデータを読み取れます。[基本インターフェース](adr/0017-isaac-base-repo-convergence-contract.md) · [ADR-0023](adr/0023-python-sole-external-interface.md) |
 | カメラテスト | CI ではデータの準備を待ち、ステージを閉じる前にカメラを解放することで、上流テストの断続的な失敗を防ぎます。[#732](https://github.com/ycpss91255-lab/isaac/issues/732) |

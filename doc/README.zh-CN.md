@@ -53,6 +53,8 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
+播放前，若根图层未显式设置 `timeCodesPerSecond`，driver 会在 session layer 将其设为物理步率，若已设置，则保留原值，仅在两者不同时提示该值与物理步率的比值。
+
 USD 打开并开始播放后，终端会输出一行 `[isaac_driver] scene`，列出 USD 路径、`defaultPrim` 路径（未设置时为 `<none>`）、运行中场景的 prim 和 articulation root 数量，以及时间轴状态（播放中为 `playing=True`）。
 
 按 Ctrl+C 即可停止播放。终止前台的 `just run scene` 命令也会关闭该场景，headless 容器会继续运行，可直接播放下一个场景。
@@ -135,7 +137,7 @@ just test hosted
 | --- | --- |
 | 镜像版本 | 固定 `nvcr.io/nvidia/isaac-sim:6.2.0.1`，使重复运行使用相同的 Kit 与传感器版本。构建时匹配主机 UID/GID，保留挂载文件的写入权限。[Dockerfile](../Dockerfile) |
 | 启动命令 | NVIDIA 文档直接启动容器。本项目用 `just` 选择运行阶段，并复用当前工作副本的 Compose 设置。[NVIDIA 安装文档](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html) · [Recipes](../script/docker/justfile.docker) |
-| checkout 隔离 | `just setup slug` 将镜像与 Compose 项目名称设为 `isaac-<checkout 路径 SHA-256 的前 12 位>`，停止其中一份时，其他 checkout 可继续运行。用 `./script/checkout_identity.sh show` 查看名称，或用 `docker images` 查看已构建的镜像。 [Slug recipe](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
+| checkout 隔离 | `just setup slug` 将镜像与 Compose 项目名称设为 `isaac-<checkout 路径 SHA-256 的前 12 位>`，停止其中一份时，其他 checkout 可继续运行。如果 guard 检测到共用名称，会提示运行 `just setup slug`。`./script/checkout_identity.sh isolate` 是该命令的别名。用 `./script/checkout_identity.sh show` 查看名称，或用 `docker images` 查看已构建的镜像。 [Slug recipe](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
 | 测试场景 | `--ground` 在运行时添加碰撞几何体，让只有机器人的 USD 也能产生深度与激光雷达读数。[场景变更](https://github.com/ycpss91255-lab/isaac/pull/747) |
 | Python 输出 API | `setup_output` 通过回调传递关节与传感器样本，下游程序无需 ROS 即可读取数据。[Base 接口约定](adr/0017-isaac-base-repo-convergence-contract.md) · [ADR-0023](adr/0023-python-sole-external-interface.md) |
 | 相机测试 | CI 等待数据就绪，并在关闭 stage 前释放相机，避免上游测试间歇性失败。[#732](https://github.com/ycpss91255-lab/isaac/issues/732) |
