@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1285 tests**.
+**275 tests** total (bats). Hosted pytest collects **1286 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,13 +8,29 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1078 | 56 | 1275 |
+| core | 141 | 1079 | 58 | 1278 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 136 | 0 | 136 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
+
+## Same USD on PhysX and Newton (#420)
+
+In the GPU test container, run the following from the checkout root.
+
+```sh
+/isaac-sim/python.sh -m pytest -q -s test/integration/no_ros/test_reference_physics.py
+```
+
+Each case launches a fresh Kit process through `isaac_devkit.run_scene` with
+the image's `cartpole_mjc.usda`. The probe tilts the pole in memory, then reads
+joint positions and velocities after every application update for at least ten
+seconds of physics time. Both cases require finite samples and hinge movement.
+Newton enables its tensor extension to read joint state. Each successful case
+prints a `[REFERENCE_PHYSICS]` JSON record. The hosted suite checks the
+[recorded pair](reference-physics.json) against the same acceptance criteria.
 
 ## GUI runtime (#428)
 

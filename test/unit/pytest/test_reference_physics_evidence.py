@@ -8,7 +8,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "test"))
-from reference_physics import assert_physics_run  # noqa: E402
+from reference_physics import assert_physics_run
 
 pytestmark = pytest.mark.core
 

@@ -229,6 +229,8 @@ physics_engine: newton
 Omit the key or set it to `physx` to use PhysX. Selecting `newton` also enables the `isaacsim.physics.newton` Kit extension.
 Headless containers and scripts run directly skip the stream post-run hook, so set the `ISAAC_PHYSICS_ENGINE` environment variable to `physx` or `newton` in those environments.
 
+The [dual-engine GPU test](doc/test/TEST.md#same-usd-on-physx-and-newton-420) opens the same NVIDIA Cartpole USD in both engines and checks joint motion over ten seconds of simulation.
+
 To use a different viewer version, set `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` in the environment or the `.env` overlay when running `just docker run -t stream -d`.
 
 Requirements: Chrome or Chromium (Firefox incompatible). One interactive client per running Isaac Sim.
