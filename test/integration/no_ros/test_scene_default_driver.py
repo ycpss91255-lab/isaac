@@ -33,3 +33,27 @@ def test_default_scene_plays_jetbot_without_ros():
     assert scene["playing"]
     assert scene["end"] > scene["start"], scene
     assert scene["ros_modules"] == []
+
+
+def test_scene_outputs_inspect_authored_sensors(tmp_path):
+    usd = tmp_path / "sensor rig.usda"
+    result = subprocess.run(
+        [PYTHON_SH, str(RUNNER), str(usd), "--outputs",
+         "rgb,depth,joint_state,imu,lidar_2d,lidar_3d"],
+        env={**os.environ, "ISAAC_IO_PLUGIN": "", "ISAAC_LIVESTREAM": "0"},
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900,
+    )
+    assert result.returncode == 0, result.stdout[-4000:]
+    records = [json.loads(line) for line in result.stdout.splitlines()
+               if line.startswith('{"kind":')]
+    assert {"kind": "joint_state", "status": "無此輸出"} in records
+    samples = {r["kind"]: r for r in records if "stamp" in r}
+    assert samples.keys() == {"rgb", "depth", "imu", "lidar_2d", "lidar_3d"}, records[-20:]
+    assert samples["rgb"]["shape"] == [480, 640, 3]
+    assert samples["depth"]["shape"] == [240, 320]
+    assert samples["depth"]["min"] == pytest.approx(2, abs=0.01)
+    assert samples["imu"]["shape"]["orientation"] == [4]
+    assert samples["lidar_2d"]["count"] > 0
+    assert samples["lidar_3d"]["shape"][1] == 3
+    assert samples["lidar_3d"]["shape"][0] > 0
+    assert all(r["prim"].startswith("/World/Robot/") for r in records if "prim" in r)

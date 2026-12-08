@@ -76,4 +76,14 @@ just docker run -t headless -d
 just run scene "/models/my robot.usd"
 ```
 
+## 匯入模型並看到輸出
+
+依上一節掛載來自 `asset_converter` 或 `sim_asset` 的 USD 並啟動 headless。將播放指令換成下列指令，替換檔名並保留要看的輸出種類。
+
+```bash
+just run scene "/models/my robot.usd" --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
+```
+
+每個來源每秒印一行 JSON，包含種類、prim 路徑、模擬時間戳、形狀與數值或範圍。比對相鄰兩行關節資料的 `names` 和 `positions` 即可觀察關節運動。模型缺少指定來源時會印出「無此輸出」。在另一個終端執行 `just docker stop` 結束播放。
+
 [維運與 driver 參考](operations.zh-TW.md)
