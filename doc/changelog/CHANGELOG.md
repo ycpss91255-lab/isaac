@@ -135,6 +135,7 @@
 ### Fixed
 - 直接執行 `just docker run -t stream -d` 時，post-run hook 依 Compose 專案與服務標籤找到執行中的 stream 容器，再複製主機設定。明確指定的 `ISAAC_STREAM_CONTAINER` 優先；查無容器或使用 dry-run 時沿用原本的名稱（#754）。
 - `host.yaml` 依完整鍵路徑讀取 `network.public_ip` 與 `livestream.ports`，其他區塊的同名鍵不再覆蓋設定。純量可以使用單引號或雙引號。連接埠僅接受 1 到 65535 的十進位整數，超長數字及含前導零的值（如 `00080`）都會回傳錯誤碼 1（#754）。
+- 四語 README 與維運指南補上 `just setup slug` 和 `isolate` 各自的命名格式，清理步驟改用 `./script/checkout_identity.sh show` 顯示的映像名稱（Refs #754）。
 - `just run scene --outputs` 每種輸出只保留最新一筆樣本。取樣後若未收到新資料，下一輪會顯示 `waiting for sample`（#754）。
 - 場景啟用地面時，`ground_overrides.usd_path` 現在與機器人及物件使用相同的模型搜尋路徑。找不到相對路徑指定的 USD 時，錯誤訊息會列出搜尋目錄（#754）。
 - `OutputHub.register` 支援用一次性迭代器指定輸出種類，回呼可收到訂閱的影格（#754）。

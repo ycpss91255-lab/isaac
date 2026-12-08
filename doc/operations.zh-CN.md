@@ -70,14 +70,14 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 以前同一台 host 上这个 repo 的每个 checkout 都会解析出同一个 image tag（`<hub>/isaac:<stage>`）与同一个 compose project（`<hub>-isaac`）。结果 `just docker build` 会 prune 掉别的 checkout build 的 image，`just docker stop` / `run` 会移除别的 checkout 的 container（上游：[base#1550](https://github.com/ycpss91255-lab/base/issues/1550)、[base#1551](https://github.com/ycpss91255-lab/base/issues/1551)、[base#1552](https://github.com/ycpss91255-lab/base/issues/1552)）。在 base 修好之前：
 
-- `./script/checkout_identity.sh isolate` 会把 `[[image.rules]] rule = "string:isaac-<dir>-<hash>"` (and `[project] name`) 写进 gitignored 的 `setup.local.toml`。image tag、compose project 与 container 名称都跟着它走。`./script/checkout_identity.sh show` 会打印这个 checkout 解析出的名称。 运行 `./script/checkout_identity.sh --help` 可列出各子命令及其参数。
+- 首次设置建议使用 `just setup slug`，将镜像与 Compose 项目名称设为 `isaac-<checkout 路径 SHA-256 的前 12 位>`。如果 guard 检测到共用名称，会提示运行 `./script/checkout_identity.sh isolate` 来修复。isolate 使用 `isaac-<dir>-<hash>`，其中 `<dir>` 是规范化后的目录名，`<hash>` 是路径 SHA-256 的前 8 位。如果规范化后的目录名为空，slug 为 `isaac-<hash>`。两个命令都会将设置写入 Git 忽略的 `setup.local.toml`。用 `./script/checkout_identity.sh show` 查看解析出的镜像与项目名称，用 `./script/checkout_identity.sh --help` 列出各子命令及其参数。
 - pre build / run / stop hook 会拒绝对共用名称操作。`ISAAC_ALLOW_SHARED_IDENTITY=1` 可以跳过；CI 的 build 步骤就是这样用。
 - `just docker run` 不会重新 build 已存在的 image（base#1552）。pull 新变更后，先 `just docker build -t <stage>` 再 `just docker run -t <stage>`。
-- 磁盘占用：每个会 build 的 checkout 或 worktree 都有自己的 image tag（`<hub>/isaac-<dir>-<hash>:<stage>`）。`docker images` 显示每个 stage tag 名义上约 21 GB。因为有共享层，移除 tag 时实际回收的空间较少。删掉 checkout 目录后，image 仍留在 Docker daemon。
-- 清理已删除的 checkout：从 `./script/checkout_identity.sh show`（删目录前执行；需要 `.env.generated`）或 `docker images` 获取 `isaac-<dir>-<hash>` 名称。自定义的 `PROJECT_NAME` 可能与 `<hub>-<slug>` 不同。请在标签输出中找到已删除 checkout 的 image，复制同一行的 project 名称。
+- 磁盘占用：每个会 build 的 checkout 或 worktree 都有自己的 image tag（`<hub>/<slug>:<stage>`）。`docker images` 显示每个 stage tag 名义上约 21 GB。因为有共享层，移除 tag 时实际回收的空间较少。删掉 checkout 目录后，image 仍留在 Docker daemon。
+- 删除 checkout 前，先运行 `./script/checkout_identity.sh show`（需要 `.env.generated`），清理时以输出中 `image: <hub>/<slug>:<stage>` 的 slug 为准。如果 checkout 已删除，可用 `docker images` 查询，不要从目录名推测 slug 格式。自定义的 `PROJECT_NAME` 可能与 `<hub>-<slug>` 不同。请在标签输出中找到已删除 checkout 的 image，复制同一行的 project 名称。
 
   ```bash
-  SLUG='isaac-<dir>-<hash>'   # 完整名称，例如取自 "image: <hub>/<SLUG>:<stage>"
+  SLUG='<slug>'
   docker ps -a --format '{{.Label "com.docker.compose.project"}}  {{.Image}}  {{.Names}}'
   PROJECT='<project>'
   docker ps -a --filter "label=com.docker.compose.project=${PROJECT}" --format '{{.Names}}'
