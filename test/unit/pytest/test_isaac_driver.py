@@ -456,7 +456,10 @@ class TestPlayTimeline:
     def _play(
         self, monkeypatch, *, impl_missing=False,
         callback_sources=("impl", "package"), legacy_callback=False,
+        stage=None, playing=True,
     ):
+        from pxr import Usd
+
         events = []
 
         module = _module_factory(monkeypatch)
@@ -470,7 +473,12 @@ class TestPlayTimeline:
             set_end_time=lambda end: events.append(("set_end_time", end)),
             play=lambda: events.append(("timeline.play",)),
         )
-        module("timeline", module("omni")).get_timeline_interface = lambda: timeline
+        omni = module("omni")
+        stage = Usd.Stage.CreateInMemory() if stage is None else stage
+        context = types.SimpleNamespace(get_stage=lambda: stage)
+        module("usd", omni).get_context = lambda: context
+        timeline.is_playing = lambda: playing and ("update_app", 10) in events
+        module("timeline", omni).get_timeline_interface = lambda: timeline
 
         def manager(source):
             class SimulationManager:
@@ -508,6 +516,29 @@ class TestPlayTimeline:
         )
         driver._play_timeline()
         return events
+
+    @pytest.mark.parametrize("has_robot", [True, False], ids=["robot", "no-default"])
+    def test_scene_summary(self, monkeypatch, tmp_path, capsys, has_robot):
+        from pxr import Usd, UsdPhysics
+
+        path = tmp_path / "test scene.usda"
+        stage = Usd.Stage.CreateNew(str(path))
+        world = stage.DefinePrim("/World", "Xform")
+        if has_robot:
+            stage.SetDefaultPrim(world)
+            for name in ("Left", "Right"):
+                root = stage.DefinePrim(f"/World/{name}", "Xform")
+                UsdPhysics.ArticulationRootAPI.Apply(root)
+
+        self._play(monkeypatch, stage=stage, playing=has_robot)
+
+        if has_robot:
+            expected = "defaultPrim=/World prims=3 articulations=2 playing=True"
+        else:
+            expected = "defaultPrim=<none> prims=1 articulations=0 playing=False"
+        assert capsys.readouterr().out.splitlines() == [
+            f"[isaac_driver] scene usd={path} {expected}"
+        ]
 
     def test_prefers_impl_warm_start(self, monkeypatch):
         events = self._play(monkeypatch, legacy_callback=True)
