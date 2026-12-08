@@ -202,6 +202,7 @@ def to_spawn_specs(scene, repo_root):
     environment = scene.get("environment", {}) or {}
     ground_kwargs = _ground_options(environment)
     if environment.get("ground_plane"):
+        ground_kwargs["usd_path"] = str(resolve_model_path(ground_kwargs["usd_path"], repo_root))
         specs.append(
             SpawnSpec(
                 prim_path="/World/ground",
