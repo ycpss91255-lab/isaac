@@ -417,6 +417,8 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest --cov=<pkg> test/
 
 From the repository root on the host, run `./test/assert_pytest_baseline.sh` to measure `isaac_devkit` coverage in Docker using the exclusions in `framework/pyproject.toml`.
 
+Export `FORBIDDEN_NAMES` as a comma-separated list before running the hosted core tests to scan tracked files. If the variable is unset, the scanner reports `SKIPPED` and the tests continue.
+
 System `python3` cannot install these packages (PEP 668 blocks `pip` on the Isaac base image) — always invoke `/isaac-sim/python.sh -m pytest ...` instead of `pytest ...`.
 
 GPU integration tests (Isaac Sim must boot, e.g. headless camera prim smoke test, #127) run through the `test` compose service, which gets an NVIDIA GPU reservation from the `["stage:devel-test"]` override in `setup.toml` (`"deploy.gpu_mode" = "force"`, base #493):

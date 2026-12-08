@@ -5,7 +5,8 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 fixture=$(mktemp -d)
 trap 'rm -rf "${fixture}"' EXIT
 cd "${root}"
-cp --parents test/assert_pytest_baseline.sh script/ci/{check_forbidden_names.py,check_stale_naming.py,git_common_mount.sh} \
+cp --parents test/assert_pytest_baseline.sh script/ci/check_forbidden_names.py \
+  script/ci/check_stale_naming.py script/ci/git_common_mount.sh \
   .base/dist/script/base/just-version.sh .base/dockerfile/Dockerfile.test-tools "${fixture}"
 cd "${fixture}"
 git init -q
@@ -25,6 +26,7 @@ def scan():
     return subprocess.run([sys.executable, script, "--allow-unset"], check=False)
 PY
 cat > test/unit/pytest/test_probe.py <<'PY'
+import os
 from pathlib import Path
 
 import pytest
@@ -32,29 +34,33 @@ import pytest
 from isaac_devkit import scan
 
 pytestmark = pytest.mark.core
+names_file = Path(__file__).resolve().parents[3] / "expected_names"
+expected_names = names_file.read_text() if names_file.exists() else None
+if os.environ.get("FORBIDDEN_NAMES") != expected_names:
+    raise ValueError("FORBIDDEN_NAMES changed during hosted collection")
 
 
 def test_scan():
-    expected = Path(__file__).resolve().parents[3] / "expected_rc"
-    assert scan().returncode == int(expected.read_text())
+    assert scan().returncode == (1 if expected_names else 0)
 PY
 
-echo 1 > expected_rc
-FORBIDDEN_NAMES='absent token,synthetic scan token' ./test/assert_pytest_baseline.sh --group core > run.log 2>&1 || {
-  cat run.log
-  exit 1
+run_core() {
+  "$@" ./test/assert_pytest_baseline.sh --group core 2>&1 | tee run.log
 }
-cat run.log
+
+names='absent token,synthetic scan token'
+printf '%s' "${names}" > expected_names
+run_core env FORBIDDEN_NAMES="${names}"
 grep -Fq 'tracked.txt:1 (pattern 2)' run.log
 grep -Eq '^PASSED .*test_probe.py::test_scan$' run.log
 
-echo 0 > expected_rc
-printf '\n\ndef test_skip():\n    pytest.skip("hosted skip probe")\n' >> test/unit/pytest/test_probe.py
-if env -u FORBIDDEN_NAMES ./test/assert_pytest_baseline.sh --group core > run.log 2>&1; then
-  cat run.log
-  exit 1
-fi
-cat run.log
+rm expected_names
+run_core env -u FORBIDDEN_NAMES
 grep -Fq 'SKIPPED: FORBIDDEN_NAMES secret not provided' run.log
 grep -Eq '^PASSED .*test_probe.py::test_scan$' run.log
+
+printf '\n\ndef test_skip():\n    pytest.skip("hosted skip probe")\n' >> test/unit/pytest/test_probe.py
+if run_core env -u FORBIDDEN_NAMES; then
+  exit 1
+fi
 grep -Fxq 'core group has skipped tests (a skipped test is not a pass)' run.log
