@@ -312,6 +312,8 @@ out.step()
 
 常规作业会将种子复制到同级的 `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>`。作业成功时加锁并替换种子，失败或取消时丢弃副本。发布标签、手动勾选 **final_acceptance** 或设置 `ISAAC_CI_COLD_CACHE=1` 都会使用空缓存，结束后直接丢弃。Runner 会清理超过一天的残留运行目录，并保留最近使用的两组缓存键。
 
+推送 RC 标签（`vX.Y.Z-rcN`）或补丁标签（`vX.Y.Z`，Z > 0）会执行所有 CI 分组，并将 `ISAAC_CI_COLD_CACHE=1` 传给 GPU 作业。`gate` 中每个作业都须成功，包括 `stream-visual-e2e`；缺少结果或跳过作业都会阻止发布。正式主版本和次版本标签（`vX.Y.0`）只运行文档检查，待 #674 完成与 RC 的 Git 树比对后才开放自动发布。
+
 2026-05-21 以前的 layout（`cache/{kit,ov,pip,glcache,computecache}`、flat `logs/`、flat `data/`)会在升版后第一次跑 `./script/init_isaac_dirs.sh` 自动 migrate 到新的 namespaced path(issue #21 fix-A）。已累积的 shader / pip / compute cache 透过 mv 保留。
 
 当 `isaac-sim/documents/Kit/shared/screenshots` 尚不存在时，Kit 会以 mode 000 创建它。`init_isaac_dirs.sh` 会预先以 0755 创建，并修复已是 mode 000 的目录。

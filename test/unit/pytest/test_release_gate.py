@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-
 from gpu_pin import CORE_GPU_PARTS, GPU_REUSABLE
 
 pytestmark = pytest.mark.core
@@ -75,16 +74,19 @@ def test_cold_flag_reaches_gpu_script_env(jobs, name):
     changes = jobs["changes"]["outputs"]
     assert changes.get("cold_cache") == "${{ steps.scope.outputs.cold_cache }}"
     job = jobs[name]
-    flag = "${{ needs.changes.outputs.cold_cache }}"
+    flag = "needs.changes.outputs.cold_cache"
     if job["uses"].startswith("./"):
-        assert job.get("with", {}).get("cold_cache") == flag
+        assert job.get("with", {}).get("cold_cache") == "${{ " + flag + " }}"
         child = yaml.safe_load((ROOT / job["uses"]).read_text())
         inputs = child[True]["workflow_call"]["inputs"]
         assert inputs["cold_cache"]["type"] == "string"
-        flag = "${{ inputs.cold_cache }}"
+        flag = "inputs.cold_cache"
         job = child["jobs"][name]
     assert job["uses"] == GPU_REUSABLE
-    assert f"ISAAC_CI_COLD_CACHE={flag}" in job["with"]["script-env"].splitlines()
+    # Export only for forced cold runs. An empty line in script-env preserves
+    # an explicit ISAAC_CI_COLD_CACHE=1 already configured on a runner.
+    assignment = "${{ " + flag + " == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}"
+    assert assignment in job["with"]["script-env"].splitlines()
 
 
 @pytest.mark.parametrize(("job", "result", "expected_rc"), [

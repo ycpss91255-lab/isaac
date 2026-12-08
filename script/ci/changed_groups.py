@@ -7,11 +7,12 @@ Reads the event from the environment and prints ``key=value`` lines for
   EVENT_NAME        github.event_name
   BASE_SHA/HEAD_SHA the PR's base and head (pull_request only)
   DISPATCH_GROUPS   workflow_dispatch input: ``all`` / empty, or a comma list
+  GITHUB_REF        full ref (for release tag pushes)
 
 Rules:
 
-* push (main), a release tag, a manual dispatch and anything that is not a
-  pull request run every group;
+* RC and patch (Z) tag pushes run all groups with cold GPU caches. Formal
+  major/minor tags run only docs pending their release gate (#674);
 * a pull request runs the groups its changed paths belong to, plus ``docs``
   (cheap lint, always on);
 * a shared layer (Dockerfile, compose, setup conf, config, the base subtree,
@@ -29,6 +30,7 @@ groups NOT selected, fed to run_bats.sh so those specs do not run).
 import fnmatch
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -188,17 +190,36 @@ def _git_paths(base, head):
     return proc.stdout.splitlines()
 
 
+def release_lane(event, ref):
+    """Classify tag pushes. Only the full lane may publish through this gate."""
+    if event != "push" or not ref.startswith("refs/tags/"):
+        return "none"
+    tag = ref.removeprefix("refs/tags/")
+    number = r"(?:0|[1-9][0-9]*)"
+    match = re.fullmatch(rf"v{number}\.{number}\.(?P<patch>{number})(?P<rc>-rc[0-9]+)?", tag)
+    if not match:
+        raise ValueError(f"unsupported release tag {tag!r}: expected vX.Y.Z or vX.Y.Z-rcN")
+    return "full" if match["rc"] or match["patch"] != "0" else "formal"
+
+
 def main():
     event = os.environ.get("EVENT_NAME", "")
     paths = []
     if event == "pull_request":
         paths = _git_paths(os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
     try:
-        groups = select(event, paths, os.environ.get("DISPATCH_GROUPS", ""))
+        lane = release_lane(event, os.environ.get("GITHUB_REF", ""))
+        if lane == "formal":
+            groups = ["docs"]
+        else:
+            groups = select(event, paths, os.environ.get("DISPATCH_GROUPS", ""))
     except ValueError as err:
         print(f"error: {err}", file=sys.stderr)
         return 2
-    for key, value in outputs(groups).items():
+    result = outputs(groups)
+    result["release_lane"] = lane
+    result["cold_cache"] = "1" if lane == "full" else "0"
+    for key, value in result.items():
         print(f"{key}={value}")
     return 0
 

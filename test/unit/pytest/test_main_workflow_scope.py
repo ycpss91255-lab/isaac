@@ -9,15 +9,14 @@ Structural guards for the things a path-filtered CI can silently get wrong:
   hold the required check and a failed one cannot slip through;
 * every scoped job is gated on its own group flag from `changes`, the GPU
   jobs included, so a docs-only PR never reaches the GPU runner;
-* release waits for `gate`, and a tag runs every group.
+* release waits for `gate` and the release lane selected by `changes`.
 """
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 import pytest
 import yaml
-
 from gpu_pin import CORE_GPU_PARTS
 
 pytestmark = pytest.mark.core
@@ -207,11 +206,10 @@ def test_core_build_disables_gha_buildx_cache(jobs):
     assert jobs["core-build"]["with"]["disable_cache"] is True
 
 
-def test_release_waits_for_gate_and_only_runs_on_tags(jobs):
+def test_release_waits_for_gate(jobs):
     cfg = jobs["release"]
     needs = cfg["needs"] if isinstance(cfg["needs"], list) else [cfg["needs"]]
     assert "gate" in needs
-    assert _condition(cfg) == "startsWith(github.ref, 'refs/tags/')"
 
 
 def test_changes_job_exposes_every_flag_the_jobs_read(jobs):

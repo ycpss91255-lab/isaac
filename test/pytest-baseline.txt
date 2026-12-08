@@ -370,7 +370,8 @@
 # One more core case checks that the cost runner omits the retired output mode.
 # isaac#428 adds four gui readiness cases and four core workflow cases.
 # isaac#428 adds four gui image cleanup cases.
-HOSTED_UNIT_BASELINE = 1285
+# #673: 26 offline release routing, workflow input and gate fixtures.
+HOSTED_UNIT_BASELINE = 1311
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -431,7 +432,7 @@ HOSTED_UNIT_BASELINE = 1285
 #   isaac#576 removes the retired guide test (core 1090 -> 1089).
 #   isaac#605 adds 6 core cases (1064 -> 1070).
 #   isaac#612 replaces hosted tests for YAML sensor creation with USD migration checks.
-HOSTED_UNIT_BASELINE_CORE = 1078
+HOSTED_UNIT_BASELINE_CORE = 1104
 HOSTED_UNIT_BASELINE_GUI = 8
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
