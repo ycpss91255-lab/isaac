@@ -122,7 +122,7 @@ just docker stop
 
 ## Mounting local USD models
 
-Build the headless image with `just docker build -t headless`. If this checkout is running, stop it with `just docker stop`. Replace `/path/to/models` with the absolute path to your [USD assets](https://github.com/ycpss91255-lab/sim_asset) (no spaces). Add the mount once. Replace `my robot.usd` with a filename in that directory.
+Build the headless image with `just docker build -t headless`. If this checkout is running, stop it with `just docker stop`. Replace `/path/to/models` with the absolute path to the directory containing your USD models from [sim_asset](https://github.com/ycpss91255-lab/sim_asset) (no spaces). Add the mount once. Replace `my robot.usd` with a filename in that directory.
 
 ```bash
 just docker setup add --local volumes.mount "/path/to/models:/models:ro"

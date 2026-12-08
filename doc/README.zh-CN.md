@@ -122,7 +122,7 @@ just docker stop
 
 ## 挂载本地 USD 模型
 
-用 `just docker build -t headless` 构建 headless 镜像。若此 checkout 的容器正在运行，先用 `just docker stop` 停止。将 `/path/to/models` 换成存放 [USD 资产](https://github.com/ycpss91255-lab/sim_asset) 的绝对路径（不能含空格）。挂载只需添加一次。`my robot.usd` 请换成该目录下的文件名。
+用 `just docker build -t headless` 构建 headless 镜像。若此 checkout 的容器正在运行，先用 `just docker stop` 停止。将 `/path/to/models` 换成存放 [sim_asset](https://github.com/ycpss91255-lab/sim_asset) 模型的目录绝对路径（不能含空格）。挂载只需添加一次。`my robot.usd` 请换成该目录下的文件名。
 
 ```bash
 just docker setup add --local volumes.mount "/path/to/models:/models:ro"
