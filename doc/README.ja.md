@@ -419,6 +419,8 @@ CI の `core-gpu-pythontests-core` と `core-gpu-pythontests-sensors` ジョブ�
 
 `test/integration/` を指定すると、GPU 統合テストと [ROS 非依存の検証](../test/integration/no_ros/README.md) の両方を実行できます。
 
+`./test/assert_pytest_baseline.sh --gpu` は GPU の JUnit レポートを単独で検証します。収集件数が `GPU_INTEGRATION_BASELINE` 以上で、少なくとも 1 件が合格し、失敗とエラーがいずれも 0 件であることが条件です。
+
 ヘッドレスカメラのテストでは、stdout の `[BOOT OK]`、`[CAMERA PRIM]`、`[EXIT CLEAN]` を確認する。ドライバーは正常終了時に終了コード 0 で Kit を閉じる。ライフサイクル中に例外が発生した場合は、トレースバックを表示し、出力をフラッシュしてから終了コード 1 で Kit を閉じる。詳細は [doc/test/TEST.md](test/TEST.md) を参照。
 
 ## リリース候補から正式版を公開する
