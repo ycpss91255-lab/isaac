@@ -32,7 +32,6 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       script-env: ${{ inputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
-      # RTX 5090 settle-window peak 0 MiB × 1.25 = 0 MiB, so request the minimum 1 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-1"]'
       run-script: ./script/ci/headless_smoke_job.sh
       # Build (cached) + settle window + teardown.
