@@ -129,6 +129,7 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- `just run scene --outputs rgb,depth` 可從同一台深度相機讀取彩色與深度影格，並共用該相機的 RenderProduct。
 - 2D 光達收到沒有回波的新掃描時，回傳固定角度網格與全為 -1 的距離。終端可用時間戳及命中數 0 區別空掃描與等待資料。
 - 修正工作區的 `PYTHONPATH`，移除會印出 hello 的本機腳本範例，並恢復對 checkout 身分腳本和 ADR-0014 的舊名稱掃描。
 - 相機回歸測試改走 CI 的校驗與套用流程，涵蓋兩份官方原檔被修改時的拒絕行為。修補退場條件見 isaac#732。

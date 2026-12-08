@@ -11,11 +11,11 @@ _KIT_CAMERAS = {
     "/OmniverseKit_Persp", "/OmniverseKit_Front", "/OmniverseKit_Right", "/OmniverseKit_Top",
 }
 _SENSOR_KINDS = {
-    "camera": "rgb",
-    "depth_camera": "depth",
-    "imu": "imu",
-    "2d_lidar": "lidar_2d",
-    "3d_lidar": "lidar_3d",
+    "camera": ("rgb",),
+    "depth_camera": ("rgb", "depth"),
+    "imu": ("imu",),
+    "2d_lidar": ("lidar_2d",),
+    "3d_lidar": ("lidar_3d",),
 }
 
 
@@ -26,24 +26,26 @@ def _scene_sources(stage, kinds):
         for prim in stage.Traverse():
             if prim.HasAPI(UsdPhysics.ArticulationRootAPI):
                 path = str(prim.GetPath())
-                yield "joint_state", path, {"joint": JointOutput(path)}
+                yield ("joint_state",), path, {"joint": JointOutput(path)}
 
     if set(kinds) == {"joint_state"}:
         return
     for sensor in classify_sensors(stage):
-        kind = _SENSOR_KINDS[sensor.type]
+        selected = tuple(kind for kind in kinds if kind in _SENSOR_KINDS[sensor.type])
         path = sensor.path
-        if kind not in kinds or path in _KIT_CAMERAS:
+        if not selected or path in _KIT_CAMERAS:
             continue
-        if kind in ("rgb", "depth"):
-            config = {"cameras": [CameraOutput(path, path, 640, 480, kind == "depth")]}
-        elif kind == "imu":
+        if sensor.type in ("camera", "depth_camera"):
+            config = {"cameras": [
+                CameraOutput(path, path, 640, 480, kind == "depth") for kind in selected
+            ]}
+        elif sensor.type == "imu":
             config = {"imu": ImuOutput(path, path)}
-        elif kind == "lidar_2d":
+        elif sensor.type == "2d_lidar":
             config = {"lidars_2d": [Lidar2dOutput(path, path)]}
         else:
             config = {"lidars_3d": [Lidar3dOutput(path, path)]}
-        yield kind, path, config
+        yield selected, path, config
 
 
 def _summary(frame):
@@ -72,15 +74,17 @@ class OutputSceneDriver(DefaultSceneDriver):
     def __init__(self, usd_path, kinds):
         super().__init__(usd_path)
         self.kinds = kinds
-        self.outputs = {}
+        self.outputs = []
 
     def setup(self, stage):
-        for kind, path, config in _scene_sources(stage, self.kinds):
+        available = set()
+        for kinds, path, config in _scene_sources(stage, self.kinds):
             output = setup_output(**config)
-            frames = []
-            output.register(frames.append, [kind])
-            self.outputs[kind, path] = output, frames
-        available = {kind for kind, _ in self.outputs}
+            frames_by_kind = {kind: [] for kind in kinds}
+            for kind, frames in frames_by_kind.items():
+                output.register(frames.append, [kind])
+            self.outputs.append((path, output, frames_by_kind))
+            available.update(kinds)
         for kind in self.kinds:
             if kind not in available:
                 print(json.dumps(dict(kind=kind, status="無此輸出"), ensure_ascii=False), flush=True)
@@ -93,12 +97,13 @@ class OutputSceneDriver(DefaultSceneDriver):
             if now < next_sample:
                 continue
             next_sample = now + 1.0
-            for (kind, path), (output, frames) in self.outputs.items():
+            for path, output, frames_by_kind in self.outputs:
                 output.step()
-                record = dict(kind=kind, prim=path)
-                if frames:
-                    frame = frames.pop()
-                    record.update(stamp=frame.stamp, **_summary(frame))
-                else:
-                    record["status"] = "waiting for sample"
-                print(json.dumps(record, ensure_ascii=False), flush=True)
+                for kind, frames in frames_by_kind.items():
+                    record = dict(kind=kind, prim=path)
+                    if frames:
+                        frame = frames.pop()
+                        record.update(stamp=frame.stamp, **_summary(frame))
+                    else:
+                        record["status"] = "waiting for sample"
+                    print(json.dumps(record, ensure_ascii=False), flush=True)
