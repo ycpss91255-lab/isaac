@@ -14,6 +14,7 @@ SCOPED = {
     "core-unit": "core",
     "stream-unit": "stream",
     "gui-unit": "gui",
+    "headless-unit": "headless",
     "gui-runtime": "gui",
     **dict.fromkeys(CORE_GPU_PARTS, "core"),
     "core-official-nativepython": "core",
@@ -150,6 +151,16 @@ def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
             "github.event.pull_request.head.repo.full_name == github.repository)"
         )
     assert _condition(cfg) == expected
+
+
+def test_headless_unit_runs_the_hosted_group_before_smoke(jobs):
+    unit = jobs["headless-unit"]
+    assert unit["runs-on"] == "ubuntu-latest"
+    assert any(
+        step.get("run") == "./test/assert_pytest_baseline.sh --group headless"
+        for step in unit["steps"]
+    )
+    assert "headless-unit" in jobs["headless-smoke"]["needs"]
 
 
 def test_stream_smoke_is_a_stream_group_job_that_waits_for_stream_unit(jobs):

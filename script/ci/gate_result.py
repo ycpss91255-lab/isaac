@@ -9,7 +9,8 @@ _RELEASE_JOBS = {
     "changes", "docs-unit", "core-unit", "gui-unit", "gui-runtime", "stream-unit",
     "core-build", "core-gpu", "core-gpu-startuptests", "core-gpu-pythontests-asset",
     "core-gpu-pythontests-core", "core-gpu-pythontests-sensors",
-    "core-official-nativepython", "headless-smoke", "stream-smoke", "stream-visual-e2e",
+    "core-official-nativepython", "headless-unit", "headless-smoke", "stream-smoke",
+    "stream-visual-e2e",
 }
 
 
