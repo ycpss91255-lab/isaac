@@ -138,7 +138,7 @@
 - Setup 預設只同意 EULA，遙測由使用者自行啟用。四語維運文件已補上設定方式，Dockerfile 也已移除未使用的 SSH 連接埠宣告 `EXPOSE 22`（#780）。
 - 修正自訂 WebRTC 串流連接埠的傳遞方式。啟動腳本將信令埠與媒體埠分別傳給 Kit 的 `primaryStream/signalPort` 與 `primaryStream/streamPort`，串流畫面 E2E 也透過同一腳本套用這兩個環境變數（#781）。
 - 統一 checkout 的映像與 Compose 專案名稱，以 `isaac-` 接上 checkout 根目錄的 `pwd -P` 輸出（含結尾換行）的 SHA-256 前 12 碼。guard 偵測到共用名稱時會提示執行 `just setup slug`，`./script/checkout_identity.sh isolate` 也會在 checkout 根目錄執行同一個指令（#779）。
-- 將主機設定範例移到 `script/host.yaml.example`，解決全新 checkout 執行 `just docker setup apply` 時出現的 `config_files_unprovisioned` 警告（#776）。非部署 stage 的空 restart 誤報由 [base#2137](https://github.com/ycpss91255-lab/base/issues/2137) 與 [base#2148](https://github.com/ycpss91255-lab/base/issues/2148) 追蹤。
+- 將主機設定範例移到 `script/host.yaml.example`，解決全新 checkout 執行 `just docker setup apply` 時出現的 `config_files_unprovisioned` 警告（#776）。新增 2 個 core 測試，直接檢查 base 的 `_report_config_components`（無需 Docker）。因 [base#2607](https://github.com/ycpss91255-lab/base/issues/2607) 使原生 `config-gen` 無法在 devel-test 階段使用，無法改以 `setup apply` 端到端驗證。非部署 stage 的空 restart 誤報由 [base#2137](https://github.com/ycpss91255-lab/base/issues/2137) 與 [base#2148](https://github.com/ycpss91255-lab/base/issues/2148) 追蹤。
 - 直接執行 `just docker run -t stream -d` 時，post-run hook 依 Compose 專案與服務標籤找到執行中的 stream 容器，再複製主機設定。明確指定的 `ISAAC_STREAM_CONTAINER` 優先；查無容器或使用 dry-run 時沿用原本的名稱（#754）。
 - `host.yaml` 依完整鍵路徑讀取 `network.public_ip` 與 `livestream.ports`，其他區塊的同名鍵不再覆蓋設定。純量可以使用單引號或雙引號。連接埠僅接受 1 到 65535 的十進位整數，超長數字及含前導零的值（如 `00080`）都會回傳錯誤碼 1（#754）。
 - 根圖層已明寫 `timeCodesPerSecond` 且與物理步率不同時，driver 僅提示兩者不一致，timeline 秒數可能不等於物理秒數（#786）。

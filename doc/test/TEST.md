@@ -1,6 +1,6 @@
 # TEST.md
 
-**252 tests** total (bats). Hosted pytest collects **1387 tests**.
+**253 tests** total (bats). Hosted pytest collects **1387 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,7 +16,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 118 | 1138 | 57 | 1313 |
+| core | 119 | 1138 | 57 | 1314 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 60 | 0 | 181 |
 | headless | 13 | 6 | 0 | 19 |
@@ -554,9 +554,9 @@ Bats and hosted pytest parse job-level `uses` values with the same YAML reader. 
 | `every core GPU job passes its part-specific run-scoped reap-container-filter` | Parses main.yaml with PyYAML (never greps) and asserts each of the five core GPU jobs uses the org’s `gpu-self-hosted.yml` at or above the minimum release tag and its `with:` carries `reap-container-filter` equal to `label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}-<part>` (isaac#344, #626). |
 | `each core GPU reap-container-filter names the BASELINE_PROJECT its part runs` | Runs the real `gpu_integration_job.sh` once per part against stubs with `ISAAC_GPU_PART=<part>`, `GITHUB_RUN_ID=111 GITHUB_RUN_ATTEMPT=2`, captures the `BASELINE_PROJECT` it exports, renders that job's filter with the same values and asserts they name the same compose project (isaac#344, #626). |
 
-## test/bats/smoke/setup_apply_no_warn_spec.bats (1)
+## test/bats/smoke/setup_apply_no_warn_spec.bats (2)
 
-Runs `script/setup.sh apply` with the repository defaults in a temporary checkout and checks that it writes Compose output. The only permitted WARN is one empty restart message from base#2137/#2148.
+Sources base `_report_config_components` with stubbed loggers (no Docker needed). One spec runs it on the committed `config/` and asserts no `config_files_unprovisioned` WARN, the other on a temporary tree with a regular file directly under `config/` and asserts the WARN still fires, so the first spec cannot pass vacuously (isaac#776). The remaining empty-restart WARN is base#2137/#2148.
 
 ## test/bats/smoke/run_bats_spec.bats (8)
 
