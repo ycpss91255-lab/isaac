@@ -1,35 +1,4 @@
 #!/usr/bin/env bash
-#
-# Assert the pytest baseline (ADR-0017 section 7, isaac#130 / #132).
-#
-# Two modes, matching the CI hosted/self-hosted split:
-#
-#   (default, hosted)  Runs the hosted unit suite (test/unit/pytest/, no
-#     Isaac Sim installed) in a plain Python container, then enforces:
-#       1. all collected tests pass (a failure fails the job);
-#       2. collected count >= HOSTED_UNIT_BASELINE (the ratchet -- a PR
-#          may not drop the baseline);
-#       3. framework pure-surface coverage >= 80% (--cov-fail-under).
-#     Needs no GPU and no Isaac runtime: this is the M1 stage gate, run
-#     on every PR independently of the GPU suite.
-#
-#   --gpu (self-hosted)  Runs the GPU integration suite
-#     (test/integration/) inside the devel-test GPU container via
-#     ./script/run.sh -t test, then enforces:
-#       1. the GPU suite actually RAN -- passed > 0 (an all-skipped or
-#          collected-only GPU job does NOT count as green, PRD Testing &
-#          Acceptance);
-#       2. collected count >= GPU_INTEGRATION_BASELINE (ratchet).
-#
-# Usage:
-#   test/assert_pytest_baseline.sh           # hosted-unit (M1 gate)
-#   test/assert_pytest_baseline.sh --gpu     # in-container GPU suite
-#   test/assert_pytest_baseline.sh --group <g>
-#       hosted-unit for ONE scope group (isaac#434): runs `pytest -m <g>` and
-#       checks that group against its own floor HOSTED_UNIT_BASELINE_<G>. The
-#       core group also enforces framework coverage and fails if any test is
-#       skipped. The total and group-sum checks need every group, so they only
-#       run in the default full mode. Not valid with --gpu.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -73,16 +42,12 @@ if [[ ! -f "${BASELINE_FILE}" ]]; then
   exit 1
 fi
 
-# Parse "KEY = N" from the baseline file (ignore comments / whitespace).
 _baseline_val() {
   local key="$1"
   grep -E "^[[:space:]]*${key}[[:space:]]*=" "${BASELINE_FILE}" \
     | head -1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/'
 }
 
-# ---------------------------------------------------------------------------
-# --gpu mode: GPU integration baseline.
-# ---------------------------------------------------------------------------
 if [[ "${MODE}" == "gpu" ]]; then
   gpu_baseline="$(_baseline_val GPU_INTEGRATION_BASELINE || true)"
   if [[ -z "${gpu_baseline}" ]]; then
@@ -91,51 +56,10 @@ if [[ "${MODE}" == "gpu" ]]; then
   fi
   echo "gpu-integration baseline = ${gpu_baseline}"
 
-  # Run the GPU integration suite for real inside the devel-test
-  # container. -p no:cacheprovider keeps the mounted tree clean. The
-  # JUnit XML is the machine-readable source of passed/skipped counts;
-  # it is written to a repo-relative path under the mounted workspace,
-  # so the host reads the same file the container wrote regardless of the
-  # container's absolute mount point. The caller passes the test path as
-  # seen INSIDE the container via GPU_PYTEST_PATH (CI checkout = ~/work,
-  # so test/integration/ resolves; a nested worktree sets it to
-  # worktree/<name>/test/integration/).
   GPU_REPORT="${REPO_ROOT}/test/.gpu-pytest-report.xml"
   rm -f "${GPU_REPORT}"
-  # Keep the mounted workspace clean: -p no:cacheprovider drops pytest's
-  # assertion-rewrite cache, and PYTHONDONTWRITEBYTECODE=1 +
-  # PYTHONPYCACHEPREFIX redirect every imported module's __pycache__/*.pyc
-  # off the bind-mount (into a container-local /tmp tree). Without this,
-  # Isaac's bundled python writes framework/isaac_devkit/__pycache__/*.pyc
-  # into the mounted tree owned by the container user, and the next
-  # actions/checkout (running as the runner user) cannot unlink them
-  # (EACCES) -- the same workspace-poison class the hosted leg already
-  # guards against (#131 CI fix).
   GPU_PYTEST="${GPU_PYTEST_PATH:-test/integration/}"
   GPU_JUNIT="${GPU_JUNIT_PATH:-test/.gpu-pytest-report.xml}"
-  # Isolated compose project (owv#55 second axis; first axis was isaac#239).
-  # This is a foreground run.sh with no --no-rm, so run.sh installs its EXIT
-  # trap _app_cleanup, which runs a PROJECT-WIDE
-  # `COMPOSE_PROFILES='*' compose down --remove-orphans` over the resolved
-  # compose project. base v0.42.0 removed --instance (base#666); the project
-  # is now the single resolved PROJECT_NAME. Left at the DEFAULT project
-  # (${DOCKER_HUB_USER}-${IMAGE_NAME}, e.g. <user>-isaac) that teardown
-  # would reap a co-hosted manually-run `stream` container living in the same
-  # project on a shared GPU host, on every GPU pytest run. So pin a DISTINCT
-  # PROJECT_NAME in the derived .env.generated (the --env-file the wrappers
-  # pass to compose): run.sh's _load_env reads it and _compute_project_name
-  # keeps it, so _app_cleanup's project-wide `--remove-orphans` still reaps
-  # THIS run's orphans but can never reach the default project. Preferred over
-  # --no-rm, which would skip the EXIT trap entirely and lose that cleanup.
-  # (base#682 made the non-devel CMD a `compose run --rm`, so the test
-  # container is `<project>-test-run-<hash>` -- project-scoped, no name to
-  # handle.) Pin via a surgical sed of the PROJECT_NAME= line (the same
-  # post-apply sed the CI WS_PATH pin uses) rather than `setup.sh apply` with
-  # a setup.local.toml override -- a second apply here would re-run detection
-  # and clobber the CI WS_PATH pin the prior apply step wrote. Default a
-  # dedicated <derived>-baseline; overridable via BASELINE_PROJECT so CI can
-  # pass a per-run-unique value (e.g. the GitHub run id) for concurrency
-  # isolation.
   if [[ -f "${REPO_ROOT}/.env.generated" ]]; then
     _derived_project="$(sed -n 's/^PROJECT_NAME=//p' \
       "${REPO_ROOT}/.env.generated" | head -1)"
@@ -156,9 +80,6 @@ if [[ "${MODE}" == "gpu" ]]; then
     exit 1
   fi
 
-  # Pull tests / failures / errors / skipped off the (singular)
-  # <testsuite> element. Parse the XML tree rather than regex so the
-  # <testsuites> wrapper element is not mistaken for it.
   read -r total failures errors skipped < <(
     python3 - "${GPU_REPORT}" <<'PY'
 import sys
@@ -201,24 +122,7 @@ if [[ -z "${baseline}" ]]; then
 fi
 echo "hosted-unit baseline = ${baseline}"
 
-# Run pytest with coverage inside the Python container with git. cd framework
-# so coverage picks up [tool.coverage] from framework/pyproject.toml.
-#
-# Run the container as the host user (--user + HOME=/tmp). The repo is
-# bind-mounted, so pytest's assertion-rewrite cache (__pycache__/*.pyc,
-# which ignores PYTHONDONTWRITEBYTECODE / PYTHONPYCACHEPREFIX for test
-# modules) lands in the mounted tree. As root those files are root-owned
-# and poison a self-hosted runner's workspace: the next actions/checkout
-# runs as the runner user and cannot unlink them (EACCES). Running as the
-# invoking UID/GID makes any written cache owned by the runner user, so
-# checkout's clean step removes it. pip installs into a per-run --user
-# prefix under HOME=/tmp (writable for the non-root UID).
 RUN_AS="$(id -u):$(id -g)"
-# Marker selection and coverage depend on the mode: the full run covers every
-# group and the framework coverage gate; `--group core` keeps the coverage gate
-# (core is what exercises isaac_devkit); any other single group has nothing to
-# cover, and an empty group (gui / headless) makes pytest exit 5, which is not
-# a failure.
 PYTEST_SELECT=""
 PYTEST_COV="--cov=isaac_devkit --cov-report=term-missing --cov-fail-under=80"
 if [[ -n "${GROUP}" ]]; then
@@ -229,7 +133,6 @@ git_mount_args=()
 if [[ -e "${REPO_ROOT}/.git" ]]; then
   mount_output="$("${REPO_ROOT}/script/ci/git_common_mount.sh" "${REPO_ROOT}")"
   if [[ -n "${mount_output}" ]]; then
-    # Split only the first space so whitespace in the mount path is preserved.
     git_mount_args=("${mount_output%% *}" "${mount_output#* }")
   fi
 fi
@@ -257,15 +160,9 @@ if any(int(suite.attrib["skipped"]) > 0 for suite in report.iter("testsuite")):
     sys.exit("core group has skipped tests (a skipped test is not a pass)")
 PY
   fi
-  # rc 5: no tests collected (an empty group); checked against its floor below.
   [ "${rc}" -eq 0 ] || [ "${rc}" -eq 5 ] || exit "${rc}"
 '
 
-# Re-derive the collected counts for the ratchet assertion: the total, and one
-# count per scope group (isaac#434, `-m <group>`). Each group has its own
-# floor, so a test deleted from one group cannot hide behind another group's
-# growth. A group with no tests makes pytest exit 5 (nothing collected); that
-# counts as 0.
 GROUPS_LIST="${GROUP:-${ALL_GROUPS}}"
 counts="$(
   docker run --rm --user "${RUN_AS}" -e HOME=/tmp -e FORBIDDEN_NAMES \

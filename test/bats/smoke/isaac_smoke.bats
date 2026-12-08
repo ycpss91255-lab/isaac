@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 # bats file_tags=core
-#
-# Isaac Sim image smoke. Image-side; runs in /smoke_test/ inside the
-# test stage built atop the Dockerfile's BASE_IMAGE (nvcr.io/nvidia/isaac-sim).
 
 setup() {
   load "${BATS_TEST_DIRNAME}/test_helper"
@@ -57,11 +54,6 @@ else:
   done
 }
 
-# Isaac Sim shares prebundled packages between extensions as symlink
-# farms. A pip step that deletes the copy the others link into leaves the
-# package without an importable __init__.py -- on 6.0.1 that was
-# `packaging` under omni.services.pip_archive, which silently broke
-# matplotlib plots and the Newton experience (isaac#288).
 @test "no pip_prebundle package lost its __init__.py (isaac#288)" {
   run find /isaac-sim -xtype l -name '__init__.py' -path '*pip_prebundle*'
   assert_success
