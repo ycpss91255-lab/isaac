@@ -382,6 +382,8 @@ cap = "MKNOD"
 
 GUI 运行时测试在 Docker 内使用带 GLX 的 Xvfb，触发 Cube 菜单操作并确认 USD stage 新增 Cube。参见[本地测试命令](test/TEST.md#gui-runtime-428)。
 
+GUI 变更须附上场景已加载的截图或录屏，并注明运行命令、GPU 型号和驱动程序版本。详见[贡献指南](../CONTRIBUTING.md)。
+
 stream 组的 `stream-visual-e2e` GPU job 会启动 stream stage，验证 Chromium 持续收到能看到红色测试方块的视频帧。
 
 `core-gpu-pythontests-asset` 作业依次运行 Isaac Sim 官方 `asset` 和 `deprecated` Python 测试，并将两份 JUnit 报告上传至 `official-tests-pythontests-asset` 制品。
