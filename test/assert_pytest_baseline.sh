@@ -73,12 +73,17 @@ if [[ "${MODE}" == "gpu" ]]; then
   rm -f "${GPU_REPORT}"
   GPU_PYTEST="${GPU_PYTEST_PATH:-test/integration/}"
   GPU_JUNIT="${GPU_JUNIT_PATH:-test/.gpu-pytest-report.xml}"
-  if [[ -f "${REPO_ROOT}/.env.generated" ]]; then
-    _derived_project="$(sed -n 's/^PROJECT_NAME=//p' \
-      "${REPO_ROOT}/.env.generated" | head -1)"
-    baseline_project="${BASELINE_PROJECT:-${_derived_project:-isaac}-baseline}"
-    sed -i "s|^PROJECT_NAME=.*|PROJECT_NAME=${baseline_project}|" \
-      "${REPO_ROOT}/.env.generated"
+  env_file="${REPO_ROOT}/.env.generated"
+  if [[ -f "${env_file}" ]] && project_line="$(grep -m1 '^PROJECT_NAME=' "${env_file}")"; then
+    original_project="${project_line#PROJECT_NAME=}"
+    baseline_project="${BASELINE_PROJECT:-${original_project:-isaac}-baseline}"
+    set_project_name() {
+      local replacement
+      replacement="$(printf '%s' "$1" | sed 's/[\\&|]/\\&/g')"
+      sed -i "s|^PROJECT_NAME=.*|PROJECT_NAME=${replacement}|" "${env_file}"
+    }
+    trap 'set_project_name "${original_project}"' EXIT
+    set_project_name "${baseline_project}"
   fi
   "${REPO_ROOT}/script/run.sh" -t test -- \
     env PYTHONDONTWRITEBYTECODE=1 PYTHONPYCACHEPREFIX=/tmp/gpu-pycache \
@@ -99,10 +104,16 @@ import sys
 import xml.etree.ElementTree as ET
 
 root = ET.parse(sys.argv[1]).getroot()
-suite = root if root.tag == "testsuite" else root.find("testsuite")
-attrs = suite.attrib if suite is not None else {}
-print(attrs.get("tests", 0), attrs.get("failures", 0),
-      attrs.get("errors", 0), attrs.get("skipped", 0))
+suites = list(root.iter("testsuite"))
+
+def total(field):
+    counts = {}
+    for suite in reversed(suites):
+        nested = sum(counts.pop(child, 0) for child in suite.iterfind(".//testsuite"))
+        counts[suite] = max(int(suite.get(field, 0)), nested)
+    return sum(counts.values())
+
+print(*(total(field) for field in ("tests", "failures", "errors", "skipped")))
 PY
   )
   passed=$(( total - failures - errors - skipped ))

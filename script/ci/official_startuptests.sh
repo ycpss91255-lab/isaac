@@ -42,6 +42,18 @@ try:
             if count != 0:
                 name = suite.get("name", suite.tag)
                 sys.exit(f"{path}: {name} reports {field}={count}")
+
+    suites = list(root.iter("testsuite"))
+
+    def total(field):
+        counts = {}
+        for suite in reversed(suites):
+            nested = sum(counts.pop(child, 0) for child in suite.iterfind(".//testsuite"))
+            counts[suite] = max(int(suite.get(field, 0)), nested)
+        return sum(counts.values())
+
+    if total("tests") - total("skipped") < 1:
+        sys.exit(f"{path}: startup suite ran 0 passing tests")
 except (OSError, ET.ParseError, ValueError, KeyError) as exc:
     sys.exit(f"Invalid startup JUnit report {path}: {exc}")
 PY

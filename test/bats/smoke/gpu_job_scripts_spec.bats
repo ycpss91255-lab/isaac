@@ -354,22 +354,27 @@ PY
   [[ "${output}" == *"kit-log-line-from-the-failed-run"* ]]
 }
 
-@test "gpu_job_cache_dirs makes the workspace world-writable (rootless Docker)" {
-  mkdir -p "${FAKE}/isaac-sim/kit/cache"
+@test "gpu_job_cache_dirs grants rootless Docker write access only to runtime paths" {
+  mkdir -p "${FAKE}/isaac-sim/kit/cache" "${FAKE}/isaac-sim/kit/data" "${FAKE}/.git"
   chmod 700 "${FAKE}/isaac-sim/kit/cache"
-  touch "${FAKE}/some-repo-file"
-  chmod 600 "${FAKE}/some-repo-file"
+  touch "${FAKE}/some-repo-file" "${FAKE}/.git/config"
+  chmod 600 "${FAKE}/some-repo-file" "${FAKE}/.git/config"
+  chmod 700 "${FAKE}/test/assert_pytest_baseline.sh"
+  ln -s "${FAKE}/.git/config" "${FAKE}/isaac-sim/kit/data/config-link"
+  export ISAAC_CI_CACHE_ROOT="${FAKE}/isaac-sim/kit/data/cache-root"
+  mkdir -m 700 "${ISAAC_CI_CACHE_ROOT}"
 
   run bash "${FAKE}/script/ci/gpu_integration_job.sh"
   [ "${status}" -eq 0 ]
 
-  local dir_perms
-  dir_perms=$(stat -c '%a' "${FAKE}/isaac-sim/kit/data")
-  [[ "${dir_perms}" == *7 ]]
-
-  local file_perms
-  file_perms=$(stat -c '%a' "${FAKE}/some-repo-file")
-  [[ "${file_perms}" == *6 ]]
+  [ "$(stat -c '%a' "${FAKE}/some-repo-file")" = 600 ]
+  [ "$(stat -c '%a' "${FAKE}/.git/config")" = 600 ]
+  local dir
+  for dir in isaac-sim/kit/data test artifacts; do
+    [[ "$(stat -c '%a' "${FAKE}/${dir}")" == *7 ]]
+  done
+  [ "$(stat -c '%a' "${FAKE}/test/assert_pytest_baseline.sh")" = 700 ]
+  [ "$(stat -c '%a' "${ISAAC_CI_CACHE_ROOT}")" = 700 ]
 }
 
 @test "stream smoke job: a failed smoke with no kit log still fails with the smoke's status" {
