@@ -24,6 +24,19 @@ def test_setup_toml_deploy_uses_gpu_runtime_key():
     assert "gpu_runtime" in deploy
 
 
+def test_pythonpath_entries_exist_in_workspace_mount():
+    conf = tomllib.loads((_REPO_ROOT / "setup.toml").read_text(encoding="utf-8"))
+    workspace, = (v["target"] for v in conf["volumes"] if v["source"] == "${WS_PATH}")
+    pythonpath, = (
+        value.removeprefix("PYTHONPATH=")
+        for value in conf["environment"].values()
+        if value.startswith("PYTHONPATH=")
+    )
+    for entry in pythonpath.split(":"):
+        relative = Path(entry).relative_to(workspace)
+        assert (_REPO_ROOT / relative).is_dir(), entry
+
+
 def test_dockerfile_precreates_kit_extension_folders():
     dockerfile = (_REPO_ROOT / "Dockerfile").read_text()
     mkdirs = re.findall(r"^RUN\s+mkdir\s+-p\s+([^\n&]+)", dockerfile, re.M)
