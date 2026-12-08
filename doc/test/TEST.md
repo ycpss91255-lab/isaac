@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1244 tests**.
+**275 tests** total (bats). Hosted pytest collects **1249 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1049 | 56 | 1246 |
+| core | 141 | 1054 | 56 | 1251 |
 | gui | 0 | 0 | 0 | 0 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
@@ -566,7 +566,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_output_parity_rgb.py` | 8 | `core`. The RGB comparison cases cover the exact-match rule, the inclusive 3× noise and 0.10 limits for each metric, and rejection of differences that passed the former fixed limits (isaac#590). |
 | `test_output_python_lidar.py` | 8 | Checks 3D Cartesian points, zero-range filtering, polar 2D scans, and sensor configuration. Each lidar reader delivers identical geometry again only when the GMO timestamp changes (#609). |
 | `test_output_python_readers.py` | 11 | Mock sensors check RGB and depth resolution order `(H, W)`, sensor sharing at matching prims and resolutions, separate sensors for different resolutions, contiguous pixel buffers, joint and IMU field mapping, and suppression of warm-up readings and stale IMU frames. Three AST guard cases check for legacy reader APIs (isaac#590). RGB and depth sharing a render product each deliver a given sample once, including when depth becomes ready later (#609). |
-| `test_output_python.py` | 5 | Delivers 3D and 2D callbacks separately and together through `setup_output` on a USD stage with fake RTX data. Checks direct and nested sensor paths and reports missing mounts and empty subtrees (isaac#578). |
+| `test_output_python.py` | 10 | Delivers 3D and 2D callbacks separately and together through `setup_output` on a USD stage with fake RTX data. Checks direct and nested sensor paths and reports missing mounts and empty subtrees. Synthetic GMO checks rotary and solid-state grids, angle order, empty bins, and duplicate returns (isaac#578). |
 | `test_output.py` | 7 | `isaac_devkit.output.setup_output` (isaac#365 / #366): spec defaults, python mode builds readers (monkeypatched), unset -> python, invalid mode raises, `step` / `unregister`, `ros` raises `ValueError`. |
 | `test_no_custom_exceptions.py` | 7 | Checks the public sensor error base, removal of five unused exports, and references to the removed classes in framework and test sources (isaac#593). |
 | `test_removed_modules.py` | 4 | Checks that both retired devkit helpers have no source file and cannot be found by Python’s import machinery (isaac#593). |

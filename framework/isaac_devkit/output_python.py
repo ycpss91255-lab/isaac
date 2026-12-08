@@ -145,10 +145,59 @@ def _resolve_lidar_path(stage, path):
     raise ValueError(f"No OmniLidar prim found at or below {path}")
 
 
+def _flat_scan_decoder(prim):
+    """Build the fixed grid once from the resolved OmniLidar profile."""
+    import numpy as np
+
+    # 6.2 臨時修補，IsaacSim#957，官方等價 API 可用並通過同一組測試後移除。
+    # https://github.com/isaac-sim/IsaacSim/issues/957
+    # NVIDIA v6.2.0, OgnIsaacComputeRTXLidarFlatScan.cpp:144-169 (initialize):
+    # rotary uses one turn at the firing rate; solid-state uses the emitter
+    # span divided by the emitter count and shifts spans ending above 180°.
+    def attribute(name):
+        return prim.GetAttribute("omni:sensor:Core:" + name).Get()
+
+    if attribute("scanType") == "SOLID_STATE":
+        emitters = np.asarray(attribute("emitterState:s001:azimuthDeg"), dtype=np.float32)
+        start, end = emitters.min(), emitters.max()
+        span = end - start
+        resolution = span / np.float32(emitters.size)
+        if end > 180:
+            start -= np.float32(180)
+    else:
+        start, span = np.float32(-180), np.float32(360)
+        resolution = span * np.float32(attribute("scanRateBaseHz")) / np.float32(
+            attribute("patternFiringRateHz")
+        )
+    if not np.isfinite(resolution) or not 0 < resolution <= span:
+        raise ValueError(f"Invalid 2D lidar angular resolution at {prim.GetPath()}: {resolution}")
+
+    # FlatScan.cpp:202,256 and FlatScan.ogn linearDepthData: truncate FoV/resolution to count
+    # columns, ordered from the minimum azimuth in steps of horizontalResolution.
+    count = int(span / resolution)
+    angles = np.deg2rad(start + resolution * np.arange(count, dtype=np.float32))
+
+    def decode(gmo):
+        azimuth = np.asarray(gmo.x, dtype=np.float32)
+        if not azimuth.size:
+            return None  # FlatScan skips an empty GMO buffer.
+        # FlatScan.cpp:259-281: prefill -1 m, truncate the float32 offset to
+        # size_t, send overflowing indices to the final column, then write
+        # distances in GMO input order (the final return in each column wins).
+        indices = ((azimuth - start) / resolution).astype(np.intp)
+        indices[(indices < 0) | (indices >= count)] = count - 1
+        ranges = np.full(count, -1, dtype=np.float32)
+        np.put(ranges, indices, gmo.z)
+        return {"ranges": ranges, "angles": angles.copy()}
+
+    return decode
+
+
 def _lidar_reader(sensor, kind):
     import numpy as np
     from isaacsim.sensors.experimental.rtx import parse_generic_model_output_data
 
+    flat_scan = _flat_scan_decoder(sensor.lidar.prims[0]) if kind == "lidar_2d" else None
     last_timestamp_ns = None
 
     def read():
@@ -159,9 +208,10 @@ def _lidar_reader(sensor, kind):
         gmo = parse_generic_model_output_data(data)
         if gmo.timestampNs == last_timestamp_ns:
             return None
-        if kind == "lidar_2d":
-            azimuth = np.deg2rad(gmo.x, dtype=np.float32)
-            sample = {"ranges": np.array(gmo.z, dtype=np.float32), "angles": azimuth}
+        if flat_scan is not None:
+            sample = flat_scan(gmo)
+            if sample is None:
+                return None
         else:
             points = np.column_stack((gmo.x, gmo.y, gmo.z)).astype(np.float32, copy=False)
             # RTX can flag a zero-range row as valid even with invalid-point dropping enabled.
