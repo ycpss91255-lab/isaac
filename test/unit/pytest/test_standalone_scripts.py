@@ -87,8 +87,8 @@ def test_helper_does_not_expose_run_and_exit():
     assert not hasattr(_load_helper(), "run_and_exit")
 
 
-def test_usd_inspector_is_retired():
-    assert not (_SCRIPT_DIR / "inspect_usd.py").exists()
+def test_legacy_script_directory_is_retired():
+    assert not _SCRIPT_DIR.exists()
 
 
 def test_python_sources_do_not_reference_removed_control_extension():
