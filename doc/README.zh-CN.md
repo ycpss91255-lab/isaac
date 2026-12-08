@@ -107,7 +107,7 @@ just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
 如果使用默认串流端口，可在空闲的串流容器中运行 30 秒测试。确认 viewer 显示受光的立方体，终端最后输出 `[smoke] DONE`。
 
 ```bash
-just docker exec -t stream /isaac-sim/python.sh src/script/standalone_livestream_smoke.py
+just docker exec -t stream /isaac-sim/python.sh script/standalone_livestream_smoke.py
 ```
 
 要替换默认 viewer 镜像 `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0`，请在启动串流容器前设置 `OWV_IMAGE`。局域网观看需放行 viewer 的 HTTP、信令 TCP 和媒体 UDP 流量。

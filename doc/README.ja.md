@@ -107,7 +107,7 @@ just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
 既定のストリーミングポートをテストするには、待機中のコンテナで 30 秒間のスモークテストを実行します。ビューアーに照明の当たった立方体が表示され、端末に `[smoke] DONE` が出ることを確認します。
 
 ```bash
-just docker exec -t stream /isaac-sim/python.sh src/script/standalone_livestream_smoke.py
+just docker exec -t stream /isaac-sim/python.sh script/standalone_livestream_smoke.py
 ```
 
 既定のビューアーイメージ `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0` を変更する場合は、ストリームコンテナの起動前に `OWV_IMAGE` を設定します。LAN ではビューアーの HTTP、シグナリングの TCP、メディアの UDP を許可します。

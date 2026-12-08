@@ -107,7 +107,7 @@ just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
 To test the default streaming ports, run the 30-second smoke driver in an idle stream container. Look for a lit cube in the viewer and `[smoke] DONE` in the terminal.
 
 ```bash
-just docker exec -t stream /isaac-sim/python.sh src/script/standalone_livestream_smoke.py
+just docker exec -t stream /isaac-sim/python.sh script/standalone_livestream_smoke.py
 ```
 
 To replace the default viewer image (`ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0`), set `OWV_IMAGE` before starting the stream container. For LAN viewing, allow viewer HTTP, signaling TCP and media UDP traffic.
