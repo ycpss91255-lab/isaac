@@ -170,6 +170,31 @@ def resolve_repo_relative_usd(usd_path: str, *, module_file: str) -> Path:
     return repo_root / usd_path
 
 
+def align_stage_time_codes(stage: Any) -> Optional[float]:
+    from pxr import Usd, UsdPhysics
+
+    rate = 60
+    for prim in stage.Traverse():
+        if prim.IsA(UsdPhysics.Scene):
+            rate = prim.GetAttribute("physxScene:timeStepsPerSecond").Get() or 60
+            break
+
+    if stage.GetRootLayer().HasTimeCodesPerSecond():
+        tps = stage.GetTimeCodesPerSecond()
+        if tps != rate:
+            print(
+                f"[isaac_driver] Warning: timeCodesPerSecond={tps:g}, physics rate={rate:g} Hz "
+                f"({tps / rate:g} physics seconds per timeline second)",
+                flush=True,
+            )
+        return None
+
+    with Usd.EditContext(stage, stage.GetSessionLayer()):
+        stage.SetTimeCodesPerSecond(rate)
+    print(f"[isaac_driver] Set session layer timeCodesPerSecond={rate:g}", flush=True)
+    return rate
+
+
 def _warn_unselected_physics_variants(stage: Any) -> None:
     for prim in stage.Traverse():
         sets = prim.GetVariantSets()
@@ -245,6 +270,7 @@ class IsaacDriver:
             stage = self._open_stage()
             self._ensure_scene_defaults(stage)
             self._run_io_plugin(stage)
+            self._align_timeline(stage)
             self._play_timeline()
             self.setup(stage)
             self.main()
@@ -329,6 +355,13 @@ class IsaacDriver:
             if stage.GetPrimAtPath(existing).IsValid():
                 return
         UsdLux.DistantLight.Define(stage, "/World/SunLight")
+
+    def _align_timeline(self, stage: Any) -> None:
+        rate = align_stage_time_codes(stage)
+        if rate is not None:
+            import omni.timeline
+
+            omni.timeline.get_timeline_interface().set_time_codes_per_second(rate)
 
     def _play_timeline(self) -> None:
         import carb.settings
