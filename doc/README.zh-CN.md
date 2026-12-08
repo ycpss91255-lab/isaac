@@ -10,17 +10,22 @@
 - GPU `>= RTX 4080`（或同级），VRAM `>= 16 GB`
 - 约 50 GB 可用磁盘空间
 
-主机需安装 [just](https://just.systems/man/en/installation.html) 1.33.0 或更高版本、Docker Engine、Compose v2 或更高版本以及 NVIDIA Container Toolkit。用户需有 Docker 运行权限，并能从 NGC 和 GHCR 拉取镜像。
+主机需安装 Docker Engine、Compose v2 或更高版本以及 NVIDIA Container Toolkit。用户需有 Docker 运行权限，并能从 NGC 和 GHCR 拉取镜像。
 
 将[此仓库](https://github.com/ycpss91255-lab/isaac) 克隆到名称以 `_ws` 结尾的目录之外，并在仓库根目录打开终端。容器会将该目录挂载到 `~/work`。
 
-## 启动 NVIDIA Isaac Sim
-
-如果接受 NVIDIA Isaac Sim EULA（`ACCEPT_EULA=Y`），请选择一个本机尚未使用的名称，替换下列两处 `isaac-lab1`。
+运行 recipe 前，先将项目指定版本的 just 安装到 `~/.local/bin`，并确认该目录在 `PATH` 中。
 
 ```bash
-just docker setup set --local image.rule_1 string:isaac-lab1
-just docker setup set --local project.name isaac-lab1
+curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
+```
+
+## 启动 NVIDIA Isaac Sim
+
+如果接受 NVIDIA Isaac Sim EULA（`ACCEPT_EULA=Y`），请配置此 checkout。
+
+```bash
+just setup slug
 just docker setup apply
 ```
 
@@ -54,8 +59,7 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 ```bash
 just docker build -t stream
-just docker run -t stream -d
-just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
+just run stream
 ```
 
 会话运行期间，在同一台主机上用 Chrome 或 Chromium 打开 <http://localhost:5173>。

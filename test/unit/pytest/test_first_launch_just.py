@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import tomllib
@@ -57,7 +58,12 @@ def test_run_stream_targets_generated_project_then_launches_kit(checkout):
         wrapper.chmod(0o755)
     subprocess.run(["just", "run", "stream"], cwd=checkout, check=True)
     calls = (checkout / "calls").read_text(encoding="utf-8").splitlines()
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    launcher = re.search(
+        r"^COPY (?:--\S+ )*script/runheadless-host-config.sh (\S+)$", dockerfile, re.MULTILINE,
+    )
+    assert launcher
     assert calls == [
         "run.sh", "-t", "stream", "-d", "custom-project-stream-1",
-        "exec.sh", "-t", "stream", "/usr/local/bin/runheadless-host-config.sh", "",
+        "exec.sh", "-t", "stream", launcher[1], "",
     ]
