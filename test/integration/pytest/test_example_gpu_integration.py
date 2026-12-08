@@ -50,6 +50,7 @@ def _run_once(robot_usd, camera_robot_usd):
 def _boot_succeeded(result) -> bool:
     return (
         result is not None
+        and result.returncode == 0
         and "[BOOT OK]" in result.stdout
         and "[EXIT CLEAN]" in result.stdout
         and "[RAISED]" not in result.stdout
@@ -93,7 +94,8 @@ def _dump(result) -> None:
         )
         return
     sys.stderr.write(
-        "\n--- example_gpu stdout ---\n" + result.stdout
+        f"\n--- example_gpu returncode: {result.returncode} ---\n"
+        "--- example_gpu stdout ---\n" + result.stdout
         + "\n--- example_gpu stderr ---\n" + result.stderr
     )
 
@@ -112,6 +114,7 @@ def example_run(tmp_path_factory):
 
 
 def test_l4_boot_and_clean_exit_markers(example_run):
+    assert example_run.returncode == 0, example_run.stderr
     out = example_run.stdout
     assert "[BOOT OK]" in out, "Kit never reached the boot marker."
     assert "[EXIT CLEAN]" in out, "Runner did not exit cleanly."
