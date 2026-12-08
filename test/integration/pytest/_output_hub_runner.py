@@ -90,6 +90,17 @@ def _write_hub_scene(robot_usd, path):
     stage.GetRootLayer().Save()
 
 
+def hub_sensor_paths(stage):
+    """Return the authored hub sensors, excluding sensors on the robot asset."""
+    from isaac_devkit.sensor_dispatch import classify_sensors
+
+    return {
+        info.type: info.path for info in classify_sensors(stage)
+        if info.path in (_CAMERA, "/World/HubDepth", _IMU)
+        or info.path.startswith(f"{_CHASSIS}/HubLidars/")
+    }
+
+
 def _array_shape(array):
     return "x".join(map(str, array.shape))
 
@@ -186,7 +197,6 @@ def _main():
             Lidar3dOutput,
             setup_output,
         )
-        from isaac_devkit.sensor_dispatch import classify_sensors
 
         with time_kit_boot() as SimulationApp:
             app = SimulationApp({
@@ -209,11 +219,7 @@ def _main():
         for _ in range(10):
             app.update()
         stage = ctx.get_stage()
-        paths = {
-            info.type: info.path for info in classify_sensors(stage)
-            if info.path in (_CAMERA, "/World/HubDepth", _IMU)
-            or info.path.startswith(f"{_CHASSIS}/HubLidars/")
-        }
+        paths = hub_sensor_paths(stage)
         cloud_xform = UsdGeom.Xformable(stage.GetPrimAtPath(paths["3d_lidar"]))
         out = setup_output(
             cameras=[

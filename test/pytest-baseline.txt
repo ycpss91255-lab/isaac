@@ -365,7 +365,9 @@
 # isaac#578 adds five core fixed-grid lidar callback cases.
 # isaac#593 removes 12 resolver tests and three per-module checks.
 # Output API tests gain one case overall.
-HOSTED_UNIT_BASELINE = 1227
+# isaac#385 adds 36 cost runner cases and 4 report checks after the USD migration.
+# One more core case checks that the cost runner omits the retired output mode.
+HOSTED_UNIT_BASELINE = 1268
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -374,7 +376,7 @@ HOSTED_UNIT_BASELINE = 1227
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
 #   collects each group with `-m <group>` and checks it against its own floor.
-#   以下五組的測試數量下限合計為 1227。
+#   以下五組的測試數量下限合計為 1268。
 #   A group with no tests yet (gui) has floor 0.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
 #   stream   -- test_stream_ui.py, test_stream_visual_*.py
@@ -426,7 +428,7 @@ HOSTED_UNIT_BASELINE = 1227
 #   isaac#576 removes the retired guide test (core 1090 -> 1089).
 #   isaac#605 adds 6 core cases (1064 -> 1070).
 #   isaac#612 replaces hosted tests for YAML sensor creation with USD migration checks.
-HOSTED_UNIT_BASELINE_CORE = 1032
+HOSTED_UNIT_BASELINE_CORE = 1069
 HOSTED_UNIT_BASELINE_GUI = 0
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -439,7 +441,7 @@ HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#576 adds ten residue checks (merged with main: docs 119 -> 129).
 #   isaac#612 removes the ZED guide from the documentation and residue checks (129 -> 127).
 # isaac#473 checks the base image comparison in all four READMEs.
-HOSTED_UNIT_BASELINE_DOCS = 132
+HOSTED_UNIT_BASELINE_DOCS = 136
 
 # GPU_INTEGRATION_BASELINE -- the self-hosted GPU integration suite
 #   (test/integration/). NOT enforced at M1 (a skipped GPU job is
@@ -539,7 +541,7 @@ GPU_INTEGRATION_BASELINE = 56
 #   isaac#173 的兩組下限原合計 836（802 hosted-unit + 35 GPU-integration），
 #   加入容器清理範圍測試後為 837（803 hosted-unit + 35 GPU-integration）；isaac#327 移除範例後為 844（809 + 35）。
 #   isaac#625 raises the sum of the hosted and GPU floors from 1168 to 1180 (1133 + 47).
-#   The hosted and GPU floors sum to 1283 (1227 + 56).
+#   The hosted and GPU floors sum to 1324 (1268 + 56).
 AGGREGATE_TARGET = 126
 
 # BATS_BASELINE_<GROUP> -- floors for the devel-test bats specs, per group
