@@ -62,7 +62,7 @@
 
 ### Removed
 
-- 移除僅供 `v1.0.0-rc1` 使用的人工驗收表與兩項核對其文字的測試。原表由 [software_factory#617](https://github.com/ycpss91255-lab/software_factory/issues/617) 留存供評估接手。
+- 移除 CI 的 `changes` job 無下游讀取的 `groups` 輸出。手動執行仍可用 `groups` 選組，各 job 依各組旗標執行。
 - **移除 `output_mode.py` 與 `ISAAC_OUTPUT_MODE`（isaac#593）。** `setup_output` 固定使用 Python callback，移除 `environ` 參數與回傳物件上的 `mode` 屬性。設定舊環境變數已無作用，包括原本會觸發 `ValueError` 的 `ros` 與 `both`。
 - **移除 standalone 腳本已無呼叫端的 `run_and_exit`（isaac#587）。** 最後兩個 ROS 2 腳本已在 #429 移除。以一項防止重新匯出此函式的測試取代四項舊測試。
 - **移除 `src/script/isaac_driver.py` 相容層（isaac#645）。** 無頭相機整合測試改從 `isaac_devkit.driver` 匯入 `IsaacDriver`。原本使用 `parse_livestream_env` 或 `resolve_repo_relative_usd` 的呼叫端也可從同一模組匯入。
@@ -72,6 +72,7 @@
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 
 - **刪除舊的收斂 PRD 草稿（isaac#576）。** 收斂決策現以 [ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16) 為準。驗收清單、ADR-0017 與 ADR-0018 已改為引用該議題，儲存庫純淨度測試也已移除草稿的例外項目。
+- 移除僅供 `v1.0.0-rc1` 使用的人工驗收表與兩項核對其文字的測試。原表由 [software_factory#617](https://github.com/ycpss91255-lab/software_factory/issues/617) 留存供評估接手。
 
 - **移除舊版 Action Graph 設定指南及相關檢查（isaac#576）。** 刪除獨立串流指南中的連結、舊指南的 Fast DDS 測試，以及映像內兩項 ROS 2 函式庫檢查。UID 矩陣也移除 `ISAACLAB_PATH` 探測。同步修訂 `zed_install.md`、`standalone_common.py` 與 `test/integration/no_ros/README.md` 的用詞，並將舊指南檔名的引用檢查擴及整個儲存庫。
 
