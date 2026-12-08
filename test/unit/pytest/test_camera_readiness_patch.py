@@ -48,7 +48,6 @@ def source(tmp_path):
 
 
 class RenderClock:
-
     def __init__(self):
         self.frame = 0
         self.closed = []
