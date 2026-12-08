@@ -575,7 +575,7 @@ AGGREGATE_TARGET = 126
 # isaac#284 adds three stream post-run cases for the pinned viewer pull (stream 91 -> 94).
 # isaac#260 revision 1 adds 12 cache lifecycle cases (core 129 -> 141).
 #   isaac#576 removes two bundled ROS library checks (core 143 -> 141, total 276 -> 274).
-BATS_BASELINE_CORE = 141
+BATS_BASELINE_CORE = 113
 BATS_BASELINE_GUI = 0
 BATS_BASELINE_STREAM = 121
 BATS_BASELINE_HEADLESS = 13

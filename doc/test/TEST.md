@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1277 tests**.
+**247 tests** total (bats). Hosted pytest collects **1277 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1081 | 58 | 1280 |
+| core | 113 | 1081 | 58 | 1252 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
@@ -473,55 +473,6 @@ Behavioral guard for the self-hosted GPU job scripts (`gpu_integration_job.sh`, 
 | `retention keeps exactly the current key and the most recent other key` | Pruning keeps the current key and the newest other key even when other keys have future timestamps. |
 | `concurrent successful jobs use separate runs and publish one complete seed` | Two overlapping jobs see the original seed. Both caches in the final seed come from the same successful job. |
 | `core GPU siblings in one run hold separate cache directories and identity locks` | Two parts of the same run (`pythontests-core`, `pythontests-sensors`) mount `run-<id>-<attempt>-<part>` directories and hold their own locks at the same time, so one never waits for or deletes the other (isaac#626). |
-
-## test/bats/smoke/cleanup_merged_worktree_spec.bats (14)
-
-Behavioral guard for `script/git/cleanup-merged-worktree.sh` (#368). Hermetic: a throwaway repo (bare origin + clone + sibling `worktree/` dir) is built in `BATS_TEST_TMPDIR` and `gh` is a stub printing a canned `state<TAB>branch<TAB>oid` line. No docker, no network, no real worktree is touched.
-
-| Test | Description |
-|------|-------------|
-| `cleanup: dirty worktree -> SKIP dirty, nothing removed` | A modified tracked file yields `SKIP dirty`; the worktree and branch remain. |
-| `cleanup: untracked file also counts as dirty` | An untracked file also yields `SKIP dirty`. |
-| `cleanup: unpushed commit -> SKIP unpushed, nothing removed` | A local commit beyond the PR `headRefOid` yields `SKIP unpushed`. |
-| `cleanup: PR not merged -> SKIP not-merged, nothing removed` | An OPEN PR yields `SKIP not-merged`. |
-| `cleanup: all checks pass -> worktree and branch removed, removed=1` | The worktree directory, its `git worktree list` entry and the local branch are gone; output carries `removed=1`. |
-| `cleanup: root-owned files -> SKIP root-owned files + fix command, nothing else removed` | A `git worktree remove` that fails with "Permission denied" (stub) prints `SKIP root-owned files` and a `chown -R` fix command; worktree and branch remain. |
-| `cleanup: --fix-owner runs chown once and retries removal` | The Docker stub receives the exact BusyBox chown arguments once, including the worktree mount and current UID:GID. The retry removes the worktree and branch and reports `removed=1`. |
-| `cleanup: --fix-owner skips removal when docker fails` | A failed chown yields `SKIP fix-owner-failed` and exit 0. The worktree and branch remain. |
-| `cleanup: --fix-owner reports remove-failed when the retry fails` | A second removal failure after chown yields `SKIP remove-failed:` and exit 0. The worktree remains. |
-| `cleanup: permission denied without --fix-owner never invokes docker` | A permission error leaves the Docker call log absent. |
-| `cleanup: --fix-owner skips docker when the first removal succeeds` | An ordinary successful removal prints `REMOVED` and leaves the Docker call log absent. |
-| `cleanup: worktree outside the worktree root -> SKIP outside-worktree-root` | A worktree not under `<main>/../worktree` is left alone. |
-| `cleanup: no PR number -> usage, exit 2` | Missing argument prints usage and exits 2. |
-| `cleanup: --dry-run on an all-pass worktree prints WOULD-REMOVE and removes nothing` | `--dry-run` runs every check and prints `WOULD-REMOVE <path> (<branch>)`; worktree and branch remain. |
-
-## test/bats/smoke/cleanup_merged_all_spec.bats (5)
-
-Behavioral guard for `script/git/cleanup-merged-all.sh`, the script behind `just cleanup-merged` (#368). Hermetic: throwaway repo + bare origin, stub `gh` answering `pr list --head` and `pr view` from files.
-
-| Test | Description |
-|------|-------------|
-| `cleanup-merged-all: removes merged worktrees, skips the rest, prints summary` | Merged+clean is removed; merged+dirty and OPEN are skipped; summary `removed=1 skipped=2`. |
-| `cleanup-merged-all: --dry-run removes nothing and still prints the summary` | `WOULD-REMOVE` is printed, summary `removed=0 skipped=1`, worktree and branch remain. |
-| `cleanup-merged-all: one worktree failing does not abort the batch` | A stub cleanup that exits 3 for one PR counts as skipped; the next worktree is still removed. |
-| `cleanup-merged-all: a worktree with no merged PR is skipped, not an error` | No merged PR for the branch is a skip, exit 0. |
-| `cleanup-merged-all: passes --fix-owner and the PR number to the cleanup script` | The per-PR stub receives `--fix-owner` followed by the merged PR number as separate arguments. |
-
-## test/bats/smoke/merge_train_spec.bats (9)
-
-Behavioral guard for `script/git/merge-train.sh` (#368). Hermetic: stub `gh` (canned `pr view` lines from a sequence file, `pr merge` recorded), no-op `sleep`, and a stub cleanup script that records its arguments.
-
-| Test | Description |
-|------|-------------|
-| `merge-train: cleanup runs once with the PR number after its own merge` | After `PR1: MERGED` the cleanup script was called exactly once with `1`. |
-| `merge-train: a PR already MERGED at start is not cleaned up` | A PR that is MERGED on first view triggers no merge call and no cleanup. |
-| `merge-train: gh merge error but PR ends MERGED still triggers cleanup once` | A non-zero `gh pr merge` followed by a MERGED view still cleans up once. |
-| `merge-train: cleanup SKIP does not change the exit code; each merged PR is cleaned` | Two PRs: exit 0 and both numbers passed to cleanup. |
-| `merge-train: a failing required check stops with FAIL and no cleanup` | A FAILURE check exits 1 with `PR1: FAIL`, no cleanup. |
-| `merge-train: merge method comes from the repo setting (squash allowed)` | `allow_squash_merge=true` leads to the squash flag in the `gh pr merge` call. |
-| `merge-train: merge method falls back to a merge commit when squash is off` | `allow_squash_merge=false` leads to `--merge`, never the squash flag. |
-| `merge-train: the script source never hard-codes the squash flag` | `grep -n -e "--squash" script/git/merge-train.sh` prints nothing. |
-| `merge-train: the one required check is the summary job gate (isaac#434)` | `REQUIRED_CHECKS` is exactly `gate`; the two pre-#434 required-check names are gone. |
 
 ## test/bats/smoke/gui_stage_static_spec.bats (3)
 
