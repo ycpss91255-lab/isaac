@@ -24,8 +24,8 @@ def lidar_stage(monkeypatch):
     stage.DefinePrim("/Bumper", "OmniLidar")
     stage.DefinePrim("/Empty", "Xform")
     readings = {
-        "/Roof/Model/Lidar": SimpleNamespace(x=[3], y=[0], z=[1]),
-        "/Bumper": SimpleNamespace(x=[90], y=[0], z=[5]),
+        "/Roof/Model/Lidar": SimpleNamespace(timestampNs=0, x=[3], y=[0], z=[1]),
+        "/Bumper": SimpleNamespace(timestampNs=0, x=[90], y=[0], z=[5]),
     }
 
     def lidar_sensor(path, *, annotators):
