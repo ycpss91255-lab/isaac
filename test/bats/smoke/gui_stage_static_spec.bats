@@ -66,8 +66,6 @@ for section, values in config.items():
 PY
 }
 
-# devel-test copies the shell libraries but omits the native bridge. Supply
-# its TSV for flat stage overrides when the only local layer is empty.
 stage_test_bridge() {
   [[ "$#" == 4 && "$1" == --merge && "$2" == --kv &&
      "$3" == "${PWD}/setup.toml" && "$4" == "${_SETUP_CONF_LOCAL}" && ! -s "$4" ]] || return 1
@@ -90,9 +88,9 @@ PY
 
 @test "effective GUI per stage: only gui mounts X11" {
   unset DISPLAY _SETUP_SCRIPT_DIR TOML_BRIDGE_FORCE_DOCKER
-  source "${lib_dir}/setup_conf.sh"  # also sources conf.sh and its TOML bridge
+  source "${lib_dir}/setup_conf.sh"
   local _SETUP_CONF_LOCAL="${BATS_TEST_TMPDIR}/empty.toml"
-  : > "${_SETUP_CONF_LOCAL}"  # ignore any operator's setup.local.toml
+  : > "${_SETUP_CONF_LOCAL}"
   if ! command -v toml-bridge >/dev/null; then
     if [[ -f .base/dockerfile/toml_bridge.py ]]; then
       toml-bridge() { "${python}" .base/dockerfile/toml_bridge.py "$@"; }

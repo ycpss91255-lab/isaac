@@ -1,17 +1,5 @@
 #!/usr/bin/env bats
 # bats file_tags=stream
-#
-# Unit guard for script/runheadless-host-config.sh -- the single place
-# that builds the Isaac Sim livestream Kit invocation (base #465/#440;
-# replaces the kit_args that lived in the retired run_instance.sh).
-#
-# Exercised through RUNHEADLESS_DRYRUN=1, which prints the resolved
-# command line instead of exec'ing the (absent) Kit launcher. The
-# shared parser + per-host config are redirected via HOST_YAML_LIB /
-# HOST_YAML_FILE so the script runs outside the container; the livestream
-# port env file the post-run hook copies in (#231) via ISAAC_PORTS_ENV_FILE.
-#
-# Baked into /smoke_test/ next to host_yaml.sh by the devel-test stage.
 
 bats_require_minimum_version 1.5.0
 
@@ -20,14 +8,13 @@ setup() {
   WRAP="${BATS_TEST_DIRNAME}/runheadless-host-config.sh"
   export HOST_YAML_LIB="${BATS_TEST_DIRNAME}/host_yaml.sh"
   export RUNHEADLESS_DRYRUN=1
-  export HOST_YAML_FILE="/no/such/host.yaml"   # default: no public_ip
-  # Default-instance case: no port env set, no port env file.
+  export HOST_YAML_FILE="/no/such/host.yaml"
   unset ISAAC_SIGNAL_PORT ISAAC_MEDIA_PORT ISAAC_API_PORT ISAAC_STREAM_UI
   unset ISAAC_PHYSICS_ENGINE
   export ISAAC_PORTS_ENV_FILE="/no/such/livestream-ports.env"
   YAML="$(mktemp)"
   PORTS_ENV="$(mktemp)"
-  rm -f "${PORTS_ENV}"   # created only by the tests that need it
+  rm -f "${PORTS_ENV}"
 }
 
 teardown() {
@@ -56,7 +43,6 @@ teardown() {
   [ "$status" -eq 0 ]
   setting='--/exts/isaacsim.core.simulation_manager/default_engine='
   [ "$(grep -F -- "${setting}" <<< "${output}")" = "${setting}newton" ]
-  # The dry run emits one argv token per line.
   [[ $'\n'"${output}"$'\n' == *$'\n--enable\nisaacsim.physics.newton\n'* ]]
 }
 
@@ -137,7 +123,6 @@ teardown() {
   [ "$status" -eq 0 ]
   echo "${output}" | grep -qx -- '--/app/livestream/port=49400'
   ! echo "${output}" | grep -q -- '--/app/livestream/port=49300'
-  # Keys the caller did not set still come from the file.
   echo "${output}" | grep -qx -- '--/app/livestream/fixedHostPort=48099'
   echo "${output}" | grep -qx -- '--/exts/omni.services.transport.server.http/port=8013'
 }
@@ -177,7 +162,6 @@ teardown() {
   export ISAAC_PORTS_ENV_FILE="${PORTS_ENV}"
   for mode in scene ui; do
     printf 'ISAAC_STREAM_UI=%s\n' "${mode}" > "${PORTS_ENV}"
-    # Read the environment a child would inherit just as the dry run exits.
     run --separate-stderr bash -c 'trap "printenv ISAAC_STREAM_UI" EXIT; source "$1"' _ "${WRAP}"
     [ "$status" -eq 0 ]
     grep -Fxq "${mode}" <<< "${output}"

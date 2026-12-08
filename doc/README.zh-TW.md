@@ -141,6 +141,10 @@ just run scene "/models/my robot.usd"
 
 可在主機執行 `./script/test --changed` 驗證變更。快取與權限設定、多實例、driver 插件和 Python 輸出 API 請見下列參考。
 
+要在測試映像內單跑一組 Bats，可執行 `bats --filter-tags core /smoke_test/`，將 `core` 換成要執行的組別。
+
+執行 hosted core 測試前，可用 `export FORBIDDEN_NAMES` 傳入以逗號分隔的名稱清單，掃描 Git 追蹤的檔案。未設定時，掃描程式會顯示 `SKIPPED`，測試繼續執行。
+
 [維運與 driver 參考](operations.zh-TW.md) · [測試數與基準變更紀錄](test/TEST.md#tests-by-group-isaac434)
 
 版本 bot 所需權限與 GPU workflow 的升版步驟見[貢獻指南](../CONTRIBUTING.md#維護-ci)。

@@ -1,31 +1,11 @@
 #!/usr/bin/env bats
 # bats file_tags=core
-#
-# Behavioral guard for the self-hosted GPU job scripts:
-#   script/ci/gpu_integration_job.sh  (main.yaml gpu-integration)
-#   script/ci/stream_smoke_job.sh     (ci-stream-smoke.yaml stream-smoke)
-#   script/ci/stream_visual_e2e_job.sh (visual stream acceptance)
-#
-# These jobs run through the org reusable workflow
-# ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml, which owns
-# the runner, the fork-PR gate, the pre-checkout workspace reclaim and the
-# checkout, and then runs ONE repo script. These scripts hold the step logic
-# the workflows used to carry inline, so this spec pins what those steps
-# did: the order, the WS_PATH pin, which env reaches which command, the
-# writable cache dirs, and that a failing step fails the job.
-#
-# Hermetic: the real job scripts run from a fake repo root against stub
-# setup.sh / build.sh / assert_pytest_baseline.sh / stream_smoke.sh / docker that
-# record what they receive. No docker, no GPU.
-#
-# Baked into /smoke_test/ next to the job scripts by the devel-test stage.
 
 bats_require_minimum_version 1.5.0
 
 setup() {
   FAKE="$(mktemp -d)"
   local scripts="${BATS_TEST_DIRNAME}/../../../script/ci" f
-  # devel-test includes the complete CI script directory under /lint.
   if [[ ! -f "${scripts}/gpu_integration_job.sh" ]]; then
     scripts=/lint/ci
   fi
@@ -61,8 +41,6 @@ STUB
   unset ISAAC_ALLOW_SHARED_IDENTITY BASELINE_PROJECT \
     SMOKE_PROJECT SMOKE_REAP_PROJECT_PREFIX
 
-  # setup.sh apply writes a cache with the mis-detected WS_PATH the job must
-  # overwrite (base detect_ws_path returns _work/<repo>, base#586).
   cat > "${FAKE}/script/setup.sh" <<'STUB'
 #!/usr/bin/env bash
 echo "setup $*" >> "${CALLS}"
@@ -99,13 +77,11 @@ if [ -n "${SMOKE_RC:-}" ]; then
   exit "${SMOKE_RC}"
 fi
 STUB
-  # The hosted test_official_pythontests.py exercises the bucket runner.
   cat > "${FAKE}/script/ci/official_pythontests.sh" <<'STUB'
 #!/usr/bin/env bash
 echo "pythontests" >> "${CALLS}"
 STUB
   chmod +x "${FAKE}/script/ci/official_pythontests.sh"
-  # uid_matrix_spec exercises the matrix and its failure status separately.
   printf '#!/bin/sh\nexit 0\n' > "${FAKE}/script/ci/uid_matrix.sh"
   chmod +x "${FAKE}/script/setup.sh" "${FAKE}/script/build.sh" \
     "${FAKE}/script/ci/uid_matrix.sh" \
@@ -116,8 +92,6 @@ teardown() {
   rm -rf "${FAKE}"
 }
 
-# Run in place of a GPU workload. Snapshot the bind mounts while the job owns
-# them and write through both links. Once the job exits, the run may be gone.
 install_cache_probe() {
   local workload="${FAKE}/${1:-test/assert_pytest_baseline.sh}"
   cat > "${workload}" <<'STUB'
@@ -144,8 +118,6 @@ STUB
   chmod +x "${workload}"
 }
 
-# Discover the key independently of the separator between version and driver.
-# The first warm job runs under a different ID from the job under test.
 prepare_seed() {
   GITHUB_RUN_ID=100 SMOKE_RC=7 run bash "${FAKE}/script/ci/stream_smoke_job.sh"
   [ "${status}" -eq 7 ]
@@ -184,7 +156,6 @@ prepare_discarded_run() {
 
 check_cold_job() {
   prepare_discarded_run
-  # A retry may encounter a leftover run directory with the same identity.
   mkdir -p "${run_dir}/"{kit-cache,computecache}
   touch "${run_dir}/"{kit-cache,computecache}/leftover
   run env "$@" bash "${FAKE}/script/ci/stream_smoke_job.sh"
@@ -210,7 +181,6 @@ check_cold_job() {
   [ "${lines[6]}" = "pythontests" ]
   [ "${#lines[@]}" -eq 7 ]
 
-  # The baseline gate must finish successfully before starting another Isaac.
   : > "${CALLS}"
   BASELINE_RC=3 run bash "${FAKE}/script/ci/gpu_integration_job.sh"
   [ "${status}" -ne 0 ]
@@ -385,14 +355,6 @@ PY
 }
 
 @test "gpu_job_cache_dirs makes the workspace world-writable (rootless Docker)" {
-  # gpu_job_cache_dirs is sourced from gpu_job_lib.sh.  After it runs, every
-  # file and directory under GITHUB_WORKSPACE must be accessible by any uid
-  # (chmod -R a+rwX), so a container's non-root user can write to the mounted
-  # workspace on a rootless Docker daemon where the runner uid maps to a
-  # subuid.  On rootful daemons the chmod is harmless.
-  #
-  # Create a file owned by the current user with restricted permissions to
-  # prove the chmod widens them.
   mkdir -p "${FAKE}/isaac-sim/kit/cache"
   chmod 700 "${FAKE}/isaac-sim/kit/cache"
   touch "${FAKE}/some-repo-file"
@@ -401,13 +363,10 @@ PY
   run bash "${FAKE}/script/ci/gpu_integration_job.sh"
   [ "${status}" -eq 0 ]
 
-  # Directories must have the 'other' execute+read+write bits set.
   local dir_perms
   dir_perms=$(stat -c '%a' "${FAKE}/isaac-sim/kit/data")
   [[ "${dir_perms}" == *7 ]]
 
-  # Regular files must have the 'other' read+write bits set (X does not set
-  # execute on regular files that lacked it).
   local file_perms
   file_perms=$(stat -c '%a' "${FAKE}/some-repo-file")
   [[ "${file_perms}" == *6 ]]
@@ -450,7 +409,6 @@ STUB
 @test "successful visual stream job promotes the whole run directory and removes the old seed" {
   prepare_seed
   install_cache_probe script/ci/stream_visual_e2e.sh
-  # Probe the real lock at the instant the job moves either directory.
   export SEED_DIR="${seed}" RUN_DIR="${run_dir}"
   local mv_bin
   mv_bin="$(command -v mv)"
@@ -473,7 +431,6 @@ STUB
   [ "${status}" -eq 0 ]
   assert_run_mounts "${run_dir}"
   [ ! -e "${run_dir}" ]
-  # A rename preserves the run directory's inode; copying back in place does not.
   [ "$(stat -c '%d:%i' "${seed}")" = "$(cat "${FAKE}/observed/kit-cache.parent-inode")" ]
   local name
   for name in kit-cache computecache; do
@@ -494,7 +451,6 @@ STUB
 
 @test "SIGTERM after cache writes cancels the job and preserves both seed caches byte for byte" {
   prepare_discarded_run
-  # Signal the job shell itself. Its foreground workload then exits successfully.
   cat > "${FAKE}/after-cache-write.sh" <<'STUB'
 kill -TERM "${PPID}"
 touch observed/term-sent
@@ -545,7 +501,6 @@ STUB
     mkdir -p "${ISAAC_CI_CACHE_ROOT}/${other}/seed/"{kit-cache,computecache}
     touch "${ISAAC_CI_CACHE_ROOT}/${other}/seed/kit-cache/marker"
   done
-  # Both newer keys sort ahead of the current key even if it is touched at exit.
   touch -d '1 day ago' "${ISAAC_CI_CACHE_ROOT}/oldest"
   touch -d '1 day hence' "${ISAAC_CI_CACHE_ROOT}/previous"
   touch -d '2 days hence' "${ISAAC_CI_CACHE_ROOT}/newest"
@@ -564,7 +519,6 @@ STUB
   cat > "${FAKE}/after-cache-write.sh" <<'STUB'
 touch "isaac-sim/kit/cache/job-${GITHUB_RUN_ID}" "isaac-sim/nvidia/computecache/job-${GITHUB_RUN_ID}"
 touch "${BARRIER}/${GITHUB_RUN_ID}"
-# Both jobs must have written their caches before either job exits.
 for ((i = 0; i < 200; i++)); do
   [[ -f "${BARRIER}/1234" && -f "${BARRIER}/1235" ]] && exit 0
   sleep 0.05
@@ -610,7 +564,6 @@ STUB
 run_dir="$(dirname "$(cat observed/kit-cache.target)")"
 [[ "${run_dir##*/}" == "run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${ISAAC_GPU_PART}" ]]
 [[ -f "${run_dir}.lock" ]]
-# The active part must hold its own lock throughout the workload.
 rc=0
 flock -sn -E 73 "${run_dir}.lock" true || rc=$?
 [[ "${rc}" == 73 ]]

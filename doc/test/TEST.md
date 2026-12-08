@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1295 tests**.
+**250 tests** total (bats). Hosted pytest collects **1293 tests**.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -12,7 +12,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1088 | 58 | 1262 |
+| core | 116 | 1086 | 58 | 1260 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
@@ -570,6 +570,8 @@ Bats and hosted pytest parse job-level `uses` values with the same YAML reader. 
 
 ## test/unit/pytest/ — hosted unit (pytest, not in the bats count above)
 
+Run `./test/check_hosted_core.sh` on a host with Docker to repeat the core CI check for name scanning. It runs the hosted gate against a temporary Git checkout three times. A synthetic name matches a tracked file, an unset list produces the scanner’s skip message and a passing pytest result, and an explicitly skipped pytest case fails the gate.
+
 When editing coverage exclusions in `framework/pyproject.toml`, run `./test/assert_pytest_baseline.sh` before and after the edit. Compare the `Stmts` column of the `TOTAL` row for the number of statements counted across `isaac_devkit`.
 
 The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the USD default driver and launcher and one GPU case. isaac#438 adds two core cases for Kit result validation. isaac#437 adds eleven core cases for the scoped standalone workflow and runner. isaac#416 adds two core checks for the CHANGELOG entry and this document's hosted count summary. isaac#440 adds nine core cases for the official Python buckets. Issue #528 adds seven core tests for the pre-run hook using base's TOML parser. They cover listing missing mounts while startup proceeds, a changed source at an existing target, a complete list with an extra mount and custom mode, inherited volumes with and without a local file, explicit empty lists, and advisory parse failures. isaac#478 adds 22 core cases for the scene backend and override contract. isaac#535 adds one stream case for camera framing. isaac#536 adds two core removal guards. isaac#429 adds 18 net core cases. isaac#474 adds 40 core cases for host UID/GID setup and the recursive ownership guard. isaac#375 adds 6 core cases for AST-based detection of hard-coded variants. isaac#480 replaces four NumPy pin cases with two base-dependency guards. Issue #484 adds two net stream tests for the official streaming experience and one core test for CI scope selection, bringing the total from 885 to 888 before isaac#276 removed 35 core tests. isaac#493 adds 6 core cases for PR scope and build selection. isaac#626 adds 49 core cases for the split core GPU jobs. isaac#491 adds 19 core cases, including checks that non-Markdown docs paths select only the `docs` group. CI runs `test/assert_pytest_baseline.sh` to enforce the per-group floors in `test/pytest-baseline.txt` and the 80% coverage floor for the framework’s pure Python code.
@@ -589,12 +591,12 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_git_common_mount.py` | 3 | `core` (#574). Checks that a normal clone needs no extra mount, a linked worktree mounts its shared Git directory at the same absolute path, and both hosted pytest Docker commands reference the helper. |
 | `test_operator_volumes.py` | 20 | `core`. Checks the pre-run hook’s advisory volume coverage against base’s TOML merge rules (isaac#528). Checks that missing bind sources are reported after cache initialization with resolved paths and a mkdir hint. Covers existing files and directories, relative operator mounts, home-directory expansion, named volumes, undefined variables, multiple missing sources and TOML parse warnings (isaac#603). Checks mounts for the selected stage, the `test` service alias, and command arguments resembling a target flag. A missing source in an inactive stage allows startup (isaac#631). |
 | `test_dockerfile_sim_dependencies.py` | 2 | `core`. The Dockerfile omits optional training and URDF packages and uses the NumPy bundled by NVIDIA (isaac#480). |
-| `test_setup_isaac_sample.py` | 16 | `core`. Checks the model search path, read-only model mount, repository mounts and environment after merging TOML layers, absence of personal paths and URDF references, and the documented just commands in all four READMEs. Runs the setup steps with inherited mounts and with a pre-existing local mount, then checks the headless launch sequence (#338, #336). |
+| `test_setup_isaac_sample.py` | 15 | `core`. Checks the model search path, read-only model mount, repository mounts and environment after merging TOML layers, absence of personal paths and URDF references, and the sample and scene recipe in all four READMEs (#338, #336). |
 | `test_stage_names_docs.py` | 5 | `docs` (isaac#86). Checks the driver stage name and all four viewer guides for stream build, idle startup, workload commands, browser address and shutdown. |
 | `test_arch_overview.py` | 8 | `docs` (isaac#274). Checks the [architecture overview](../arch/overview.html), ADR rows and links, numbered sections, SVG labels and captions, dark mode, and restrictions on scripts, disclosures and external images. |
 | `test_check_stale_naming.py` | 14 | `core`. Checks retired-name boundaries, path exclusions, and one allowed occurrence per phrase per line. Covers working-tree edits, file and line diagnostics, missing Git or checkout, and the move from Bats to a `core-unit` step after checkout (isaac#458). |
 | `test_cli_help.py` | 8 | `core`. Each Python CLI prints its command description and exits successfully under `python -OO`. |
-| `test_check_forbidden_names.py` | 14 | `core`. Checks case-insensitive matches, redaction in filenames and matched lines, tracked-file scope, the skip reason when the secret is unavailable, Git errors, and the current checkout. Verifies that CI passes the secret to the standalone scan and hosted core tests, and checks the core runner’s image, skip gate, and per-test reporting (isaac#487). |
+| `test_check_forbidden_names.py` | 12 | `core`. Checks case-insensitive matches, redaction in filenames and matched lines, tracked-file scope, the skip reason when the secret is unavailable, Git errors, and the current checkout. Checks the workflow secret bindings for the standalone scan and hosted core tests (isaac#487). |
 | `test_import_safety.py` | 8 | Hosted import of each listed `isaac_devkit.*` module (incl. `__init__`) leaves `sys.modules` free of `omni` / `pxr` / `isaacsim` (ADR-0017 section 8 / PRD A1). |
 | `test_no_module_top_isaac_import.py` | 13 | AST static guard: no module-top `import omni\|pxr\|isaacsim` in any package source (catches try/except-disguised module-top imports; mirrors the ruff TID253 config). The deprecated LiDAR API check always scans `framework/` and includes `src/config/` when present. |
 | `test_output_mode_warmup.py` | 11 | Exercises the first Jetbot RGB callback before, at, and after its deadline. Covers a cold renderer, a renderer that produces color without a callback, and a callback delivered before the drawable event or before a slow update returns (#636, #651). |

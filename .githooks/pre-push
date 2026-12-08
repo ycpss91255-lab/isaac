@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Test the commit Git will send, including pushes from a different checkout.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
