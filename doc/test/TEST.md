@@ -1,6 +1,6 @@
 # TEST.md
 
-**251 tests** total (bats). Hosted pytest collects **1389 tests**.
+**251 tests** total (bats). Hosted pytest collects **1393 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -20,7 +20,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
-| docs | 0 | 167 | 0 | 167 |
+| docs | 0 | 171 | 0 | 171 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the six wiring tests by node ID. Both the GPU boot check (#461) and `gate` depend on this hosted job.
 
@@ -614,7 +614,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_install_plugins.py` | 7 | `core`. Checks empty plugin configurations, tagged installs from local Git repositories and cleanup after installation failures. |
 | `test_first_launch_just.py` | 2 | `core`. Checks that the recipe calls the slug helper and contains no `sha256sum`. Runs the recipe and its `isolate` alias twice each and checks both persisted names, the absence of the isolation comment and preservation of unrelated settings. Checks that stream uses the generated Compose project before starting the installed Kit launcher. |
-| `test_first_launch_docs.py` | 21 | `docs`. Checks that all four READMEs list `python3` in the host prerequisites when a just recipe invokes it. Also checks four-language parity, just recipe expansion and launch order, scenario navigation and repository links, badges and EULA defaults. |
+| `test_first_launch_docs.py` | 25 | `docs`. Checks that all four READMEs list `python3` in the host prerequisites when a just recipe invokes it. Also checks that each README lists `curl`, explains `--force` for a mismatched just, names the NGC base image, and describes the no-`DISPLAY` GUI, busy port 5173, `just test` default and Ctrl+C exit 130 behavior (#775). Also checks four-language parity, just recipe expansion and launch order, scenario navigation and repository links, badges and EULA defaults. |
 | `test_coverage_badge.py` | 3 | `core`. Verifies the visible release version and measured percentage against a pytest-cov report, and rejects GPU and group-only badge runs. |
 | `test_readme_container_permissions.py` | 4 | `docs`. Checks that each operations guide explains the local privilege override in its container permissions section (isaac#549). |
 | `test_framework_purity.py` | 9 | `core`. Checks the framework purity lint on the checkout and on fixtures with application-specific terms, out-of-scope files, or missing configuration. Verifies that the core CI job runs the lint. |

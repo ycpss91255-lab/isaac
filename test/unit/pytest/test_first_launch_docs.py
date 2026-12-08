@@ -75,6 +75,28 @@ def test_prerequisites_list_host_python3(readme):
 
 
 @pytest.mark.parametrize("readme", READMES)
+def test_first_launch_prerequisites_and_expected_behavior(readme):
+    content = (ROOT / readme).read_text(encoding="utf-8")
+    before_build, _ = content.split("just docker build -t headless", 1)
+    paragraphs = content.split("\n\n")
+    prerequisites = next(p for p in paragraphs if "NVIDIA Container Toolkit" in p)
+    assert re.search(r"\bcurl\b", prerequisites)
+    assert "`~/.local/bin`" in before_build and "`PATH`" in before_build
+    assert any(
+        "`just --version`" in p and "`./.base/dist/script/base/just-version.sh`" in p
+        and "`--force`" in p and "`already exists`" in p
+        for p in before_build.split("\n\n")
+    )
+    assert "nvcr.io/nvidia/isaac-sim" in before_build
+    assert any("Ctrl+C" in p and "130" in p and "`recipe scene failed`" in p for p in paragraphs)
+    assert any("`DISPLAY`" in p and "`GUI=false`" in p for p in paragraphs)
+    assert any("5173" in p and "`docker logs" in p for p in paragraphs)
+    assert any(
+        "`just test`" in p and "hosted" in p and "85" in p and "95" in p for p in paragraphs
+    )
+
+
+@pytest.mark.parametrize("readme", READMES)
 def test_contents_link_to_each_workflow(readme):
     path = ROOT / readme
     content = path.read_text(encoding="utf-8")
