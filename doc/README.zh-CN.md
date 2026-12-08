@@ -142,6 +142,8 @@ Kit 每次启动都会打印几种不影响运行的警告：
 
 Isaac 不附带示例模型。请使用 `sim_asset` 中的 USD 模型或 `asset_converter` 的转换输出。
 
+如果场景 YAML 设置了 `environment.ground_plane: true`，请在 `environment.ground_overrides.usd_path` 中填写地面的 USD 路径。例如，可以转换 `sim_asset` 的 `env/room/ground` 模型，再填入导出的 USD 路径。省略路径会引发 `ValueError`。请移除旧的 `ground_overrides.size` 设置，改在资产中定义尺寸。
+
 如需验证 USD 资产，请使用 Isaac Sim 官方的 [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html) 工具。
 
 1. 运行 `cp setup.isaac_sample.toml setup.local.toml`，创建 Git 会忽略的本地配置文件。如果已有本地配置文件，请将示例合并进去，以保留当前 checkout 的配置。
