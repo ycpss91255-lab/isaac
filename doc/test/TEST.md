@@ -1,7 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1354 tests**.
-
+**250 tests** total (bats). Hosted pytest collects **1358 tests**.
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
@@ -20,7 +19,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
-| docs | 0 | 155 | 0 | 155 |
+| docs | 0 | 159 | 0 | 159 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the six wiring tests by node ID. Both the GPU boot check (#461) and `gate` depend on this hosted job.
 
@@ -50,7 +49,7 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest test/integration/pytes
 A local filesystem remote received a dry-run push of a branch with one comment
 added to `script/host_yaml.sh`. With the standard `python:3.12` image already
 present, `git -c core.hooksPath=.githooks push --dry-run origin HEAD` took
-65.48 seconds (one wall-clock sample, exit 0). The hook now checks 59 stream and 155
+65.48 seconds (one wall-clock sample, exit 0). The hook now checks 59 stream and 159
 docs tests against their group floors. The 1–2 minute target includes
 worktree creation, Docker startup, dependency installation and cleanup.
 
@@ -611,7 +610,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_install_plugins.py` | 7 | `core`. Checks empty plugin configurations, tagged installs from local Git repositories and cleanup after installation failures. |
 | `test_first_launch_just.py` | 2 | `core`. Checks that rerunning setup preserves unrelated settings and derives both local names from the checkout path. Checks that stream uses the generated Compose project before starting the installed Kit launcher. |
-| `test_first_launch_docs.py` | 17 | `docs`. Checks four-language parity, just recipe expansion and launch order, scenario navigation and repository links, badges and EULA defaults. |
+| `test_first_launch_docs.py` | 21 | `docs`. Checks that all four READMEs list `python3` in the host prerequisites when a just recipe invokes it. Also checks four-language parity, just recipe expansion and launch order, scenario navigation and repository links, badges and EULA defaults. |
 | `test_coverage_badge.py` | 3 | `core`. Verifies the visible release version and measured percentage against a pytest-cov report, and rejects GPU and group-only badge runs. |
 | `test_readme_container_permissions.py` | 4 | `docs`. Checks that each operations guide explains the local privilege override in its container permissions section (isaac#549). |
 | `test_framework_purity.py` | 9 | `core`. Checks the framework purity lint on the checkout and on fixtures with application-specific terms, out-of-scope files, or missing configuration. Verifies that the core CI job runs the lint. |
