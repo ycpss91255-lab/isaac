@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Print the Docker volume option for Git metadata outside the checkout.
 set -euo pipefail
 
 repo_root="$(realpath -- "${1:?usage: git_common_mount.sh REPO_ROOT}")"

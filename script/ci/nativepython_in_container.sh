@@ -7,8 +7,6 @@ artifacts="$(realpath "${2:?Artifact directory required}")"
 work_dir="$(mktemp -d)"
 trap 'rm -rf "${work_dir}"' EXIT
 
-# Exercise the repo's SimulationApp launch config through its existing Kit
-# probe. Kit can terminate with exit zero, so require the in-app marker too.
 usd="${work_dir}/probe.usda"
 cat > "${usd}" <<'USD'
 #usda 1.0
@@ -31,7 +29,6 @@ if ! grep -Fxq '[MARKER] 1' "${artifacts}/driver.log"; then
 fi
 
 bucket_rc=0
-# Replicator writes render output relative to the working directory.
 mkdir "${work_dir}/bucket"
 (
   cd "${work_dir}/bucket" || exit
@@ -40,7 +37,6 @@ mkdir "${work_dir}/bucket"
 ) || bucket_rc=$?
 if (( rc == 0 )); then rc=${bucket_rc}; fi
 
-# The upstream runner can return zero despite reporting failures in JUnit.
 report_rc=0
 python3 - "${artifacts}/testing.xml" <<'PY' || report_rc=$?
 import sys
@@ -62,7 +58,6 @@ except (OSError, ET.ParseError, ValueError, KeyError) as exc:
 PY
 if (( rc == 0 )); then rc=${report_rc}; fi
 
-# Run both examples even if the bucket or the first example fails.
 for example in livestream hello_world; do
   example_rc=0
   bash "tests/tests-nativepython-isaacsim.simulation_app.${example}.sh" 2>&1 \

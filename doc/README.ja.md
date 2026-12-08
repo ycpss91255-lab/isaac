@@ -141,6 +141,10 @@ just run scene "../models/sim_asset/my robot.usd"
 
 変更の検証にはホストで `./script/test --changed` を実行します。キャッシュ、権限、複数インスタンス、ドライバープラグイン、Python 出力 API は次のリファレンスを参照してください。
 
+テストイメージ内で Bats のグループを一つだけ実行するには、`bats --filter-tags core /smoke_test/` の `core` に対象のグループ名を指定します。
+
+hosted core テストの実行前に、カンマ区切りの名前リストを `FORBIDDEN_NAMES` としてエクスポートすると、Git の追跡対象ファイルをスキャンできます。未設定の場合、スキャナーは `SKIPPED` と表示し、テストは続行します。
+
 [運用・ドライバーリファレンス](operations.ja.md) · [テスト件数と基準値の変更履歴](test/TEST.md#tests-by-group-isaac434)
 
 バージョン更新 bot に必要な権限と GPU ワークフローの更新手順は、[貢献ガイド](../CONTRIBUTING.md#維護-ci)を参照してください。
