@@ -1,6 +1,7 @@
 """Local hosted selection and push rejection against a filesystem remote."""
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -33,13 +34,18 @@ def repo(tmp_path, monkeypatch):
     if (ROOT / ".githooks").is_dir():
         shutil.copytree(ROOT / ".githooks", repo / ".githooks")
     (repo / "test").mkdir()
-    # Stand in for the hosted baseline at its public --group interface.
+    # A miniature hosted suite uses the baseline's public --group interface.
+    for group in GROUPS:
+        (repo / "test" / f"test_{group}.py").write_text(
+            "from pathlib import Path\nimport pytest\n"
+            f"pytestmark = pytest.mark.{group}\n"
+            f"def test_{group}():\n    assert not Path('fail-{group}').exists()\n"
+        )
     baseline = repo / "test/assert_pytest_baseline.sh"
     baseline.write_text(
         "#!/bin/sh\nset -eu\n"
-        "if [ \"$#\" -gt 0 ]; then test \"$1\" = --group; shift; "
-        "else set -- core docs gui headless stream; fi\n"
-        "for group do echo \"ran $group\"; test ! -f \"fail-$group\" || exit 19; done\n"
+        "if [ \"$#\" -gt 0 ]; then test \"$1\" = --group; set -- -m \"$2\"; fi\n"
+        "exec python -m pytest -v --color=no -p no:cacheprovider test \"$@\"\n"
     )
     baseline.chmod(0o755)
     (repo / "framework/isaac_devkit").mkdir(parents=True)
@@ -80,7 +86,7 @@ def test_local_selection(repo, mode, path, expected):
         ["bash", "script/test", mode], cwd=repo, text=True, capture_output=True, check=False
     )
     assert result.returncode == 0, result.stderr
-    executed = {line[4:] for line in result.stdout.splitlines() if line.startswith("ran ")}
+    executed = set(re.findall(r"::test_(\w+) PASSED", result.stdout))
     assert executed == expected
 
 
@@ -100,9 +106,9 @@ def test_push_checks_the_outgoing_commit(repo, failure):
     if failure:
         assert push.returncode != 0, "git accepted the failing commit"
         assert not remote_ref
-        diagnostic = "trailing whitespace" if failure == "lint" else "ran docs"
+        diagnostic = "trailing whitespace" if failure == "lint" else "::test_docs FAILED"
         assert diagnostic in push.stdout + push.stderr
     else:
         assert push.returncode == 0, push.stderr
         assert outgoing in remote_ref
-        assert "ran docs" in push.stdout + push.stderr
+        assert "::test_docs PASSED" in push.stdout + push.stderr

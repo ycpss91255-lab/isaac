@@ -16,6 +16,15 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
 
+## Local pre-push timing (#672)
+
+A local filesystem remote received a dry-run push of a branch with one comment
+added to `script/host_yaml.sh`. With the standard `python:3.12` image already
+present, `git -c core.hooksPath=.githooks push --dry-run origin HEAD` took
+65.48 seconds (one wall-clock sample, exit 0). The hook ran 57 stream and 136
+docs tests and checked both group floors. The 1–2 minute target includes
+worktree creation, Docker startup, dependency installation and cleanup.
+
 ## GUI runtime (#428)
 
 `gui-unit` exercises delayed menu registration and missing Stage or Viewport windows with a simulated clock. `gui-runtime` builds the checkout's `gui` stage and installs Xvfb, xauth, xdpyinfo and pytest in a disposable test image. From the repository root, run the hosted and GPU checks with:
