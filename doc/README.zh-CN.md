@@ -27,7 +27,9 @@ NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；为何不�
 | Kit 启动（`devel`） | 在 `/isaac-sim` 下预建 `extsUser`、`kit/exts` 和 `kit/extsPhysics`，让 Kit 能找到扩展目录，避免扫描工作目录。 |
 | 运行模式 | 官方入口执行 `runheadless.sh`。`gui`、`headless` 和 `stream` 三个阶段启动后待命，用户通过 `just docker exec` 启动驱动程序。只有 `gui` 挂载 X11。串流驱动程序使用官方的 `isaacsim.exp.full.streaming.kit`，可从 `config/host.yaml` 读取提供给客户端的连接地址。 |
 | 驱动程序扩展点 | `ISAAC_KIT_EXTRA_ARGS` 传入额外的 Kit 参数。`ISAAC_IO_PLUGIN` 在模拟时间轴开始前加载应用程序的插件。 |
-| 开发与测试 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 软件包镜像站，并设置语言环境和时区。`devel-base` 加入 Git、Vim、tmux 等工具。`devel-test` 另提供 pytest、Bats、ShellCheck 和 Hadolint。 |
+| 开发与测试 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 软件包镜像站，并设置语言环境和时区。`devel-base` 加入 Git、Vim、tmux 等工具。Compose 的 `test` 服务构建 `devel-test`，提供 pytest、Bats、ShellCheck 和 Hadolint。 |
+
+在 `devel` 及其派生阶段，`/usr/local/lib/base/entrypoint.sh` 先启用日志，再在同一个 shell 中加载 `script/entrypoint.sh`（镜像内为 `/entrypoint.sh`）。下游可在这个 hook 中导出 watchdog 和工作命令所需的环境变量。hook 结束后将控制权交还给 base 入口，由它启用 watchdog 并执行指定命令。
 
 `devel` 停用官方通过 Kit 日志判断健康状态的检查，因为容器等候驱动程序时，Kit 尚未启动也属于正常情况。
 
@@ -128,7 +130,7 @@ Kit 每次启动都会打印几种不影响运行的警告：
 
 以前同一台 host 上这个 repo 的每个 checkout 都会解析出同一个 image tag（`<hub>/isaac:<stage>`）与同一个 compose project（`<hub>-isaac`）。结果 `just docker build` 会 prune 掉别的 checkout build 的 image，`just docker stop` / `run` 会移除别的 checkout 的 container（上游：[base#1550](https://github.com/ycpss91255-lab/base/issues/1550)、[base#1551](https://github.com/ycpss91255-lab/base/issues/1551)、[base#1552](https://github.com/ycpss91255-lab/base/issues/1552)）。在 base 修好之前：
 
-- `./script/checkout_identity.sh isolate` 会把 `[[image.rules]] rule = "string:isaac-<dir>-<hash>"` (and `[project] name`) 写进 gitignored 的 `setup.local.toml`。image tag、compose project 与 container 名称都跟着它走。`./script/checkout_identity.sh show` 会打印这个 checkout 解析出的名称。
+- `./script/checkout_identity.sh isolate` 会把 `[[image.rules]] rule = "string:isaac-<dir>-<hash>"` (and `[project] name`) 写进 gitignored 的 `setup.local.toml`。image tag、compose project 与 container 名称都跟着它走。`./script/checkout_identity.sh show` 会打印这个 checkout 解析出的名称。 运行 `./script/checkout_identity.sh --help` 可列出各子命令及其参数。
 - pre build / run / stop hook 会拒绝对共用名称操作。`ISAAC_ALLOW_SHARED_IDENTITY=1` 可以跳过；CI 的 build 步骤就是这样用。
 - `just docker run` 不会重新 build 已存在的 image（base#1552）。pull 新变更后，先 `just docker build -t <stage>` 再 `just docker run -t <stage>`。
 - 磁盘占用：每个会 build 的 checkout 或 worktree 都有自己的 image tag（`<hub>/isaac-<dir>-<hash>:<stage>`）。`docker images` 显示每个 stage tag 名义上约 21 GB。因为有共享层，移除 tag 时实际回收的空间较少。删掉 checkout 目录后，image 仍留在 Docker daemon。
@@ -302,7 +304,7 @@ RGB、深度、2D 和 3D 激光雷达的 callback 各自只交付同一个样本
 
 深度值按官方 API 的返回值原样传递。没有物体的像素值为 `+inf`（请用 `np.isfinite` 判断有效深度，不要用 `== 0`）。
 
-每个回调都带有 `stamp`（模拟秒数，`float`）、`physics_step`（物理步号，`int`）和 `stamp_estimated`（`bool`）。IMU 和关节状态使用各自读数的时间和步号。默认的 `SimulationApp.update()` 循环用读取时的模拟时钟减去实测延迟，估算相机和 RTX 激光雷达的时间和步号，两者都标为估计值。60 Hz 移动墙实验中，相机滞后 1–3 个物理步，首次读到的新激光雷达扫描滞后 4–6 步。估算采用合并样本的中位数 2 步和 5 步。两台主机的延迟分布不同，单条时间戳的误差随主机和驱动方式可达 ±1 步或更大。激光雷达 reader 重读相同 GMO timestampNs 时跳过回调。hub 逐条发送，不做跨传感器对齐。待 IsaacSim#960 官方 API 提供每帧或每次扫描所对应的时间或步号后移除此临时修补。
+每个回调都带有 `stamp`（模拟秒数，`float`）、`physics_step`（`int`）和 `stamp_estimated`（`bool`）。IMU 和关节状态使用传感器报告的时间与步号（`stamp_estimated=False`）。在默认的 `SimulationApp.update()` 循环中，RGB 和深度相机从读取时刻回推两个物理步，RTX 激光雷达每次读到新扫描时回推五步。时间差按配置的物理步长换算为秒。两者均标记为 `stamp_estimated=True`，估算误差随主机和驱动循环而异。相机和激光雷达跳过重复样本，hub 分别发送各传感器的读数。[时间测量与上游 API 需求](https://github.com/isaac-sim/IsaacSim/issues/960)。
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
@@ -401,7 +403,7 @@ GUI 变更须附上场景已加载的截图或录屏，并注明运行命令、G
 
 各 Python 测试分组的默认运行时限为 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。各作业的分组时限之和加上用于构建和清理的 600 秒，不得超过该步骤的时限（asset 与 deprecated 共用 30 分钟，core 为 80 分钟，sensors 为 90 分钟）。设置 `BUCKET_TIMEOUT_SECONDS` 可为所有分组指定相同的秒数。分组超时时，作业会移除该分组的容器、记录失败，并继续运行其余分组。
 
-`core-official-nativepython` 作业按 core 变更范围运行 NVIDIA 官方的 standalone Python 测试桶，以及 livestream 和 hello_world 示例。测试桶中每个用例的默认超时时间为 1500 秒，执行步骤限时 55 分钟，整个作业限时 60 分钟。本机运行方式和产物请见 [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437)。
+`core-official-nativepython` 作业按 core 变更范围运行 NVIDIA 官方的 standalone Python 测试桶，以及 livestream 和 hello_world 示例。用例运行期间即可在 CI 日志中看到输出。测试桶中每个用例的默认超时时间为 1500 秒，执行步骤限时 55 分钟，整个作业限时 60 分钟。本机运行方式和产物请见 [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437)。
 
 Workflow 与 job 的命名规则见 [doc/workflow-naming.md](workflow-naming.md)，由 `script/ci/lint_workflow_names.py` 检查。
 
