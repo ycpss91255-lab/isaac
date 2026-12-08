@@ -122,6 +122,9 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- 修正工作區的 `PYTHONPATH`，移除會印出 hello 的本機腳本範例，並恢復對 checkout 身分腳本和 ADR-0014 的舊名稱掃描。
+- 相機回歸測試改走 CI 的校驗與套用流程，涵蓋兩份官方原檔被修改時的拒絕行為。修補退場條件見 isaac#732。
+- 同步四語工作區說明，移除已退役的棋盤產生器，並更新 ADR-0014 與 ADR-0019 的模擬模式、啟停指令與掛載檢查。
 - 移除舊 ROS 工作區的 `swc` 與 Isaac 自帶的 bashrc。互動式 Bash 現在沿用上游設定，會載入 `~/.bashrc.d/*.sh`，包括容器內處理群組名稱的腳本。
 
 - **修正官方相機測試在較慢 GPU 上過早讀取資料的問題（isaac#648）。** sensors 工作在測試容器內修補 Isaac Sim 6.2.0.1 的點雲與非正方形相機測試，等到資料有效或達到更新次數上限，再執行原有斷言。測試在關閉 stage 前釋放相機資源，避免前一個測試延遲銷毀下一個測試的 render product。若映像原始碼與修補不符，CI 會報錯。上游修正後移除此修補。[IsaacSim#966](https://github.com/isaac-sim/IsaacSim/issues/966)
