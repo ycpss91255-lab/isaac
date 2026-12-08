@@ -1,5 +1,3 @@
-"""Exercise the official camera tests with late or permanently empty frames."""
-
 import asyncio
 import builtins
 import runpy
@@ -50,7 +48,6 @@ def source(tmp_path):
 
 
 class RenderClock:
-    """Advance only on Kit updates, and fail a runaway poll deterministically."""
 
     def __init__(self):
         self.frame = 0
@@ -62,7 +59,6 @@ class RenderClock:
 
 
 def load_suite(source, filename, clock):
-    """Run the actual test module with its simulation dependencies stubbed."""
     sim = MagicMock()
     sim.kit.test.AsyncTestCase = unittest.TestCase
     sim.kit.app.get_app.return_value.next_update_async = clock.update
@@ -139,7 +135,6 @@ def test_non_square_view_waits_for_both_channels(source, ready):
     run = run_case(case, case.test_non_square_resolution)
     if ready:
         asyncio.run(run)
-        # tearDown advances Kit once after closing the stage.
         assert clock.frame - started[0] == 9
     else:
         with pytest.raises(AssertionError, match="RGB batched shape"):

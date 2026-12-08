@@ -138,8 +138,7 @@ if [[ -e "${REPO_ROOT}/.git" ]]; then
 fi
 docker run --rm --user "${RUN_AS}" -e HOME=/tmp -e FORBIDDEN_NAMES -e GROUP="${GROUP}" \
   "${git_mount_args[@]}" -v "${REPO_ROOT}":/w -w /w "${PY_IMAGE}" sh -c \
-  '# git_common_mount.sh lets the FORBIDDEN_NAMES scan read a linked worktree.
-  set -eu
+  'set -eu
   just_version="$(/w/.base/dist/script/base/just-version.sh)"
   pip install --quiet --user pyyaml pytest pytest-cov numpy usd-core "rust-just==${just_version}"
   export PATH="$HOME/.local/bin:$PATH"
@@ -167,8 +166,7 @@ GROUPS_LIST="${GROUP:-${ALL_GROUPS}}"
 counts="$(
   docker run --rm --user "${RUN_AS}" -e HOME=/tmp -e FORBIDDEN_NAMES \
     "${git_mount_args[@]}" -v "${REPO_ROOT}":/w -w /w "${PY_IMAGE}" sh -c \
-    '# git_common_mount.sh supplies the same Git metadata during collection.
-    set -eu
+    'set -eu
     pip install --quiet --user pyyaml pytest numpy usd-core >/dev/null
     total="$(python -m pytest test/unit/pytest/ --collect-only -q -p no:cacheprovider \
       2>/dev/null | grep -c "::" || true)"
