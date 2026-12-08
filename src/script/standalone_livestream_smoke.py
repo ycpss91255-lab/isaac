@@ -1,22 +1,3 @@
-"""Standalone-with-livestream smoke driver.
-
-Boots SimulationApp with WebRTC livestream on, builds a tiny scene
-(one cube + ground + light) programmatically, spins for ~30 seconds,
-then exits cleanly.
-
-Run from the checkout mounted in the stream container:
-
-    just docker exec -t stream /isaac-sim/python.sh src/script/standalone_livestream_smoke.py
-
-Open the printed browser viewer URL while the scene is running.
-
-A clean run prints "[smoke] DONE" and exits with code 0. SIGINT exits
-early but still cleanly. The acceptance contract for issue
-ycpss91255-lab/isaac#19 is: this script boots SimulationApp with
-the WebRTC experience, the client can connect during the spin loop, and
-python.sh exits 0.
-"""
-
 import os
 import signal
 import subprocess
@@ -44,7 +25,6 @@ config, experience = parse_livestream_simulation_app(
 )
 sim_app = SimulationApp(config, experience=experience)
 
-# Imports below must come after SimulationApp() — they load Kit-side modules.
 import omni.usd  # noqa: E402
 from isaacsim.core.simulation_manager import SimulationManager  # noqa: E402
 from pxr import Gf, UsdGeom, UsdLux  # noqa: E402

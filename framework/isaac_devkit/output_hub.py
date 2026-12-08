@@ -1,37 +1,9 @@
-"""Output hub for Python callbacks (isaac#365).
-
-The hub fans simulation data out to registered callbacks. Each source is a
-``(name, kind, reader)`` tuple; ``reader()`` performs the (GPU to CPU)
-copy and is called **only** when at least one registered consumer wants
-that ``kind``. The reading is then normalised to the documented payload
-shape and delivered as a :class:`Frame`.
-
-Payloads by kind:
-
-* ``rgb``: ``uint8`` ``(H, W, 3)`` C-contiguous, alpha dropped.
-* ``depth``: ``float32`` ``(H, W)`` C-contiguous.
-  Depth is delivered as the official API returns it. Pixels with no object
-  are ``+inf`` (use ``np.isfinite``, not ``== 0``).
-* ``joint_state``: ``{"names", "positions", "velocities", "efforts"}``.
-* ``imu``: ``{"lin_acc", "ang_vel", "orientation"}``, orientation order
-  ``w, x, y, z``.
-* ``lidar_3d``: C-contiguous ``float32`` ``(N, 3)`` XYZ points in meters.
-* ``lidar_2d``: Paired ``float32`` ``(N,)`` vectors of ``ranges`` in meters
-  and increasing ``angles`` in radians on the sensor's fixed grid.
-  An unfilled range is -1; the last GMO return in a bin supplies its range.
-
-Pure: no Isaac or ROS import at module top (ADR-0017 section 8 /
-ADR-0023); numpy is imported inside the normalisers.
-"""
-
 from typing import NamedTuple
 
 KINDS = ("rgb", "depth", "joint_state", "imu", "lidar_3d", "lidar_2d")
 
 
 class Reading(NamedTuple):
-    """One source payload and its represented time in simulation seconds."""
-
     data: object
     stamp: float
     physics_step: int
@@ -39,8 +11,6 @@ class Reading(NamedTuple):
 
 
 class Frame(NamedTuple):
-    """Callback payload. The estimate flag applies to both time and step."""
-
     name: str
     kind: str
     stamp: float
@@ -138,17 +108,10 @@ _NORMALIZERS = {
 
 
 class OutputHub:
-    """Register callbacks per kind; emit one tick of sources."""
-
     def __init__(self):
-        self._subs = []  # list of (callback, frozenset(kinds) or None)
+        self._subs = []
 
     def register(self, callback, kinds=None):
-        """Register *callback*; ``kinds=None`` means every kind.
-
-        Raises:
-            ValueError: *kinds* contains a name not in :data:`KINDS`.
-        """
         if kinds is not None:
             unknown = [k for k in kinds if k not in KINDS]
             if unknown:
@@ -159,29 +122,15 @@ class OutputHub:
         self._subs.append((callback, kinds))
 
     def unregister(self, callback):
-        """Remove every registration of *callback* (no-op if absent)."""
         self._subs = [(cb, ks) for cb, ks in self._subs if cb != callback]
 
     def emit(self, stamp, sources, *, physics_step=None):
-        """Deliver one tick.
-
-        Args:
-            stamp: Readout simulation seconds for custom, untimed readers.
-            sources: Iterable of ``(name, kind, reader)``. Built-in readers
-                return a Reading and supply their own timing.
-            physics_step: Readout step paired with stamp for untimed readers.
-                Their represented time is marked as an estimate.
-
-        Raises:
-            ValueError: A wanted source has an unknown kind or a
-                malformed reading.
-        """
         for name, kind, reader in sources:
             callbacks = [
                 cb for cb, ks in self._subs if ks is None or kind in ks
             ]
             if not callbacks:
-                continue  # no consumer: no GPU to CPU copy
+                continue
             if kind not in _NORMALIZERS:
                 raise ValueError(
                     f"unknown output kind {kind!r}; allowed: {list(KINDS)}"

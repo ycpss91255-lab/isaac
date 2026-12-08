@@ -16,7 +16,6 @@ STALE = re.compile(
 EXCLUDED = {
     "script/ci/check_stale_naming.py",
     "test/unit/pytest/test_check_stale_naming.py",
-    # These ADRs preserve the original decision alongside an editorial update.
     "src/doc/adr/0005-standalone-with-livestream-as-default-dev-entrypoint.md",
     "src/doc/adr/0007-custom-streaming-experience-for-simulationapp.md",
     "src/doc/adr/0014-sim-runtime-stage-taxonomy-stream-vs-headless.md",
@@ -72,11 +71,10 @@ def find_stale(files):
 
 
 class NotAGitCheckout(RuntimeError):
-    """Git could not enumerate the tracked working-tree files."""
+    pass
 
 
 def tracked_files(root):
-    """List nonempty tracked text files, respecting Git's binary attributes and symlinks."""
     try:
         result = subprocess.run(
             ["git", "grep", "-Ilz", "-e", "", "--", ".", ":!.base"],

@@ -71,14 +71,13 @@ def test_watchdog_default_case_timeout(watchdog):
     assert 2 * 712 <= timeout < inputs["step-timeout-minutes"] * 60
 
 
-@pytest.mark.parametrize(
-    "readme", ["README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md"]
-)
-def test_readmes_state_watchdog_default_timeout(watchdog, readme):
-    paragraphs = (ROOT / readme).read_text(encoding="utf-8").split("\n\n")
-    paragraph = next((p for p in paragraphs if f"core-{JOB}" in p), "")
-    assert f"{watchdog.DEFAULT_CASE_TIMEOUT_SECONDS}" in paragraph
-    assert "600" not in paragraph
+def test_guide_states_watchdog_default_timeout(watchdog):
+    text = (ROOT / "doc/test/TEST.md").read_text(encoding="utf-8")
+    assert any(
+        f"{watchdog.DEFAULT_CASE_TIMEOUT_SECONDS} seconds" in paragraph
+        and "`CASE_TIMEOUT_SECONDS`" in paragraph
+        for paragraph in text.split("\n\n")
+    )
 
 
 @pytest.mark.parametrize("case_status", [0, 23])

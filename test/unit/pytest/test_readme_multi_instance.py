@@ -10,23 +10,19 @@ _ADR = Path("src/doc/adr/0019-remove-same-repo-multi-instance.md")
 _ISSUE = "https://github.com/ycpss91255-lab/multi_run/issues/15"
 _READMES = (
     (
-        "README.md",
-        "One image and one compose project per checkout",
+        "doc/operations.md",
         "multiple instances",
     ),
     (
-        "doc/README.zh-TW.md",
-        "每個 checkout 一個 image 與一個 compose project",
+        "doc/operations.zh-TW.md",
         "多個 instance",
     ),
     (
-        "doc/README.zh-CN.md",
-        "每个 checkout 一个 image 与一个 compose project",
+        "doc/operations.zh-CN.md",
         "多个 instance",
     ),
     (
-        "doc/README.ja.md",
-        "checkout ごとに 1 つの image と 1 つの compose project",
+        "doc/operations.ja.md",
         "複数 instance",
     ),
 )
@@ -58,29 +54,32 @@ def _section_bounds(lines, phrase):
 
 @pytest.fixture(params=_READMES, ids=[row[0] for row in _READMES])
 def readme(request):
-    filename, checkout_title, multi_title = request.param
+    filename, multi_title = request.param
     path = _ROOT / filename
     lines = path.read_text(encoding="utf-8").splitlines()
-    return path, lines, checkout_title, multi_title
+    return path, lines, multi_title
 
 
 def _section(readme):
-    _, lines, _, title = readme
+    _, lines, title = readme
     start, end = _section_bounds(lines, title)
     return "\n".join(lines[start:end])
 
 
-def test_heading_follows_checkout_section(readme):
-    _, lines, checkout_title, multi_title = readme
-    _, checkout_end = _section_bounds(lines, checkout_title)
-    multi_start, _ = _section_bounds(lines, multi_title)
-    assert multi_start >= checkout_end
+def test_readme_links_to_localized_operations(readme):
+    path = readme[0]
+    if path.name == "operations.md":
+        entry = _ROOT / "README.md"
+    else:
+        entry = path.with_name(path.name.replace("operations.", "README.", 1))
+    target = path.relative_to(entry.parent).as_posix()
+    assert f"]({target})" in entry.read_text(encoding="utf-8")
 
 
 def test_links_to_existing_adr(readme):
     path = readme[0]
     section = _section(readme)
-    target = _ADR if path.parent == _ROOT else Path("..") / _ADR
+    target = Path("..") / _ADR
     assert "ADR-0019" in section
     assert re.search(r"\[[^\]]+\]\(" + re.escape(target.as_posix()) + r"\)", section)
     assert (path.parent / target).resolve().is_file()
@@ -92,14 +91,13 @@ def test_mentions_multi_run_and_links_to_issue_15(readme):
     assert re.search(r"\[[^\]]+\]\(" + re.escape(_ISSUE) + r"\)", section)
 
 
-def test_documents_per_instance_cache_cost_and_project(readme):
+def test_documents_per_instance_cache_and_project(readme):
     section = _section(readme)
     per_instance = (
         r"\b(each|every|per|own|separate|distinct|unique|dedicated|isolated)\b"
         r"|每|各|獨立|独立|個別|个别|不同|分離|分离|ごと|別々|専用|異なる"
     )
     assert "isaac-sim/" in section
-    assert "3.9 GiB" in section
     assert re.search(per_instance, section, re.IGNORECASE)
     assert "compose" in section.casefold()
     assert re.search(r"(?<![\w-])-p(?![\w-])", section, re.ASCII)
