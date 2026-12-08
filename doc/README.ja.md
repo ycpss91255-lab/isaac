@@ -53,7 +53,9 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 USD が開いて再生が始まると、端末に `[isaac_driver] scene` の行が表示されます。USD のパス、`defaultPrim` のパス（未設定の場合は `<none>`）、実行中のステージに含まれる prim 数と articulation root 数、タイムラインの状態（再生中は `playing=True`）を確認できます。
 
-対話端末で Ctrl+C を押し、プロンプトが戻るまで待ちます。コンテナ内で再生が続く場合やモードを切り替える場合は、ホストからこのチェックアウトのコンテナを停止してください。
+Ctrl+C で再生を停止できます。フォアグラウンドの `just run scene` コマンドを終了した場合も、そのシーンは終了します。headless コンテナは起動したままなので、続けて次のシーンを再生できます。
+
+モードを切り替える前に、ホストからこのチェックアウトのコンテナを停止してください。
 
 ```bash
 just docker stop

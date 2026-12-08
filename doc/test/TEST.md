@@ -26,6 +26,8 @@ The total above counts Bats tests. The GUI configuration and PR policy checks (#
 
 Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k scene_summary` in the hosted test container to check the single startup line against a stage with two articulation roots and a stage without a default prim. The cases check the USD path, prim counts and timeline state after warm-up.
 
+The hosted core tests in `test_run_scene_just.py` launch a scene driver in a separate process session. They send Ctrl+C to the foreground group or SIGTERM to `just` alone and verify that the driver handles shutdown and the scene PID exits.
+
 The scene output checks exercise `just run scene` argument forwarding, articulation discovery and the output callback through to terminal JSON. In the test container, run `/isaac-sim/python.sh -m pytest test/integration/no_ros/test_scene_default_driver.py::test_scene_outputs_inspect_authored_sensors` to verify the RGB, depth, IMU and lidar summaries against a generated USD sensor rig.
 
 Run `python -m pytest test/unit/pytest/test_run_scene.py -k ground` in the hosted test container to check the CLI with and without `--ground`, collider paths, placement in stage units, and preservation of the source USD.

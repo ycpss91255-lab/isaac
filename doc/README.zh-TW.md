@@ -53,7 +53,9 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 USD 開啟並開始播放後，終端機會印出一行 `[isaac_driver] scene`，列出 USD 路徑、`defaultPrim` 路徑（未設定時為 `<none>`）、執行中場景的 prim 與 articulation root 數量，以及時間軸狀態（播放中為 `playing=True`）。
 
-在互動終端機按 Ctrl+C，等待命令提示字元出現。若容器內仍在播放，或準備切換模式，請在主機停止這份 checkout 的容器。
+按 Ctrl+C 即可停止播放。終止前景的 `just run scene` 指令也會關閉該場景，headless 容器會繼續執行，可直接播放下一個場景。
+
+切換模式前，請在主機停止這份 checkout 的容器。
 
 ```bash
 just docker stop
