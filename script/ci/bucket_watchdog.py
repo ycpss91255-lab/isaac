@@ -10,23 +10,6 @@ DEFAULT_CASE_TIMEOUT_SECONDS = 1500
 def _run_case(
     *args, input=None, capture_output=False, timeout=None, check=False, **kwargs
 ):
-    """Run a subprocess with the shorter of its timeout and CASE_TIMEOUT_SECONDS.
-
-    Args:
-        *args: Positional arguments for subprocess.Popen.
-        input: Optional data to send to stdin.
-        capture_output: Capture both stdout and stderr.
-        timeout: Optional caller-supplied limit in seconds.
-        check: Raise on a nonzero exit status.
-        **kwargs: Additional subprocess.Popen options.
-
-    Returns:
-        A subprocess.CompletedProcess with the exit status and captured output.
-
-    Raises:
-        subprocess.TimeoutExpired: The case exceeded its time limit.
-        subprocess.CalledProcessError: The case failed with check enabled.
-    """
     case_timeout = int(
         os.environ.get("CASE_TIMEOUT_SECONDS", DEFAULT_CASE_TIMEOUT_SECONDS)
     )
@@ -45,7 +28,6 @@ def _run_case(
         try:
             stdout, stderr = process.communicate(input, timeout=timeout)
         except subprocess.TimeoutExpired:
-            # The case shell and its children can all hold the output pipe open.
             try:
                 os.killpg(process.pid, signal.SIGKILL)
             except ProcessLookupError:
@@ -60,7 +42,6 @@ def _run_case(
 
 
 def main():
-    """Run the bucket in this interpreter so it inherits the subprocess patch."""
     runner, *rest = sys.argv[1:]
     sys.argv = [runner, *rest]
     sys.path[0] = os.path.dirname(os.path.abspath(runner))

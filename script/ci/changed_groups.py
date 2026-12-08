@@ -1,32 +1,4 @@
 #!/usr/bin/env python3
-"""Pick the scope groups a CI run covers (isaac#434).
-
-Reads the event from the environment and prints ``key=value`` lines for
-``$GITHUB_OUTPUT``:
-
-  EVENT_NAME        github.event_name
-  GITHUB_REF        fully qualified ref (formal release tags select promotion)
-  BASE_SHA/HEAD_SHA the PR's base and head (pull_request only)
-  DISPATCH_GROUPS   workflow_dispatch input: ``all`` / empty, or a comma list
-
-Rules:
-
-* RC and patch tag pushes run all groups with cold GPU caches;
-* formal X/Y tag pushes select no groups and verify the validated RC tree;
-* a pull request runs the groups its changed paths belong to, plus ``docs``
-  (cheap lint, always on);
-* a shared layer (Dockerfile, compose, setup conf, config, the base subtree,
-  the entrypoint, pre hooks, or the CI wiring) runs every group;
-* a test file belongs to the group it declares (pytestmark / file_tags), so
-  moving a test between groups needs no edit here;
-* a path matching no rule is ``core`` -- never "nothing".
-
-Outputs: ``promotion`` (verify the RC tree), ``groups`` (csv), one flag per group, ``build``
-(any non-docs group: the image build job runs), ``stages`` (csv of the
-gui/stream/headless stages to build as extra stages) and ``bats_skip`` (csv of
-groups NOT selected, fed to run_bats.sh so those specs do not run).
-"""
-
 import fnmatch
 import importlib.util
 import os
@@ -40,8 +12,6 @@ STAGE_GROUPS = ("gui", "stream", "headless")
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Changes to the image, compose and configuration files, base subtree,
-# entrypoint, pre hooks, or CI wiring and guards can affect every stage.
 _SHARED = (
     "Dockerfile",
     "compose.yaml",
@@ -62,7 +32,6 @@ _SHARED = (
     "test/*/pytest/conftest.py",
 )
 
-# Documentation: only the docs group (lint + doc checks) is needed.
 _DOCS = (
     "*.md",
     "*.rst",
@@ -71,12 +40,9 @@ _DOCS = (
     "LICENSE",
     ".github/CODEOWNERS",
     ".github/dependabot.yml",
-    # This scheduled version monitor affects neither the image nor the tests.
-    # The workflow-name lint in docs-unit still covers it.
     ".github/workflows/base-version-monitor.yaml",
 )
 
-# Stage-specific files select their group. Tests carry their own group declaration.
 _PATH_RULES = (
     ("stream", (
         "script/ci/stream_smoke*",
@@ -108,7 +74,6 @@ def _load_scope_groups():
 
 
 def _declared_group(path, repo_root):
-    """The group a test file declares for itself, or None."""
     full = Path(repo_root) / path
     if not full.is_file():
         return None
@@ -131,7 +96,6 @@ def _declared_group(path, repo_root):
 
 
 def classify(path, repo_root=_REPO_ROOT):
-    """Groups one changed path belongs to (all five for a shared layer)."""
     if _matches(path, _SHARED):
         return set(GROUPS)
     declared = _declared_group(path, repo_root)
@@ -150,7 +114,6 @@ def _ordered(groups):
 
 
 def select(event, paths, dispatch_groups="", repo_root=_REPO_ROOT):
-    """Ordered list of groups to run for this event and changed paths."""
     if event == "workflow_dispatch" and dispatch_groups.strip() not in ("", "all"):
         wanted = {g.strip() for g in dispatch_groups.split(",") if g.strip()}
         unknown = sorted(wanted - set(GROUPS))
@@ -169,7 +132,6 @@ def select(event, paths, dispatch_groups="", repo_root=_REPO_ROOT):
 
 
 def outputs(groups):
-    """The ``$GITHUB_OUTPUT`` key/values for a selected group list."""
     chosen = set(groups)
     out = {"groups": ",".join(_ordered(chosen))}
     for g in GROUPS:
@@ -191,7 +153,6 @@ def _git_paths(base, head):
 
 
 def release_lane(event, ref):
-    """Return the release lane for a tag push, or none for other events."""
     if event != "push" or not ref.startswith("refs/tags/"):
         return "none"
     tag = ref.removeprefix("refs/tags/")

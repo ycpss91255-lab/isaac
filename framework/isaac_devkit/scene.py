@@ -1,17 +1,3 @@
-"""Declarative scene composition from YAML config.
-
-Reads a Scene YAML that lists a robot and objects, resolves relative model
-paths under the MODEL_PATH roots, and assembles the scene via Isaac Sim Core
-Experimental. The pure ``to_spawn_specs`` adapter returns JSON-serializable
-records. Runtime imports stay inside the stage authoring functions.
-
-Usage from an IsaacDriver subclass:
-
-    from isaac_devkit.scene import load_scene, build_scene
-    scene = load_scene(scene_yaml_path, repo_root)
-    build_scene(scene, stage, repo_root)
-"""
-
 import math
 import os
 from pathlib import Path
@@ -21,19 +7,6 @@ import yaml
 
 
 class SpawnSpec(NamedTuple):
-    """A neutral, GPU-free description of one prim to spawn.
-
-    Fields:
-        prim_path: USD prim path the spec spawns at (e.g. "/World/Robot").
-        kind: One of "ground_plane", "distant_light", "usd".
-        kwargs: Spawn options (incl. any
-            ``spawn_overrides`` and, for "usd", ``usd_path``).
-        translation: (x, y, z) in meters.
-        orientation: (w, x, y, z) quaternion.
-        mobility: "dynamic" / "static" / None (physics-prop selection for
-            "usd" specs; ignored for environment specs).
-    """
-
     prim_path: str
     kind: str
     kwargs: dict
@@ -43,7 +16,6 @@ class SpawnSpec(NamedTuple):
 
 
 def load_scene(path, repo_root):
-    """Load and validate a Scene YAML config."""
     p = Path(path).expanduser().resolve()
     if not p.exists():
         raise FileNotFoundError(f"scene config not found: {p}")
@@ -99,7 +71,6 @@ def _validate_scene(scene, source):
 
 
 def _model_search_roots():
-    """Return the search roots from the required colon-separated MODEL_PATH."""
     env = os.environ.get("MODEL_PATH")
     if not env:
         raise ValueError("Set MODEL_PATH to the mounted model directories")
@@ -107,16 +78,6 @@ def _model_search_roots():
 
 
 def _resolve_package_uri(uri, roots):
-    """Resolve a ``package://<pkg>/<rel>`` URI under the MODEL_PATH roots.
-
-    Use the first root containing both the package manifest and the target file.
-
-    PURE apart from filesystem existence checks -- no Isaac import.
-
-    Raises:
-        FileNotFoundError: naming the package and listing the searched roots.
-    """
-    # "package://my_pkg/usd/robot.usd" -> pkg="my_pkg", rel="usd/robot.usd"
     stripped = uri[len("package://"):]
     pkg, _, rel = stripped.partition("/")
     if not pkg or not rel:
@@ -140,24 +101,8 @@ def _resolve_package_uri(uri, roots):
 
 
 def resolve_model_path(model_rel, repo_root):
-    """Resolve a model path to absolute using the MODEL_PATH search roots.
-
-    Accepted forms:
-
-    * **absolute path** -- returned as-is if it exists.
-    * **package:// URI** -- ``package://<pkg>/<rel>`` is resolved by
-      scanning each MODEL_PATH root for a ``<pkg>/`` directory that
-      carries a ``package.xml``.
-    * **relative path** -- looked up verbatim under each MODEL_PATH root
-      in order, returning the first match.
-
-    Raises:
-        ValueError: if a search is required and MODEL_PATH is unset or empty.
-        FileNotFoundError: if the model is missing, listing any roots searched.
-    """
     model_rel = str(model_rel)
 
-    # Absolute paths bypass the search entirely.
     if os.path.isabs(model_rel):
         p = Path(model_rel)
         if p.exists():
@@ -166,7 +111,6 @@ def resolve_model_path(model_rel, repo_root):
 
     roots = _model_search_roots()
 
-    # package:// URIs are resolved via package.xml scanning.
     if model_rel.startswith("package://"):
         return _resolve_package_uri(model_rel, roots)
 
@@ -183,11 +127,6 @@ def resolve_model_path(model_rel, repo_root):
 
 
 def generate_instances(entry):
-    """Expand a single object entry into N instances with spacing applied.
-
-    Returns a list of dicts, each with 'model', 'pose', and optionally
-    'variant', 'mobility', and 'spawn_overrides' from the original entry.
-    """
     count = entry.get("count", 1)
     spacing = entry.get("spacing", [0, 0, 0])
     base_xyz = list(entry["pose"]["xyz"])
@@ -216,26 +155,11 @@ def generate_instances(entry):
 
 
 def rpy_to_quat(rpy_deg):
-    """Convert roll/pitch/yaw degrees to a (w, x, y, z) quaternion.
-
-    Rotation order is XYZ intrinsic (roll about X, then pitch about Y,
-    then yaw about Z), matching the old ``UsdGeom.AddRotateXYZOp`` the
-    raw-pxr path used. Pure math (no numpy): each axis rotation is a
-    quaternion and they are composed q = qz * qy * qx so that, read as
-    intrinsic body-frame rotations, X is applied first.
-
-    Args:
-        rpy_deg: (roll, pitch, yaw) in degrees.
-
-    Returns:
-        (w, x, y, z) unit quaternion tuple of floats.
-    """
     roll, pitch, yaw = (math.radians(float(a)) for a in rpy_deg)
     cr, sr = math.cos(roll / 2.0), math.sin(roll / 2.0)
     cp, sp = math.cos(pitch / 2.0), math.sin(pitch / 2.0)
     cy, sy = math.cos(yaw / 2.0), math.sin(yaw / 2.0)
 
-    # q = qz * qy * qx (XYZ intrinsic; X applied first).
     w = cr * cp * cy + sr * sp * sy
     x = sr * cp * cy - cr * sp * sy
     y = cr * sp * cy + sr * cp * sy
@@ -244,13 +168,6 @@ def rpy_to_quat(rpy_deg):
 
 
 def _usd_spec(prim_path, entry, usd_abs, mobility=None):
-    """Build a "usd" SpawnSpec from a curated entry + resolved USD path.
-
-    Curated -> kwargs: ``model`` -> ``usd_path`` (the absolute path str),
-    ``pose.xyz`` -> ``translation``, ``pose.rpy`` (deg) -> ``orientation``
-    quaternion, ``variant`` -> ``variants`` kwarg (structurally-distinct
-    variant selection, ADR-0018 decision 7).
-    """
     pose = entry["pose"]
     kwargs = {"usd_path": str(usd_abs)}
 
@@ -279,22 +196,6 @@ def _usd_spec(prim_path, entry, usd_abs, mobility=None):
 
 
 def to_spawn_specs(scene, repo_root):
-    """Map a validated scene dict to a neutral list of ``SpawnSpec``.
-
-    PURE: imports no Isaac module. Emits, in order:
-
-    1. the USD from ``environment.ground_overrides.usd_path`` at
-       ``/World/ground`` if ``environment.ground_plane`` is enabled;
-    2. a distant light at ``/World/light`` from ``environment.light``
-       (curated optional ``intensity`` / ``color`` / ``angle``); if
-       ``environment.light`` is absent a sensible default SunLight is
-       still emitted so "ground + light spawn via the adapter" holds
-       (DoD) -- the driver's ``_ensure_scene_defaults`` defers to this;
-    3. the robot USD at ``/World/Robot``;
-    4. one USD spec per object instance at
-       ``/World/Objects/<modelstem>_<idx>_<instidx>``, carrying mobility.
-
-    """
     specs = []
 
     environment = scene.get("environment", {}) or {}
@@ -319,7 +220,6 @@ def to_spawn_specs(scene, repo_root):
                 light_kwargs[key] = light[key]
         light_kwargs.update(_spawn_options(light.get("spawn_overrides", {}), "light"))
     else:
-        # Default SunLight: enough to keep headless debug renders readable.
         light_kwargs = {"intensity": 3000.0}
     specs.append(
         SpawnSpec(
@@ -363,7 +263,6 @@ _SPAWN_OPTIONS = {
 
 
 def _ground_options(environment):
-    """Require an asset path for enabled ground on both scene entry points."""
     options = environment.get("ground_overrides", {})
     if environment.get("ground_plane") and isinstance(options, dict):
         path = options.get("usd_path")
@@ -383,7 +282,6 @@ def _reject_material_key(key):
 
 
 def _spawn_options(options, kind):
-    """Validate the small scene-specific set of spawn options."""
     if not isinstance(options, dict):
         raise ValueError(f"{kind} spawn overrides must be a mapping")
     for key in options:
@@ -400,7 +298,6 @@ def _spawn_options(options, kind):
 
 
 def build_scene(scene, stage, repo_root):
-    """Assemble a scene on the supplied or current USD stage."""
     _reject_sensor_configs(scene)
     specs = to_spawn_specs(scene, repo_root)
 
@@ -414,7 +311,6 @@ def build_scene(scene, stage, repo_root):
 
 
 def _spawn(spec):
-    """Author one spawn spec on the current USD stage."""
     from isaacsim.core.experimental.objects import DistantLight
     from isaacsim.core.experimental.prims import XformPrim
     from isaacsim.core.experimental.utils import semantics, stage
@@ -460,8 +356,6 @@ def _apply_mobility(path, *, dynamic):
         RigidPrim(path)
     geom.apply_collision_apis()
 
-    # The wrappers apply bundles and offer no selective removal API.
-    # Keep the asset's own schemas and the existing scene schema contract.
     for schema in ("PhysxRigidBodyAPI", "PhysicsMeshCollisionAPI", "PhysxCollisionAPI"):
         if schema not in existing and schema in prim.GetAppliedSchemas():
             prim.RemoveAppliedSchema(schema)

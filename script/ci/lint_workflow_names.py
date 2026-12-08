@@ -1,24 +1,4 @@
 #!/usr/bin/env python3
-"""Lint GitHub Actions workflow / job names against the naming rule (isaac#443).
-
-The rule is written in doc/workflow-naming.md. In short:
-
-* file   `<category>-<feature>.yaml`, category one of ci / release / bot / tool,
-         feature kebab-case;
-* name   `<Category>: <Feature Words>`, e.g. `ci-stream-smoke.yaml` is
-         `CI: Stream Smoke`;
-* jobs   kebab-case ids, no job-level `name:` (the check name is the job id).
-         In CI workflows (`main.yaml`, `ci-*.yaml`) an id is `changes`, `gate`,
-         `release` or starts with a scope group (core- gui- stream- headless-
-         docs-).
-
-Files base's init.sh owns are exempt by exact name (EXEMPT_FILES, each with its
-reason). The lint also fails when the documentation still mentions a workflow
-or job name the rule retired (RETIRED_NAMES).
-
-Usage: lint_workflow_names.py [repo-root]   (exit 1 and list every violation)
-"""
-
 import re
 import sys
 from pathlib import Path
@@ -29,8 +9,6 @@ CATEGORIES = {"ci": "CI", "release": "Release", "bot": "Bot", "tool": "Tool"}
 GROUPS = ("core", "gui", "stream", "headless", "docs")
 CI_FREE_JOBS = ("changes", "gate", "release")
 
-# Exempt from the file-name and display-name rules, by exact file name. Their
-# jobs still follow the job rule.
 EXEMPT_FILES = {
     "main.yaml": (
         "The org-wide entry workflow: every ycpss91255-lab repo has a "
@@ -51,15 +29,12 @@ _FILE_RE = re.compile(
 _KEBAB_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 _GROUP_JOB_RE = re.compile(r"^(?:%s)-[a-z0-9]+(?:-[a-z0-9]+)*$" % "|".join(GROUPS))
 
-# Names the rule retired; the docs must not mention them.
 RETIRED_NAMES = (
     ("call-docker-build", re.compile(r"call-docker-build")),
     ("call-release", re.compile(r"call-release")),
     ("stream-smoke.yaml", re.compile(r"(?<![\w-])stream-smoke\.yaml")),
     ("Stream Smoke (GPU)", re.compile(r"Stream Smoke \(GPU\)")),
 )
-# Documents that scan for retired names. History (changelog, ADRs) is not
-# scanned, and the rule document itself records the renames.
 _DOC_GLOBS = ("README*.md", "doc/*.md", "doc/test/*.md")
 _DOC_SKIP = {"doc/workflow-naming.md"}
 
@@ -113,7 +88,6 @@ def _lint_file(path):
 
 
 def stale_references(root):
-    """One error per retired name found in the scanned documents."""
     errors = []
     root = Path(root)
     seen = set()
