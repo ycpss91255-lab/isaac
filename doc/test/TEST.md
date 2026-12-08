@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1327 tests**.
+**250 tests** total (bats). Hosted pytest collects **1329 tests**.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -14,13 +14,15 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1107 | 57 | 1280 |
+| core | 116 | 1109 | 57 | 1282 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 147 | 0 | 147 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
+
+The hosted core tests in `test_run_scene_just.py` launch a scene driver in a separate process session. They send Ctrl+C to the foreground group or SIGTERM to `just` alone and verify that the driver handles shutdown and the scene PID exits.
 
 The scene output checks exercise `just run scene` argument forwarding, articulation discovery and the output callback through to terminal JSON. In the test container, run `/isaac-sim/python.sh -m pytest test/integration/no_ros/test_scene_default_driver.py::test_scene_outputs_inspect_authored_sensors` to verify the RGB, depth, IMU and lidar summaries against a generated USD sensor rig.
 

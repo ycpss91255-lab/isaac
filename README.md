@@ -46,7 +46,7 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 When the terminal shows `app ready`, the current Kit log under `isaac-sim/kit/logs/` records `cube_cylinder.usda opened successfully`.
 
-`just run scene` plays continuously in the foreground until you press Ctrl+C in an interactive terminal and wait for the prompt to return. Ending only the host command (for example, with `timeout`) can leave the scene running in the container.
+Press Ctrl+C to stop playback. Terminating the foreground `just run scene` command also shuts down that scene and leaves the headless container ready for the next run.
 
 ## Connecting to the WebRTC livestream
 

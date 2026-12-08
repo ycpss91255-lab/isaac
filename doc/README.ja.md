@@ -46,7 +46,7 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 端末に `app ready` が表示されたら、`isaac-sim/kit/logs/` にある今回の Kit ログで `cube_cylinder.usda opened successfully` を確認できます。
 
-`just run scene` はフォアグラウンドで再生を続けるので、対話端末では Ctrl+C を押してプロンプトが戻るのを待ちます。`timeout` などでホスト側のコマンドだけを終了すると、コンテナ内で再生が続くことがあります。
+Ctrl+C で再生を停止できます。フォアグラウンドの `just run scene` コマンドを終了した場合も、そのシーンは終了します。headless コンテナは起動したままなので、続けて次のシーンを再生できます。
 
 ## WebRTC livestream への接続
 

@@ -46,7 +46,7 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 终端显示 `app ready` 后，可在 `isaac-sim/kit/logs/` 的本次 Kit 日志中确认 `cube_cylinder.usda opened successfully`。
 
-`just run scene` 会在前台持续播放，可在交互式终端按 Ctrl+C 并等待命令提示符再次出现。如果只终止主机端命令（例如使用 `timeout`），场景可能仍在容器内运行。
+按 Ctrl+C 即可停止播放。终止前台的 `just run scene` 命令也会关闭该场景，headless 容器会继续运行，可直接播放下一个场景。
 
 ## 连接 WebRTC livestream
 
