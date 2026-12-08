@@ -17,7 +17,6 @@ pytest_collection_modifyitems = _markers.pytest_collection_modifyitems
 
 @pytest.fixture
 def stub_module(monkeypatch):
-    """Install a temporary module and its parents for hosted Isaac imports."""
     modules = {}
 
     def install(name):
@@ -36,7 +35,6 @@ def stub_module(monkeypatch):
 
 @pytest.fixture
 def simulation_clock(monkeypatch):
-    """A 60 Hz readout clock for hosted sensor readers."""
     manager = SimpleNamespace(get_simulation_time=lambda: 1.0, get_num_physics_steps=lambda: 60,
                               get_physics_dt=lambda: 1 / 60)
     monkeypatch.setitem(sys.modules, "isaacsim.core.simulation_manager",

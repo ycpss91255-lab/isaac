@@ -293,3 +293,11 @@ cap = "MKNOD"
 For a major or minor release (`vX.Y.0`), CI compares its Git tree with the highest-numbered `vX.Y.0-rcN`. Publication requires identical trees and a successful latest `main.yaml` push run for that RC tag and commit. The formal tag skips the test suite and image build. To run the same check locally, fetch all tags, authenticate `gh` with Actions read access, and run `script/ci/check_release_tree.sh v1.2.0` with the version to promote.
 
 For the checks that validate an RC before promotion, see the [RC and patch release checks](test/TEST.md#rc-and-patch-release-checks-673).
+
+## Test commands
+
+To run one Bats group in the test image, use `bats --filter-tags core /smoke_test/`. Replace `core` with the group you want to run.
+
+[The GUI test image](../test/gui/Dockerfile) adds Xvfb to this checkout’s `gui` image. The runtime test uses Xvfb with GLX to trigger the Cube menu action and verify the new USD prim. See the [local test commands](test/TEST.md#gui-runtime-428).
+
+Export `FORBIDDEN_NAMES` as a comma-separated list before running the hosted core tests to scan tracked files. If the variable is unset, the scanner reports `SKIPPED` and the tests continue.

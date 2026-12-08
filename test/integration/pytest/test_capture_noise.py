@@ -25,7 +25,6 @@ CONVERGED_CEILING = 10.0
 
 @pytest.fixture(scope="module")
 def legs():
-    """Run the two-leg capture once; return {leg name: parsed marker}."""
     env = dict(os.environ)
     env["PYTHONPATH"] = (
         str(FRAMEWORK_DIR) + os.pathsep + env.get("PYTHONPATH", "")

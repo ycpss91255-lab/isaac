@@ -4,6 +4,8 @@
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
+In the test container, run `/isaac-sim/python.sh -m pytest --fixtures -v test/unit/pytest/` to find the file and line where each hosted fixture is defined.
+
 ## Tests by group (isaac#434)
 
 CI runs per scope, so every test belongs to exactly one group: core (framework, shared Docker layers, shared scripts, CI tooling), gui, stream, headless, docs. A pytest module declares its group with a module-level `pytestmark = pytest.mark.<group>` (select with `pytest -m <group>`); a bats spec with `# bats file_tags=<group>` (select with `bats --filter-tags <group>`). A test with no group fails collection (`test/group_markers.py`) and the static check (`script/ci/scope_groups.py check`, pinned by `test_test_groups.py`). Floors per group are in `test/pytest-baseline.txt`; `test_test_groups.py` pins this table to the specs and to the baseline file.
@@ -32,8 +34,6 @@ The `test` service includes pytest, PyYAML and pytest-cov in Isaac Sim's bundled
 just docker build -t test
 just docker run -t test -- /isaac-sim/python.sh -m pytest test/integration/pytest/test_camera_headless.py
 ```
-
-In the test container, `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` lists hosted fixtures and their descriptions.
 
 A local filesystem remote received a dry-run push of a branch with one comment
 added to `script/host_yaml.sh`. With the standard `python:3.12` image already
