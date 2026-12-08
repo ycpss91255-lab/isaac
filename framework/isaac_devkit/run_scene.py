@@ -1,5 +1,3 @@
-"""Launch a USD scene with the default driver or a user-defined IsaacDriver."""
-
 import argparse
 import importlib.util
 import sys
@@ -46,7 +44,9 @@ def build_driver(
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Launch a USD scene with the default driver or a user-defined IsaacDriver."
+    )
     parser.add_argument("usd", help="USD file to open")
     parser.add_argument("--driver", help="Python file defining one IsaacDriver subclass")
     args = parser.parse_args(argv)

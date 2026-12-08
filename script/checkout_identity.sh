@@ -19,18 +19,6 @@
 #   and the container names together. The pre build/run/stop hooks call
 #   `guard` so a checkout that was never isolated fails loudly instead of
 #   touching another checkout's images or containers.
-#
-# Usage:
-#   checkout_identity.sh slug    [REPO_ROOT]   print this checkout's name
-#   checkout_identity.sh isolate [REPO_ROOT]   write it to setup.local.toml
-#   checkout_identity.sh guard <build|run|stop> [REPO_ROOT]
-#   checkout_identity.sh show    [REPO_ROOT]   print the resolved identity
-#
-# REPO_ROOT defaults to $FILE_PATH (set by the base wrappers), then to the
-# repo this script lives in.
-#
-# Opt-out: ISAAC_ALLOW_SHARED_IDENTITY=1 lets build/run/stop proceed on the
-# shared identity (CI's build steps use it; see .github/workflows/).
 
 set -euo pipefail
 
@@ -220,7 +208,18 @@ _identity_main() {
     guard) isaac_identity_guard "${1:-}" "${2:-}" ;;
     show) isaac_identity_show "${1:-}" ;;
     -h|--help|"")
-      sed -n '/^# Usage:/,/^# Opt-out/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      cat <<'USAGE'
+Usage:
+  checkout_identity.sh slug    [REPO_ROOT]   print this checkout's name
+  checkout_identity.sh isolate [REPO_ROOT]   write it to setup.local.toml
+  checkout_identity.sh guard <build|run|stop> [REPO_ROOT]
+  checkout_identity.sh show    [REPO_ROOT]   print the resolved identity
+
+REPO_ROOT defaults to $FILE_PATH (set by the base wrappers), then to the
+repo this script lives in.
+
+Opt-out: ISAAC_ALLOW_SHARED_IDENTITY=1 lets build/run/stop proceed on the
+USAGE
       [[ -n "${_cmd}" ]]
       ;;
     *)
