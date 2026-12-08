@@ -429,3 +429,5 @@ CI 的 `core-gpu-pythontests-core` 与 `core-gpu-pythontests-sensors` 作业并�
 ## 将候选版升为正式版
 
 发布主版本或次版本（`vX.Y.0`）时，CI 会比较正式标签与同版本编号最大的 `vX.Y.0-rcN`。只有两者的 Git tree 相同，且该 RC 标签与提交最近一次 push 的 `main.yaml` 运行成功，才会发布。正式版跳过测试与镜像构建。本地可先获取所有标签，使用具有 Actions 读取权限的身份登录 `gh`，再运行 `script/ci/check_release_tree.sh v1.2.0`，将版本号替换为要发布的版本。
+
+发布正式版前，请按[候选版与补丁版本检查项](test/TEST.md#rc-and-patch-release-checks-673)确认 RC 的 CI 结果。

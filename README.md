@@ -429,3 +429,5 @@ The headless camera test checks the stdout markers `[BOOT OK]`, `[CAMERA PRIM]` 
 ## Promoting a release candidate
 
 For a major or minor release (`vX.Y.0`), CI compares its Git tree with the highest-numbered `vX.Y.0-rcN`. Publication requires identical trees and a successful latest `main.yaml` push run for that RC tag and commit. The formal tag skips the test suite and image build. To run the same check locally, fetch all tags, authenticate `gh` with Actions read access, and run `script/ci/check_release_tree.sh v1.2.0` with the version to promote.
+
+For the checks that validate an RC before promotion, see the [RC and patch release checks](doc/test/TEST.md#rc-and-patch-release-checks-673).

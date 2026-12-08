@@ -78,6 +78,7 @@
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 
 - **刪除舊的收斂 PRD 草稿（isaac#576）。** 收斂決策現以 [ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16) 為準。驗收清單、ADR-0017 與 ADR-0018 已改為引用該議題，儲存庫純淨度測試也已移除草稿的例外項目。
+- 移除僅供 `v1.0.0-rc1` 使用的人工驗收表與兩項核對其文字的測試。原表由 [software_factory#617](https://github.com/ycpss91255-lab/software_factory/issues/617) 留存供評估接手。
 
 - **移除舊版 Action Graph 設定指南及相關檢查（isaac#576）。** 刪除獨立串流指南中的連結、舊指南的 Fast DDS 測試，以及映像內兩項 ROS 2 函式庫檢查。UID 矩陣也移除 `ISAACLAB_PATH` 探測。同步修訂 `zed_install.md`、`standalone_common.py` 與 `test/integration/no_ros/README.md` 的用詞，並將舊指南檔名的引用檢查擴及整個儲存庫。
 

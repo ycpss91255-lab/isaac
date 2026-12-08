@@ -134,9 +134,9 @@ option, not a URDF joint. No script handling is required for floating/planar in 
 - `model_import` / the scene adapter expose `collider_type` and `joint_drive` (decisions 2, 3) and
   the preprocess gains xacro + units handling (decision 6); these land as the pre-`v1.0.0`
   ingestion issues (milestone "Ingestion - SW->URDF->USD pipeline + template").
-- The `v1.0.0` acceptance (`doc/v1.0.0-rc1-acceptance.md`) gains an ingestion-pipeline section
-  checked against this ADR: a representative non-camera-bot robot goes SW -> URDF -> USD -> YAML
-  -> run through the template with color, a correct concave collider, and a driven joint.
+- The rc1 proposal called for running a representative non-camera-bot robot through the
+  SW -> URDF -> USD -> YAML pipeline to check color, concave collision geometry and joint drive.
+  The original checklist is linked in [software_factory#617](https://github.com/ycpss91255-lab/software_factory/issues/617).
 - Decisions 4, 5, 7 are recorded as policy, not work: they need no code change on the current
   pin (merge off, inertia upstream, no floating/planar from the exporter), only awareness.
 - Supersedes nothing; amends ADR-0018 decision 6 with the ingestion-fidelity detail it deferred.
