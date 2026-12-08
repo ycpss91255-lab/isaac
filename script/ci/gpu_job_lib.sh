@@ -180,15 +180,29 @@ gpu_job_cache_dirs() {
     find "${gpu_cache_run}" -type d -exec setfacl -m "d:u:$(id -u):rwx" {} +
   fi
 
-  mkdir -p \
-    isaac-sim/kit/data isaac-sim/kit/logs \
-    isaac-sim/ov/cache isaac-sim/ov/data isaac-sim/ov/logs \
+  local state_dirs=(
+    isaac-sim/kit/data isaac-sim/kit/logs
+    isaac-sim/ov/cache isaac-sim/ov/data isaac-sim/ov/logs
     isaac-sim/pip isaac-sim/nvidia/glcache isaac-sim/documents
+  )
+  mkdir -p -- "${state_dirs[@]}" artifacts
   rm -rf isaac-sim/kit/cache isaac-sim/nvidia/computecache
   ln -sr -- "${gpu_cache_run}/kit-cache" isaac-sim/kit/cache
   ln -sr -- "${gpu_cache_run}/computecache" isaac-sim/nvidia/computecache
 
-  find "${GITHUB_WORKSPACE:?}" -samefile "${cache_root}" -prune -o \
-    ! -type l -exec chmod a+rwX -- {} +
+  local workspace cache_path dir path
+  workspace="$(pwd -P)"
+  cache_path="$(realpath -- "${cache_root}")"
+  for dir in "${state_dirs[@]}" test artifacts; do
+    path="${workspace}/${dir}"
+    if [[ "$(realpath -- "${path}")" != "${path}" || "${path}/" == "${cache_path%/}/"* ]]; then
+      continue
+    fi
+    if [[ "${dir}" == test || "${dir}" == artifacts ]]; then
+      chmod a+rwX -- "${path}"
+    else
+      find "${path}" -samefile "${cache_root}" -prune -o ! -type l -exec chmod a+rwX -- {} +
+    fi
+  done
   gpu_job_endgroup
 }
