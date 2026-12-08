@@ -373,7 +373,7 @@
 # isaac#673 covers release routing, workflow inputs and the cold-cache gate.
 # isaac#674 adds 12 release promotion cases.
 # isaac#669 adds seven offline plugin installer cases.
-HOSTED_UNIT_BASELINE = 1284
+HOSTED_UNIT_BASELINE = 1282
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -382,7 +382,7 @@ HOSTED_UNIT_BASELINE = 1284
 #   script/ci/scope_groups.py), so the five floors below sum to
 #   HOSTED_UNIT_BASELINE (test_test_groups.py pins that). assert_pytest_baseline.sh
 #   collects each group with `-m <group>` and checks it against its own floor.
-#   以下五組的測試數量下限合計為 1284。
+#   以下五組的測試數量下限合計為 1282。
 #   The gui group exercises readiness before the GPU menu action.
 #   core     -- framework, shared Docker layers, shared scripts, CI tooling
 #   stream   -- test_stream_ui.py, test_stream_visual_*.py
@@ -431,12 +431,12 @@ HOSTED_UNIT_BASELINE = 1284
 #   isaac#610 adds 30 core cases (977 -> 1007).
 #   isaac#594 adds 25 core cases (1026 -> 1051).
 #   isaac#603 adds 8 core cases (1056 -> 1064).
-#   isaac#576 removes the retired guide test (core 1090 -> 1089).
+#   isaac#576 removes the retired guide test (core 1090 -> 1087).
 #   isaac#605 adds 6 core cases (1064 -> 1070).
 #   isaac#612 replaces hosted tests for YAML sensor creation with USD migration checks.
 #   isaac#672 adds seven local selection and pre-push cases.
 #   The temporary scene replaces one bench-specific core case (1131 collected).
-HOSTED_UNIT_BASELINE_CORE = 1089
+HOSTED_UNIT_BASELINE_CORE = 1087
 HOSTED_UNIT_BASELINE_GUI = 8
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6

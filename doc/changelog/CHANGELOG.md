@@ -5,6 +5,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- 新增 hosted core 的 Docker 回歸測試，以合成名稱和未設定清單驗證名稱掃描，並檢查逐項報告與略過 pytest 案例時的失敗結果。原先依賴 shell 分隔註解的兩項斷言已移除。
 - 新增 `./script/test --changed` 與 `--all`。啟用 pre-push 後會對推送的分支 commit 執行 lint 與對應的 hosted pytest，失敗時攔下推送（#672）。
 - 新增 PhysX 與 Newton 的成對 GPU 驗收（#420）。兩個引擎各自開啟映像內附的同一份 Cartpole USD，檢查十秒物理模擬期間的關節運動與非有限值。首次量測已歸檔於 [#686](https://github.com/ycpss91255-lab/isaac/issues/686)，並移除讀取固定紀錄的 hosted 測試。
 - 正式 X/Y 標籤沿用同版本最後一個 RC 的驗證結果。只有 Git tree 相同且該 RC 的標籤推送驗證成功才發布。正式版略過測試與映像建置，亦可用 `script/ci/check_release_tree.sh vX.Y.0` 在本機檢查（#674）。
