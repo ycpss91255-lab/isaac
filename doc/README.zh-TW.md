@@ -57,6 +57,8 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
+播放前，若根圖層未明寫 `timeCodesPerSecond`，driver 會在 session layer 將它設為物理步率，若已明寫，則保留原值，僅在兩者不同時提示其與物理步率的比值。
+
 USD 開啟並開始播放後，終端機會印出一行 `[isaac_driver] scene`，列出 USD 路徑、`defaultPrim` 路徑（未設定時為 `<none>`）、執行中場景的 prim 與 articulation root 數量，以及時間軸狀態（播放中為 `playing=True`）。
 
 按 Ctrl+C 即可停止播放。此時 `just run scene` 會以結束碼 130 結束，just 會印出 `recipe scene failed`，這是預期行為，並非失敗。終止前景的 `just run scene` 指令也會關閉該場景，headless 容器會繼續執行，可直接播放下一個場景。

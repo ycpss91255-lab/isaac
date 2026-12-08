@@ -57,6 +57,8 @@ just docker run -t headless -d
 just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cube_cylinder.usda
 ```
 
+Before playback, the driver sets `timeCodesPerSecond` in the session layer to the physics step rate if the root layer omits it, or keeps the authored value and reports its ratio to the physics step rate when the two differ.
+
 After the USD opens and playback starts, look for the `[isaac_driver] scene` line in the terminal. It shows the USD path, the `defaultPrim` path (`<none>` if unset), the number of prims and articulation roots in the running stage, and the timeline state (`playing=True` during playback).
 
 Press Ctrl+C to stop playback. `just run scene` then exits with code 130 and just prints `recipe scene failed`. This is expected and does not indicate a failure. Terminating the foreground `just run scene` command also shuts down that scene and leaves the headless container ready for the next run.

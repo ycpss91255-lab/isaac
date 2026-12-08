@@ -134,6 +134,9 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- 直接執行 `just docker run -t stream -d` 時，post-run hook 依 Compose 專案與服務標籤找到執行中的 stream 容器，再複製主機設定。明確指定的 `ISAAC_STREAM_CONTAINER` 優先；查無容器或使用 dry-run 時沿用原本的名稱（#754）。
+- `host.yaml` 依完整鍵路徑讀取 `network.public_ip` 與 `livestream.ports`，其他區塊的同名鍵不再覆蓋設定。純量可以使用單引號或雙引號。連接埠僅接受 1 到 65535 的十進位整數，超長數字及含前導零的值（如 `00080`）都會回傳錯誤碼 1（#754）。
+- 修正 USD 未明寫 `timeCodesPerSecond` 時的播放步率。Driver 在 session layer 將它設為第一個物理場景的步率（缺省為 60 Hz），並在播放前同步 Kit timeline。根圖層已明寫時保留原值，僅在步率不同時提示比值（#768）。
 - 相對 USD 路徑改以儲存庫根目錄解析，不再插入已不存在的 `src/`，自訂 driver 開啟 stage 與傳給 I/O plugin 的路徑一致。移除未被讀取的 `IsaacDriver.SCENE` 屬性。Hosted 基準與 core 組各增加 1 項（#754）。
 - 測試資產先下載至同目錄的暫存檔。啟用驗證時，SHA-256 通過才會取代正式檔案。既有快取損壞時重新下載一次，中斷或驗證失敗會清除暫存檔（#754）。
 - 補齊 devkit 模組匯入檢查，涵蓋模組層級的巢狀區塊。輸出模式測試逐一確認物件型別與讀取器，容器身分測試以數字 UID、官方 GID 與實際目錄權限判定。修正測試工具與 CI 腳本的 Ruff 診斷。Hosted pytest 實收 1368 例，其中 core 1136 例（#754）。
@@ -142,6 +145,9 @@
 - 場景啟用地面時，`ground_overrides.usd_path` 現在與機器人及物件使用相同的模型搜尋路徑。找不到相對路徑指定的 USD 時，錯誤訊息會列出搜尋目錄（#754）。
 - `OutputHub.register` 支援用一次性迭代器指定輸出種類，回呼可收到訂閱的影格（#754）。
 - 四語 README 的先決條件補列 `just run scene` 所需的主機端 Python 3（`python3`），並註明 Ubuntu 預設已安裝（#761）。
+- Ubuntu 映像建置會將傳統 `sources.list` 與 deb822 `*.sources` 的 archive URI 指向設定的 APT 鏡像站，並保留 `security.ubuntu.com`（#754）。
+- PR 變更 `script/local/run/` 下的檔案時，CI 會執行 core、headless 與 stream 測試，涵蓋場景與串流兩種啟動方式（#754）。
+- GPU 測試依 `GPU_JUNIT_PATH` 清除並讀取同一份 JUnit 報告。路徑以儲存庫根目錄為基準，指定絕對路徑時以狀態碼 2 結束（#754）。
 - `just run scene` 載入 USD 時，會針對有 `Physics` 變體集但尚未選取變體的 prim 發出警告，列出該 prim 的可用變體名稱（#734）。
 - 四語操作指南說明平行執行所需的獨立 checkout、手動 Compose 專案的停止方式與 `USER_NAME` 來源。同步校正架構總覽的輸出介面與 GUI 測試說明，以及 ADR 與工作流程指南的過時引用（#754）。
 - 修正中斷前景的 `just run scene` 後播放程序仍留在容器內的問題。按 Ctrl+C 或終止該指令都會關閉該次播放，headless 容器可繼續使用（#729）。

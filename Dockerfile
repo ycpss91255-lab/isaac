@@ -22,7 +22,8 @@ USER root
 
 SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
 
-RUN sed -i "s@archive.ubuntu.com@${APT_MIRROR_UBUNTU}@g" /etc/apt/sources.list || true; \
+RUN find /etc/apt -maxdepth 2 -type f \( -path /etc/apt/sources.list -o -path '/etc/apt/sources.list.d/*.sources' \) \
+        -exec sed -i "s@://archive[.]ubuntu[.]com/@://${APT_MIRROR_UBUNTU}/@g" {} + && \
     apt-get update && \
     apt-get install -y --no-install-recommends \
         tzdata \

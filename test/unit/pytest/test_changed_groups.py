@@ -121,6 +121,8 @@ def test_pr_scope_and_build(cg, paths, expected, build):
         ("script/ci/stream_smoke.sh", ["stream", "docs"]),
         ("script/ci/headless_smoke.sh", ["headless", "docs"]),
         ("script/ci/gui_smoke.sh", ["gui", "docs"]),
+        ("script/local/run/justfile.run", ["core", "stream", "headless", "docs"]),
+        ("script/local/run/foreground.py", ["core", "stream", "headless", "docs"]),
     ],
 )
 def test_image_and_runtime_changes_enable_the_selected_jobs(cg, path, expected):
