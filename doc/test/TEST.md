@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1316 tests**.
+**250 tests** total (bats). Hosted pytest collects **1324 tests**.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -14,7 +14,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1096 | 57 | 1269 |
+| core | 116 | 1104 | 57 | 1277 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
@@ -23,6 +23,8 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
 
 The scene output checks exercise `just run scene` argument forwarding, articulation discovery and the output callback through to terminal JSON. In the test container, run `/isaac-sim/python.sh -m pytest test/integration/no_ros/test_scene_default_driver.py::test_scene_outputs_inspect_authored_sensors` to verify the RGB, depth, IMU and lidar summaries against a generated USD sensor rig.
+
+Run `python -m pytest test/unit/pytest/test_run_scene.py -k ground` in the hosted test container to check the CLI with and without `--ground`, collider paths, placement in stage units, and preservation of the source USD.
 
 The core hosted shell startup test applies both configuration layers to a temporary home and starts interactive Bash. It checks that a drop-in sets a shell variable and that the legacy `swc` function is absent.
 

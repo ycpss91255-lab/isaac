@@ -173,6 +173,7 @@ def resolve_repo_relative_usd(usd_path: str, *, module_file: str) -> Path:
 class IsaacDriver:
     USD: str = ""
     SCENE: str = ""
+    ground: bool = False
 
     BOOT_EXTENSIONS: tuple = ("isaacsim.core.nodes",)
 
@@ -286,6 +287,10 @@ class IsaacDriver:
     def _ensure_scene_defaults(self, stage: Any) -> None:
         from pxr import UsdLux
 
+        if self.ground:
+            from isaac_devkit.scene_ground import add_ground
+
+            add_ground(stage)
         for existing in ("/World/light", "/World/SunLight"):
             if stage.GetPrimAtPath(existing).IsValid():
                 return
