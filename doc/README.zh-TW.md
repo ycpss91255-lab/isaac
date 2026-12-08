@@ -68,7 +68,7 @@ just docker stop
 
 ## 掛載本機 USD 模型
 
-用 `just docker build -t headless` 建置 headless 映像。若此 checkout 的容器正在執行，先用 `just docker stop` 停止。將 `/path/to/models` 換成存放 [USD 資產](https://github.com/ycpss91255-lab/sim_asset) 的絕對路徑（不可含空白）。掛載只需新增一次。`my robot.usd` 請換成該目錄下的檔名。
+用 `just docker build -t headless` 建置 headless 映像。若此 checkout 的容器正在執行，先用 `just docker stop` 停止。將 `/path/to/models` 換成存放 [sim_asset](https://github.com/ycpss91255-lab/sim_asset) 模型的目錄絕對路徑（不可含空白）。掛載只需新增一次。`my robot.usd` 請換成該目錄下的檔名。
 
 ```bash
 just docker setup add --local volumes.mount "/path/to/models:/models:ro"

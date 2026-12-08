@@ -85,6 +85,7 @@
 
 ### Removed
 - 移除 `src/script/` 的場景相容入口及獨立腳本輔助模組（#718、#719）。場景函式由 `isaac_devkit.scene` 提供。
+- 移除根目錄的 `example` 與其中四份 README。四語 README 的 USD 掛載步驟指向模型來源 `sim_asset`。
 - 移除 Shell 腳本與 Bats 測試中解釋實作、舊版行為及測試安排的註解。Bats 分組標籤與 ShellCheck 指令保留。
 - 移除 PR 合併、單筆與批次 worktree 清理腳本、`just cleanup-merged` 及 28 個專屬 Bats。原始實作與測試已交 [software_factory#618](https://github.com/ycpss91255-lab/software_factory/issues/618) 評估接手。
 - 移除沒有案例的 `src/script/test/standalone_smoke.sh`、四語專用說明、Docker lint 的 `COPY` 與 13 項專屬測試。串流連線與畫面分別由 `stream-smoke` 和 `stream-visual-e2e` 驗證（#687）。

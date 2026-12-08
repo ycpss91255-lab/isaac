@@ -68,7 +68,7 @@ just docker stop
 
 ## ローカルの USD モデルをマウントする
 
-`just docker build -t headless` で headless イメージをビルドします。このチェックアウトのコンテナが起動中なら、`just docker stop` で停止します。`/path/to/models` は [USD アセット](https://github.com/ycpss91255-lab/sim_asset) を置いたディレクトリの絶対パス（空白を含まないもの）に置き換えてください。マウントの追加は一度だけ行います。`my robot.usd` はそのディレクトリ内のファイル名に置き換えてください。
+`just docker build -t headless` で headless イメージをビルドします。このチェックアウトのコンテナが起動中なら、`just docker stop` で停止します。`/path/to/models` は [sim_asset](https://github.com/ycpss91255-lab/sim_asset) から取得した USD アセットを置いたディレクトリの絶対パス（空白を含まないもの）に置き換えてください。マウントの追加は一度だけ行います。`my robot.usd` はそのディレクトリ内のファイル名に置き換えてください。
 
 ```bash
 just docker setup add --local volumes.mount "/path/to/models:/models:ro"
