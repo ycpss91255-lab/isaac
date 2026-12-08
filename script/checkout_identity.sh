@@ -165,7 +165,7 @@ Usage:
 REPO_ROOT defaults to $FILE_PATH (set by the base wrappers), then to the
 repo this script lives in.
 
-Opt-out: ISAAC_ALLOW_SHARED_IDENTITY=1 lets build/run/stop proceed on the
+Opt-out: ISAAC_ALLOW_SHARED_IDENTITY=1 lets build/run/stop proceed on the shared image and project names.
 USAGE
       [[ -n "${_cmd}" ]]
       ;;
