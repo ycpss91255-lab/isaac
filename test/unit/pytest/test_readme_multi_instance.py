@@ -79,33 +79,31 @@ def test_readme_links_to_localized_operations(readme, entry):
     assert f"]({target})" in entry.read_text(encoding="utf-8")
 
 
+def _assert_checkout_guidance(text):
+    assert "sha-256" in text.casefold() and "12" in text
+    assert "checkout_identity.sh show" in text
+    assert "isaac-<dir>-<hash>" not in text
+    sentences = re.split(r"(?<=[.!?])\s+|[。！？]", text)
+    assert any("guard" in s.casefold() and "`just setup slug`" in s for s in sentences)
+    assert any(
+        "isolate" in s and re.search(r"\balias\b|別名|别名|エイリアス", s, re.I)
+        for s in sentences
+    )
+
+
 def test_readme_slug_row_explains_name_and_lookup(entry):
     rows = entry.read_text(encoding="utf-8").splitlines()
-    assert any(
-        row.lstrip().startswith("|")
-        and "just setup slug" in row
-        and "sha-256" in row.casefold()
-        and "12" in row
-        and "checkout_identity.sh show" in row
-        for row in rows
-    )
+    row, = (row for row in rows if row.lstrip().startswith("|") and "`just setup slug`" in row)
+    _assert_checkout_guidance(row)
 
 
-def test_operations_explains_both_slug_formats(readme):
+def test_operations_explains_guard_remedy_and_isolate_alias(readme):
     _, lines, _ = readme
-    paragraphs = "\n".join(lines).split("\n\n")
-    assert any(
-        "just setup slug" in paragraph
-        and "sha-256" in paragraph.casefold()
-        and "12" in paragraph
-        for paragraph in paragraphs
+    assert all("isaac-<dir>-<hash>" not in line for line in lines)
+    guidance, = (
+        line for line in lines if "checkout_identity.sh show" in line and "`just setup slug`" in line
     )
-    assert any(
-        "./script/checkout_identity.sh isolate" in paragraph
-        and "isaac-<dir>-<hash>" in paragraph
-        for paragraph in paragraphs
-    )
-    assert any("./script/checkout_identity.sh show" in line for line in lines)
+    _assert_checkout_guidance(guidance)
 
 
 def test_links_to_existing_adr(readme):

@@ -4,6 +4,6 @@ set working-directory := '../../..'
 slug:
     #!/usr/bin/env bash
     set -euo pipefail
-    slug="isaac-$(pwd -P | sha256sum | cut -c1-12)"
+    slug="$(./script/checkout_identity.sh slug .)"
     just docker setup set --local image.rule_1 "string:${slug}"
     just docker setup set --local project.name "${slug}"

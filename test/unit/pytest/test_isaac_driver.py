@@ -274,6 +274,12 @@ class TestSceneAttrShape:
 
 
 def _install_simulation_app(monkeypatch, calls, *, active_engine="physx"):
+    module = _module_factory(monkeypatch)
+    timeline = types.SimpleNamespace(
+        set_time_codes_per_second=lambda rate: calls.append(("timeline_rate", rate)),
+    )
+    module("timeline", module("omni")).get_timeline_interface = lambda: timeline
+
     class SimulationApp:
         def __init__(self, launch_config, experience=None):
             calls.append("simulation_app")
@@ -309,7 +315,11 @@ def _install_simulation_app(monkeypatch, calls, *, active_engine="physx"):
 
 class _HostedDriver(id_mod.IsaacDriver):
     def _open_stage(self):
-        return object()
+        from pxr import Usd
+
+        stage = Usd.Stage.CreateInMemory()
+        stage.SetTimeCodesPerSecond(60)
+        return stage
 
     def _ensure_scene_defaults(self, stage):
         pass
@@ -496,6 +506,49 @@ class TestOpenStage:
         assert raised.value.__cause__ is error
 
 
+class TestAlignStageTimeCodes:
+    @pytest.mark.parametrize(
+        ("scenes", "expected"), [([120, 30], 120), ([None, 120], 60), ([], 60)],
+        ids=["first-physics-scene", "missing-attribute", "no-physics-scene"],
+    )
+    def test_sets_session_rate(self, scenes, expected, capsys):
+        from pxr import Sdf, Usd, UsdPhysics
+
+        stage = Usd.Stage.CreateInMemory()
+        for index, rate in enumerate(scenes):
+            scene = UsdPhysics.Scene.Define(stage, f"/World/Scene{index}")
+            if rate is not None:
+                scene.GetPrim().CreateAttribute(
+                    "physxScene:timeStepsPerSecond", Sdf.ValueTypeNames.Int,
+                ).Set(rate)
+
+        assert id_mod.align_stage_time_codes(stage) == expected
+        assert stage.GetTimeCodesPerSecond() == expected
+        assert stage.GetSessionLayer().timeCodesPerSecond == expected
+        assert stage.GetSessionLayer().HasTimeCodesPerSecond()
+        assert not stage.GetRootLayer().HasTimeCodesPerSecond()
+        lines = capsys.readouterr().out.splitlines()
+        assert len(lines) == 1
+        assert all(token in lines[0] for token in ("session", "timeCodesPerSecond", str(expected)))
+
+    @pytest.mark.parametrize("authored", [24, 60], ids=["mismatch", "match"])
+    def test_preserves_authored_rate(self, authored, capsys):
+        from pxr import Usd
+
+        stage = Usd.Stage.CreateInMemory()
+        stage.SetTimeCodesPerSecond(authored)
+
+        assert id_mod.align_stage_time_codes(stage) is None
+        assert stage.GetRootLayer().timeCodesPerSecond == authored
+        assert not stage.GetSessionLayer().HasTimeCodesPerSecond()
+        lines = capsys.readouterr().out.splitlines()
+        if authored == 24:
+            assert len(lines) == 1
+            assert all(token in lines[0] for token in ("24", "60", "0.4"))
+        else:
+            assert lines == []
+
+
 class TestPlayTimeline:
     def _play(
         self, monkeypatch, *, impl_missing=False,
@@ -633,8 +686,14 @@ class TestPlayTimeline:
 
 
 class TestLifecycleOrderSpy:
-    def test_run_walks_lifecycle_in_order(self, monkeypatch):
+    @pytest.mark.parametrize("authored", [False, True], ids=["align", "preserve"])
+    def test_run_walks_lifecycle_in_order(self, monkeypatch, authored):
+        from pxr import Sdf, Usd, UsdPhysics
+
         calls = []
+        stage = Usd.Stage.CreateInMemory()
+        if authored:
+            stage.SetTimeCodesPerSecond(24)
         simulation_app = _install_simulation_app(monkeypatch, calls)
         monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         monkeypatch.setattr(
@@ -647,13 +706,17 @@ class TestLifecycleOrderSpy:
 
             def _open_stage(self):
                 calls.append("open_stage")
-                return object()
+                return stage
 
             def _ensure_scene_defaults(self, stage):
                 calls.append("ensure_scene_defaults")
+                scene = UsdPhysics.Scene.Define(stage, "/World/PhysicsScene")
+                scene.GetPrim().CreateAttribute(
+                    "physxScene:timeStepsPerSecond", Sdf.ValueTypeNames.Int,
+                ).Set(120)
 
             def _play_timeline(self):
-                calls.append("play_timeline")
+                calls.append(("play_timeline", stage.GetTimeCodesPerSecond()))
 
             def setup(self, stage):
                 calls.append("setup")
@@ -675,7 +738,8 @@ class TestLifecycleOrderSpy:
             (id_mod.signal.SIGTERM, driver._on_signal),
             "open_stage",
             "ensure_scene_defaults",
-            "play_timeline",
+            *([] if authored else [("timeline_rate", 120)]),
+            ("play_timeline", 24 if authored else 120),
             "setup",
             "main",
             "shutdown",
@@ -908,20 +972,13 @@ class TestIoPlugin:
 
     USD = OMWR_MODEL
 
-    class _Prim:
-        def __init__(self, path):
-            self._path = path
-
-        def GetPath(self):
-            return self._path
-
-    class _Stage:
-        def GetDefaultPrim(self):
-            return TestIoPlugin._Prim("/foo")
-
     def _run(self, monkeypatch, calls):
+        from pxr import Usd
+
         _install_simulation_app(monkeypatch, calls)
-        stage = self._Stage()
+        stage = Usd.Stage.CreateInMemory()
+        stage.SetDefaultPrim(stage.DefinePrim("/foo", "Xform"))
+        stage.SetTimeCodesPerSecond(60)
         usd = self.USD
 
         class _Driver(id_mod.IsaacDriver):
