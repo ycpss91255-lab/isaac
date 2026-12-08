@@ -73,7 +73,9 @@ def find_violations(commits):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser = argparse.ArgumentParser(
+        description="Fail when a commit in a PR range carries an AI attribution (isaac#413)."
+    )
     parser.add_argument("range", nargs="?", help="git revision range, base..head")
     parser.add_argument("--stdin", action="store_true",
                         help="read git log records from stdin")

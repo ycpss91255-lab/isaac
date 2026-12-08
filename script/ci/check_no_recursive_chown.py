@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Check that recursive Dockerfile ownership changes stay under HOME."""
-
 import argparse
 from collections.abc import Iterator
 import json
@@ -157,7 +155,9 @@ def violations(dockerfile_text: str) -> list[str]:
 
 def main() -> int:
     """Prints offending commands and returns a nonzero status if any are found."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Check that recursive Dockerfile ownership changes stay under HOME."
+    )
     parser.add_argument("dockerfile", nargs="?", type=Path, default=Path("Dockerfile"))
     errors = violations(parser.parse_args().dockerfile.read_text(encoding="utf-8"))
     for command in errors:

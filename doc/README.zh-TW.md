@@ -27,7 +27,9 @@ NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；為何不�
 | Kit 啟動（`devel`） | 在 `/isaac-sim` 下預建 `extsUser`、`kit/exts` 和 `kit/extsPhysics`，讓 Kit 能找到擴充套件目錄，避免掃描工作目錄。 |
 | 執行模式 | 官方入口執行 `runheadless.sh`。`gui`、`headless` 和 `stream` 三個階段啟動後待命，使用者以 `just docker exec` 啟動 driver。只有 `gui` 掛載 X11。串流 driver 使用官方的 `isaacsim.exp.full.streaming.kit`，可從 `config/host.yaml` 讀取提供給用戶端的連線位址。 |
 | Driver 對接點 | `ISAAC_KIT_EXTRA_ARGS` 傳入額外的 Kit 參數。`ISAAC_IO_PLUGIN` 在模擬時間軸開始前載入應用程式的外掛。 |
-| 開發與測試 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 套件鏡像站，並設定語系與時區。`devel-base` 加入 Git、Vim、tmux 等工具。`devel-test` 另提供 pytest、Bats、ShellCheck 和 Hadolint。 |
+| 開發與測試 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 套件鏡像站，並設定語系與時區。`devel-base` 加入 Git、Vim、tmux 等工具。Compose 的 `test` 服務建置 `devel-test`，提供 pytest、Bats、ShellCheck 和 Hadolint。 |
+
+在 `devel` 與其衍生階段，`/usr/local/lib/base/entrypoint.sh` 先啟用日誌，再在同一個 shell 載入 `script/entrypoint.sh`（映像內為 `/entrypoint.sh`）。下游可在這個 hook 匯出 watchdog 與工作命令需要的環境變數。hook 結束後將控制權交回 base 入口，由它啟用 watchdog 並執行指定命令。
 
 `devel` 停用官方透過 Kit 日誌判定健康狀態的檢查，因為容器等候 driver 時，Kit 尚未啟動也屬正常。
 
@@ -74,6 +76,8 @@ just docker exec -t stream /isaac-sim/python.sh <script>   # run a driver script
 just docker build -t headless
 just docker run -t headless -d
 ```
+
+在專案根目錄執行 `just --list --list-submodules`，即可查看 `run scene` 的參數與說明。
 
 在主機執行 `just run scene <usd>`，傳入容器內可讀取的 USD 路徑。相對路徑從專案根目錄（`~/work`）算起。預設 driver 會開啟 USD、播放時間軸，並持續更新直到結束。要自訂行為，可傳入定義一個 `IsaacDriver` 子類別的 Python 檔案。若該類別有設定 `USD`，會優先使用該路徑。
 
@@ -126,7 +130,7 @@ Kit 每次啟動都會印出幾種不影響執行的警告：
 
 以前同一台 host 上這個 repo 的每個 checkout 都會解析出同一個 image tag（`<hub>/isaac:<stage>`）與同一個 compose project（`<hub>-isaac`）。結果 `just docker build` 會 prune 掉別的 checkout build 的 image，`just docker stop` / `run` 會移除別的 checkout 的 container（上游：[base#1550](https://github.com/ycpss91255-lab/base/issues/1550)、[base#1551](https://github.com/ycpss91255-lab/base/issues/1551)、[base#1552](https://github.com/ycpss91255-lab/base/issues/1552)）。在 base 修好之前：
 
-- `./script/checkout_identity.sh isolate` 會把 `[[image.rules]] rule = "string:isaac-<dir>-<hash>"`（含 `[project] name`） 寫進 gitignored 的 `setup.local.toml`。image tag、compose project 與 container 名稱都跟著它走。`./script/checkout_identity.sh show` 會印出這個 checkout 解析出的名稱。
+- `./script/checkout_identity.sh isolate` 會把 `[[image.rules]] rule = "string:isaac-<dir>-<hash>"`（含 `[project] name`） 寫進 gitignored 的 `setup.local.toml`。image tag、compose project 與 container 名稱都跟著它走。`./script/checkout_identity.sh show` 會印出這個 checkout 解析出的名稱。 執行 `./script/checkout_identity.sh --help` 可列出各子命令與參數。
 - pre build / run / stop hook 會拒絕對共用名稱動作。`ISAAC_ALLOW_SHARED_IDENTITY=1` 可以略過；CI 的 build 步驟就是這樣用。
 - `just docker run` 不會重 build 已存在的 image（base#1552）。pull 新變更後，先 `just docker build -t <stage>` 再 `just docker run -t <stage>`。
 - 磁碟用量：每個會 build 的 checkout 或 worktree 都有自己的 image tag（`<hub>/isaac-<dir>-<hash>:<stage>`）。`docker images` 顯示每個 stage tag 名義上約 21 GB。因為有共用層，移除 tag 時實際回收的空間較少。刪掉 checkout 目錄後，image 仍留在 Docker daemon。
@@ -167,7 +171,7 @@ Kit 每次啟動都會印出幾種不影響執行的警告：
 
 若要驗證 USD 資產，請使用 Isaac Sim 官方的 [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html) 工具。
 
-1. 執行 `cp setup.isaac_sample.toml setup.local.toml`，建立 Git 會忽略的本機設定檔。若已有本機設定檔，請將範例合併進去，以保留這個 checkout 的設定。
+1. 若已有 `setup.local.toml`，請合併樣板的 `environment.env_10` 與掛載項目，保留 checkout 識別及其他掛載。首次建立檔案時執行 `cp setup.isaac_sample.toml setup.local.toml`。
 2. 將模型掛載的 `source` 改成模型所在的目錄。唯讀掛載的目標保持為 `/home/${USER_NAME}/models/sim_asset`，讓場景在每台機器上都能解析相同的路徑。若新增模型掛載，請將對應的容器內路徑加入 `MODEL_PATH`，並以冒號分隔。
 3. 執行 `just docker run -t headless -d` 啟動容器。
 
@@ -185,10 +189,10 @@ Isaac Sim 6.2.0 用 NVCF（`omni.services.livestream.nvcf`）livestream 協定�
 
 [`omniverse_web_viewer`](https://github.com/ycpss91255-lab/omniverse_web_viewer) repo 提供瀏覽器版 client，以 sidecar 容器形式運行。若本機沒有固定版本的映像 `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0`，post-run hook 會自動拉取。
 
+首次設定請複製主機樣板。預設的回送位址可供同機瀏覽器連線。若要遠端觀看，請將 `network.public_ip` 設為用戶端可連到的位址。
+
 ```bash
-# 首次執行時建立本機設定
 cp config/host.yaml.example config/host.yaml
-# Edit config/host.yaml: set network.public_ip to this host's LAN IP
 
 # Bring up the idle stream container + host.yaml + web-viewer.
 # The post-run hook (base #440) copies host.yaml in and starts the viewer.
@@ -216,12 +220,19 @@ just docker stop
 使用 `SimulationApp(config)` 的腳本可透過 `parse_livestream_env` 產生設定。`ISAAC_LIVESTREAM=1` 或 `2` 都會在無頭模式下啟用 WebRTC 擴充套件。`IsaacDriver` 在這兩種模式下均使用 NVIDIA 隨附的串流 experience。
 驅動程式採用 `PUBLIC_IP` 時，若值含有 `[A-Za-z0-9.-]` 以外的字元，就會拋出 `ValueError`。
 
-若要在串流畫面顯示 Isaac Sim 的選單、面板與 Stage 樹，請在啟動串流容器前，於 `config/host.yaml` 設定 `livestream.ui`。
+在 `config/host.yaml` 設定 `livestream.ui` 可顯示選單、面板與 Stage 樹。下例也示範如何覆寫四種連接埠，啟動串流容器前只需複製要調整的項目。
 
 ```yaml
 livestream:
   ui: ui
+  ports:
+    signal: 49200
+    media: 48000
+    serve: 5174
+    api: 8222
 ```
+
+連接埠可設為 1 到 65535 的整數。省略對應欄位時，WebRTC 信令（`signal`）使用 49100，媒體連接埠（`media`）由 SDP 協商，瀏覽器檢視器（`serve`）使用 5173，Kit 則自行決定 HTTP API 連接埠（`api`）。
 
 省略 `ui` 或設為 `scene` 時，只會串流場景。串流啟動腳本（`runheadless-host-config.sh`）直接啟動 Kit，在 `scene` 模式下傳入 `--/app/window/hideUi=true`，在 `ui` 模式下傳入 `--/app/window/hideUi=false`。Python 的 `SimulationApp` 驅動程式在 `scene` 模式下將 `hide_ui` 設為 `True`，在 `ui` 模式下設為 `False`。 [NVIDIA SimulationApp 設定說明](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
 
@@ -300,7 +311,7 @@ RGB、深度、2D 與 3D 光達的 callback 各自只交付同一筆樣本一次
 
 深度值依官方 API 的回傳值原樣傳遞。沒有物體的像素值為 `+inf`（請用 `np.isfinite` 判斷有效深度，不要用 `== 0`）。
 
-每個 callback 都有 `stamp`（模擬秒數，`float`）、`physics_step`（物理步號，`int`）與 `stamp_estimated`（`bool`）。IMU 和關節狀態採用各自讀值的時間與步號。臨時修補：待 IsaacSim#960 官方 API。預設 `SimulationApp.update()` 迴圈以讀取時的模擬時鐘扣除實測延遲，推估相機與 RTX 光達的時間和步號，兩者皆標為估計。60 Hz 移動牆實驗中，相機落後 1–3 個物理步，首次讀到的新光達掃描落後 4–6 步。估算採用合併樣本的中位數 2 步與 5 步。兩台主機的延遲分布不同，單筆時間戳的誤差視主機與驅動方式可達 ±1 步或更大。光達 reader 重讀相同 GMO timestampNs 時略過 callback。hub 逐筆送出，不做跨感測器對齊。官方能回傳每個影格或掃描所對應的時間或步號時，移除估算。
+每個 callback 都帶有 `stamp`（模擬秒數，`float`）、`physics_step`（`int`）與 `stamp_estimated`（`bool`）。IMU 和關節狀態沿用感測器回報的時間與步號（`stamp_estimated=False`）。在預設的 `SimulationApp.update()` 迴圈，RGB 與深度相機從讀取時刻回推兩個物理步，RTX 光達每次讀到新掃描時回推五步。時間差依設定的物理步長換算為秒。兩者皆標為 `stamp_estimated=True`，估計誤差會隨主機與驅動迴圈而異。相機與光達會略過重複樣本，hub 分別送出各感測器的讀值。[時間量測與上游 API 需求](https://github.com/isaac-sim/IsaacSim/issues/960)。
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
@@ -399,7 +410,7 @@ GUI 變更須附上場景已載入的截圖或錄影，並註明執行指令、G
 
 各 Python 測試分組的預設執行時限為 `asset` 900 秒、`deprecated` 300 秒、`core` 2700 秒、`sensors` 4500 秒。各 job 的分組時限合計加上建置與清理所需的 600 秒，不得超過該步驟的時限（asset 與 deprecated 共用 30 分鐘，core 為 80 分鐘，sensors 為 90 分鐘）。設定 `BUCKET_TIMEOUT_SECONDS` 可讓所有分組採用相同的秒數。分組逾時時，工作會移除該分組的容器、記錄失敗，並繼續執行其餘分組。
 
-`core-official-nativepython` 工作依 core 變更範圍執行 NVIDIA 官方的 standalone Python 測試桶，以及 livestream 與 hello_world 範例。測試桶中的每個案例預設限時 1500 秒，執行步驟限時 55 分鐘，整個工作限時 60 分鐘。本機執行方式與產物請見 [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437)。
+`core-official-nativepython` 工作依 core 變更範圍執行 NVIDIA 官方的 standalone Python 測試桶，以及 livestream 與 hello_world 範例。案例執行期間即可在 CI 日誌看到輸出。測試桶中的每個案例預設限時 1500 秒，執行步驟限時 55 分鐘，整個工作限時 60 分鐘。本機執行方式與產物請見 [TEST.md](test/TEST.md#official-isaac-sim-standalone-tests-437)。
 
 Workflow 與 job 的命名規則見 [doc/workflow-naming.md](workflow-naming.md)，由 `script/ci/lint_workflow_names.py` 檢查。
 

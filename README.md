@@ -27,7 +27,9 @@ The default `BASE_IMAGE` is `nvcr.io/nvidia/isaac-sim:6.2.0.1`. Its Isaac Sim Py
 | Kit startup (`devel`) | The build creates `extsUser`, `kit/exts` and `kit/extsPhysics` under `/isaac-sim` so Kit finds its extension directories without scanning the working directory. |
 | Launch modes | The official entrypoint runs `runheadless.sh`. Our `gui`, `headless` and `stream` stages start idle so you can launch the driver with `just docker exec`. Only `gui` mounts X11. The stream driver uses NVIDIA’s `isaacsim.exp.full.streaming.kit` and can read the advertised address from `config/host.yaml`. |
 | Driver hooks | `ISAAC_KIT_EXTRA_ARGS` passes extra arguments to Kit. `ISAAC_IO_PLUGIN` loads an application hook before the simulation timeline starts. |
-| Development and tests | `sys` uses the Ubuntu package mirror selected by `APT_MIRROR_UBUNTU` in `setup.toml` and configures locale and time zone. `devel-base` adds Git, Vim, tmux and other shell tools. `devel-test` adds pytest, Bats, ShellCheck and Hadolint. |
+| Development and tests | `sys` uses the Ubuntu package mirror selected by `APT_MIRROR_UBUNTU` in `setup.toml` and configures locale and time zone. `devel-base` adds Git, Vim, tmux and other shell tools. The Compose service `test` builds `devel-test`, which adds pytest, Bats, ShellCheck and Hadolint. |
+
+In `devel` and its derived stages, `/usr/local/lib/base/entrypoint.sh` starts logging and sources `script/entrypoint.sh` (installed as `/entrypoint.sh`) in the same shell. Use this hook to export variables for the watchdog and workload. Return control to the base entrypoint so it can arm the watchdog and run the requested command.
 
 The `devel` stage disables the official Kit log health check because the container can be healthy while it waits for a driver.
 
@@ -74,6 +76,8 @@ Start the headless container once for the session.
 just docker build -t headless
 just docker run -t headless -d
 ```
+
+Run `just --list --list-submodules` from the repository root to see the arguments and description for `run scene`.
 
 From the host, run `just run scene <usd>` with a path visible inside the container. Relative paths start at the repository root (`~/work`). The default driver opens the USD, plays the timeline and updates until you quit. For custom behavior, pass a Python file defining one `IsaacDriver` subclass. Its `USD` takes precedence when set.
 
@@ -126,7 +130,7 @@ Each container uses a private PID namespace, so `pkill` inside it sees only that
 
 Every checkout of this repo on a host used to resolve the same image tag (`<hub>/isaac:<stage>`) and the same compose project (`<hub>-isaac`). `just docker build` then pruned the image another checkout had built, and `just docker stop` / `run` removed another checkout's containers (upstream: [base#1550](https://github.com/ycpss91255-lab/base/issues/1550), [base#1551](https://github.com/ycpss91255-lab/base/issues/1551), [base#1552](https://github.com/ycpss91255-lab/base/issues/1552)). Until base fixes that:
 
-- `./script/checkout_identity.sh isolate` writes `[[image.rules]] rule = "string:isaac-<dir>-<hash>"` (and `[project] name`) into the gitignored `setup.local.toml`. The image tag, the compose project and the container names all follow it. `./script/checkout_identity.sh show` prints what this checkout resolves to.
+- `./script/checkout_identity.sh isolate` writes `[[image.rules]] rule = "string:isaac-<dir>-<hash>"` (and `[project] name`) into the gitignored `setup.local.toml`. The image tag, the compose project and the container names all follow it. `./script/checkout_identity.sh show` prints what this checkout resolves to. Run `./script/checkout_identity.sh --help` to list the commands and their arguments.
 - The pre build / run / stop hooks refuse to act on the shared names. `ISAAC_ALLOW_SHARED_IDENTITY=1` overrides that; CI's build steps use it.
 - `just docker run` does not rebuild an image that already exists (base#1552). After pulling changes, run `just docker build -t <stage>` before `just docker run -t <stage>`.
 - Disk cost: each checkout or worktree that builds has its own image tags (`<hub>/isaac-<dir>-<hash>:<stage>`). The nominal size shown by `docker images` is about 21 GB per stage tag. Shared layers mean removing a tag reclaims less disk space. Deleting the checkout directory leaves the images in the Docker daemon.
@@ -167,7 +171,7 @@ If your scene YAML sets `environment.ground_plane: true`, set `environment.groun
 
 To validate a USD asset, use Isaac Sim’s [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html) tool.
 
-1. Run `cp setup.isaac_sample.toml setup.local.toml` to create the gitignored local configuration. If you already have a local configuration, merge the sample into it to keep your checkout settings.
+1. If `setup.local.toml` already exists, merge the sample’s `environment.env_10` and volume entries into it, keeping your checkout identity and other mounts. For a new file, run `cp setup.isaac_sample.toml setup.local.toml`.
 2. Edit the model mount’s `source` to point to your models. Keep its read-only target at `/home/${USER_NAME}/models/sim_asset` so scenes resolve the same paths on every machine. If you add model mounts, add their container paths to `MODEL_PATH`, separated by colons.
 3. Start the container with `just docker run -t headless -d`.
 
@@ -185,10 +189,10 @@ Isaac Sim 6.2.0 uses the NVCF (`omni.services.livestream.nvcf`) livestream proto
 
 The [`omniverse_web_viewer`](https://github.com/ycpss91255-lab/omniverse_web_viewer) repo provides a browser-based client as a sidecar container. The post-run hook pulls the pinned image `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0` if it is missing locally.
 
+For first-time setup, copy the host sample. Its loopback address supports a browser on the same host. For remote access, set `network.public_ip` to an address the client can reach.
+
 ```bash
-# First time: create the per-host config
 cp config/host.yaml.example config/host.yaml
-# Edit config/host.yaml: set network.public_ip to this host's LAN IP
 
 # Bring up the idle stream container + host.yaml + web-viewer.
 # The post-run hook (base #440) copies host.yaml in and starts the viewer.
@@ -216,12 +220,19 @@ just docker stop
 For `SimulationApp(config)` scripts, `parse_livestream_env` enables the WebRTC extension in headless mode for `ISAAC_LIVESTREAM=1` or `2`. `IsaacDriver` loads NVIDIA’s bundled streaming experience for both values.
 When the driver uses `PUBLIC_IP`, it raises `ValueError` if the value contains characters outside `[A-Za-z0-9.-]`.
 
-To include the Isaac Sim menus, panels, and Stage tree in the stream, set `livestream.ui` in `config/host.yaml` before starting the stream container.
+In `config/host.yaml`, use `livestream.ui` to show the menus, panels, and Stage tree. The example also overrides all four ports. Copy only the settings you need before starting the stream container.
 
 ```yaml
 livestream:
   ui: ui
+  ports:
+    signal: 49200
+    media: 48000
+    serve: 5174
+    api: 8222
 ```
+
+Ports accept integers from 1 to 65535. With a port omitted, WebRTC signaling (`signal`) uses 49100, WebRTC negotiates `media` via SDP, the browser viewer (`serve`) uses 5173, and Kit chooses its HTTP `api` port.
 
 Omit `ui` or set it to `scene` to stream only the scene. The stream wrapper (`runheadless-host-config.sh`) launches Kit directly and passes `--/app/window/hideUi=true` for `scene` or `--/app/window/hideUi=false` for `ui`. The Python `SimulationApp` driver sets the `hide_ui` config key to `True` for `scene` or `False` for `ui`. [NVIDIA SimulationApp configuration](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
 
@@ -300,7 +311,7 @@ RGB, depth, and both lidar callbacks deliver each sample once. Physics-only step
 
 Depth is delivered as the official API returns it. Pixels with no object are `+inf` (use `np.isfinite`, not `== 0`).
 
-Each callback carries `stamp` (simulation seconds, `float`), `physics_step` (`int`) and `stamp_estimated` (`bool`). IMU and joint state use the time and step in their own sensor reading. For the default `SimulationApp.update()` loop, camera and RTX lidar subtract an empirical lag from the readout clock. Both fields are estimates on these frames. The hub delivers samples as read, without cross-sensor realignment. At 60 Hz, camera readouts lagged by 1–3 physics steps and newly observed lidar scans by 4–6. The estimates use the pooled medians of 2 and 5 steps. The distributions differed by host. A given timestamp can be off by ±1 step or more depending on the host and driver loop. Each lidar reader skips a repeated GMO timestampNs. Remove this workaround when IsaacSim#960 exposes the represented time or step for each frame or scan.
+Each callback carries `stamp` (simulation seconds, `float`), `physics_step` (`int`) and `stamp_estimated` (`bool`). IMU and joint-state callbacks use the time and step reported by the sensor (`stamp_estimated=False`). In the default `SimulationApp.update()` loop, RGB and depth cameras estimate the represented state two physics steps before readout. RTX lidar estimates it five steps before readout for each new scan. Elapsed seconds use the configured physics timestep. Both estimates set `stamp_estimated=True` and can vary in accuracy by host and driver loop. Camera and lidar readers skip repeated samples. The hub delivers each sensor independently. [Timing measurements and upstream API request](https://github.com/isaac-sim/IsaacSim/issues/960).
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
@@ -399,7 +410,7 @@ The `core-gpu-pythontests-asset` job runs the official Isaac Sim `asset` and `de
 
 The default wall-clock limits per Python bucket are `asset` 900s, `deprecated` 300s, `core` 2700s, and `sensors` 4500s. Each job’s bucket limits plus 600 seconds for build and cleanup must fit within its step limit (30 minutes for asset and deprecated together, 80 for core, and 90 for sensors). Set `BUCKET_TIMEOUT_SECONDS` to apply the same limit in seconds to every bucket. On timeout, the job removes that bucket's container, records the failure, and continues with the remaining buckets.
 
-The scoped `core-official-nativepython` job runs NVIDIA’s standalone Python test bucket and the livestream and hello_world examples. Each bucket case has a 1500-second timeout by default. The run step has a 55-minute limit within the 60-minute job. See [TEST.md](doc/test/TEST.md#official-isaac-sim-standalone-tests-437) for local execution and artifacts.
+The scoped `core-official-nativepython` job runs NVIDIA’s standalone Python test bucket and the livestream and hello_world examples. Case output appears in the CI log as the case runs. Each bucket case has a 1500-second timeout by default. The run step has a 55-minute limit within the 60-minute job. See [TEST.md](doc/test/TEST.md#official-isaac-sim-standalone-tests-437) for local execution and artifacts.
 
 Workflow and job names follow [doc/workflow-naming.md](doc/workflow-naming.md); `script/ci/lint_workflow_names.py` checks them.
 

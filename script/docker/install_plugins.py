@@ -1,5 +1,3 @@
-"""Install tagged Git plugin sources from the [plugins] table of a build config."""
-
 import argparse
 import re
 import shutil
@@ -64,7 +62,12 @@ def install_plugins(config, destination):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Install tagged Git plugin sources from the [plugins] table "
+            "of a build config."
+        )
+    )
     parser.add_argument("config", type=Path, help="TOML file containing [plugins]")
     parser.add_argument("destination", type=Path, help="new or empty plugin directory")
     args = parser.parse_args()
