@@ -8,6 +8,8 @@
 
 場景透過 Isaac Sim Core Experimental 建立。下游 ROS 應用可透過 driver 插件連接。[ROS I/O](https://github.com/ycpss91255-lab/isaac_ros_io)
 
+[Base 契約](../src/doc/adr/0017-isaac-base-repo-convergence-contract.md) 列出 driver、USD 輸入與 Python I/O 介面。[架構決策紀錄](../src/doc/adr/) 可回溯舊設計，並找到現行實作與維護端。
+
 ## 前置需求
 
 - NVIDIA Linux x86_64 驅動程式 `595.58.03`（NVIDIA 驗證 Isaac Sim 6.2.0 的版本）。[官方需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
@@ -139,7 +141,9 @@ just run scene "../models/sim_asset/my robot.usd"
 
 可在主機執行 `./script/test --changed` 驗證變更。快取與權限設定、多實例、driver 插件和 Python 輸出 API 請見下列參考。
 
-在測試容器內執行 `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` 可列出 hosted 測試使用的 fixture 與說明。
+要在測試映像內單跑一組 Bats，可執行 `bats --filter-tags core /smoke_test/`，將 `core` 換成要執行的組別。
+
+執行 hosted core 測試前，可用 `export FORBIDDEN_NAMES` 傳入以逗號分隔的名稱清單，掃描 Git 追蹤的檔案。未設定時，掃描程式會顯示 `SKIPPED`，測試繼續執行。
 
 [維運與 driver 參考](operations.zh-TW.md) · [測試數與基準變更紀錄](test/TEST.md#tests-by-group-isaac434)
 

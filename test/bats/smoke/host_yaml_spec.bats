@@ -1,15 +1,5 @@
 #!/usr/bin/env bats
 # bats file_tags=stream
-#
-# Unit guard for script/host_yaml.sh -- the shared host.yaml public_ip
-# parser used by both the post-run hook (host) and
-# runheadless-host-config.sh (container). #104: the old inline awk did
-# not strip trailing inline comments, did not trim, and did not validate,
-# so a realistic config (the template encourages inline comments)
-# silently broke WebRTC.
-#
-# host_yaml.sh is baked into /smoke_test/ next to this spec by the
-# devel-test stage (same pattern as runheadless-host-config.sh).
 
 bats_require_minimum_version 1.5.0
 
@@ -79,11 +69,6 @@ teardown() {
   [[ "${stderr}" == *ERROR* ]]
 }
 
-# --- livestream.ports resolver (#231) -------------------------------------
-# resolve_port <file> <signal|media|serve|api> echoes a validated numeric
-# port, or nothing when the key is absent / present-but-empty (the "omit"
-# case, which the caller maps to today's default behavior). A present but
-# non-numeric / out-of-range value fails fast, mirroring resolve_public_ip.
 
 @test "host_yaml: resolve_port reads a numeric livestream port" {
   printf 'livestream:\n  ports:\n    signal: 49200\n' > "${YAML}"

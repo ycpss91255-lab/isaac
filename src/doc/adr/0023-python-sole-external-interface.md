@@ -4,8 +4,7 @@
 
 Accepted (2026-09-07).
 
-Adds constraints on top of ADR-0017 (sections 3, 6, 8). Does **not** supersede
-ADR-0017.
+The dependency rule still applies. See the [base contract](0017-isaac-base-repo-convergence-contract.md) for the current driver and import guarantees and the [output API](../../../framework/isaac_devkit/output.py) for callback registration. The module names and migration steps below describe the original proposal.
 
 Related: [ADR-0025](0025-output-mode-ros-or-python.md) (Superseded, 2026-11-27)
 proposed a native ROS output mode. The devkit delivers Python callbacks,

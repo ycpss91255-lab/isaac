@@ -8,6 +8,8 @@
 
 シーンの構築には Isaac Sim Core Experimental を使用します。下流の ROS アプリケーションはドライバープラグイン経由で接続できます。[ROS I/O](https://github.com/ycpss91255-lab/isaac_ros_io)
 
+ドライバー、USD 入力、Python I/O のインターフェースは[ベースの契約](../src/doc/adr/0017-isaac-base-repo-convergence-contract.md)を参照してください。[設計判断の記録](../src/doc/adr/)から、過去の設計と現在の実装・保守先をたどれます。
+
 ## 前提条件
 
 - NVIDIA Linux x86_64 ドライバー `595.58.03`（NVIDIA が Isaac Sim 6.2.0 の検証に使用したバージョン）。[公式要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
@@ -139,7 +141,9 @@ just run scene "../models/sim_asset/my robot.usd"
 
 変更の検証にはホストで `./script/test --changed` を実行します。キャッシュ、権限、複数インスタンス、ドライバープラグイン、Python 出力 API は次のリファレンスを参照してください。
 
-テストコンテナ内で `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` を実行すると、ホスト側テストで使用するフィクスチャとその説明を確認できます。
+テストイメージ内で Bats のグループを一つだけ実行するには、`bats --filter-tags core /smoke_test/` の `core` に対象のグループ名を指定します。
+
+hosted core テストの実行前に、カンマ区切りの名前リストを `FORBIDDEN_NAMES` としてエクスポートすると、Git の追跡対象ファイルをスキャンできます。未設定の場合、スキャナーは `SKIPPED` と表示し、テストは続行します。
 
 [運用・ドライバーリファレンス](operations.ja.md) · [テスト件数と基準値の変更履歴](test/TEST.md#tests-by-group-isaac434)
 

@@ -1,13 +1,5 @@
 #!/usr/bin/env bats
 # bats file_tags=core
-#
-# Guard for `test/assert_pytest_baseline.sh --group <group>` (isaac#434): the
-# per-scope hosted job runs one group's tests against that group's own floor.
-# A stub `docker` on PATH records the container command, so the spec observes
-# what the script would run (marker selection, coverage) without docker.
-#
-# Baked into /smoke_test/ next to assert_pytest_baseline.sh by the devel-test
-# stage.
 
 bats_require_minimum_version 1.5.0
 
@@ -24,8 +16,6 @@ HOSTED_UNIT_BASELINE_STREAM = 3
 HOSTED_UNIT_BASELINE_HEADLESS = 0
 HOSTED_UNIT_BASELINE_DOCS = 1
 BASE
-  # Stub docker: logs the container script (the last argument, `sh -c <body>`)
-  # and, for the counting run, answers the way the real loop would.
   cat > "${FAKE}/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "${@: -1}" >> "${DOCKER_LOG}"

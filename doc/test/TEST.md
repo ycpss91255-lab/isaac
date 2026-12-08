@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1294 tests**.
+**250 tests** total (bats). Hosted pytest collects **1319 tests**.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -12,11 +12,11 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1087 | 58 | 1261 |
+| core | 116 | 1095 | 58 | 1269 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
-| docs | 0 | 134 | 0 | 134 |
+| docs | 0 | 151 | 0 | 151 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
 
@@ -32,6 +32,8 @@ The `test` service includes pytest, PyYAML and pytest-cov in Isaac Sim's bundled
 just docker build -t test
 just docker run -t test -- /isaac-sim/python.sh -m pytest test/integration/pytest/test_camera_headless.py
 ```
+
+In the test container, `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` lists hosted fixtures and their descriptions.
 
 A local filesystem remote received a dry-run push of a branch with one comment
 added to `script/host_yaml.sh`. With the standard `python:3.12` image already
@@ -166,6 +168,32 @@ summed execution time. `script/ci/gpu_integration_job.sh` selects the part from
 `ISAAC_GPU_PART` (unset or `all` runs every part in sequence).
 The core bucket uses a 600-second default Kit subprocess timeout to accommodate cold
 shader compilation in `core.utils`. Extensions retain their explicit timeouts.
+
+The sensors job applies a temporary patch to the packaged `isaacsim.sensors.camera`
+tests. On some GPUs the first complete frame arrives after the fifth Kit update.
+The pointcloud tests at 4×4, 64×64, 67×137 and 211×99 wait for data after attaching
+the depth and pointcloud annotators. `TestCameraViewSensor.test_non_square_resolution`
+waits for both RGB and depth. Each wait stops at the first nonempty pair or after
+30 Kit updates. The original assertions then check the final readings.
+Teardown releases the camera or camera view before closing the
+stage, including after a failed assertion. This prevents delayed cleanup from
+destroying a render product that the next test created at the same path.
+
+In `nvcr.io/nvidia/isaac-sim:6.2.0.1`, the following sources are under
+`/isaac-sim/extsDeprecated/isaacsim.sensors.camera/isaacsim/sensors/camera/`.
+
+| Official source | Behavior |
+|---|---|
+| `tests/test_camera_sensor_pointcloud.py:43,51–58,137–148,184–190,255–296,299–361` | The four resolutions use the same five-update waits and compare both coordinate frames against golden pointclouds. |
+| `tests/test_camera_view_sensor.py:68–75,120–130,398–440` | The 320×240 case starts capture with five updates, then checks batched RGB and depth shapes and the aspect ratio. |
+| `camera.py:1437–1462,1495–1502` and `camera_view.py:507–520,536–552` | A pointcloud or camera-view read can return an empty array before a render frame is available. |
+| `camera.py:330–354`, `camera_view.py:201–216` and `tests/test_camera_sensor.py:48–56` | Camera and CameraView destructors release their render products. The packaged CameraSensor test explicitly destroys cameras before closing the stage. |
+
+The job verifies the SHA-256 digests of the two packaged test files, applies
+the [patch](../../script/ci/patches/camera-readiness.patch) to copies and mounts
+the copies read-only for the sensors run. A source mismatch stops the job.
+When upstream resolves the issue, verify the unmodified suite on the affected
+GPUs and remove the patch and its CI apply step. [IsaacSim#966](https://github.com/isaac-sim/IsaacSim/issues/966)
 
 The Isaac Sim 6.2.0.1 baseline has two scoped exceptions.
 
@@ -570,6 +598,8 @@ Bats and hosted pytest parse job-level `uses` values with the same YAML reader. 
 
 ## test/unit/pytest/ — hosted unit (pytest, not in the bats count above)
 
+Run `./test/check_hosted_core.sh` on a host with Docker to repeat the core CI check for name scanning. It runs the hosted gate against a temporary Git checkout three times. A synthetic name matches a tracked file, an unset list produces the scanner’s skip message and a passing pytest result, and an explicitly skipped pytest case fails the gate.
+
 When editing coverage exclusions in `framework/pyproject.toml`, run `./test/assert_pytest_baseline.sh` before and after the edit. Compare the `Stmts` column of the `TOTAL` row for the number of statements counted across `isaac_devkit`.
 
 The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the USD default driver and launcher and one GPU case. isaac#438 adds two core cases for Kit result validation. isaac#437 adds eleven core cases for the scoped standalone workflow and runner. isaac#416 adds two core checks for the CHANGELOG entry and this document's hosted count summary. isaac#440 adds nine core cases for the official Python buckets. Issue #528 adds seven core tests for the pre-run hook using base's TOML parser. They cover listing missing mounts while startup proceeds, a changed source at an existing target, a complete list with an extra mount and custom mode, inherited volumes with and without a local file, explicit empty lists, and advisory parse failures. isaac#478 adds 22 core cases for the scene backend and override contract. isaac#535 adds one stream case for camera framing. isaac#536 adds two core removal guards. isaac#429 adds 18 net core cases. isaac#474 adds 40 core cases for host UID/GID setup and the recursive ownership guard. isaac#375 adds 6 core cases for AST-based detection of hard-coded variants. isaac#480 replaces four NumPy pin cases with two base-dependency guards. Issue #484 adds two net stream tests for the official streaming experience and one core test for CI scope selection, bringing the total from 885 to 888 before isaac#276 removed 35 core tests. isaac#493 adds 6 core cases for PR scope and build selection. isaac#626 adds 49 core cases for the split core GPU jobs. isaac#491 adds 19 core cases, including checks that non-Markdown docs paths select only the `docs` group. CI runs `test/assert_pytest_baseline.sh` to enforce the per-group floors in `test/pytest-baseline.txt` and the 80% coverage floor for the framework’s pure Python code.
@@ -594,7 +624,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_arch_overview.py` | 8 | `docs` (isaac#274). Checks the [architecture overview](../arch/overview.html), ADR rows and links, numbered sections, SVG labels and captions, dark mode, and restrictions on scripts, disclosures and external images. |
 | `test_check_stale_naming.py` | 14 | `core`. Checks retired-name boundaries, path exclusions, and one allowed occurrence per phrase per line. Covers working-tree edits, file and line diagnostics, missing Git or checkout, and the move from Bats to a `core-unit` step after checkout (isaac#458). |
 | `test_cli_help.py` | 8 | `core`. Each Python CLI prints its command description and exits successfully under `python -OO`. |
-| `test_check_forbidden_names.py` | 14 | `core`. Checks case-insensitive matches, redaction in filenames and matched lines, tracked-file scope, the skip reason when the secret is unavailable, Git errors, and the current checkout. Verifies that CI passes the secret to the standalone scan and hosted core tests, and checks the core runner’s image, skip gate, and per-test reporting (isaac#487). |
+| `test_check_forbidden_names.py` | 12 | `core`. Checks case-insensitive matches, redaction in filenames and matched lines, tracked-file scope, the skip reason when the secret is unavailable, Git errors, and the current checkout. Checks the workflow secret bindings for the standalone scan and hosted core tests (isaac#487). |
 | `test_import_safety.py` | 8 | Hosted import of each listed `isaac_devkit.*` module (incl. `__init__`) leaves `sys.modules` free of `omni` / `pxr` / `isaacsim` (ADR-0017 section 8 / PRD A1). |
 | `test_no_module_top_isaac_import.py` | 13 | AST static guard: no module-top `import omni\|pxr\|isaacsim` in any package source (catches try/except-disguised module-top imports; mirrors the ruff TID253 config). The deprecated LiDAR API check always scans `framework/` and includes `src/config/` when present. |
 | `test_output_mode_warmup.py` | 11 | Exercises the first Jetbot RGB callback before, at, and after its deadline. Covers a cold renderer, a renderer that produces color without a callback, and a callback delivered before the drawable event or before a slow update returns (#636, #651). |
@@ -639,7 +669,8 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_stream_visual_wiring.py` | 5 | 驗證 stream 組觸發條件、GPU 工作流程、失敗時的產物上傳、必要檢查，以及容器清理篩選器只命中同一次執行與嘗試的容器。 |
 | `test_main_workflow_scope.py` | 39 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and calls `gate_result.py` with `toJSON(needs)`; the ten job outputs forward their matching scope-step values; each scoped job needs `changes` and checks its own flag; `docs-unit` checks the docs flag; all five core GPU jobs keep the fork guard and need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml`, needs `stream-unit` and has the same fork guard; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks, and the job conditions admit every job through `gate` while reserving `release` for tags (isaac#453). |
 | `test_official_nativepython.py` | 16 | `core`. Scoped and manual GPU workflow, required CI gate, artifact upload, Docker network and mounts, the complete NVIDIA bucket, and failure propagation for JUnit, both examples and the driver launch probe (#437). Checks the step timeout and verifies that a timed-out case and its children are killed while the next case completes. Pins the 1500 s watchdog default in code and the test guide. Observes case output before allowing the case to exit and checks that both success and failure reach the runner (#558). |
-| `test_official_pythontests.py` | 20 | `core`. Checks per-part GPU workflow and artifact wiring, sequential bucket execution within a job, bucket selection by argument, and failure on Docker errors or failed, skipped, missing, malformed, or incomplete JUnit results. Also checks retained Kit logs, RTX regression coverage, and the actuator skip allowlist (isaac#438, #440). Exercises timeouts for a single requested bucket and for a bucket in a sequence, including container removal, cleanup warnings, and completion of later buckets. Checks that an empty or truncated JUnit report is replaced and that a valid failing report retains its cases when the timeout failure is appended. Verifies the defaults in the test guide and the 600-second build and cleanup allowance for each job (#611). Checks all 14 sensor launchers to verify that only experimental RTX receives the tiled-data exclusion (isaac#637). |
+| `test_official_pythontests.py` | 23 | `core`. Checks per-part GPU workflow and artifact wiring, sequential bucket execution within a job, bucket selection by argument, and failure on Docker errors or failed, skipped, missing, malformed, or incomplete JUnit results. Also checks retained Kit logs, RTX regression coverage, and the actuator skip allowlist (isaac#438, #440). Exercises timeouts for a single requested bucket and for a bucket in a sequence, including container removal, cleanup warnings, and completion of later buckets. Checks that an empty or truncated JUnit report is replaced and that a valid failing report retains its cases when the timeout failure is appended. Verifies the documented bucket timeouts in this guide and the 600-second build and cleanup allowance for each job (#611). Checks all 14 sensor launchers to verify that only experimental RTX receives the tiled-data exclusion (isaac#637). Verifies that the sensors launcher sees the patched camera tests and that a source mismatch aborts the launch with an upstream reference (isaac#648). Checks that the core bucket runs when an official camera test file is missing. |
+| `test_camera_readiness_patch.py` | 6 | `core`. Exercises the packaged pointcloud and non-square view tests with late frames and permanently empty buffers. Verifies the update limit, original assertions and teardown order on success and failure. Checks the temporary patch header and removal instructions in both files (isaac#648). |
 | `test_core_gpu_split.py` | 23 | `core`. The five core GPU jobs of `main.yaml` (isaac#626): all exist and `gate` needs them, each runs its own `ISAAC_GPU_PART` with a step timeout below the job timeout, each selects exactly one `vram-gb-<N>` label from the allowed set, artifacts and reap filters are distinct and an artifact name always comes with a path, each part runs only its own suites (stubbed), an unknown part and an unknown bucket fail. |
 | `test_official_startuptests.py` | 3 | `core`. The per-PR GPU job calls the official Isaac Sim suite helper, the helper has no Isaac Lab dependency, and the reusable workflow uploads `artifacts/startuptests` on success and failure (isaac#436). |
 | `test_workflow_naming.py` | 42 | `core`. Workflow naming rule and lint (isaac#443), `script/ci/lint_workflow_names.py` + `doc/workflow-naming.md`: the real `.github/workflows/` follows the rule (and the glob finds `main.yaml` and `ci-stream-smoke.yaml`, no vacuous pass; the pre-rename stream smoke file is gone); detector self-tests on temp trees for bad file names (`.yml`, no category, uppercase, underscores), bad display names (parenthesised note, wrong case, wrong category), non-kebab job ids, a CI job with no group prefix, job-level `name:`; the allowed CI ids (`changes` / `gate` / `release` / `<group>-...`) and a bot job needing only kebab-case; exemptions are by exact file name and each carries a reason; `main.yaml` is exempt from file and display name but not from the job rule; base's `init.sh` still generates `base-version-monitor.yaml` under that name and only creates it when absent (the reason it keeps its name); the doc lists every category, group and exemption; retired names (`RETIRED_NAMES` in the lint: the old job ids, the old stream smoke file name and display name) are reported in docs while the new file name and history (changelog, ADRs) are not. |

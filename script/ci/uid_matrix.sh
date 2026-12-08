@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Build the selected stage with representative host identities and check their access.
 set -euo pipefail
 
 UID_MATRIX_TARGET="${UID_MATRIX_TARGET:-devel-base}"
@@ -35,8 +34,7 @@ if [[ -n "${BASE_IMAGE:-}" ]]; then
   base_args=(--build-arg "BASE_IMAGE=${BASE_IMAGE}")
 fi
 
-# The positional arguments to bash -c are the expected host name, UID and GID.
-# shellcheck disable=SC2016  # Expanded inside the container.
+# shellcheck disable=SC2016
 probe='
   [[ "$(id -un)" == "$1" && "$(id -u)" == "$2" && "$(id -g)" == "$3" ]]
   sudo -n true
@@ -68,7 +66,6 @@ for pair in 1000:1000 1234:1234 50000:50000 "50000:${conflict_gid}"; do
   gid="${pair#*:}"
   tag="ycpss91255/cc-uid-${uid}-${gid}:${run_id}"
   name="cc-rv474-${uid}-${gid}-${run_id}"
-  # --rm handles normal exits. Reap only this case on failure or interruption.
   trap 'docker_cmd rm -f "${name}" >/dev/null 2>&1 || true
         docker_cmd image rm "${tag}" >/dev/null 2>&1 || true' EXIT
   trap 'exit 130' INT
@@ -81,8 +78,6 @@ for pair in 1000:1000 1234:1234 50000:50000 "50000:${conflict_gid}"; do
   shell_args=()
   if [[ "${UID_MATRIX_TARGET}" != devel ]]; then
     run_args=(--user "${uid}:${gid}" -e HOME=/home/uidcheck --entrypoint /usr/bin/sudo)
-    # Docker omits supplementary groups with an explicit GID. Reload the
-    # image's groups before running the probe as the requested UID and GID.
     shell_args=(-n -E -- setpriv --reuid="${uid}" --regid="${gid}" --init-groups /bin/bash)
   fi
   docker_cmd run --rm --name "${name}" "${gpu_args[@]}" "${run_args[@]}" \

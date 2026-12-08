@@ -1,16 +1,5 @@
 #!/usr/bin/env bats
 # bats file_tags=core
-#
-# Guard for script/ci/run_bats.sh (isaac#434): the devel-test stage runs the
-# bats specs through it, and CI passes the groups a PR did not touch in
-# BATS_SKIP_GROUPS. Specs of a skipped group must not run; specs of every
-# other group, and specs with no group at all (the base-owned ones baked into
-# the same directory), must keep running -- the shared layer is always
-# checked.
-#
-# Behavioral: builds a throwaway spec tree and counts what bats selects.
-#
-# Baked into /smoke_test/ next to run_bats.sh by the devel-test stage.
 
 bats_require_minimum_version 1.5.0
 
