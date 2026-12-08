@@ -300,7 +300,7 @@ RGB、深度、2D 與 3D 光達的 callback 各自只交付同一筆樣本一次
 
 深度值依官方 API 的回傳值原樣傳遞。沒有物體的像素值為 `+inf`（請用 `np.isfinite` 判斷有效深度，不要用 `== 0`）。
 
-每個 callback 都有 `stamp`（模擬秒數，`float`）、`physics_step`（物理步號，`int`）與 `stamp_estimated`（`bool`）。IMU 和關節狀態採用各自讀值的時間與步號。臨時修補：待 IsaacSim#960 官方 API。預設 `SimulationApp.update()` 迴圈以讀取時的模擬時鐘扣除實測延遲，推估相機與 RTX 光達的時間和步號，兩者皆標為估計。60 Hz 移動牆實驗中，相機落後 1–3 個物理步，首次讀到的新光達掃描落後 4–6 步。估算採用合併樣本的中位數 2 步與 5 步。兩台主機的延遲分布不同，單筆時間戳的誤差視主機與驅動方式可達 ±1 步或更大。光達 reader 重讀相同 GMO timestampNs 時略過 callback。hub 逐筆送出，不做跨感測器對齊。官方能回傳每個影格或掃描所對應的時間或步號時，移除估算。
+每個 callback 都帶有 `stamp`（模擬秒數，`float`）、`physics_step`（`int`）與 `stamp_estimated`（`bool`）。IMU 和關節狀態沿用感測器回報的時間與步號（`stamp_estimated=False`）。在預設的 `SimulationApp.update()` 迴圈，RGB 與深度相機從讀取時刻回推兩個物理步，RTX 光達每次讀到新掃描時回推五步。時間差依設定的物理步長換算為秒。兩者皆標為 `stamp_estimated=True`，估計誤差會隨主機與驅動迴圈而異。相機與光達會略過重複樣本，hub 分別送出各感測器的讀值。[時間量測與上游 API 需求](https://github.com/isaac-sim/IsaacSim/issues/960)。
 
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output

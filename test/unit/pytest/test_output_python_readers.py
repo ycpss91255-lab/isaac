@@ -8,30 +8,14 @@ from unittest.mock import Mock, call
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "framework"))
+
+from isaac_devkit import output_python
+from isaac_devkit.output import CameraOutput, ImuOutput, JointOutput, setup_output
+from isaac_devkit.output_hub import OutputHub
+
 np = pytest.importorskip("numpy")
-
-_FRAMEWORK_DIR = Path(__file__).resolve().parents[3] / "framework"
-sys.path.insert(0, str(_FRAMEWORK_DIR))
-
-from isaac_devkit import output_python  # noqa: E402
-from isaac_devkit.output import CameraOutput, ImuOutput, JointOutput, setup_output  # noqa: E402
-from isaac_devkit.output_hub import OutputHub  # noqa: E402
-
 pytestmark = pytest.mark.core
-
-
-def test_render_clock_workaround_has_removal_instructions():
-    marker = "臨時修補：待 IsaacSim#960 官方 API"
-    assert marker in output_python.__doc__
-    source = Path(output_python.__file__).read_text(encoding="utf-8")
-    before_lags, assignment, _ = source.partition("\n_CAMERA_LAG_STEPS =")
-    assert assignment
-    header = before_lags.rsplit("\n\n", 1)[-1]
-    assert header.startswith(f"# {marker}")
-    assert "https://github.com/isaac-sim/IsaacSim/issues/960" in header
-    assert "逐影格／逐掃描的代表時間或步號" in header
-    assert "刪除延遲常數與 _render_clock" in header
-    assert "改讀官方值" in header
 
 
 @pytest.fixture
@@ -130,7 +114,12 @@ def test_camera_reader(experimental, kind, annotator, channels, dtype):
 
 
 @pytest.mark.parametrize("depth", [False, True], ids=["rgb", "depth"])
-def test_camera_stamp_estimates_rendered_step(experimental, simulation_clock, depth):
+@pytest.mark.parametrize(
+    ("dt", "expected_stamp"), [(1 / 60, 2.0 - 2 / 60), (0.02, 1.96)], ids=["60Hz", "50Hz"],
+)
+def test_camera_stamp_estimates_rendered_step(
+    experimental, simulation_clock, depth, dt, expected_stamp,
+):
     pixels = np.zeros((1, 1, 1 if depth else 3))
     experimental.rtx.CameraSensor.return_value.get_data.return_value = (
         SimpleNamespace(numpy=lambda: pixels), {},
@@ -139,15 +128,16 @@ def test_camera_stamp_estimates_rendered_step(experimental, simulation_clock, de
     frames = []
     out.register(frames.append)
     simulation_clock.get_simulation_time = lambda: 2.0
+    simulation_clock.get_physics_dt = lambda: dt
     out.step(999.0)
     (frame,) = frames
     assert type(frame.stamp) is float
-    assert frame.stamp == pytest.approx(2.0 - 2 / 60)
+    assert frame.stamp == pytest.approx(expected_stamp)
     assert type(frame.physics_step) is int and frame.physics_step == 58
     assert frame.stamp_estimated is True
 
     experimental.frame_clock.get_data.return_value["fabricFrameTimeNumerator"] = 1
-    simulation_clock.get_simulation_time = lambda: 1 / 60
+    simulation_clock.get_simulation_time = lambda: dt
     simulation_clock.get_num_physics_steps = lambda: 1
     out.step()
     assert (frames[-1].stamp, frames[-1].physics_step) == (0.0, 0)
