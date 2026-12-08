@@ -155,6 +155,8 @@ def test_job_uses_gpu_lib_and_tier_a_stream_bringup(run_job):
     signal, serve = _ports(lines)
     assert 0 < signal <= 65535 and 0 < serve <= 65535 and signal != serve
     assert f"ISAAC_SIGNAL_PORT={signal}" in producer.split()
+    media = _value(viewer, "MEDIA_PORT=")
+    assert f"ISAAC_MEDIA_PORT={media}" in producer.split()
     browser = _one(lines, "docker run ", _BROWSER)
     assert f"http://127.0.0.1:{serve}" in browser and "probe.mjs" in browser
     assert (artifacts / "result.json").is_file() and (artifacts / "frame.png").is_file()
@@ -249,6 +251,12 @@ def test_port_preflight_handles_both_protocols_on_the_same_candidate():
             if kind == socket.SOCK_STREAM:
                 sock.listen()
             assert not available(sock.getsockname()[1])
+
+
+def test_visual_driver_leaves_stream_port_arguments_to_wrapper():
+    driver = (_ROOT / "script/ci/stream_visual_e2e.sh").read_text()
+    assert "/signalPort" not in driver
+    assert "/streamPort" not in driver
 
 
 def test_visual_and_smoke_drivers_share_viewer_image_default():

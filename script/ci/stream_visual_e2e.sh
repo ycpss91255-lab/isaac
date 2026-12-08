@@ -53,11 +53,9 @@ ISAAC_SKIP_STREAM_POST_RUN=1 ./script/run.sh -t stream -d
 cid="$(compose ps -q stream)"
 [[ -n "${cid}" ]] || { echo "Stream container missing" >&2; exit 1; }
 docker cp "${source_dir}/scene/min_scene.py" "${cid}:/tmp/min_scene.py"
-primary=/exts/omni.kit.livestream.app/primaryStream
 docker exec -d -e "ISAAC_SIGNAL_PORT=${signal}" -e "ISAAC_MEDIA_PORT=${media}" \
   -e "ISAAC_API_PORT=${api}" "${cid}" sh -c 'exec "$@" > "$0" 2>&1' \
   "/isaac-sim/kit/logs/${log_name}" /usr/local/bin/runheadless-host-config.sh \
-  "--${primary}/signalPort=${signal}" "--${primary}/streamPort=${media}" \
   --exec /tmp/min_scene.py
 smoke_wait_for "${kit_log}" "${SMOKE_TIMEOUT:-600}" "${SMOKE_POLL:-5}" \
   'Started primary stream server' 'App is loaded.' '[SBF] scene ready'
