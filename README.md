@@ -276,6 +276,8 @@ RGB, depth, and both lidar callbacks deliver each sample once. Physics-only step
 
 Depth is delivered as the official API returns it. Pixels with no object are `+inf` (use `np.isfinite`, not `== 0`).
 
+Each callback carries `stamp` (simulation seconds, `float`), `physics_step` (`int`) and `stamp_estimated` (`bool`). IMU and joint state use the time and step in their own sensor reading. For the default `SimulationApp.update()` loop, camera and RTX lidar subtract an empirical lag from the readout clock. Both fields are estimates on these frames. The hub delivers samples as read, without cross-sensor realignment. At 60 Hz, camera readouts lagged by 1–3 physics steps and newly observed lidar scans by 4–6. The estimates use the pooled medians of 2 and 5 steps. The distributions differed by host. A given timestamp can be off by ±1 step or more depending on the host and driver loop. Each lidar reader skips a repeated GMO timestampNs. Remove this workaround when IsaacSim#960 exposes the represented time or step for each frame or scan.
+
 ```python
 from isaac_devkit.output import CameraOutput, JointOutput, setup_output
 
@@ -283,9 +285,10 @@ out = setup_output(
     cameras=[CameraOutput("rgb", "/World/Robot/cam", 640, 480)],
     joint=JointOutput("/World/Robot"),
 )
-out.register(lambda frame: print(frame.kind, frame.stamp), kinds=["rgb", "joint_state"])
+out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated),
+             kinds=["rgb", "joint_state"])
 # per app.update():
-out.step(sim_time_seconds)
+out.step()
 ```
 
 ## Cache layout

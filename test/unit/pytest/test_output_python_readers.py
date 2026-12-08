@@ -3,7 +3,7 @@
 import ast
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, call
 
 import pytest
@@ -14,14 +14,28 @@ _FRAMEWORK_DIR = Path(__file__).resolve().parents[3] / "framework"
 sys.path.insert(0, str(_FRAMEWORK_DIR))
 
 from isaac_devkit import output_python  # noqa: E402
-from isaac_devkit.output import CameraOutput, ImuOutput, JointOutput  # noqa: E402
+from isaac_devkit.output import CameraOutput, ImuOutput, JointOutput, setup_output  # noqa: E402
 from isaac_devkit.output_hub import OutputHub  # noqa: E402
 
 pytestmark = pytest.mark.core
 
 
+def test_render_clock_workaround_has_removal_instructions():
+    marker = "臨時修補：待 IsaacSim#960 官方 API"
+    assert marker in output_python.__doc__
+    source = Path(output_python.__file__).read_text(encoding="utf-8")
+    before_lags, assignment, _ = source.partition("\n_CAMERA_LAG_STEPS =")
+    assert assignment
+    header = before_lags.rsplit("\n\n", 1)[-1]
+    assert header.startswith(f"# {marker}")
+    assert "https://github.com/isaac-sim/IsaacSim/issues/960" in header
+    assert "逐影格／逐掃描的代表時間或步號" in header
+    assert "刪除延遲常數與 _render_clock" in header
+    assert "改讀官方值" in header
+
+
 @pytest.fixture
-def experimental(monkeypatch):
+def experimental(monkeypatch, simulation_clock):
     modules = {}
     for name in (
         "isaacsim", "isaacsim.sensors", "isaacsim.sensors.experimental",
@@ -61,6 +75,28 @@ def _check_warmup(sources):
     return hub, frames
 
 
+def test_callback_preserves_each_physics_readings_own_clock(experimental):
+    experimental.physics.IMUSensor.return_value.get_data.return_value = {
+        "linear_acceleration": [0, 0, 1], "angular_velocity": [0, 0, 0],
+        "orientation": [1, 0, 0, 0], "time": 1.25, "physics_step": 75.0,
+    }
+    experimental.physics.JointStateSensor.return_value.get_data.return_value = {
+        "dof_names": [], "positions": [], "velocities": [], "efforts": [],
+        "is_valid": True, "time": 1.5, "physics_step": 90,
+    }
+    out = setup_output(joint=JointOutput("/robot"), imu=ImuOutput("imu", "/robot/imu"))
+    frames = {}
+    out.register(lambda frame: frames.update({frame.kind: frame}))
+    out.step(999.0)
+
+    for kind, expected in (("imu", (1.25, 75)), ("joint_state", (1.5, 90))):
+        frame = frames[kind]
+        assert frame.stamp == expected[0]
+        assert frame.physics_step == expected[1]
+        assert type(frame.stamp) is float and type(frame.physics_step) is int
+        assert frame.stamp_estimated is False
+
+
 @pytest.mark.parametrize("kind,annotator,channels,dtype", [
     ("rgb", "rgb", 3, np.uint8),
     ("depth", "distance_to_image_plane", 1, np.float32),
@@ -82,7 +118,7 @@ def test_camera_reader(experimental, kind, annotator, channels, dtype):
     wp_array = Mock(spec_set=["numpy"])
     wp_array.numpy.return_value = pixels
     get_data.return_value = (wp_array, {})
-    raw = read()
+    raw = read().data
     assert isinstance(raw, np.ndarray) and raw.flags.c_contiguous
     np.testing.assert_array_equal(raw, pixels)
     experimental.frame_clock.get_data.return_value["fabricFrameTimeNumerator"] = 1
@@ -91,6 +127,30 @@ def test_camera_reader(experimental, kind, annotator, channels, dtype):
     assert all(args == ((annotator,), {}) for args in get_data.call_args_list)
     assert frame.data.flags.c_contiguous
     np.testing.assert_array_equal(frame.data, pixels if kind == "rgb" else pixels[:, :, 0])
+
+
+@pytest.mark.parametrize("depth", [False, True], ids=["rgb", "depth"])
+def test_camera_stamp_estimates_rendered_step(experimental, simulation_clock, depth):
+    pixels = np.zeros((1, 1, 1 if depth else 3))
+    experimental.rtx.CameraSensor.return_value.get_data.return_value = (
+        SimpleNamespace(numpy=lambda: pixels), {},
+    )
+    out = setup_output(cameras=[CameraOutput("front", "/cam", 1, 1, depth)])
+    frames = []
+    out.register(frames.append)
+    simulation_clock.get_simulation_time = lambda: 2.0
+    out.step(999.0)
+    (frame,) = frames
+    assert type(frame.stamp) is float
+    assert frame.stamp == pytest.approx(2.0 - 2 / 60)
+    assert type(frame.physics_step) is int and frame.physics_step == 58
+    assert frame.stamp_estimated is True
+
+    experimental.frame_clock.get_data.return_value["fabricFrameTimeNumerator"] = 1
+    simulation_clock.get_simulation_time = lambda: 1 / 60
+    simulation_clock.get_num_physics_steps = lambda: 1
+    out.step()
+    assert (frames[-1].stamp, frames[-1].physics_step) == (0.0, 0)
 
 
 def test_camera_callbacks_deliver_each_render_once(experimental):
@@ -115,12 +175,11 @@ def test_camera_callbacks_deliver_each_render_once(experimental):
     hub.emit(2, sources)
     frame_clock["fabricFrameTimeDenominator"] = 120
     hub.emit(3, sources)
+    assert [f.name for f in frames] == ["color", "range"]
     frame_clock["fabricFrameTimeNumerator"] = 1
     hub.emit(4, sources)
 
-    assert [(f.name, f.stamp) for f in frames] == [
-        ("color", 1), ("range", 2), ("color", 4), ("range", 4),
-    ]
+    assert [f.name for f in frames] == ["color", "range", "color", "range"]
 
 
 def test_cameras_share_one_sensor_per_prim_and_resolution(experimental):
@@ -151,8 +210,8 @@ def test_cameras_share_one_sensor_per_prim_and_resolution(experimental):
         ("front_rgb", "rgb"), ("front_depth", "depth"),
     ]
     (_, _, read_rgb), (_, _, read_depth) = sources
-    np.testing.assert_array_equal(read_rgb(), rgb)
-    np.testing.assert_array_equal(read_depth(), depth)
+    np.testing.assert_array_equal(read_rgb().data, rgb)
+    np.testing.assert_array_equal(read_depth().data, depth)
     assert get_data.call_args_list == [call("rgb"), call("distance_to_image_plane")]
 
 
@@ -197,9 +256,10 @@ def test_joint_reader(experimental):
     hub, frames = _check_warmup(sources)
 
     reading["is_valid"] = True
+    reading.update(time=0.5, physics_step=30)
     expected = {"names": ["left", "right"], "positions": [1, 2],
                 "velocities": [3, 4], "efforts": [5, 6]}
-    raw = read()
+    raw = read().data
     assert raw.keys() == expected.keys()
     assert isinstance(raw["names"], list)
     for key, values in expected.items():
@@ -229,7 +289,7 @@ def test_imu_reader(experimental):
     reading["physics_step"] = 1
     expected = {"lin_acc": [1, 2, 3], "ang_vel": [4, 5, 6],
                 "orientation": [0.5, -0.25, 0.75, -0.375]}
-    raw = read()
+    raw = read().data
     assert raw.keys() == expected.keys()
     for key, values in expected.items():
         np.testing.assert_array_equal(raw[key], values)
@@ -256,7 +316,7 @@ def test_imu_reader_skips_stale_frames(experimental):
     (_, _, read), = output_python.make_sources([], None, imu)
 
     results = [read() for _ in range(6)]
-    assert [None if result is None else list(result["lin_acc"]) for result in results] == [
+    assert [None if result is None else list(result.data["lin_acc"]) for result in results] == [
         None, [1, 2, 3], None, [2, 3, 4], None, [3, 4, 5],
     ]
 

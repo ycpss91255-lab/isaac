@@ -70,7 +70,7 @@ def test_step_emits_to_registered_consumers(monkeypatch):
     out = setup_output()
     got = []
     out.register(got.append, kinds=["joint_state"])
-    out.step(3.0)
+    out.step(3.0, physics_step=180)
     assert [(f.kind, f.stamp) for f in got] == [("joint_state", 3.0)]
 
 
@@ -86,7 +86,7 @@ def test_unregister_stops_delivery(monkeypatch):
     out = setup_output()
     cb = lambda frame: None  # noqa: E731
     out.register(cb)
-    out.step(0.0)
+    out.step(0.0, physics_step=0)
     out.unregister(cb)
-    out.step(1.0)
+    out.step(1.0, physics_step=60)
     assert calls == [1]

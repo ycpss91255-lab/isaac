@@ -17,7 +17,7 @@ pytestmark = pytest.mark.core
 
 
 @pytest.fixture
-def rtx(monkeypatch):
+def rtx(monkeypatch, simulation_clock):
     module = ModuleType("isaacsim.sensors.experimental.rtx")
     module.parse_generic_model_output_data = lambda data: data
     monkeypatch.setitem(sys.modules, module.__name__, module)
@@ -42,10 +42,11 @@ def test_lidar_callbacks_deliver_each_sample_once(rtx, kind):
 
     hub.emit(1, sources)
     hub.emit(2, sources)
+    assert len(frames) == 1
     gmo.timestampNs = 100_000_000
     hub.emit(3, sources)
 
-    assert [f.stamp for f in frames] == [1, 3]
+    assert [f.kind for f in frames] == [kind, kind]
 
 
 def test_lidar_3d_returns_cartesian_xyz_as_float32(rtx, monkeypatch):
@@ -63,7 +64,7 @@ def test_lidar_3d_returns_cartesian_xyz_as_float32(rtx, monkeypatch):
         pytest.fail("3D Cartesian coordinates must bypass angle conversion")
 
     monkeypatch.setattr(np, "deg2rad", unexpected_deg2rad)
-    points = output_python._lidar_reader(_sensor(gmo), "lidar_3d")()
+    points = output_python._lidar_reader(_sensor(gmo), "lidar_3d")().data
 
     assert points.shape == (4, 3)
     assert points.dtype == np.float32
@@ -78,14 +79,14 @@ def test_lidar_3d_omits_zero_range_returns(rtx):
     xyz = np.array([[0, 0, 0], [0, -2, 0], [0, 0, 0], [0, 0, 3]], dtype=np.float32)
     gmo = SimpleNamespace(timestampNs=0, x=xyz[:, 0], y=xyz[:, 1], z=xyz[:, 2])
 
-    points = output_python._lidar_reader(_sensor(gmo), "lidar_3d")()
+    points = output_python._lidar_reader(_sensor(gmo), "lidar_3d")().data
 
     np.testing.assert_array_equal(points, [[0, -2, 0], [0, 0, 3]])
 
 
 def test_lidar_2d_returns_ranges_and_angles_in_radians(rtx):
     gmo = SimpleNamespace(timestampNs=0, x=[-90, 0, 45], y=[1, 2, 3], z=[4.5, 2.0, 8.0])
-    scan = output_python._lidar_reader(_sensor(gmo), "lidar_2d")()
+    scan = output_python._lidar_reader(_sensor(gmo), "lidar_2d")().data
 
     assert scan["ranges"].dtype == scan["angles"].dtype == np.float32
     hits = scan["ranges"] >= 0
