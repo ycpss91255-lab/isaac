@@ -5,6 +5,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- 四語 README 新增與 NVIDIA 官方 Isaac Sim 映像的比較，說明容器身分與快取、Kit 啟動、執行模式、driver 對接點和開發測試工具（#473）。
 - **以已知牆面驗證光達輸出，補上 hosted 接線測試（isaac#578）。** GPU 測試逐值核對同一幀官方 annotator 的有效 XYZ，並用 8 公尺偏置牆驗證 3D 點雲與 2D 距離、角度。Hosted 測試涵蓋兩種光達單獨與同時註冊、巢狀與直接指定的感測器路徑，以及路徑錯誤。Hosted 基準由 1200 增至 1205（core 由 1010 增至 1015），GPU 由 51 增至 54。
 - **新增啟動前檢查綁定掛載來源的回歸測試（isaac#603）。** 測試要求快取初始化後，若仍有掛載來源不存在，啟動流程須中止，列出所有缺少的路徑與 `mkdir -p` 提示，並保留原狀。案例涵蓋本機設定的相對路徑、既有檔案與目錄、具名卷，以及 TOML 解析失敗時發出警告後繼續執行的行為。另驗證 `~/` 會展開為家目錄，來源路徑含有未定義變數時會略過該掛載。合併 main 後 hosted 基準由 1238 增至 1246，core 由 1056 增至 1064。
 - **Python 驅動程式自動設定串流公開位址（isaac#80）。** `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，`IsaacDriver` 透過共用的 shell 函式讀取 `host.yaml` 的 `network.public_ip`，並將 `publicEndpointAddress` 傳給 Kit。`PUBLIC_IP` 可覆寫檔案設定，並採用相同的字元檢查。手動指定的 Kit 參數優先。新增 16 項 core 測試，hosted 由 1233 增至 1249，core 由 1051 增至 1067。
@@ -81,6 +82,7 @@
 - **修正 Jetbot 首張 RGB 回呼的 GPU 暖機測試（isaac#651）。** 相機的 render product 第一次產出 `LdrColor` 時開始計算 300 秒回呼時限。冷啟動的 shader 編譯受既有 900 秒子程序上限約束。測試記錄首次渲染與首次 Python 回呼的牆鐘耗時。
 - 修正 rc1 驗收清單的啟動說明，保留 rc1 延後物理步進的背景，並註明後續 driver 直接以 `isaacsim.SimulationApp` 啟動 Kit（#475、#480）。
 - `just docker run -t <stage>` 現在也會檢查所選 stage 專屬的綁定掛載來源。若來源不存在，指令會列出缺少的路徑並在啟動容器前以狀態碼 1 結束。其他 stage 專屬的掛載不影響此次啟動（isaac#631）。
+- 相機與光達在純物理步進時會略過已交付的樣本。RGB 與深度各自依 render product 的取樣時間判斷，2D 與 3D 光達使用 GMO 的奈秒時間戳（isaac#609）。
 - **修正 sensors 測試的排除範圍（isaac#637）。** 只有 `isaacsim.sensors.experimental.rtx` 會在索引 2 排除 `TestTiledCameraSensor.test_tiled_data`，並保留官方索引 0、1 的排除項目。新增一項 hosted core 回歸測試，逐一檢查 14 個 sensors 啟動腳本的參數。
 - **Python 輸出模式的 GPU 測試在暖機期間等待首張 RGB（isaac#636）。** 至少執行 30 步，以 `MODE_RGB_WAIT_SEC` 指定首幀時限（預設 300 秒），並回報首幀的步數。另增 7 個 hosted core 案例驗證時限及最少暖機步數。
 
