@@ -61,7 +61,7 @@ On a tag push such as `v1.2.0-rc1` or `v1.2.3`, inspect the following results be
 
 ## Formal release promotion (#674)
 
-`test_release_promotion.py` adds 12 hosted core cases. Offline Git fixtures cover distinct commits with the same tree, one changed file, numeric RC ordering and missing RC tags. A GitHub CLI stand-in covers successful, failed, missing and unavailable validation. The scope and workflow checks cover major/minor promotions, RC and patch tags, and a similarly named branch.
+`test_release_promotion.py` contains 14 hosted core cases. Offline Git fixtures cover distinct commits with the same tree, one changed file, numeric RC ordering and missing RC tags. When `rc10` and `rc011` have different trees, only the `rc011` tree can pass, and validation looks up the original `rc011` tag. A GitHub CLI stand-in covers successful, failed, missing and unavailable validation. The scope and workflow checks cover major/minor promotions, RC and patch tags, and a similarly named branch.
 
 ## Plugin installer (#669)
 
