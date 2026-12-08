@@ -5,13 +5,14 @@ Reads the event from the environment and prints ``key=value`` lines for
 ``$GITHUB_OUTPUT``:
 
   EVENT_NAME        github.event_name
+  GITHUB_REF        fully qualified ref (formal release tags select promotion)
   BASE_SHA/HEAD_SHA the PR's base and head (pull_request only)
   DISPATCH_GROUPS   workflow_dispatch input: ``all`` / empty, or a comma list
 
 Rules:
 
-* push (main), a release tag, a manual dispatch and anything that is not a
-  pull request run every group;
+* RC and patch tag pushes run all groups with cold GPU caches;
+* formal X/Y tag pushes select no groups and verify the validated RC tree;
 * a pull request runs the groups its changed paths belong to, plus ``docs``
   (cheap lint, always on);
 * a shared layer (Dockerfile, compose, setup conf, config, the base subtree,
@@ -20,7 +21,7 @@ Rules:
   moving a test between groups needs no edit here;
 * a path matching no rule is ``core`` -- never "nothing".
 
-Outputs: ``groups`` (csv), one ``true``/``false`` flag per group, ``build``
+Outputs: ``promotion`` (verify the RC tree), ``groups`` (csv), one flag per group, ``build``
 (any non-docs group: the image build job runs), ``stages`` (csv of the
 gui/stream/headless stages to build as extra stages) and ``bats_skip`` (csv of
 groups NOT selected, fed to run_bats.sh so those specs do not run).
@@ -29,6 +30,7 @@ groups NOT selected, fed to run_bats.sh so those specs do not run).
 import fnmatch
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -188,17 +190,37 @@ def _git_paths(base, head):
     return proc.stdout.splitlines()
 
 
+def release_lane(event, ref):
+    """Return the release lane for a tag push, or none for other events."""
+    if event != "push" or not ref.startswith("refs/tags/"):
+        return "none"
+    tag = ref.removeprefix("refs/tags/")
+    number = r"(?:0|[1-9][0-9]*)"
+    match = re.fullmatch(rf"v{number}\.{number}\.(?P<patch>{number})(?P<rc>-rc[0-9]+)?", tag)
+    if not match:
+        raise ValueError(f"unsupported release tag {tag!r}: expected vX.Y.Z or vX.Y.Z-rcN")
+    return "full" if match["rc"] or match["patch"] != "0" else "formal"
+
+
 def main():
     event = os.environ.get("EVENT_NAME", "")
     paths = []
     if event == "pull_request":
         paths = _git_paths(os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
     try:
-        groups = select(event, paths, os.environ.get("DISPATCH_GROUPS", ""))
+        lane = release_lane(event, os.environ.get("GITHUB_REF", ""))
+        groups = (
+            [] if lane == "formal"
+            else select(event, paths, os.environ.get("DISPATCH_GROUPS", ""))
+        )
     except ValueError as err:
         print(f"error: {err}", file=sys.stderr)
         return 2
-    for key, value in outputs(groups).items():
+    result = outputs(groups)
+    result["release_lane"] = lane
+    result["promotion"] = "true" if lane == "formal" else "false"
+    result["cold_cache"] = "1" if lane == "full" else "0"
+    for key, value in result.items():
         print(f"{key}={value}")
     return 0
 

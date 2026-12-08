@@ -229,6 +229,8 @@ physics_engine: newton
 Omit the key or set it to `physx` to use PhysX. Selecting `newton` also enables the `isaacsim.physics.newton` Kit extension.
 Headless containers and scripts run directly skip the stream post-run hook, so set the `ISAAC_PHYSICS_ENGINE` environment variable to `physx` or `newton` in those environments.
 
+The [dual-engine GPU test](doc/test/TEST.md#same-usd-on-physx-and-newton-420) opens the same NVIDIA Cartpole USD in both engines and checks joint motion over ten seconds of simulation.
+
 To use a different viewer version, set `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` in the environment or the `.env` overlay when running `just docker run -t stream -d`.
 
 Requirements: Chrome or Chromium (Firefox incompatible). One interactive client per running Isaac Sim.
@@ -257,6 +259,21 @@ export ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1'
 # or, on one line:
 ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1' /isaac-sim/python.sh my_driver.py
 ```
+
+### Install plugin sources for a build
+
+With Python 3.11+ and Git, run the helper on a TOML fixture and a new or empty destination. The example installs the contents of tag `v1.0` into `/opt/isaac/plugins/camera`.
+
+```toml
+[plugins]
+"example/camera" = { version = "v1.0" }
+```
+
+```sh
+python3 script/docker/install_plugins.py fixture.toml /opt/isaac/plugins
+```
+
+Each key is a GitHub `owner/repo` shorthand or an HTTPS or local `file://` repository URL. Each repository needs a distinct directory name and an exact Git tag. An absent or empty `[plugins]` table installs nothing. A missing version, unknown tag, or failed fetch reports the plugin and exits nonzero before publishing any plugins. Wiring this helper into the image build awaits base#2021.
 
 ### Startup plugin (`ISAAC_IO_PLUGIN`)
 
@@ -311,6 +328,8 @@ All Isaac Sim runtime state persists under `${WS_PATH}/isaac-sim/` on the host. 
 Self-hosted GPU CI mounts a separate copy of the Kit and CUDA compute caches for each run. The runner stores the seed under `${ISAAC_CI_CACHE_ROOT:-$HOME/isaac-ci-cache}/<key>/seed`. The key combines the Dockerfile `BASE_IMAGE` tag (overridable with `ISAAC_CI_CACHE_KEY`) and the NVIDIA driver version (`nodriver` if unavailable).
 
 A warm job copies the seed into `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>` beside it. A successful job replaces the seed under a lock. Failed and cancelled jobs discard their copy. Release tags, the manual **final_acceptance** input, and `ISAAC_CI_COLD_CACHE=1` start with empty caches and discard them on exit. The runner cleans up abandoned runs older than a day and retains the two most recent keys.
+
+A push of an RC tag (`vX.Y.Z-rcN`) or a patch tag (`vX.Y.Z`, Z > 0) selects all CI groups and sends `ISAAC_CI_COLD_CACHE=1` to the GPU jobs. Release requires every job in `gate` to succeed, including `stream-visual-e2e`. A missing or skipped result blocks publication.
 
 Pre-2026-05-21 layout (`cache/{kit,ov,pip,glcache,computecache}`, flat `logs/`, flat `data/`) is auto-migrated to the new namespaced paths by `./script/init_isaac_dirs.sh` on first run after upgrade (issue #21 fix-A). Pre-existing shader / pip / compute caches are preserved through the move.
 
@@ -397,3 +416,7 @@ The scoped `core-gpu-pythontests-core` and `core-gpu-pythontests-sensors` CI job
 Run pytest against `test/integration/` to include both the GPU integration tests and the [no-ROS checks](test/integration/no_ros/README.md).
 
 The headless camera test checks the stdout markers `[BOOT OK]`, `[CAMERA PRIM]` and `[EXIT CLEAN]`. The driver closes Kit with exit code 0 on success. On a lifecycle exception, it prints the traceback and flushes output before closing with exit code 1. See [doc/test/TEST.md](doc/test/TEST.md).
+
+## Promoting a release candidate
+
+For a major or minor release (`vX.Y.0`), CI compares its Git tree with the highest-numbered `vX.Y.0-rcN`. Publication requires identical trees and a successful latest `main.yaml` push run for that RC tag and commit. The formal tag skips the test suite and image build. To run the same check locally, fetch all tags, authenticate `gh` with Actions read access, and run `script/ci/check_release_tree.sh v1.2.0` with the version to promote.
