@@ -13,6 +13,7 @@ from isaac_devkit import scene as scene_builder
 pytestmark = pytest.mark.core
 
 ROBOT_MODEL = "usd/robot/test_robot.usda"
+OBJECT_FILENAMES = ("pallet.usd", "robot arm-v1.usd", "3d-box.usd")
 PREFIXED_OBJECT_MODEL = Path("model") / "usd" / "object/pallet/pallet.usd"
 GROUND_ENVIRONMENT = {
     "ground_plane": True,
@@ -29,7 +30,8 @@ def model_root(tmp_path, monkeypatch):
 
     obj_dir = root / "object" / "pallet"
     obj_dir.mkdir(parents=True)
-    (obj_dir / "pallet.usd").write_text("#usda 1.0")
+    for filename in OBJECT_FILENAMES:
+        (obj_dir / filename).write_text("#usda 1.0")
 
     monkeypatch.setenv("MODEL_PATH", str(root))
     return root
@@ -521,21 +523,29 @@ class TestToSpawnSpecs:
             _scene_dict(
                 objects=[
                     {
-                        "model": "object/pallet/pallet.usd",
+                        "model": f"object/pallet/{filename}",
                         "pose": {"xyz": [3.0, 0.5, 0.8], "rpy": [0, 0, 0]},
                         "mobility": "dynamic",
                     }
+                    for filename in OBJECT_FILENAMES
                 ]
             ),
             repo_root,
         )
-        obj = next(
-            s for s in specs if s.prim_path.startswith("/World/Objects/")
-        )
-        assert obj.prim_path == "/World/Objects/pallet_0_0"
-        assert obj.kwargs["usd_path"].endswith("pallet.usd")
-        assert obj.translation == pytest.approx((3.0, 0.5, 0.8))
-        assert obj.mobility == "dynamic"
+        objects = [s for s in specs if s.prim_path.startswith("/World/Objects/")]
+        assert [obj.prim_path for obj in objects] == [
+            "/World/Objects/pallet_0_0",
+            "/World/Objects/robot_arm_v1_1_0",
+            "/World/Objects/_3d_box_2_0",
+        ]
+        for obj, filename in zip(objects, OBJECT_FILENAMES):
+            assert Path(obj.kwargs["usd_path"]).name == filename
+            assert obj.translation == pytest.approx((3.0, 0.5, 0.8))
+            assert obj.mobility == "dynamic"
+
+        sdf = pytest.importorskip("pxr.Sdf")
+        for obj in objects:
+            assert sdf.Path.IsValidPathString(obj.prim_path)
 
     def test_object_static_mobility(self, repo_root):
         specs = scene_builder.to_spawn_specs(

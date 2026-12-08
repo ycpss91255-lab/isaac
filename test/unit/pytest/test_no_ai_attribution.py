@@ -12,7 +12,7 @@ _SCRIPT = _REPO_ROOT / "script" / "ci" / "check_no_ai_attribution.py"
 
 _FS = "\x1f"
 _RS = "\x1e"
-_USER = ("cyc", "54975526+ycpss91255@users.noreply.github.com")
+_USER = ("Example Contributor", "contributor@example.invalid")
 
 
 def _load():

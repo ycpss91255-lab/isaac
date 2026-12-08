@@ -47,6 +47,7 @@ def test_minimal_driver_runs_and_exits(tmp_path):
         timeout=SUBPROC_TIMEOUT_SEC,
     )
 
+    assert result.returncode == 0, result.stderr
     if "[OK] minimal driver main reached" not in result.stdout:
         sys.stderr.write(
             "\n--- minimal_driver stdout ---\n" + result.stdout

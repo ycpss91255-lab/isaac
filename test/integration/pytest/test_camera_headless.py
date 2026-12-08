@@ -35,6 +35,7 @@ def test_driver_opens_authored_cameras_headless(tmp_path):
         timeout=SUBPROC_TIMEOUT_SEC,
     )
 
+    assert result.returncode == 0, result.stderr
     ok = all(
         marker in result.stdout
         for marker in ("[BOOT OK]", "[CAMERA PRIM]", "[EXIT CLEAN]")
