@@ -19,9 +19,11 @@ ENV
   printf 'name: ${PROJECT_NAME}\n' > "${FAKE}/compose.yaml"
 
   export RUN_ARGS_FILE="${FAKE}/run-args.txt"
+  export RUN_PROJ_FILE="${FAKE}/run-proj.txt"
   cat > "${FAKE}/script/run.sh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >> "${RUN_ARGS_FILE:?}"
+grep '^PROJECT_NAME=' .env.generated >> "${RUN_PROJ_FILE:?}"
 exit "${STUB_RUN_RC:-0}"
 STUB
   chmod +x "${FAKE}/script/run.sh"
@@ -126,7 +128,8 @@ teardown() {
   export HEADLESS_STATE="restarting 9"
   run "${FAKE}/script/ci/headless_smoke.sh"
   [ "${status}" -ne 0 ]
-  grep -qx 'PROJECT_NAME=alice-isaac-hl-demo' "${FAKE}/.env.generated"
+  grep -qx 'PROJECT_NAME=alice-isaac-hl-demo' "${RUN_PROJ_FILE}"
+  grep -qx 'PROJECT_NAME=alice-isaac' "${FAKE}/.env.generated"
   grep -q "profiles=\\*\\] compose -p alice-isaac-hl-demo .* down" "${DOCKER_ARGS_FILE}"
   ! grep -q "compose -p alice-isaac " "${DOCKER_ARGS_FILE}"
 }
@@ -134,7 +137,8 @@ teardown() {
 @test "headless_smoke: the project defaults to '<derived>-headless-smoke'" {
   run "${FAKE}/script/ci/headless_smoke.sh"
   [ "${status}" -eq 0 ]
-  grep -qx 'PROJECT_NAME=alice-isaac-headless-smoke' "${FAKE}/.env.generated"
+  grep -qx 'PROJECT_NAME=alice-isaac-headless-smoke' "${RUN_PROJ_FILE}"
+  grep -qx 'PROJECT_NAME=alice-isaac' "${FAKE}/.env.generated"
 }
 
 
