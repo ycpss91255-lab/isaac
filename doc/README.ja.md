@@ -1,47 +1,49 @@
 # isaac
 
+[![CI](https://github.com/ycpss91255-lab/isaac/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/isaac/actions/workflows/main.yaml)
+
+![Language](https://img.shields.io/badge/Language-Python%20%7C%20Bash-blue?style=flat-square)
+![Testing](https://img.shields.io/badge/Testing-pytest%20%7C%20Bats-orange?style=flat-square)
+![ShellCheck](https://img.shields.io/badge/ShellCheck-Compliant-brightgreen?style=flat-square)
+![Coverage](badge/coverage.svg)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](../LICENSE)
+
 **[English](../README.md)** | **[繁體中文](README.zh-TW.md)** | **[简体中文](README.zh-CN.md)** | **[日本語](README.ja.md)**
 
-ドライバー、USD 入力、Python I/O のインターフェースは[ベースの契約](adr/0017-isaac-base-repo-convergence-contract.md)を参照してください。[設計判断の記録](adr/)には、これらのインターフェースを採用した理由が記載されています。
+NVIDIA Isaac Sim で USD シーンを再生し、関節やセンサーのデータを Python で読み取ります。
 
-## 前提条件
+本リポジトリを使用すると [NVIDIA Isaac Sim EULA](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/) に同意したものとみなされます。`setup.toml` では `ACCEPT_EULA=Y` が既定値です。
 
-- NVIDIA Linux x86_64 ドライバー `595.58.03` 以降。 [公式要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
-- GPU `>= RTX 4080`（または同等）、VRAM `>= 16 GB`
-- 約 50 GB の空きディスク容量
+## 目次
 
-ホストに Docker Engine、Compose v2 以降、NVIDIA Container Toolkit をインストールします。Docker を実行でき、NGC と GHCR からイメージを取得できることが必要です。
+- [クイックスタート（ヘッドレス）](#クイックスタートヘッドレス)
+- [デスクトップ GUI](#デスクトップ-gui)
+- [WebRTC ストリーミング](#webrtc-ストリーミング)
+- [モデルの読み込みと出力の確認](#モデルの読み込みと出力の確認)
+- [ROS 2](#ros-2)
+- [物理実験](#物理実験)
+- [開発とテスト](#開発とテスト)
+- [NVIDIA 公式コンテナとの違い](#nvidia-公式コンテナとの違い)
+- [関連リポジトリ](#関連リポジトリ)
 
-名前が `_ws` で終わるディレクトリの外に[このリポジトリ](https://github.com/ycpss91255-lab/isaac)をクローンし、リポジトリのルートで端末を開きます。コンテナにはこのディレクトリが `~/work` としてマウントされます。
+## クイックスタート（ヘッドレス）
 
-レシピを実行する前に、指定バージョンの just を `~/.local/bin` にインストールし、このディレクトリが `PATH` に含まれていることを確認してください。
+Linux x86_64 ホストに NVIDIA ドライバー 595.58.03 以降、RTX 4080 相当以上の GPU、16 GB 以上の VRAM、約 50 GB の空きディスク容量が必要です。Docker Engine、Compose v2、NVIDIA Container Toolkit をインストールしてください。Docker の実行権限と、NGC および GHCR からイメージを取得できる環境が必要です。[NVIDIA の動作要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+
+名前が `_ws` で終わるディレクトリの外に [isaac](https://github.com/ycpss91255-lab/isaac) をクローンすると、チェックアウトがコンテナの `~/work` にマウントされます。リポジトリのルートで端末を開き、指定バージョンの just をインストールしてください。`~/.local/bin` を `PATH` に含めてください。
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
-## NVIDIA Isaac Sim を起動する
-
-NVIDIA Isaac Sim EULA（`ACCEPT_EULA=Y`）に同意する場合は、このチェックアウトを設定します。
+以下の初回設定はすべての起動モードで共通です。
 
 ```bash
 just setup slug
 just docker setup apply
 ```
 
-以下のセッションから 1 つ選んで起動します。各イメージは `nvcr.io/nvidia/isaac-sim:6.2.0.1` とホストの UID/GID を使ってビルドされます。
-
-### 開発用シェル
-
-```bash
-just docker build
-just docker run -d
-just docker exec bash
-```
-
-### ヘッドレスシミュレーション
-
-Isaac Sim に同梱されている USD シーンを再生します。
+Isaac Sim に付属する USD を再生します。
 
 ```bash
 just docker build -t headless
@@ -51,9 +53,23 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 USD が開いて再生が始まると、端末に `[isaac_driver] scene` の行が表示されます。USD のパス、`defaultPrim` のパス（未設定の場合は `<none>`）、実行中のステージに含まれる prim 数と articulation root 数、タイムラインの状態（再生中は `playing=True`）を確認できます。
 
-`just run scene` はフォアグラウンドで再生を続けるので、対話端末では Ctrl+C を押してプロンプトが戻るのを待ちます。`timeout` などでホスト側のコマンドだけを終了すると、コンテナ内で再生が続くことがあります。
+対話端末で Ctrl+C を押し、プロンプトが戻るまで待ちます。コンテナ内で再生が続く場合やモードを切り替える場合は、ホストからこのチェックアウトのコンテナを停止してください。
 
-## WebRTC livestream への接続
+```bash
+just docker stop
+```
+
+## デスクトップ GUI
+
+`DISPLAY` を設定したローカルの X11 デスクトップで GUI コンテナを起動し、Isaac Sim のウィンドウを開きます。
+
+```bash
+just docker build -t gui
+just docker run -t gui -d
+just docker exec -t gui /isaac-sim/isaac-sim.sh
+```
+
+## WebRTC ストリーミング
 
 <a id="stream-viewer"></a>
 
@@ -62,42 +78,71 @@ just docker build -t stream
 just run stream
 ```
 
-セッションの実行中に、同じホストの Chrome または Chromium で <http://localhost:5173> を開きます。
+Isaac Sim と、[omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) が提供するブラウザービューアーが起動します。配信中に同じホストの Chrome または Chromium で <http://localhost:5173> を開いてください。
 
-## セッションを停止する
+## モデルの読み込みと出力の確認
 
-このチェックアウトのコンテナを停止して削除するには、ホスト上の同じディレクトリで次のコマンドを実行します。
-
-```bash
-just docker stop
-```
-
-## ローカルの USD モデルをマウントする
-
-`just docker build -t headless` で headless イメージをビルドします。このチェックアウトのコンテナが起動中なら、`just docker stop` で停止します。`/path/to/models` は [sim_asset](https://github.com/ycpss91255-lab/sim_asset) から取得した USD アセットを置いたディレクトリの絶対パス（空白を含まないもの）に置き換えてください。マウントの追加は一度だけ行います。`my robot.usd` はそのディレクトリ内のファイル名に置き換えてください。
+[asset_converter](https://github.com/ycpss91255-lab/asset_converter) で URDF やシーン TOML を USD に変換するか、[sim_asset](https://github.com/ycpss91255-lab/sim_asset)（非公開）のモデルを用意します。実行中のセッションを停止してください。`/path/to/models` を空白のないホストの絶対パスに置き換えます。USD と `Payload/` の共通の親ディレクトリを一度だけマウントすると、相対参照を解決できます。`my robot.usd` はそのディレクトリからの相対パスに置き換えてください。
 
 ```bash
 just docker setup add --local volumes.mount "/path/to/models:/models:ro"
 just docker setup set --local environment.env_10 "MODEL_PATH=/models"
 just docker setup apply
+just docker build -t headless
 just docker run -t headless -d
-just run scene "/models/my robot.usd"
-```
-
-USD モデルに `Payload/` サブディレクトリがある場合や、複数のモデルをまとめて使う場合は、共通の親ディレクトリを `/models` にマウントし、`just run scene` にコンテナ内のフルパス（例：`/models/tb3_waffle_pi_d457/turtlebot3_waffle_pi.usda`）を渡します。
-
-## モデルを読み込んで出力を確認する
-
-前節の手順で `asset_converter` または `sim_asset` の USD をマウントし、headless を起動します。再生には次のコマンドを使います。ファイル名を置き換え、確認したい出力の種類を指定してください。
-
-```bash
 just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
-空のシーンでは深度カメラや LiDAR が捉える物体がなく有効な測定値が得られないため、`--ground` で地面とロボット前方の 3 個の立方体を追加します。
+`--ground` は床とロボット前方の 3 個の箱を追加し、深度カメラや LiDAR に検出対象を与えます。データのある各ソースについて、毎秒 1 行の JSON が出力されます。関節の動きは各時刻の `names` と `positions` で、センサー値は配列の形状と値の範囲で確認できます。`無此輸出` は該当する種類のソースが USD にないことを示します。
 
-各出力元について、種類、prim パス、シミュレーション時刻、形状、値または値の範囲が毎秒 1 行の JSON で表示されます。前後の関節データの `names` と `positions` を比べると関節の動きを確認できます。モデルに指定の出力元がない場合は「無此輸出」と表示されます。
+任意の OmniHub キャッシュを無効にして `Hub failed to launch` の警告を止めるには、マウント設定を適用する前に `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` を実行します。
 
-任意の OmniHub キャッシュを無効にして `Hub failed to launch` 警告を止めるには、上記の `just docker setup apply` の前に `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` を実行します。
+## ROS 2
 
-[運用・ドライバーリファレンス](operations.ja.md)
+`/clock`、関節状態、制御指令、センサートピックについては [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) を参照してください。ドライバーは再生前にオプションの `ISAAC_IO_PLUGIN` を読み込みます。ROS 2 Humble 用プラグインはプレリリース段階です。依存関係と統合状況はプラグインの README に記載されています。
+
+## 物理実験
+
+PhysX と Newton の実験は [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test) にあります。[再現手順](https://github.com/ycpss91255-lab/isaac_physics_test/blob/main/doc/experiments/REPRODUCE.md) で各実験のドライバー、入力、合格条件を確認できます。
+
+## 開発とテスト
+
+既定のイメージで開発用シェルを開きます。
+
+```bash
+just docker build
+just docker run -d
+just docker exec bash
+```
+
+Ctrl+D でシェルを終了し、ホストから Docker 内の hosted pytest を実行します。リリース時は `just test coverage-badge v1.0.0` の引数に計測対象のバージョンを指定し、バッジを再生成してください。
+
+```bash
+just test hosted
+```
+
+[テストと GPU 検証](test/TEST.md) · [運用とドライバーのリファレンス](operations.ja.md)
+
+## NVIDIA 公式コンテナとの違い
+
+| 相違点 | 理由と出典 |
+| --- | --- |
+| イメージの固定 | `nvcr.io/nvidia/isaac-sim:6.2.0.1` に固定し、毎回同じ Kit とセンサーバージョンで実行します。ビルド時にホストの UID/GID に合わせることで、マウントしたファイルに書き込めます。[Dockerfile](../Dockerfile) |
+| 起動コマンド | NVIDIA の手順ではコンテナを直接起動します。本リポジトリでは `just` でステージを選び、チェックアウトの Compose 設定を再利用します。[NVIDIA のインストール手順](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html) · [レシピ](../script/docker/justfile.docker) |
+| チェックアウトの分離 | `just setup slug` はパスからイメージ名と Compose プロジェクト名を生成するため、あるクローンを停止しても別のクローンは実行を継続できます。[Slug レシピ](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
+| テストシーン | `--ground` は実行時に衝突形状を追加し、ロボットだけの USD でも深度カメラや LiDAR が値を取得できるようにします。[シーンの変更](https://github.com/ycpss91255-lab/isaac/pull/747) |
+| Python 出力 API | `setup_output` は関節とセンサーのサンプルをコールバックに渡します。利用側は ROS を介さずデータを読み取れます。[基本インターフェース](adr/0017-isaac-base-repo-convergence-contract.md) · [ADR-0023](adr/0023-python-sole-external-interface.md) |
+| カメラテスト | CI ではデータの準備を待ち、ステージを閉じる前にカメラを解放することで、上流テストの断続的な失敗を防ぎます。[#732](https://github.com/ycpss91255-lab/isaac/issues/732) |
+| カメラと LiDAR のタイムスタンプ | 6.2 にはサンプルごとのシミュレーション時刻を取得する API がないため、リーダーが時刻を推定します。[#679](https://github.com/ycpss91255-lab/isaac/issues/679) |
+| 2D LiDAR | 6.2 には非推奨の平面スキャンを置き換える API がないため、リーダーが反射点を一定角度のビンに振り分けます。[#680](https://github.com/ycpss91255-lab/isaac/issues/680) |
+
+## 関連リポジトリ
+
+| リポジトリ | 用途 |
+| --- | --- |
+| [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) | WebRTC のブラウザービューアー |
+| [asset_converter](https://github.com/ycpss91255-lab/asset_converter) | URDF とシーン TOML から USD への変換 |
+| [sim_asset](https://github.com/ycpss91255-lab/sim_asset) | ロボットモデルのソース（非公開） |
+| [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) | ROS 2 I/O プラグイン |
+| [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test) | 物理実験のドライバーと結果 |
+| [base](https://github.com/ycpss91255-lab/base) | 共通の Docker レシピと CI ワークフロー |

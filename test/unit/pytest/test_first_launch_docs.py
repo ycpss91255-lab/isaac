@@ -45,6 +45,7 @@ def test_localized_commands_cover_first_launch(readme):
     setup = commands.index(["just", "docker", "setup", "apply"])
     for stage, prefix in (
         ([], ["just", "docker", "exec", "bash"]),
+        (["-t", "gui"], ["just", "docker", "exec", "-t", "gui", "/isaac-sim/isaac-sim.sh"]),
         (["-t", "headless"], ["just", "run", "scene"]),
     ):
         build = commands.index(["just", "docker", "build", *stage])
@@ -61,3 +62,44 @@ def test_localized_commands_cover_first_launch(readme):
 
 def test_first_launch_configures_checkout_before_apply():
     assert launch_lines(READMES[0])[:2] == ["just setup slug", "just docker setup apply"]
+
+
+@pytest.mark.parametrize("readme", READMES)
+def test_contents_link_to_each_workflow(readme):
+    path = ROOT / readme
+    content = path.read_text(encoding="utf-8")
+    contents, *sections = re.split(r"^## ", content, flags=re.MULTILINE)[1:]
+    entries = re.findall(r"^- \[([^\]]+)\]\(#([^)]+)\)$", contents, re.MULTILINE)
+    titles = [section.splitlines()[0] for section in sections]
+    assert [label for label, _ in entries] == titles
+    for title, anchor in entries:
+        assert anchor == re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+    workflows = (
+        "just docker build -t headless", "just docker build -t gui",
+        "omniverse_web_viewer", "--ground --outputs", "isaac_ros_io",
+        "isaac_physics_test", "just test hosted",
+    )
+    for section, marker in zip(sections, workflows, strict=False):
+        assert marker in section
+    assert len(sections) >= len(workflows) + 2
+    for repo in ("omniverse_web_viewer", "asset_converter", "sim_asset",
+                 "isaac_ros_io", "isaac_physics_test"):
+        assert f"](https://github.com/ycpss91255-lab/{repo})" in sections[-1]
+    for target in re.findall(r"\]\(([^)#]+)\)", content):
+        if "://" not in target:
+            assert (path.parent / target).is_file(), target
+
+
+@pytest.mark.parametrize("readme", READMES)
+def test_release_badges_and_eula(readme):
+    path = ROOT / readme
+    content = path.read_text(encoding="utf-8")
+    badges = dict(re.findall(r"!\[([^\]]+)\]\(([^)]+)\)", content))
+    assert set(badges) >= {"CI", "Language", "Testing", "ShellCheck", "Coverage", "License"}
+    assert (path.parent / badges["Coverage"]).resolve() == ROOT / "doc/badge/coverage.svg"
+    assert "actions/workflows/main.yaml/badge.svg" in badges["CI"]
+    assert any(
+        "ACCEPT_EULA=Y" in paragraph and "setup.toml" in paragraph
+        and "nvidia.com/en-us/agreements/enterprise-software/isaac-sim-" in paragraph
+        for paragraph in content.split("\n\n")
+    )
