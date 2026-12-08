@@ -75,10 +75,18 @@ def test_no_module_top_isaac_import(module_file):
 
 def test_no_deprecated_lidar_api_in_framework_or_config():
     root = Path(__file__).resolve().parents[3]
+    scan_paths = [root / "framework"]
+    config_dir = root / "src" / "config"
+    if config_dir.is_dir():
+        scan_paths.append(config_dir)
     result = subprocess.run(
-        ["grep", "-rnIE", "--exclude-dir=__pycache__",
-         r"isaacsim\.sensors\.rtx\b|IsaacSensorCreateRtxLidar", "framework", "src/config"],
-        cwd=root, capture_output=True, text=True,
+        [
+            "grep", "-rnIE", "--exclude-dir=__pycache__",
+            r"isaacsim\.sensors\.rtx\b|IsaacSensorCreateRtxLidar", *scan_paths,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     # grep exits 1 for no matches, 0 for matches, and 2 on error.
     assert result.returncode == 1, result.stdout + result.stderr

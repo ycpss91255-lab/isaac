@@ -37,6 +37,19 @@
 
 ### Changed
 - 舊 ADR 保留原網址，提供原決策永久連結與現行 API、CI 或下游維護入口。ADR-0017 改列掛載框架、USD 輸入、Python I/O 與測試契約。
+- 四語首次啟動指南統一使用 just 建立 checkout 專用映像與 Compose project，分別說明 devel shell、映像內附 USD 的 headless 播放、WebRTC 畫面驗證和停止方式。進階操作移至[維運與 driver 參考](../operations.zh-TW.md)，單機顯存估算已交由 [multi_run#44](https://github.com/ycpss91255-lab/multi_run/issues/44) 評估。
+- 清除根目錄與 GUI 測試用 Dockerfile 的敘述性註解，保留六行 Hadolint 指令。
+- 將 Python runtime 內的說明註解與 docstring 從原始碼移至提交紀錄，四語維運與 driver 參考補上自訂 `IsaacDriver` 的啟動與 hook 呼叫順序。互動式 `help()` 不再顯示已移除的說明文字。
+- 清除 CI 工作流程、工具設定、忽略規則及測試基線中的歷史註解。現行門檻仍列在 `test/pytest-baseline.txt`，四語 README 連到測試指南的分組數量與歷史查詢方式。
+- 四語 README 整合 standalone 串流操作與 6.2 瀏覽器 viewer 指南。手動 smoke 現在會印出依主機設定解析的 viewer 網址，並將公開位址與物理引擎設定一併傳給 Kit。
+- CI 測試改讀 GPU 作業的 `uses` 與 `runner-labels`、Dependabot 排程及版本 bot 的有效權限。升版與授權步驟移至貢獻指南。
+- 精簡模型掛載與主機設定樣板。四語 README 說明如何保留既有掛載，並提供可直接複製的串流連接埠、介面及物理引擎設定。測試會解析樣板與文件範例，並驗證 TOML 合併後的掛載與環境值。
+- `just run scene` 的說明改由 recipe 的 `doc` 屬性提供，移除註解後仍可在 `just --list --list-submodules` 查到。
+- 官方 native Python 測試桶的 hosted 測試改為讀取執行中案例的輸出，再讓案例結束並核對成功與失敗的結束碼。移除依賴 watchdog 說明文字的斷言（#558）。
+- Dockerfile 移除未啟用的 builder、colcon、runtime 與建置 helper 範本。Hosted 測試改驗九個實際 stage 的繼承關係，CI 另驗產生的六組 Compose service 與 build target。通用範本由 [base#2593](https://github.com/ycpss91255-lab/base/issues/2593) 評估接手。
+- 容器入口的 hosted 測試改為執行 base orchestrator，驗證它載入下游 hook 後，watchdog 與工作命令都收到 hook 匯出的值。hook 的使用說明移至四語 README。
+- 感測器測試改驗 USD 深度產品指定多個相機目標時的分類，以及 RGB、深度相機在 50 Hz 與 60 Hz 的 callback 時間與步號。時間戳估算的量測與退場條件可回溯至 isaac-sim/IsaacSim#960 與 `a15529e6`。
+- 八個 Python CLI 在 `python -OO` 下也能顯示完整的 `--help`；`checkout_identity.sh` 直接輸出用法，無需從腳本註解擷取。
 - GUI 貢獻指南改列現行 `gui-runtime` 指令與人工畫面驗收所需的 GPU 型號、驅動版本。舊版 Xvfb 試跑讀數歸檔於 isaac#428。
 - RC 與 Z 修補標籤會將冷快取旗標傳到 GPU 工作。完整 gate 要求含串流畫面 E2E 的所有工作回報成功才發布（#673）。
 - **Python 感測器 callback 的時間來源與 `Frame` 解包方式變更（isaac#607）。**
@@ -63,11 +76,19 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
+- 移除 PR 合併、單筆與批次 worktree 清理腳本、`just cleanup-merged` 及 28 個專屬 Bats。原始實作與測試已交 [software_factory#618](https://github.com/ycpss91255-lab/software_factory/issues/618) 評估接手。
 - 移除沒有案例的 `src/script/test/standalone_smoke.sh`、四語專用說明、Docker lint 的 `COPY` 與 13 項專屬測試。串流連線與畫面分別由 `stream-smoke` 和 `stream-visual-e2e` 驗證（#687）。
 - 移出 OutputHub 每步成本的量測腳本、歷史報表與 41 項專用測試。原始讀數見 [isaac#385](https://github.com/ycpss91255-lab/isaac/issues/385)，工具與重跑步驟見 [isaac_physics_test#37](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)。
 - 移除指定 OpenBase L2 模型的 `src/scene/sensor_test_bench.yaml`。原始 YAML 已[存檔於 isaac_physics_test#36](https://github.com/ycpss91255-lab/isaac_physics_test/issues/36)。使用自訂場景時，請在專案內提供 YAML，並透過 `MODEL_PATH` 掛載模型。
 
+- 移除 M2 跨 runner 的 126 項總數門檻。GPU 工作改從當次 JUnit 報表獨立檢查收集下限、至少一項通過及零失敗、零錯誤。Hosted 的各組下限與覆蓋率門檻仍由 hosted 工作驗證。
+
+- 移除 `setup.toml` 的 Debian 套件鏡像站覆寫。Isaac Dockerfile 只讀取 Ubuntu 鏡像站設定（#698）。
+- 移除 ROS 2 的 Python、C++ app 模板、ament 測試與四語操作指南。原始套件與接手評估見 [isaac_ros_io#18](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18)。
+- 移除 `src/model/` 的機器人路徑表及四個空目錄。四語 README 說明如何唯讀掛載外部 USD，並依 `MODEL_PATH` 搜尋場景模型。舊對照表由 [sim_asset#148](https://github.com/ycpss91255-lab/sim_asset/issues/148) 留存供維護者評估。
 - 移除 CI 的 `changes` job 無下游讀取的 `groups` 輸出。手動執行仍可用 `groups` 選組，各 job 依各組旗標執行。
+- 移除針對 `raise NotImplementedError` 與 `def _annotator_reader(` 的兩條覆蓋率排除規則。兩者在 `isaac_devkit` 中均無匹配。
+- 移除 CoreSAM D455 的 RViz 設定 `src/config/rviz/coresam_d455.rviz`。彩色、深度 topic 和固定座標系由下游 ROS bring-up 決定。原設定與接手評估見 [isaac_ros_io#20](https://github.com/ycpss91255-lab/isaac_ros_io/issues/20)。
 - **移除 `output_mode.py` 與 `ISAAC_OUTPUT_MODE`（isaac#593）。** `setup_output` 固定使用 Python callback，移除 `environ` 參數與回傳物件上的 `mode` 屬性。設定舊環境變數已無作用，包括原本會觸發 `ValueError` 的 `ros` 與 `both`。
 - **移除 standalone 腳本已無呼叫端的 `run_and_exit`（isaac#587）。** 最後兩個 ROS 2 腳本已在 #429 移除。以一項防止重新匯出此函式的測試取代四項舊測試。
 - **移除 `src/script/isaac_driver.py` 相容層（isaac#645）。** 無頭相機整合測試改從 `isaac_devkit.driver` 匯入 `IsaacDriver`。原本使用 `parse_livestream_env` 或 `resolve_repo_relative_usd` 的呼叫端也可從同一模組匯入。
@@ -77,6 +98,7 @@
 - **移除串流來源映像的建置與發佈流程（isaac#432）。** 下游使用者自行掛載場景到 `stream` 容器。GHCR 上既有的 `isaac-stream-source` 標籤維持原樣。
 
 - **刪除舊的收斂 PRD 草稿（isaac#576）。** 收斂決策現以 [ycpss91255-lab/software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16) 為準。驗收清單、ADR-0017 與 ADR-0018 已改為引用該議題，儲存庫純淨度測試也已移除草稿的例外項目。
+- 移除僅供 `v1.0.0-rc1` 使用的人工驗收表與兩項核對其文字的測試。原表由 [software_factory#617](https://github.com/ycpss91255-lab/software_factory/issues/617) 留存供評估接手。
 
 - **移除舊版 Action Graph 設定指南及相關檢查（isaac#576）。** 刪除獨立串流指南中的連結、舊指南的 Fast DDS 測試，以及映像內兩項 ROS 2 函式庫檢查。UID 矩陣也移除 `ISAACLAB_PATH` 探測。同步修訂 `zed_install.md`、`standalone_common.py` 與 `test/integration/no_ros/README.md` 的用詞，並將舊指南檔名的引用檢查擴及整個儲存庫。
 

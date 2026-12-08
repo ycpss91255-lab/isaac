@@ -38,3 +38,26 @@ def test_decision_links_to_its_history_and_current_contract(number, current):
     target = ADR_DIR.parents[2] / current
     assert target.is_file()
     assert any((ADR_DIR / link).resolve() == target for link in links), current
+
+
+@pytest.mark.parametrize(
+    ("number", "issue"),
+    [("0017", "isaac_ros_io/issues/18"), ("0020", "software_factory/issues/617")],
+)
+def test_decision_links_to_archived_material(number, issue):
+    decision, = ADR_DIR.glob(f"{number}-*.md")
+    links = re.findall(r"\]\(([^)]+)\)", decision.read_text(encoding="utf-8"))
+    assert f"https://github.com/ycpss91255-lab/{issue}" in links
+
+
+@pytest.mark.parametrize(
+    ("number", "section"),
+    [
+        ("0016", "one-image-and-one-compose-project-per-checkout"),
+        ("0025", "startup-plugin-isaac_io_plugin"),
+    ],
+)
+def test_decision_links_to_operations_guide(number, section):
+    decision, = ADR_DIR.glob(f"{number}-*.md")
+    links = re.findall(r"\]\(([^)]+)\)", decision.read_text(encoding="utf-8"))
+    assert f"../../../doc/operations.md#{section}" in links

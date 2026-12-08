@@ -1,5 +1,3 @@
-"""Launch a USD scene with the default driver or a user-defined IsaacDriver."""
-
 import argparse
 import importlib.util
 import sys
@@ -10,7 +8,6 @@ from isaac_devkit.driver import IsaacDriver
 
 
 def load_driver_class(driver_path: str | Path) -> type[IsaacDriver]:
-    """Load the single IsaacDriver subclass defined in the supplied Python file."""
     path = Path(driver_path).resolve()
     name = f"_isaac_scene_driver_{path.stem}"
     spec = importlib.util.spec_from_file_location(name, path)
@@ -36,7 +33,6 @@ def load_driver_class(driver_path: str | Path) -> type[IsaacDriver]:
 def build_driver(
     usd_path: str | Path, driver_path: str | Path | None = None
 ) -> IsaacDriver:
-    """Use the CLI USD unless the custom driver specifies its own USD."""
     if driver_path is None:
         return DefaultSceneDriver(usd_path)
     driver = load_driver_class(driver_path)()
@@ -46,7 +42,9 @@ def build_driver(
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Launch a USD scene with the default driver or a user-defined IsaacDriver."
+    )
     parser.add_argument("usd", help="USD file to open")
     parser.add_argument("--driver", help="Python file defining one IsaacDriver subclass")
     args = parser.parse_args(argv)

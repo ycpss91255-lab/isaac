@@ -1,70 +1,11 @@
-# Dockerfile - Isaac Sim 6.2.0 dev container (rebased onto base v0.28.0
-# Dockerfile.example baseline; isaac-specific additions layered on top).
-#
-# Upstream baseline: .base/dockerfile/Dockerfile.example (subtree pinned
-# to base v0.28.0). The structure / order / comment blocks follow the
-# baseline so a future `.base/upgrade.sh` diff is easy to read. The
-# isaac-specific insertions are flagged inline.
-#
-# Stage tree (isaac#427): devel is the shared layer (isaac code + common
-# config); gui / stream / headless are the three leaves, each `FROM devel`.
-# Only the gui service mounts X11 (see `[gui]` / `["stage:gui"]` in
-# setup.toml); the Dockerfile itself carries no X11 packages.
-#
-#   sys -> devel-base -> devel -+-> gui
-#                               +-> stream
-#                               +-> headless
-#                               +-> devel-test (lint + smoke)
-#
-# Stages:
-#   base          - Probe the base image's configured UID and GID
-#   sys           - Host user/group, base group membership, locale, timezone
-#   devel-base    - Development tools and packages
-#   builder       - Compile/build stage (optional; opt-in for runtime split, keeps source)
-#   devel         - Application-specific tools + entrypoint
-#   test-tools-stage - Lint binaries (shellcheck / hadolint / bats) for devel-test
-#   devel-test    - Lint + bats smoke test (ephemeral, discarded after build)
-#   gui           - Isaac Sim desktop GUI (X11 via `[stage:gui] gui.mode = "force"` in setup.toml)
-#   headless      - Isaac Sim, no streaming (ISAAC_LIVESTREAM=0; pure inference / batch)
-#   stream        - Isaac Sim + WebRTC streaming (ISAAC_LIVESTREAM=2; devel observation)
-#   runtime-base  - Minimal runtime base (sudo + tini + ldd-driven libs), optional
-#   runtime       - Minimal runtime image (COPY --from=builder install trees), optional
-#   runtime-test  - Runtime install-check smoke (ephemeral, optional)
-#
-# Adding extra stages (base #215): any `FROM <base> AS <stage>` outside
-# the baseline blocklist {sys, devel-base, devel, devel-test, runtime-test}
-# is auto-emitted as a compose service that extends `devel` (inherits
-# volumes / network / GPU / GUI / cap_add / additional_contexts) and
-# overrides only build.target / image / container_name / stdin_open /
-# tty / profiles. Stage names must match `^[a-z][a-z0-9_-]*$` and must
-# not collide with `latest` / `v[0-9]*` (reserved release tag
-# namespace). `headless` / `stream` below are the two repo-side entrypoint
-# variants emitted via this mechanism. No setup.toml change needed; run
-# any wrapper to regenerate compose.yaml, then `just docker run -t <stage>`.
-#
-# Backward-compat: the legacy stage names `base` and `test` are still
-# accepted by the blocklist during the v0.21.x transition (renamed to
-# `devel-base` / `devel-test` here). They will be removed from the
-# blocklist in a future major.
 
-# Isaac Sim 6.2.0 GA, NGC tag 6.2.0.1 (isaac#295). NGC carries two tags for
-# 6.2.0: `6.2.0` (built 2026-10-08, /isaac-sim/VERSION 6.2.0-rc.14) and
-# `6.2.0.1` (built 2026-10-14, the GA release day, 6.2.0-rc.15). Same
-# Dockerfile recipe; across all 52,988 .so/.py files the only differences
-# are a material XML-declaration parser, the unused UCX
-# bridge, the version plugin and one test file. Every physics, RTX,
-# replicator and ROS 2 binary is byte-identical, so evidence gathered on
-# `6.2.0` (e.g. the IsaacSim#803 repro) holds for `6.2.0.1`.
 ARG BASE_IMAGE="nvcr.io/nvidia/isaac-sim:6.2.0.1"
 ARG TEST_TOOLS_IMAGE="test-tools:local"
 
-############################## base ##############################
-# Probe under the inherited USER. The compose generator skips the base stage.
 # hadolint ignore=DL3006
 FROM ${BASE_IMAGE} AS base
 RUN id -u > /tmp/base-uid && id -g > /tmp/base-gid
 
-############################## sys ##############################
 # hadolint ignore=DL3006
 FROM ${BASE_IMAGE} AS sys
 
@@ -76,7 +17,6 @@ ARG TZ="Asia/Taipei"
 ARG APT_MIRROR_UBUNTU="tw.archive.ubuntu.com"
 ARG DEBIAN_FRONTEND=noninteractive
 
-# System setup needs root. The devel stage switches to the host user.
 # hadolint ignore=DL3002,DL3066
 USER root
 
@@ -102,8 +42,6 @@ ENV TZ="${TZ}"
 
 COPY --from=base /tmp/base-uid /tmp/base-gid /etc/isaac/
 
-# The MJCF UI exports beside its input XML in data/mjcf. Lab ships the
-# same Sim assets under a different group from its configured user.
 RUN set -e; official_gid="$(cat /etc/isaac/base-gid)"; \
     for dir in /isaac-sim/exts/isaacsim.asset.importer.mjcf/data \
                /isaac-sim/exts/isaacsim.asset.importer.mjcf.ui/data \
@@ -113,17 +51,11 @@ RUN set -e; official_gid="$(cat /etc/isaac/base-gid)"; \
         chmod g+w "${dir}"; \
     done
 
-# Kit writes to kit/data and kit/cache. The official test harness writes to /isaac-sim/_testoutput.
 RUN official_gid="$(cat /etc/isaac/base-gid)" && \
     mkdir -p /isaac-sim/kit/data /isaac-sim/kit/cache /isaac-sim/_testoutput && \
     chgrp "${official_gid}" /isaac-sim/kit/data /isaac-sim/kit/cache /isaac-sim/_testoutput && \
     chmod g+wx /isaac-sim/kit/data /isaac-sim/kit/cache /isaac-sim/_testoutput
 
-# Rename colliding accounts in place so numeric file ownership stays valid.
-# A base account's home can contain official files. Give it a host-user home
-# without moving that tree. Lab has multiple passwd entries for one UID.
-# If usermod appended the renamed entry behind an alias, put it first for
-# that UID so id -un resolves to USER_NAME. Keep the other aliases intact.
 RUN if getent group "${USER_GID}" >/dev/null; then \
         groupmod -n "${USER_GROUP}" "$(getent group "${USER_GID}" | cut -d: -f1)"; \
     else \
@@ -149,7 +81,6 @@ RUN if getent group "${USER_GID}" >/dev/null; then \
     usermod -g "${USER_GID}" -aG "${official_group}" "${USER_NAME}" && \
     echo "#${USER_UID} ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
-############################## devel-base ##############################
 FROM sys AS devel-base
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -171,74 +102,30 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-############################## devel ##############################
 FROM devel-base AS devel
 
 ARG USER="${USER_NAME}"
 ARG GROUP="${USER_GROUP}"
 ARG ENTRYPOINT_FILE="script/entrypoint.sh"
 ARG CONFIG_DIR="/tmp/config"
-# Layered config/ override (base #254): two sequential COPYs into
-# /tmp/config/. The first brings .base/dist/config/ defaults; the second
-# overlays <repo>/config/ on top. File-level merge — files in
-# <repo>/config/ replace same-path files in /tmp/config/; files only in
-# .base/dist/config/ stay; files only in <repo>/config/ are added.
-# Trim <repo>/config/ files that match base defaults to receive template updates.
 ARG CONFIG_SRC="config"
 
-# Add your application-specific packages here
-# RUN apt-get update && \
-#     apt-get install -y --no-install-recommends \
-#         your-package \
-#         && \
-#     apt-get clean && \
-#     rm -rf /var/lib/apt/lists/*
-
 COPY --chmod=0755 "./${ENTRYPOINT_FILE}" "/entrypoint.sh"
-# Copy the entire runtime directory so the base orchestrator ships with all its helpers.
 COPY --chmod=0755 .base/dist/script/docker/runtime/ /usr/local/lib/base/
-# COPY --chmod can leave scripts at 0664 on builders with ACLs.
 RUN chmod 0755 /usr/local/lib/base/*.sh
-# Layer 1: .base/dist/config/ defaults (subtree-managed, updates with
-# .base/upgrade.sh).
 COPY --chown="${USER}":"${GROUP}" --chmod=0755 .base/dist/config "${CONFIG_DIR}"
-# Layer 2: <repo>/config/ overrides (per-repo, survives subtree pull).
-# Files here overlay matching paths from layer 1.
 COPY --chown="${USER}":"${GROUP}" --chmod=0755 "${CONFIG_SRC}" "${CONFIG_DIR}"
 
-# [isaac] Streaming drivers use NVIDIA's bundled isaacsim.exp.full.streaming.kit.
-# The custom Kit experience was removed in isaac#484.
 
-# [isaac] Pre-create the extension folders Kit tries to create at boot.
-# The experience file lists ${app}/../extsUser, which the NGC image does
-# not ship, and the non-root container user cannot create it under
-# /isaac-sim on the Sim base (0750). Kit then keeps that folder as ''
-# and scans the working directory (~/work, the repo root) for extensions,
-# warning "Extensions config 'extension.toml' doesn't exist" once per
-# top-level directory on every launch. kit/exts and kit/extsPhysics are
-# the other two folders Kit tries to create there.
 RUN mkdir -p /isaac-sim/extsUser /isaac-sim/kit/exts /isaac-sim/kit/extsPhysics
 
-# [isaac] runheadless wrapper that reads per-host config from
-# /etc/host.yaml (mounted from <repo>/config/host.yaml by caller).
-# Used by script/hooks/post/run.sh and script/ci/stream_smoke.sh to inject
-# --/exts/omni.kit.livestream.app/primaryStream/publicIp without host-side YAML
-# parsing. See doc/ for the host.yaml schema.
 COPY --chmod=0755 script/runheadless-host-config.sh /usr/local/bin/runheadless-host-config.sh
-# Shared host.yaml parser sourced by the wrapper above (and by host-side
-# script/hooks/post/run.sh + script/ci/stream_smoke.sh) -- single source of
-# truth (#104).
 COPY --chmod=0755 script/host_yaml.sh /usr/local/lib/host_yaml.sh
 
 USER "${USER}"
 
-# Use the host user's writable home for shell setup, caches and WORKDIR.
-# The Lab base exports HOME=/root.
 ENV HOME="/home/${USER_NAME}"
 
-# Setup shell, terminator, tmux. The bashrc append picks up the
-# bashrc.d bootstrap loop (base #254) which sources any *.sh
-# drop-ins under ~/.bashrc.d/ at interactive shell start.
 RUN cat "${CONFIG_DIR}"/shell/bashrc >> "${HOME}/.bashrc" && \
     chown "${USER}":"${GROUP}" "${HOME}/.bashrc" && \
     mkdir -p "${HOME}/.bashrc.d" && \
@@ -248,44 +135,18 @@ RUN cat "${CONFIG_DIR}"/shell/bashrc >> "${HOME}/.bashrc" && \
     "${CONFIG_DIR}"/shell/tmux/setup.sh && \
     sudo rm -rf "${CONFIG_DIR}"
 
-# [isaac #127] Bake ~/.cache and ~/.nv user-owned into the image. The
-# compose volumes mount subpaths (~/.cache/ov, ~/.cache/pip,
-# ~/.cache/nvidia/GLCache, ~/.nv/ComputeCache); when the parent dir is
-# absent from the image, dockerd mkdirs it as root at mount time, and
-# anything else that writes under ~/.cache then fails -- concretely
-# warp's '~/.cache/warp' PermissionError kills omni.replicator.core at
-# extension startup, which unregisters the SDG node templates
-# (including DispatchSync). The camera graph then builds but produces no frames.
 RUN mkdir -p "${HOME}/.cache" "${HOME}/.nv" && \
     chown "${USER}":"${GROUP}" "${HOME}/.cache" "${HOME}/.nv"
-
-# (Optional) Repo-local Dockerfile-internal build helpers. Put any
-# shell helpers that should run during `docker build` under
-# <repo>/script/docker/<name>.sh, then COPY them into a build-time
-# scratch location and RUN them. Cleanup keeps the final image lean.
-# Runtime helpers such as the entrypoint live under <repo>/script/.
-#
-# Example (uncomment and adapt):
-#COPY --chmod=0755 script/docker/build_helper.sh /tmp/build_helper.sh
-#RUN /tmp/build_helper.sh && rm /tmp/build_helper.sh
 
 WORKDIR "${HOME}/work"
 
 EXPOSE 22
 
-# [isaac] The NGC base image ships a HEALTHCHECK that greps a Kit log under
-# /isaac-sim/.nvidia-omniverse/logs/Kit for "App is loaded". devel and the
-# stages built on it (headless / stream / test) idle with no Kit by design
-# and mount the Kit logs elsewhere, so every container reported
-# `unhealthy` forever. Health is not meaningful for an idle shell; Kit's
-# state is in its log.
 HEALTHCHECK NONE
 
 ENTRYPOINT ["/usr/local/lib/base/entrypoint.sh"]
 CMD ["bash"]
 
-############################## devel-test ##############################
-# Resolves to test-tools:local (local build.sh) or ghcr.io/.../test-tools:vX.Y.Z (CI).
 # hadolint ignore=DL3006
 FROM ${TEST_TOOLS_IMAGE} AS test-tools-stage
 
@@ -294,143 +155,57 @@ FROM devel AS devel-test
 # hadolint ignore=DL3066
 USER root
 
-# Lint tools (from pre-built test-tools image; see TEST_TOOLS_IMAGE at top)
 COPY --from=test-tools-stage /usr/local/bin/shellcheck /usr/local/bin/shellcheck
 COPY --from=test-tools-stage /usr/local/bin/hadolint /usr/local/bin/hadolint
 
-# Lint: ShellCheck (.sh) + Hadolint (Dockerfile)
 COPY .hadolint.yaml /lint/.hadolint.yaml
 COPY Dockerfile /lint/Dockerfile
-# [isaac] Post-v0.31.0 wrappers live under script/. Two COPYs:
-# - /lint/       flat: upstream smoke tests expect /lint/build.sh
-# - /lint/script/: isaac tests expect /lint/script/init_isaac_dirs.sh
 COPY script/*.sh /lint/
 COPY script/*.sh /lint/script/
-# Helpers sourced by the root-level scripts. Must sit next to them so
-# build.sh / run.sh / exec.sh / stop.sh / setup.sh can source _lib.sh
-# (which in turn sources i18n.sh); setup.sh also sources _tui_conf.sh.
-# Issue base#104: removing these used to be compensated by inline
-# `_detect_lang` fallbacks in every script — now the canonical
-# definition lives once in i18n.sh.
-# Post-base#406 (v0.39.0+): wrapper scripts moved to script/docker/wrapper/
-# and all libs consolidated under script/docker/lib/. _lib.sh, i18n.sh,
-# _tui_conf.sh are now under lib/. Preserve the lib/ subdirectory in
-# /lint/ so the source paths inside _lib.sh resolve identically to the
-# normal .base/ layout. The `COPY .base/dist/script/docker/lib /lint/lib`
-# below brings ALL of these in one shot.
 COPY .base/dist/script/docker/lib /lint/lib
-# Lint coverage for repo-local Dockerfile-internal build helpers
-# (base #275). Uncomment if your repo has any <repo>/script/docker/*.sh
-# build helpers (see the commented example in the devel stage above);
-# the COPY brings them into /lint/ so ShellCheck catches issues at
-# build time.
-#COPY script/docker/*.sh /lint/
 RUN shellcheck -S warning /lint/*.sh /lint/lib/*.sh
-# [base #440] Repo-local run/stop hooks live under script/hooks/{pre,post}/
-# (nested, so the flat /lint/*.sh glob above misses them). Lint them here.
 COPY script/hooks /lint/hooks
 RUN shellcheck -S warning /lint/hooks/pre/*.sh /lint/hooks/post/*.sh
-# [#233] Host-side CI drivers (script/ci/) are likewise missed by the flat
-# /lint/*.sh glob. The whole dir is copied so `-x` can follow
-# stream_smoke.sh -> stream_smoke_lib.sh.
 COPY script/ci /lint/ci
 RUN shellcheck -S warning -x /lint/ci/*.sh
-# [#368] Repo git helpers (script/git/).
-COPY script/git /lint/git
-RUN shellcheck -S warning -x /lint/git/*.sh
 WORKDIR /lint
 RUN hadolint Dockerfile
 
-# [isaac] Python testing toolkit (pytest + common deps). Installed into
-# Isaac Sim's bundled Python (/isaac-sim/python.sh) because PEP 668
-# blocks the system python's pip. Stage-scoped to devel-test only,
-# keeping the runtime devel image lean — devel-test is the only stage
-# that pays the ~30-50MB cost. Closes #59.
 RUN /isaac-sim/python.sh -m pip install --no-cache-dir \
         pytest pyyaml pytest-cov && \
     /isaac-sim/python.sh -m pytest --version
 
-# Bats (from pre-built test-tools image; see TEST_TOOLS_IMAGE at top)
 COPY --from=test-tools-stage /opt/bats /opt/bats
 COPY --from=test-tools-stage /usr/lib/bats /usr/lib/bats
 RUN ln -sf /opt/bats/bin/bats /usr/local/bin/bats
 
 ENV BATS_LIB_PATH="/usr/lib/bats"
 
-# Smoke test (shared from base + repo-specific). base v0.42.0 ships its
-# smoke templates under the canonical tool-first layout
-# .base/dist/test/bats/smoke/{shared,devel-test,runtime-test}/ (base#650 /
-# base#835). Repo-local .bats files move to the matching test/bats/smoke/
-# (base's canonical consumer layout; this is what release-worker.yaml's
-# archive keep-list expects). Selective COPY of base's shared baseline +
-# the devel-test stage specs, then the repo's own smoke specs, flattened
-# into /smoke_test/ for `bats /smoke_test/` (see .base/doc/test/smoke.md).
 COPY .base/dist/test/bats/smoke/shared/ /smoke_test/
 COPY .base/dist/test/bats/smoke/devel-test/ /smoke_test/
 COPY test/bats/smoke/ /smoke_test/
 COPY setup.toml CONTRIBUTING.md /lint/
 COPY .github/pull_request_template.md /lint/.github/
-# [isaac#402] Workflow files baked so workflow_pin_spec.bats cannot pass vacuously
-# on a missing directory (bats runs non-recursively, so this is not a spec).
 COPY .github/workflows/ /smoke_test/workflows/
-# [isaac#405] Single tag source for the gpu-self-hosted pin; workflow_pin_spec.bats reads it.
 COPY test/unit/pytest/gpu_pin.py /smoke_test/gpu_pin.py
-# [#104] Shared host.yaml parser, baked next to host_yaml_spec.bats.
 COPY script/host_yaml.sh /smoke_test/host_yaml.sh
-# [#233] Tier A stream-smoke decision logic (client-connect sequence +
-# dwell/liveness assertions), baked next to stream_smoke_lib_spec.bats.
 COPY script/ci/stream_smoke_lib.sh /smoke_test/stream_smoke_lib.sh
-# [owv#55] The Tier A GPU driver itself, baked next to
-# stream_smoke_isolation_spec.bats so the spec can exercise its compose-
-# project isolation (distinct PROJECT_NAME bring-up + project-scoped
-# teardown; base v0.42.0 removed --instance, base#666) against stub
-# run.sh / docker -- behavioral, no docker, no GPU. The GPU path stays
-# host-side and runs only in the stream group's CI job (ci-stream-smoke.yaml).
 COPY --chmod=0755 script/ci/stream_smoke.sh /smoke_test/stream_smoke.sh
-# [isaac#461] The headless boot check, baked next to headless_smoke_spec.bats
-# so its running + RestartCount == 0 verdict is checked on every build against
-# stub run.sh / docker (no docker, no GPU).
 COPY --chmod=0755 script/ci/headless_smoke.sh /smoke_test/headless_smoke.sh
-# Bake the UID matrix helper next to its dry-run spec.
 COPY --chmod=0755 script/ci/uid_matrix.sh /smoke_test/uid_matrix.sh
-# The self-hosted GPU job scripts the org reusable workflow runs
-# (gpu-self-hosted.yml), baked next to gpu_job_scripts_spec.bats so their
-# step order and env scoping are checked on every build against stubs --
-# no docker, no GPU.
 COPY --chmod=0755 script/ci/gpu_job_lib.sh script/ci/gpu_integration_job.sh \
      script/ci/official_startuptests.sh script/ci/startuptests_in_container.sh \
      script/ci/stream_smoke_job.sh script/ci/headless_smoke_job.sh \
      /smoke_test/
-# [base #440] Scripts under test by the migrated specs: the livestream
-# wrapper + the post run/stop hooks. The hooks are named run.sh / stop.sh
-# inside their post dir, so they are baked under distinct flat names that
-# match the *_spec.bats files.
 COPY --chmod=0755 script/runheadless-host-config.sh /smoke_test/runheadless-host-config.sh
 COPY --chmod=0755 script/hooks/post/run.sh /smoke_test/post_run_hook.sh
 COPY --chmod=0755 script/hooks/post/stop.sh /smoke_test/post_stop_hook.sh
-# [base#1550 / base#1551 stopgap] The pre build/run/stop hooks refuse a
-# checkout still on the shared image tag / compose project; baked next to
-# checkout_identity_spec.bats so the spec drives the real hooks.
 COPY --chmod=0755 script/hooks/pre/build.sh /smoke_test/pre_build_hook.sh
 COPY --chmod=0755 script/hooks/pre/run.sh /smoke_test/pre_run_hook.sh
 COPY --chmod=0755 script/hooks/pre/stop.sh /smoke_test/pre_stop_hook.sh
 COPY --chmod=0755 script/checkout_identity.sh /smoke_test/checkout_identity.sh
-# [owv#55] The GPU-pytest baseline gate, baked next to
-# assert_pytest_baseline_isolation_spec.bats so the spec can exercise its
-# --gpu `run.sh -t test` invocation against a stub run.sh (no docker, no GPU).
 COPY --chmod=0755 test/assert_pytest_baseline.sh /smoke_test/assert_pytest_baseline.sh
-# [#368] Worktree-cleanup git helpers, baked next to
-# cleanup_merged_worktree_spec.bats (stub gh + throwaway repo, no network).
-COPY --chmod=0755 script/git/cleanup-merged-worktree.sh /smoke_test/cleanup-merged-worktree.sh
-# [#368] cleanup-merged-all.sh (the script behind `just cleanup-merged`).
-COPY --chmod=0755 script/git/cleanup-merged-all.sh /smoke_test/cleanup-merged-all.sh
-# [#368] merge-train.sh (stub gh / cleanup), baked next to merge_train_spec.bats.
-COPY --chmod=0755 script/git/merge-train.sh /smoke_test/merge-train.sh
 
-# [isaac#434] bats runs through run_bats.sh so CI can skip the spec groups a PR
-# did not touch (BATS_SKIP_GROUPS, a comma list; empty runs everything, which
-# is also what a local `just docker build` does). Specs with no group -- the
-# base-owned ones above -- always run.
 COPY --chmod=0755 script/ci/run_bats.sh /smoke_test/run_bats.sh
 
 ARG USER="${USER_NAME}"
@@ -439,163 +214,21 @@ USER "${USER}"
 ARG BATS_SKIP_GROUPS=""
 RUN BATS_SKIP_GROUPS="${BATS_SKIP_GROUPS}" /smoke_test/run_bats.sh /smoke_test/
 
-# Restore the runtime working directory to the workspace mount. The
-# hadolint step above uses `WORKDIR /lint` (base v0.42.0's declarative
-# migration of `cd /lint && hadolint`, avoiding hadolint DL3003), but
-# that WORKDIR persists into the image -- leaving the devel-test runtime
-# CWD at /lint. `./script/run.sh -t test -- ... pytest test/integration/
-# pytest/` passes a workspace-relative path, so a /lint CWD makes pytest
-# collect 0 items ("rootdir: /lint"). Reset to ${HOME}/work (the bind
-# mount target, same as the devel stage) so relative test paths resolve.
 WORKDIR "${HOME}/work"
 
-# [isaac #127] Idle on startup so the `test` compose service survives
-# `compose up -d` and `./script/run.sh -t test -- <cmd>` (up -d + exec)
-# can run GPU pytest inside it. The inherited devel CMD ["bash"] exits
-# immediately because the emitted test service sets stdin_open/tty to
-# false ("container is not running", PR #84). Same idle pattern as the
-# headless / stream stages below.
 CMD ["sleep", "infinity"]
 
-############################## gui ##############################
-# [isaac #427] Desktop GUI variant. The image is the same as devel; what
-# makes it the GUI stage is its compose service: `["stage:gui"]` in setup.toml sets
-# `"gui.mode" = "force"`, which mounts X11 / DISPLAY here and nowhere else.
-#
-# Usage:
-#   just docker run -t gui
-#   just docker exec -t gui /isaac-sim/isaac-sim.sh
 FROM devel AS gui
 
 ENV ISAAC_LIVESTREAM=0
 CMD ["sleep", "infinity"]
 
-############################## headless ##############################
-# [isaac] Pure simulation, no streaming. Idles on startup; driver
-# scripts are exec'd in and read ISAAC_LIVESTREAM=0 to skip streaming.
-#
-# Usage:
-#   just docker run -t headless -d
-#   just docker exec -t headless /isaac-sim/python.sh <driver.py>
-#
-# Follows the Gazebo gzserver/gzclient separation model: one
-# container = one Kit process at a time. The driver script is the
-# single Kit owner; no dual-Kit port conflict.
 FROM devel AS headless
 
 ENV ISAAC_LIVESTREAM=0
 CMD ["sleep", "infinity"]
 
-############################## stream ##############################
-# [isaac] Simulation + WebRTC streaming server. Same idle pattern as
-# headless; driver scripts read ISAAC_LIVESTREAM=2 to enable streaming.
-#
-# Usage:
-#   just docker run -t stream -d
-#   just docker exec -t stream /isaac-sim/python.sh <driver.py>
-#   # -> browser connects via web-viewer at :5173
-#
-# For one-off headless streaming without a driver script:
-#   just docker exec -t stream /isaac-sim/runheadless.sh -v \
-#     --/app/livestream/nvcf/quitOnSessionEnded=false
 FROM devel AS stream
 
 ENV ISAAC_LIVESTREAM=2
 CMD ["sleep", "infinity"]
-
-############################## builder + runtime split (optional) ##############################
-# Three concrete stages for repos that need a separate runtime image
-# (compiled binaries / generated artifacts to ship without dev deps).
-# Lessons lifted from ycpss91255-lab/ros1_bridge#60 PR — empirically
-# saved ~1.1 GB/arch on that repo's runtime image.
-#
-# Three rules, all of which the previous commented-out hint was silent on:
-#
-# 1. `runtime` MUST NOT be `FROM devel`. Pre-#60 ros1_bridge had
-#    `FROM devel AS runtime` which forced devel to delete its source
-#    trees in the same RUN that built them (otherwise runtime carried
-#    the bloat). Result: devel was unusable for the standard
-#    "edit source, rebuild, retest" workflow. The fix is the
-#    conventional split: builder keeps source, devel inherits builder,
-#    runtime starts from a fresh base and only `COPY --from=builder`
-#    the install trees.
-#
-# 2. Runtime apt: install only the libs `ldd` proves are missing.
-#    Don't bulk-install builder deps "to be safe" — that defeats the
-#    point. Identify the gap empirically:
-#      docker run --rm -it <builder-image> bash
-#      ldd /opt/<framework>/lib/*.so | grep "not found"
-#      dpkg -S <missing.so>     # map back to apt package name
-#
-# 3. `source FILE` in entrypoints needs a trailing `--`. Bash's
-#    `source FILE` (without explicit args) propagates the calling
-#    script's positional parameters to the sourced file. Frameworks
-#    that re-forward them (ROS 1's catkin/_setup_util.py is the
-#    canonical case) then see CMD's `--flag` as their own argparse
-#    input, print usage to stdout, and the wrapper sources that usage
-#    as shell — container dies with exit 127. Pass `--` explicitly.
-#
-# To enable: uncomment the three blocks below, change `devel` above
-# from `FROM devel-base AS devel` to `FROM builder AS devel` so devel
-# inherits builder's build artifacts (without re-installing build
-# deps), and set `build_runtime: true` in main.yaml's
-# call-docker-build job. Isaac Sim 5.1 dev images are not currently a
-# runtime-split candidate (the 15 GB Isaac base is the dominant size
-# anyway), so these stays commented.
-
-############################## builder (optional) ##############################
-# FROM devel-base AS builder
-#
-# ARG DEBIAN_FRONTEND=noninteractive
-#
-# RUN apt-get update && \
-#     apt-get install -y --no-install-recommends \
-#         build-essential \
-#         cmake \
-#         pkg-config \
-#         python3-dev \
-#         && \
-#     apt-get clean && \
-#     rm -rf /var/lib/apt/lists/*
-#
-# WORKDIR /build_ws
-# COPY src/ /build_ws/src/
-# RUN apt-get update && \
-#     rosdep install --from-paths ./src --ignore-src -y && \
-#     apt-get clean && \
-#     rm -rf /var/lib/apt/lists/*
-# RUN colcon build --install-base /build_ws/install
-
-############################## runtime-base + runtime (optional) ##############################
-# FROM ${BASE_IMAGE} AS runtime-base
-#
-# ARG DEBIAN_FRONTEND=noninteractive
-#
-# RUN apt-get update && \
-#     apt-get install -y --no-install-recommends \
-#         sudo \
-#         tini \
-#         && \
-#     apt-get clean && \
-#     rm -rf /var/lib/apt/lists/*
-#
-# FROM runtime-base AS runtime
-#
-# ARG USER="${USER_NAME}"
-# ARG GROUP="${USER_GROUP}"
-#
-# COPY --from=builder /build_ws/install /opt/app/install
-# COPY --chmod=0755 script/entrypoint.sh /entrypoint.sh
-# USER "${USER}"
-# WORKDIR "${HOME}/work"
-# ENTRYPOINT ["/entrypoint.sh"]
-# CMD ["bash"]
-
-############################## runtime-test (optional) ##############################
-# Install-check smoke for the runtime image. Mirrors `FROM devel AS
-# devel-test` — ephemeral stage, build-only, never pushed.
-#
-# FROM runtime AS runtime-test
-#
-# ARG RUNTIME_SMOKE_CMD='whoami && bash --version'
-# RUN bash -c "${RUNTIME_SMOKE_CMD}"

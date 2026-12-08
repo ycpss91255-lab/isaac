@@ -2,6 +2,8 @@
 
 Downstream projects pin the base as a submodule and mount its [Python framework](../../../framework/isaac_devkit/) into the simulator. The submodule revision selects the API. Applications own their drivers, assets and I/O plugins. The original convergence plan and milestones are recorded in [software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16).
 
+Newly created ROS applications supply their own ament package. The original ROS 2 application templates are archived in [isaac_ros_io#18](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18).
+
 ## Driver and scene API (original sections 3–5 and 9)
 
 The [`IsaacDriver`](../../../framework/isaac_devkit/driver.py) opens its `USD` stage and calls the subclass hooks `setup(stage)`, `main()` and `shutdown()`. The [scene loader](../../../framework/isaac_devkit/scene.py) resolves model paths and builds scenes from USD assets. Sensor definitions and materials come from the asset. The [sensor dispatcher](../../../framework/isaac_devkit/sensor_dispatch.py) discovers sensors on the stage.

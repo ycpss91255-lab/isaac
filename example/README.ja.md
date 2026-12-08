@@ -1,6 +1,6 @@
 # サンプル
 
-[ROS 2 パッケージ](ros2/README.ja.md) はカメラ画像を購読し、`/cmd_vel` に速度指令を配信します。
+ROS 2 I/O には [isaac_ros_io プラグイン](https://github.com/ycpss91255-lab/isaac_ros_io)を使います。従来の Python と C++ のアプリテンプレートは[移管を検討する Issue](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18)から参照できます。
 
 このリポジトリにはシミュレーションのサンプルを同梱していません。[Isaac Sim 公式サンプル](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/introduction/examples.html#standalone-examples)を参照してください。
 

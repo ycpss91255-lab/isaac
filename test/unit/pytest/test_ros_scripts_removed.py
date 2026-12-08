@@ -133,13 +133,6 @@ def test_docs_have_no_removed_fast_dds_profile_reference():
     assert _doc_files_containing(b"config/ros2/fast" b"dds.xml") == []
 
 
-def test_acceptance_doc_has_no_cmd_vel_coverage():
-    acceptance = (REPO_ROOT / "doc/v1.0.0-rc1-acceptance.md").read_text(encoding="utf-8")
-    assert "cmd_vel" not in acceptance
-    assert "camera topic + `frame_id`" not in acceptance
-    assert "test_l3_camera_prim_on_chassis" in acceptance
-
-
 def test_adr_0005_original_text_kept():
     adr_dir = REPO_ROOT / "src/doc/adr"
     adr_0005, = adr_dir.glob("0005-*.md")

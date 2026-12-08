@@ -1,27 +1,2 @@
-# Per-host deployment config. Copy to config/host.yaml (gitignored) and fill values.
-# Read inside the container by /usr/local/bin/runheadless-host-config.sh (Isaac)
-# and by the omniverse_web_viewer entrypoint when mounted as /etc/host.yaml.
-#
-# The stream post-run hook copies this file into Isaac and mounts it in the viewer.
-# If the file is missing, the launchers use their defaults.
-
-# Physics engine selected at startup: physx (default) or newton.
-# physics_engine: physx
-
 network:
-  # Host LAN IP for WebRTC ICE candidates. 127.0.0.1 = localhost-only browser
-  # access. Change to this machine's LAN IP (e.g. "192.168.50.1") for remote
-  # browser access from another machine on the same network.
   public_ip: "127.0.0.1"
-
-# Optional WebRTC settings. Uncomment livestream and the keys you want to set.
-# livestream:
-#   ui: scene        # scene (default) streams only the scene. ui also shows
-#                    # the Isaac Sim menus, panels, and Stage tree.
-#   ports:           # Optional overrides in 1..65535.
-#     signal: 49100   # WebRTC signaling. Omit => Kit default 49100 (the
-#                     # value the viewer is told and connects to).
-#     media:          # WebRTC media (fixedHostPort). Omit => not pinned;
-#                     # the viewer negotiates it via SDP (recommended).
-#     serve:  5173    # Web-viewer HTTP (Vite). Omit => viewer default 5173.
-#     api:            # Kit HTTP / API port. Omit => Kit default.
