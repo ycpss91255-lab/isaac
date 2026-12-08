@@ -10,7 +10,6 @@ pytestmark = pytest.mark.docs
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REMOVED_FILES = (
     ".github/workflows/publish-stream-source.yaml",
-    "src/script/stream_source_producer.py",
     "script/ci/producer_smoke.sh",
     "script/ci/publish_stream_source.sh",
     "script/ci/sync_producer_versions.py",

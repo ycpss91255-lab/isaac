@@ -1,5 +1,14 @@
 # 貢獻指南
 
+## 程式碼不加註解
+
+撰寫或修改程式碼時不加註解。以下兩處保留上游原有的註解：
+
+- `test/fixtures/official-camera-6.2.0.1/` 保留官方相機測試的原文。
+- `script/ci/patches/*.patch` 保留套用補丁所需的原文脈絡。
+
+[`prepare_camera_tests.sh`](script/ci/patches/prepare_camera_tests.sh) 會先用 `sha256sum --check --strict` 核對官方原檔的 SHA-256，再複製檔案並套用補丁。改寫原檔中的註解也會改變雜湊值。
+
 ## GUI 變更的驗收
 
 凡 PR 涉及 `gui` stage、`[gui]` 設定，或需要桌面視窗的場景或工具，合併前都必須附上人工驗證的截圖或錄影。畫面須顯示 Isaac Sim 視窗已開啟且場景已載入。請附上實際執行的指令、GPU 型號與驅動程式版本。

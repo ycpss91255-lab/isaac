@@ -9,8 +9,7 @@ pytestmark = pytest.mark.core
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RUNNER_SCRIPT = Path(__file__).parent / "_camera_headless_runner.py"
-SRC_DIR = REPO_ROOT / "src"
-SCRIPT_DIR = SRC_DIR / "script"
+SCRIPT_DIR = REPO_ROOT / "framework"
 PYTHON_SH = "/isaac-sim/python.sh"
 
 SUBPROC_TIMEOUT_SEC = 900
