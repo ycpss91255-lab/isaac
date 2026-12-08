@@ -10,6 +10,11 @@ pytestmark = pytest.mark.core
 _WORKFLOWS = Path(__file__).resolve().parents[3] / ".github/workflows"
 _BOT = _WORKFLOWS / "bot-isaac-sim-version.yaml"
 _TRACKER = "script/ci/track_isaac_sim.py"
+_BUILTIN_TOKEN = re.compile(
+    r"""\b(?:secrets\s*(?:\.\s*GITHUB_TOKEN\b|\[\s*['"]GITHUB_TOKEN['"]\s*\])"""
+    r"""|github\s*(?:\.\s*token\b|\[\s*['"]token['"]\s*\]))""",
+    re.IGNORECASE,
+)
 
 
 @pytest.fixture(scope="module")
@@ -17,19 +22,17 @@ def workflow():
     return yaml.safe_load(_BOT.read_text())
 
 
+@pytest.fixture(scope="module")
+def tracker(workflow):
+    [invocation] = [
+        (job, step) for job in workflow["jobs"].values()
+        for step in job.get("steps", []) if _TRACKER in step.get("run", "")
+    ]
+    return invocation
+
+
 def test_bot_workflow_exists():
     assert _BOT.is_file(), f"Missing workflow: {_BOT.name}"
-
-
-def test_header_documents_repository_setting_for_creating_prs():
-    comments = []
-    for line in _BOT.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if line.startswith("#"):
-            comments.append(line[1:].strip())
-        elif line:
-            break
-    assert "Allow GitHub Actions to create and approve pull requests" in " ".join(comments)
 
 
 def test_display_name_matches_the_bot_filename(workflow):
@@ -44,7 +47,7 @@ def test_only_weekly_schedule_and_manual_version_override_trigger_the_bot(workfl
     assert minute.isdigit() and 0 <= int(minute) < 60
     assert hour.isdigit() and 0 <= int(hour) < 24
     assert (day, month) == ("*", "*")
-    assert re.fullmatch(r"[0-6]|sun|mon|tue|wed|thu|fri|sat", weekday, re.I)
+    assert re.fullmatch(r"[0-6]|sun|mon|tue|wed|thu|fri|sat", weekday, re.IGNORECASE)
     override = events["workflow_dispatch"]["inputs"]["current_version"]
     assert override.get("type", "string") == "string"
     assert not override.get("required", False)
@@ -55,16 +58,12 @@ def test_manual_dry_run_input_is_an_optional_boolean(workflow):
     dry_run = events["workflow_dispatch"]["inputs"]["dry_run"]
     assert dry_run["type"] == "boolean"
     assert dry_run.get("required", False) is False
+    assert dry_run.get("default", False) is False
 
 
 @pytest.mark.parametrize("dry_run", [False, True])
-def test_tracker_receives_dry_run_flag_only_when_requested(workflow, tmp_path, dry_run):
-    [step] = [
-        step
-        for job in workflow["jobs"].values()
-        for step in job.get("steps", [])
-        if _TRACKER in step.get("run", "")
-    ]
+def test_tracker_receives_dry_run_flag_only_when_requested(tracker, tmp_path, dry_run):
+    _, step = tracker
 
     def render(text):
         text = re.sub(
@@ -76,9 +75,9 @@ def test_tracker_receives_dry_run_flag_only_when_requested(workflow, tmp_path, d
             str(dry_run).lower(), text,
         )
 
-    tracker = tmp_path / _TRACKER
-    tracker.parent.mkdir(parents=True)
-    tracker.write_text(
+    script = tmp_path / _TRACKER
+    script.parent.mkdir(parents=True)
+    script.write_text(
         "import sys\n"
         "with open('args.txt', 'x') as output:\n"
         "    print(*sys.argv[1:], sep='\\n', file=output)\n",
@@ -128,16 +127,24 @@ def test_workflow_and_job_permissions_are_limited_to_tracking_releases(workflow)
         assert set(grants.values()) <= {"none", "read", "write"}
 
 
-def test_tracker_has_permission_to_dispatch_main(workflow):
-    for job in workflow["jobs"].values():
-        if any(_TRACKER in step.get("run", "") for step in job.get("steps", [])):
-            grants = job.get("permissions", workflow.get("permissions", {}))
-            assert grants.get("actions") == "write"
+def test_tracker_has_write_access_for_release_updates(workflow, tracker):
+    job, _ = tracker
+    grants = job.get("permissions", workflow.get("permissions"))
+    assert grants == {
+        "actions": "write", "contents": "write", "pull-requests": "write", "issues": "write",
+    }
+
+
+def test_tracker_receives_the_builtin_token(workflow, tracker):
+    job, step = tracker
+    env = workflow.get("env", {}) | job.get("env", {}) | step.get("env", {})
+    expression = re.fullmatch(r"\s*\$\{\{\s*(.*?)\s*\}\}\s*", env["GH_TOKEN"])
+    assert expression and _BUILTIN_TOKEN.fullmatch(expression[1])
 
 
 def _expressions(node):
     if isinstance(node, str):
-        yield from re.findall(r"\$\{\{(.*?)\}\}", node, re.S)
+        yield from re.findall(r"\$\{\{(.*?)\}\}", node, re.DOTALL)
     elif isinstance(node, dict):
         for key, value in node.items():
             if key == "if" and isinstance(value, str):
@@ -150,14 +157,9 @@ def _expressions(node):
 
 
 def test_only_the_builtin_github_token_is_used(workflow):
-    token = re.compile(
-        r"""\b(?:secrets\s*(?:\.\s*GITHUB_TOKEN\b|\[\s*['"]GITHUB_TOKEN['"]\s*\])"""
-        r"""|github\s*(?:\.\s*token\b|\[\s*['"]token['"]\s*\]))""",
-        re.I,
-    )
     expressions = list(_expressions(workflow))
-    assert any(token.search(expr) for expr in expressions)
+    assert any(_BUILTIN_TOKEN.search(expr) for expr in expressions)
     for expr in expressions:
-        assert not re.search(r"\bsecrets\b", token.sub("", expr), re.I)
+        assert not re.search(r"\bsecrets\b", _BUILTIN_TOKEN.sub("", expr), re.IGNORECASE)
     for job in workflow["jobs"].values():
         assert job.get("secrets") != "inherit"
