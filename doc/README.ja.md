@@ -75,6 +75,8 @@ just docker build -t headless
 just docker run -t headless -d
 ```
 
+リポジトリのルートで `just --list --list-submodules` を実行すると、`run scene` の引数と説明を確認できます。
+
 ホストで `just run scene <usd>` を実行し、コンテナ内から読める USD のパスを指定します。相対パスの起点はリポジトリのルート（`~/work`）です。既定のドライバーは USD を開いてタイムラインを再生し、終了するまで更新を続けます。動作を変えるには、`IsaacDriver` のサブクラスを 1 つ定義した Python ファイルを指定します。クラスに `USD` を設定すると、そのパスが優先されます。
 
 ```bash

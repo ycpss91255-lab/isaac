@@ -16,9 +16,9 @@ LOCAL = ROOT / "script/local"
 
 def test_scene_recipe_is_registered_and_invokes_launcher():
     registry = (LOCAL / "justfile.local").read_text(encoding="utf-8")
-    assert re.search(r"""^mod\?\s+run\s+['"]run/justfile\.run['"]\s*$""", registry, re.M)
+    assert re.search(r"""^mod\?\s+run\s+['"]run/justfile\.run['"]\s*$""", registry, re.MULTILINE)
     source = (LOCAL / "run/justfile.run").read_text(encoding="utf-8")
-    recipe = re.search(r"^@?scene\b[^\n]*:\s*\n((?:[ \t]+[^\n]*\n?)+)", source, re.M)
+    recipe = re.search(r"^@?scene\b[^\n]*:\s*\n((?:[ \t]+[^\n]*\n?)+)", source, re.MULTILINE)
     assert recipe, "missing scene recipe"
     body = "\n".join(line for line in recipe[1].splitlines() if not line.lstrip().startswith("#"))
     assert "script/exec.sh" in body
@@ -37,7 +37,9 @@ def scene_checkout(tmp_path):
 def test_scene_list_help_survives_comment_removal(scene_checkout):
     recipe = scene_checkout / "script/local/run/justfile.run"
     lines = recipe.read_text(encoding="utf-8").splitlines(keepends=True)
-    recipe.write_text("".join(line for line in lines if not line.startswith("#")), encoding="utf-8")
+    recipe.write_text(
+        "".join(line for line in lines if not line.lstrip().startswith("#")), encoding="utf-8"
+    )
 
     listing = subprocess.run(
         ["just", "--list", "--list-submodules"], cwd=scene_checkout,
@@ -45,7 +47,7 @@ def test_scene_list_help_survives_comment_removal(scene_checkout):
     )
     assert re.search(
         r"^\s*scene usd \*args\s+# Play a USD in the running headless container\.$",
-        listing.stdout, re.M,
+        listing.stdout, re.MULTILINE,
     ), listing.stdout
 
 
@@ -64,9 +66,8 @@ def test_just_run_scene_forwards_arguments_to_exec(scene_checkout, args):
 
     result = subprocess.run(
         ["just", "run", "scene", *args], cwd=scene_checkout,
-        capture_output=True, text=True, timeout=10,
+        check=True, capture_output=True, text=True, timeout=10,
     )
-    assert result.returncode == 0, result.stderr
     received = json.loads(result.stdout)
     python = received.index("/isaac-sim/python.sh")
     assert received[python + 1:] == ["framework/isaac_devkit/run_scene.py", *args]

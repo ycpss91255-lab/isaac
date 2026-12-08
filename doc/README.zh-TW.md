@@ -75,6 +75,8 @@ just docker build -t headless
 just docker run -t headless -d
 ```
 
+在專案根目錄執行 `just --list --list-submodules`，即可查看 `run scene` 的參數與說明。
+
 在主機執行 `just run scene <usd>`，傳入容器內可讀取的 USD 路徑。相對路徑從專案根目錄（`~/work`）算起。預設 driver 會開啟 USD、播放時間軸，並持續更新直到結束。要自訂行為，可傳入定義一個 `IsaacDriver` 子類別的 Python 檔案。若該類別有設定 `USD`，會優先使用該路徑。
 
 ```bash

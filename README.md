@@ -75,6 +75,8 @@ just docker build -t headless
 just docker run -t headless -d
 ```
 
+Run `just --list --list-submodules` from the repository root to see the arguments and description for `run scene`.
+
 From the host, run `just run scene <usd>` with a path visible inside the container. Relative paths start at the repository root (`~/work`). The default driver opens the USD, plays the timeline and updates until you quit. For custom behavior, pass a Python file defining one `IsaacDriver` subclass. Its `USD` takes precedence when set.
 
 ```bash
