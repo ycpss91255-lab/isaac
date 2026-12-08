@@ -157,6 +157,7 @@ Kit 每次啟動都會印出幾種不影響執行的警告：
 ## 掛載本機 USD 模型
 
 Isaac 不附範例模型。請使用 `sim_asset` 中的 USD 模型或 `asset_converter` 的轉換輸出。
+請將場景 YAML 放在自己的專案中，並將 `robot.model` 設為機器人 USD 相對於 `MODEL_PATH` 中某個目錄的路徑。
 
 若場景 YAML 設有 `environment.ground_plane: true`，請在 `environment.ground_overrides.usd_path` 填入地面的 USD 路徑。例如，可轉換 `sim_asset` 的 `env/room/ground` 模型，再填入匯出的 USD 路徑。省略路徑會引發 `ValueError`。請移除舊的 `ground_overrides.size` 設定，改在資產中定義尺寸。
 
@@ -229,7 +230,7 @@ physics_engine: newton
 省略此設定或設為 `physx` 即使用 PhysX。選擇 `newton` 也會啟用 Kit 擴充套件 `isaacsim.physics.newton`。
 使用無頭容器或直接執行腳本時會略過串流的 post-run hook，請在執行環境中將環境變數 `ISAAC_PHYSICS_ENGINE` 設為 `physx` 或 `newton`。
 
-[雙引擎 GPU 測試](test/TEST.md#same-usd-on-physx-and-newton-420) 分別以兩個引擎開啟同一份 NVIDIA Cartpole USD，檢查十秒模擬期間的關節運動。
+執行[雙引擎 GPU 測試](test/TEST.md#same-usd-on-physx-and-newton-420)，即可用同一份 NVIDIA Cartpole USD 檢查十秒模擬期間的關節運動。每個引擎的測試各輸出一筆標記為 `[REFERENCE_PHYSICS]` 的當次量測 JSON。
 
 如需切換 viewer 版本，請在執行 `just docker run -t stream -d` 時，於環境變數或 `.env` 中設定 `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>`。
 
@@ -308,6 +309,8 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 out.step()
 ```
 
+每步成本的量測方法與重跑步驟見 [OutputHub benchmark 交接紀錄](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)。
+
 ## Cache 路徑
 
 所有 Isaac Sim runtime state 都持久化在 host 端的 `${WS_PATH}/isaac-sim/`。`WS_PATH` 解析為 repo root，所以就是你 checkout 裡的 `isaac-sim/`。它已列入 gitignore，並由 `.dockerignore` 排除在 docker build context 之外：
@@ -376,9 +379,13 @@ cap = "MKNOD"
 
 詳見 [doc/test/TEST.md](test/TEST.md)。
 
+手動執行 CI 時，可在 `groups` 輸入以逗號分隔的組別，例如 `gui,stream`。CI 會自動加入 `docs` 組。
+
 每個測試只屬於一個範圍組別（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模組設 `pytestmark = pytest.mark.<組別>`（用 `pytest -m <組別>` 只跑一組），bats spec 寫 `# bats file_tags=<組別>`。沒有組別的測試會讓收集失敗。`test/pytest-baseline.txt` 每組各有一個下限。各組數量見 TEST.md 的組別表。
 
 GUI 執行時測試在 Docker 內使用含 GLX 的 Xvfb，觸發 Cube 選單動作並確認 USD stage 新增 Cube。詳見[本機測試指令](test/TEST.md#gui-runtime-428)。
+
+GUI 變更須附上場景已載入的截圖或錄影，並註明執行指令、GPU 型號與驅動程式版本。詳見[貢獻指南](../CONTRIBUTING.md)。
 
 `stream-smoke` GPU 作業會連接用戶端，確認串流持續運作。`stream-visual-e2e` GPU 作業會驗證 Chromium 持續收到看得見紅色測試方塊的影格。
 

@@ -157,6 +157,7 @@ Available GPU memory sets the practical instance count. On a 32607 MiB card, eac
 ## Mounting local USD models
 
 Isaac ships no example models. Use USD models from `sim_asset` or the output of `asset_converter`.
+Keep the scene YAML in your project. Set `robot.model` to the path of the robot USD relative to a directory in `MODEL_PATH`.
 
 If your scene YAML sets `environment.ground_plane: true`, set `environment.ground_overrides.usd_path` to the ground USD as well. For example, convert the `sim_asset` model `env/room/ground` and use the exported USD path. Omitting the path raises a `ValueError`. Remove the old `ground_overrides.size` setting and define the dimensions in the asset.
 
@@ -229,7 +230,7 @@ physics_engine: newton
 Omit the key or set it to `physx` to use PhysX. Selecting `newton` also enables the `isaacsim.physics.newton` Kit extension.
 Headless containers and scripts run directly skip the stream post-run hook, so set the `ISAAC_PHYSICS_ENGINE` environment variable to `physx` or `newton` in those environments.
 
-The [dual-engine GPU test](doc/test/TEST.md#same-usd-on-physx-and-newton-420) opens the same NVIDIA Cartpole USD in both engines and checks joint motion over ten seconds of simulation.
+Run the [dual-engine GPU test](doc/test/TEST.md#same-usd-on-physx-and-newton-420) to check joint motion over ten simulated seconds on the same NVIDIA Cartpole USD. Each engine prints its measurements as a `[REFERENCE_PHYSICS]` JSON record.
 
 To use a different viewer version, set `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` in the environment or the `.env` overlay when running `just docker run -t stream -d`.
 
@@ -308,6 +309,8 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 out.step()
 ```
 
+For the per-step cost benchmark and its run instructions, see the [OutputHub benchmark handoff](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37).
+
 ## Cache layout
 
 All Isaac Sim runtime state persists under `${WS_PATH}/isaac-sim/` on the host. `WS_PATH` resolves to the repo root, so this is `isaac-sim/` in your checkout. It is gitignored and kept out of the docker build context by `.dockerignore`:
@@ -376,9 +379,13 @@ Enable the pre-push hook once per clone with `git config --local core.hooksPath 
 
 See [doc/test/TEST.md](doc/test/TEST.md).
 
+For a manual CI run, set `groups` to a comma-separated list such as `gui,stream`. CI includes the `docs` group automatically.
+
 Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headless`, `docs`): a pytest module sets `pytestmark = pytest.mark.<group>` (run one group with `pytest -m <group>`), a bats spec carries `# bats file_tags=<group>`. A test with no group fails collection. `test/pytest-baseline.txt` keeps one floor per group. See the group table in TEST.md.
 
 The GUI runtime test uses Xvfb with GLX in Docker to trigger the Cube menu action and verify the new USD prim. See the [local test commands](doc/test/TEST.md#gui-runtime-428).
+
+For GUI changes, attach a screenshot or recording showing the loaded scene and include the command, GPU model and driver version. See the [contributor guide](CONTRIBUTING.md).
 
 The `stream-smoke` GPU job connects a client and checks that the stream stays alive. The `stream-visual-e2e` GPU job checks that Chromium receives advancing frames showing the red test cube.
 
