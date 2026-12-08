@@ -1,6 +1,6 @@
 # TEST.md
 
-**247 tests** total (bats). Hosted pytest collects **1275 tests**.
+**249 tests** total (bats). Hosted pytest collects **1275 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 113 | 1080 | 58 | 1251 |
+| core | 115 | 1080 | 58 | 1253 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
@@ -402,7 +402,7 @@ Behavioral guard for `test/assert_pytest_baseline.sh --gpu` (owv#55 second axis;
 | `assert_pytest_baseline --gpu isolates the GPU pytest run in its own compose project (PROJECT_NAME, owv#55)` | Runs the script against a stub `run.sh` (records argv) + a fake `.env.generated`, and asserts the `-t test` invocation NO LONGER carries `--instance` and that the distinct `BASELINE_PROJECT` was written into `.env.generated` before `run.sh` fired — placing the GPU pytest tier in a non-default, isolated compose project so `_app_cleanup`'s project-wide teardown can never reap a co-hosted manual `stream` container. |
 | `assert_pytest_baseline --gpu defaults the baseline project to <derived>-baseline when BASELINE_PROJECT is unset (owv#55)` | With the override unset, the pinned project defaults to a dedicated `<derived>-baseline` (`alice-isaac-baseline`, derived from the cache's own `PROJECT_NAME`), still distinct from the default project. |
 
-## test/bats/smoke/assert_pytest_baseline_gpu_spec.bats (4)
+## test/bats/smoke/assert_pytest_baseline_gpu_spec.bats (6)
 
 A stub container runner supplies the JUnit report to `test/assert_pytest_baseline.sh --gpu`.
 
@@ -411,7 +411,9 @@ A stub container runner supplies the JUnit report to `test/assert_pytest_baselin
 | `GPU baseline requires a container JUnit report` | Fails when the runner exits without writing a report. |
 | `GPU baseline requires at least one passing test` | Rejects a report where all collected tests were skipped. |
 | `GPU baseline enforces the in-container collection floor` | Rejects a passing suite whose collection count is below the GPU floor. |
-| `GPU baseline counts the container report once in the aggregate` | Checks the pass count and the sum of hosted and GPU counts for a partially skipped suite. |
+| `GPU baseline accepts a partially skipped suite at its collection floor` | At a floor of three, a report with one skip and two passes succeeds and reports two passes. |
+| `GPU baseline rejects test failures even when other tests pass` | A failure blocks a suite that meets the floor and has passing tests. |
+| `GPU baseline rejects test errors even when other tests pass` | A JUnit error independently blocks the same suite. |
 
 ## test/bats/smoke/checkout_identity_spec.bats (18)
 
@@ -650,7 +652,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 
 ### test/integration/pytest/
 
-The GPU suite collects **56 tests**, all run inside the Isaac test container. `test/assert_pytest_baseline.sh --gpu` requires at least one pass, enforces the collection floor and checks the cross-runner aggregate. Both directories under `test/integration/` are collected.
+The GPU suite collects **58 tests** across both directories under `test/integration/`. `test/assert_pytest_baseline.sh --gpu` runs them inside the Isaac test container. The JUnit report must meet the GPU collection floor, include at least one pass and contain zero failures and errors.
 
 For `test/integration/pytest/`, the terminal summary prints a `[FILE-TIMING]` row per file and a `TOTAL` row. Each row splits elapsed time, including fixture setup and teardown, into Kit construction (`kit_boot_sec`) and the remaining time (`test_body_sec`). Set `KIT_TIMING_JSON` to a file path to save the same measurements.
 

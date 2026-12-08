@@ -430,6 +430,8 @@ The scoped `core-gpu-pythontests-core` and `core-gpu-pythontests-sensors` CI job
 
 Run pytest against `test/integration/` to include both the GPU integration tests and the [no-ROS checks](test/integration/no_ros/README.md).
 
+`./test/assert_pytest_baseline.sh --gpu` checks the GPU JUnit report independently. The run must meet `GPU_INTEGRATION_BASELINE`, pass at least one test and report zero failures and errors.
+
 The headless camera test checks the stdout markers `[BOOT OK]`, `[CAMERA PRIM]` and `[EXIT CLEAN]`. The driver closes Kit with exit code 0 on success. On a lifecycle exception, it prints the traceback and flushes output before closing with exit code 1. See [doc/test/TEST.md](doc/test/TEST.md).
 
 ## Promoting a release candidate

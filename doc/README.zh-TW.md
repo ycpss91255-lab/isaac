@@ -430,6 +430,8 @@ CI 的 `core-gpu-pythontests-core` 與 `core-gpu-pythontests-sensors` 工作並�
 
 對 `test/integration/` 執行 pytest，即可一併執行 GPU 整合測試與 [無 ROS 驗證](../test/integration/no_ros/README.md)。
 
+`./test/assert_pytest_baseline.sh --gpu` 會單獨檢查 GPU 的 JUnit 報表。收集數須達 `GPU_INTEGRATION_BASELINE`，至少一項通過，失敗與錯誤數皆須為零。
+
 無頭相機測試會檢查 stdout 中的 `[BOOT OK]`、`[CAMERA PRIM]` 和 `[EXIT CLEAN]` 標記。Driver 成功時以結束碼 0 關閉 Kit。生命週期中若發生例外，會先印出 traceback 並寫出緩衝區中的輸出，再以結束碼 1 關閉 Kit。詳見 [doc/test/TEST.md](test/TEST.md)。
 
 ## 將候選版升為正式版

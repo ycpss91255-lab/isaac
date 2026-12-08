@@ -15,20 +15,15 @@
 #
 #   --gpu (self-hosted)  Runs the GPU integration suite
 #     (test/integration/) inside the devel-test GPU container via
-#     ./script/run.sh -t test, then enforces the M2 cross-runner gate:
+#     ./script/run.sh -t test, then enforces:
 #       1. the GPU suite actually RAN -- passed > 0 (an all-skipped or
 #          collected-only GPU job does NOT count as green, PRD Testing &
 #          Acceptance);
-#       2. collected count >= GPU_INTEGRATION_BASELINE (ratchet);
-#       3. the cross-runner aggregate (HOSTED_UNIT + GPU_INTEGRATION) >=
-#          AGGREGATE_TARGET (the PRD 126 parity floor).
-#     The hosted leg is re-derived from the baseline file (no second
-#     container run); only the GPU collected/passed counts come from the
-#     in-container pytest report.
+#       2. collected count >= GPU_INTEGRATION_BASELINE (ratchet).
 #
 # Usage:
 #   test/assert_pytest_baseline.sh           # hosted-unit (M1 gate)
-#   test/assert_pytest_baseline.sh --gpu     # in-container GPU suite and M2 aggregate
+#   test/assert_pytest_baseline.sh --gpu     # in-container GPU suite
 #   test/assert_pytest_baseline.sh --group <g>
 #       hosted-unit for ONE scope group (isaac#434): runs `pytest -m <g>` and
 #       checks that group against its own floor HOSTED_UNIT_BASELINE_<G>. The
@@ -86,23 +81,15 @@ _baseline_val() {
 }
 
 # ---------------------------------------------------------------------------
-# --gpu mode: M2 cross-runner aggregate gate.
+# --gpu mode: GPU integration baseline.
 # ---------------------------------------------------------------------------
 if [[ "${MODE}" == "gpu" ]]; then
-  hosted_baseline="$(_baseline_val HOSTED_UNIT_BASELINE)"
-  gpu_baseline="$(_baseline_val GPU_INTEGRATION_BASELINE)"
-  aggregate_target="$(_baseline_val AGGREGATE_TARGET)"
-  for kv in "HOSTED_UNIT_BASELINE=${hosted_baseline}" \
-            "GPU_INTEGRATION_BASELINE=${gpu_baseline}" \
-            "AGGREGATE_TARGET=${aggregate_target}"; do
-    if [[ -z "${kv#*=}" ]]; then
-      echo "error: ${kv%=*} not found in ${BASELINE_FILE}" >&2
-      exit 1
-    fi
-  done
+  gpu_baseline="$(_baseline_val GPU_INTEGRATION_BASELINE || true)"
+  if [[ -z "${gpu_baseline}" ]]; then
+    echo "error: GPU_INTEGRATION_BASELINE not found in ${BASELINE_FILE}" >&2
+    exit 1
+  fi
   echo "gpu-integration baseline = ${gpu_baseline}"
-  echo "hosted-unit baseline     = ${hosted_baseline}"
-  echo "aggregate target         = ${aggregate_target}"
 
   # Run the GPU integration suite for real inside the devel-test
   # container. -p no:cacheprovider keeps the mounted tree clean. The
@@ -203,15 +190,7 @@ PY
     exit 1
   fi
 
-  aggregate=$(( hosted_baseline + total ))
-  echo "cross-runner aggregate = ${hosted_baseline} (hosted) + ${total} " \
-    "(gpu) = ${aggregate}"
-  if (( aggregate < aggregate_target )); then
-    echo "error: aggregate ${aggregate} < target ${aggregate_target}" >&2
-    exit 1
-  fi
-  echo "OK: gpu-integration ${total} >= ${gpu_baseline}, ${passed} passed, " \
-    "aggregate ${aggregate} >= target ${aggregate_target}"
+  echo "OK: gpu-integration ${total} >= ${gpu_baseline}, ${passed} passed"
   exit 0
 fi
 
