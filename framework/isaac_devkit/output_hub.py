@@ -1,4 +1,4 @@
-"""Python-mode output hub (isaac#365).
+"""Output hub for Python callbacks (isaac#365).
 
 The hub fans simulation data out to registered callbacks. Each source is a
 ``(name, kind, reader)`` tuple; ``reader()`` performs the (GPU to CPU)

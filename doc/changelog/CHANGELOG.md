@@ -55,6 +55,8 @@
 - **自架 GPU 作業隔離 Kit 與 CUDA 運算快取（isaac#260）。** 每次執行依 Isaac Sim 標籤與 NVIDIA 驅動版本選取種子，複製到專屬目錄。成功時取得鎖並以整個目錄替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 `final_acceptance` 或設定 `ISAAC_CI_COLD_CACHE=1` 時從空快取啟動，結束後丟棄。Runner 清理超過一天的殘留執行目錄，保留最近兩組鍵值。本次修訂新增 12 個 core Bats 案例，GPU 作業規格由 16 增至 28 項，core 由 129 增至 141 項，Bats 總數由 239 增至 251 項。
 
 ### Removed
+
+- **移除 `output_mode.py` 與 `ISAAC_OUTPUT_MODE`（isaac#593）。** `setup_output` 固定使用 Python callback，移除 `environ` 參數與回傳物件上的 `mode` 屬性。設定舊環境變數已無作用，包括原本會觸發 `ValueError` 的 `ros` 與 `both`。
 - **移除 standalone 腳本已無呼叫端的 `run_and_exit`（isaac#587）。** 最後兩個 ROS 2 腳本已在 #429 移除。以一項防止重新匯出此函式的測試取代四項舊測試。
 - **移除 `src/script/isaac_driver.py` 相容層（isaac#645）。** 無頭相機整合測試改從 `isaac_devkit.driver` 匯入 `IsaacDriver`。原本使用 `parse_livestream_env` 或 `resolve_repo_relative_usd` 的呼叫端也可從同一模組匯入。
 - **移除從場景 YAML 建立感測器的設定、腳本與公開入口（isaac#612）。** 先前透過 `RtxCamera` 建立自訂相機與 RealSense D455 的 YAML 流程（isaac#584）也已移除。請在 sim_asset TOML 中定義感測器，由 asset_converter 寫入 USD。場景、機器人或物件若仍宣告 `sensors`，載入時會拋出 `ValueError`。GPU 整合測試從光達的預設 GMO 輸出驗證距離與仰角。新增一項 core 回歸測試，確認缺少掃描完成旗標時仍可驗證有效距離。Hosted 測試共 1187 項（core 997 項），GPU 整合測試共 49 項。

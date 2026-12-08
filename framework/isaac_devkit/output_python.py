@@ -1,4 +1,4 @@
-"""Experimental RTX and physics sensor readers for Python output mode.
+"""Experimental RTX and physics sensor readers for Python output callbacks.
 
 臨時修補：待 IsaacSim#960 官方 API 提供逐影格／逐掃描的代表時間或步號。
 

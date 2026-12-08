@@ -1,11 +1,8 @@
 """Single output entry point for Python callbacks.
 
-``setup_output`` resolves the mode and wires the matching path:
-
-* ``python``: Isaac-side readers (:mod:`isaac_devkit.output_python`) feed
-  an :class:`~isaac_devkit.output_hub.OutputHub`; consumers register
-  callbacks and the caller invokes :meth:`Output.step` once per
-  ``app.update()``.
+:func:`setup_output` connects Isaac-side readers (:mod:`isaac_devkit.output_python`)
+to an :class:`~isaac_devkit.output_hub.OutputHub`. Consumers register callbacks
+and the caller invokes :meth:`Output.step` once per ``app.update()``.
 
 Import safety (ADR-0017 section 8 / ADR-0023): no Isaac or ROS import at
 module top; the Isaac-side readers are imported inside :func:`setup_output`.
@@ -14,7 +11,6 @@ module top; the Isaac-side readers are imported inside :func:`setup_output`.
 from collections import namedtuple
 
 from isaac_devkit.output_hub import OutputHub
-from isaac_devkit.output_mode import resolve_output_mode
 
 CameraOutput = namedtuple(
     "CameraOutput", "name prim width height depth", defaults=(False,)
@@ -35,8 +31,7 @@ def make_python_sources(cameras, joint, imu, lidars_3d=(), lidars_2d=()):
 class Output:
     """Handle returned by :func:`setup_output`."""
 
-    def __init__(self, mode, hub, sources):
-        self.mode = mode
+    def __init__(self, hub, sources):
         self._hub = hub
         self._sources = sources
 
@@ -57,23 +52,16 @@ class Output:
         self._hub.emit(stamp, self._sources, physics_step=physics_step)
 
 
-def setup_output(
-    environ=None, *, cameras=(), joint=None, imu=None, lidars_3d=(), lidars_2d=()
-):
-    """Wire the output path chosen by ``ISAAC_OUTPUT_MODE``.
+def setup_output(*, cameras=(), joint=None, imu=None, lidars_3d=(), lidars_2d=()):
+    """Connect sensor readers to Python callbacks.
 
     Args:
-        environ: Mapping for the mode lookup (default ``os.environ``).
         cameras: Iterable of :class:`CameraOutput`.
         joint: Optional :class:`JointOutput` (articulation root prim).
         imu: Optional :class:`ImuOutput` (existing ``IsaacImuSensor`` prim).
         lidars_3d: Iterable of :class:`Lidar3dOutput` for RTX lidar point clouds.
         lidars_2d: Iterable of :class:`Lidar2dOutput` for planar RTX lidar scans.
-
-    Raises:
-        ValueError: ``ISAAC_OUTPUT_MODE`` holds an invalid value.
     """
-    mode = resolve_output_mode(environ)
     cameras = tuple(cameras)
     lidars_3d = tuple(lidars_3d)
     lidars_2d = tuple(lidars_2d)
@@ -81,4 +69,4 @@ def setup_output(
         sources = make_python_sources(cameras, joint, imu, lidars_3d, lidars_2d)
     else:
         sources = make_python_sources(cameras, joint, imu)
-    return Output(mode, OutputHub(), sources)
+    return Output(OutputHub(), sources)

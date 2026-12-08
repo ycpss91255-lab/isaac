@@ -316,7 +316,6 @@ def _compare(legacy_dir, new_dir):
 
 def _capture(args):
     os.environ["ISAAC_LIVESTREAM"] = "0"
-    os.environ["ISAAC_OUTPUT_MODE"] = "python"
     sys.path.insert(0, str(args.repo_root.resolve() / "framework"))
 
     app = None

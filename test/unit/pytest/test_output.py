@@ -1,5 +1,7 @@
-"""setup_output single entry, python mode (isaac#365 / #366)."""
+"""Tests for the Python callback output API."""
 
+import importlib
+import inspect
 import sys
 from pathlib import Path
 
@@ -26,7 +28,7 @@ def test_spec_defaults():
     assert ImuOutput("imu", "/World/Robot/imu").name == "imu"
 
 
-def test_python_mode_builds_python_sources(monkeypatch):
+def test_setup_output_builds_python_sources(monkeypatch):
     seen = {}
 
     def fake_sources(cameras, joint, imu):
@@ -35,19 +37,27 @@ def test_python_mode_builds_python_sources(monkeypatch):
 
     monkeypatch.setattr(output, "make_python_sources", fake_sources)
     cam = CameraOutput("cam", "/World/Cam", 640, 480)
-    out = setup_output({"ISAAC_OUTPUT_MODE": "python"}, cameras=[cam])
-    assert out.mode == "python"
+    setup_output(cameras=[cam])
     assert seen == {"cameras": (cam,), "joint": None, "imu": None}
 
 
-def test_unset_defaults_to_python(monkeypatch):
-    monkeypatch.setattr(output, "make_python_sources", lambda *a: [])
-    assert setup_output({}).mode == "python"
+@pytest.mark.parametrize("value", ["ros", "both"])
+def test_setup_output_ignores_output_mode(monkeypatch, value):
+    monkeypatch.setenv("ISAAC_OUTPUT_MODE", value)
+    out = setup_output()
+    out.step(0.0)
 
 
-def test_invalid_mode_raises_value_error():
-    with pytest.raises(ValueError, match="both"):
-        setup_output({"ISAAC_OUTPUT_MODE": "both"})
+def test_output_mode_module_is_absent():
+    with pytest.raises(ModuleNotFoundError) as exc:
+        importlib.import_module("isaac_devkit.output_mode")
+    assert exc.value.name == "isaac_devkit.output_mode"
+
+
+def test_setup_output_accepts_only_keyword_sensor_parameters():
+    params = inspect.signature(setup_output).parameters
+    assert set(params) == {"cameras", "joint", "imu", "lidars_3d", "lidars_2d"}
+    assert all(p.kind == inspect.Parameter.KEYWORD_ONLY for p in params.values())
 
 
 def test_step_emits_to_registered_consumers(monkeypatch):
@@ -57,7 +67,7 @@ def test_step_emits_to_registered_consumers(monkeypatch):
             "names": ["a"], "positions": [0.0],
             "velocities": [0.0], "efforts": [0.0]})],
     )
-    out = setup_output({})
+    out = setup_output()
     got = []
     out.register(got.append, kinds=["joint_state"])
     out.step(3.0, physics_step=180)
@@ -73,15 +83,10 @@ def test_unregister_stops_delivery(monkeypatch):
                          "names": [], "positions": [],
                          "velocities": [], "efforts": []})],
     )
-    out = setup_output({})
+    out = setup_output()
     cb = lambda frame: None  # noqa: E731
     out.register(cb)
     out.step(0.0, physics_step=0)
     out.unregister(cb)
     out.step(1.0, physics_step=60)
     assert calls == [1]
-
-
-def test_ros_mode_raises_value_error():
-    with pytest.raises(ValueError, match="ISAAC_OUTPUT_MODE"):
-        setup_output({"ISAAC_OUTPUT_MODE": "ros"})
