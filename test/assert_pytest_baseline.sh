@@ -194,9 +194,6 @@ PY
   exit 0
 fi
 
-# ---------------------------------------------------------------------------
-# default mode: hosted-unit M1 gate.
-# ---------------------------------------------------------------------------
 baseline="$(_baseline_val HOSTED_UNIT_BASELINE)"
 if [[ -z "${baseline}" ]]; then
   echo "error: HOSTED_UNIT_BASELINE not found in ${BASELINE_FILE}" >&2
