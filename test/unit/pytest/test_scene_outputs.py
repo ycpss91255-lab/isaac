@@ -54,7 +54,7 @@ def test_depth_camera_reports_each_requested_output(selection, monkeypatch, caps
     import numpy as np
     from pxr import Sdf, Usd, UsdGeom, UsdRender
 
-    from isaac_devkit import output, run_scene
+    from isaac_devkit import output, run_scene, scene_outputs
     from isaac_devkit.driver import IsaacDriver
     from isaac_devkit.output_hub import Reading
 
@@ -72,23 +72,41 @@ def test_depth_camera_reports_each_requested_output(selection, monkeypatch, caps
         for camera in cameras:
             kind = "depth" if camera.depth else "rgb"
             shape = (2, 3) if camera.depth else (2, 3, 3)
-            read = Mock(return_value=Reading(np.ones(shape), 1.5, 90, True))
+            read = Mock(side_effect=[
+                Reading(np.ones(shape), stamp, step, True)
+                for stamp, step in [(0.5, 30), (1.0, 60), (1.5, 90)]
+            ] + [None])
             sources.append((camera.name, kind, read))
         return sources
 
     def play(driver):
         driver._app = Mock()
-        driver._app.is_running.side_effect = [True, False]
         driver.setup(stage)
+        _, camera, frames = driver.outputs[0]
+        camera.step()
+        camera.step()
+
+        def iterations():
+            yield True
+            assert all(len(buffer) == 0 for buffer in frames.values())
+            yield True
+            yield False
+
+        driver._app.is_running.side_effect = iterations()
         driver.main()
 
+    monkeypatch.setattr(scene_outputs, "monotonic", Mock(side_effect=[1, 2]))
     monkeypatch.setattr(output, "make_python_sources", camera_sources)
     monkeypatch.setattr(IsaacDriver, "run", play)
     run_scene.main(["robot.usda", "--outputs", selection])
 
     records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert [(r["kind"], r.get("prim"), r.get("stamp")) for r in records] == [
-        (kind, path, 1.5) for kind in selection.split(",")
+    kinds = selection.split(",")
+    assert [(r["kind"], r["prim"], r["stamp"]) for r in records[:len(kinds)]] == [
+        (kind, path, 1.5) for kind in kinds
+    ]
+    assert records[len(kinds):] == [
+        {"kind": kind, "prim": path, "status": "waiting for sample"} for kind in kinds
     ]
 
 

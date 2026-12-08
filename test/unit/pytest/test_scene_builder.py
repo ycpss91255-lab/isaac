@@ -27,6 +27,7 @@ def model_root(tmp_path, monkeypatch):
     robot = root / ROBOT_MODEL
     robot.parent.mkdir(parents=True)
     robot.write_text("#usda 1.0")
+    (root / "ground.usd").write_text("#usda 1.0")
 
     obj_dir = root / "object" / "pallet"
     obj_dir.mkdir(parents=True)
@@ -445,6 +446,15 @@ class TestToSpawnSpecs:
         with pytest.raises(ValueError, match=r"ground_overrides\.usd_path.*USD.*sim_asset"):
             scene_builder.load_scene(path, tmp_path)
 
+    def test_ground_usd_not_found(self, repo_root, model_root):
+        scene = _scene_dict(environment={
+            "ground_plane": True,
+            "ground_overrides": {"usd_path": "missing-ground.usd"},
+        })
+        with pytest.raises(FileNotFoundError, match=r"missing-ground\.usd") as error:
+            scene_builder.to_spawn_specs(scene, repo_root)
+        assert f"searched: {model_root}" in str(error.value)
+
     @pytest.mark.parametrize("variant", ["Mesh=low", {"Mesh": 1}, {1: "low"}])
     def test_variant_error_for_invalid_mapping(self, variant, repo_root):
         scene = _scene_dict(robot={"variant": variant})
@@ -457,13 +467,13 @@ class TestToSpawnSpecs:
         assert "ground_plane" not in kinds
         assert kinds[0] == "distant_light"
 
-    def test_ground_plane_spec(self, repo_root):
+    def test_ground_plane_spec(self, repo_root, model_root):
         specs = scene_builder.to_spawn_specs(
             _scene_dict(environment=GROUND_ENVIRONMENT), repo_root
         )
         ground = next(s for s in specs if s.kind == "ground_plane")
         assert ground.prim_path == "/World/ground"
-        assert ground.kwargs["usd_path"] == "ground.usd"
+        assert ground.kwargs["usd_path"] == str(model_root / "ground.usd")
         assert ground.mobility is None
 
     def test_default_light_when_absent(self, repo_root):
@@ -745,7 +755,7 @@ def test_load_scene_rejects_scene_material_before_resolving_models(tmp_path, fie
     ("light", "material_path"),
     ("ground", "visual_material_diffuse"),
 ])
-def test_load_scene_rejects_material_overrides_before_resolving_models(tmp_path, section, key):
+def test_load_scene_rejects_material_overrides_before_resolving_models(repo_root, section, key):
     overrides = {key: None}
     scene = _scene_dict(robot={"model": "missing-robot.usd"})
     if section == "object":
@@ -758,10 +768,10 @@ def test_load_scene_rejects_material_overrides_before_resolving_models(tmp_path,
             "ground_overrides": {"usd_path": "ground.usd", **overrides},
         }
 
-    path = tmp_path / "scene.yaml"
+    path = repo_root / "scene.yaml"
     path.write_text(yaml.safe_dump(scene))
     with pytest.raises(ValueError, match="material.*sim_asset.*asset_converter") as exc:
-        scene_builder.load_scene(path, tmp_path)
+        scene_builder.load_scene(path, repo_root)
     assert "URDF" in str(exc.value) and "USD" in str(exc.value)
 
 
