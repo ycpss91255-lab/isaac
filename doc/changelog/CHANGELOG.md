@@ -5,6 +5,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- 新增 `./script/test --changed` 與 `--all`。啟用 pre-push 後會對推送的分支 commit 執行 lint 與對應的 hosted pytest，失敗時攔下推送（#672）。
 - 新增 GUI 執行時測試（isaac#428）。容器內的 Xvfb 提供 GLX，測試在完整桌面就緒後觸發 `Create/Shape/Cube`，確認 USD stage 新增 Cube，並在就緒逾時時回報。整視窗截圖仍由人工驗證。
 - 四語 README 新增與 NVIDIA 官方 Isaac Sim 映像的比較，說明容器身分與快取、Kit 啟動、執行模式、driver 對接點和開發測試工具（#473）。
 - **以已知牆面驗證光達輸出，補上 hosted 接線測試（isaac#578）。** GPU 測試逐值核對同一幀官方 annotator 的有效 XYZ，並用 8 公尺偏置牆驗證 3D 點雲與 2D 距離、角度。Hosted 測試涵蓋兩種光達單獨與同時註冊、巢狀與直接指定的感測器路徑，以及路徑錯誤。Hosted 基準由 1200 增至 1205（core 由 1010 增至 1015），GPU 由 51 增至 54。

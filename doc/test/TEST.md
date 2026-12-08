@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1285 tests**.
+**275 tests** total (bats). Hosted pytest collects **1292 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1078 | 56 | 1275 |
+| core | 141 | 1085 | 56 | 1282 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
@@ -558,6 +558,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 
 | File | Collected | Scope |
 |------|:---------:|-------|
+| `test_local_checks.py` | 7 | `core` (#672). Local Git fixtures check docs, stream and shared changes, full hosted selection, and the receiving ref after successful or rejected pushes from a different checked-out branch. |
 | `test_gui_readiness.py` | 4 | `gui`. Waits for the Cube menu and both windows, and classifies each missing prerequisite as a readiness timeout. |
 | `test_gui_runtime_cleanup.py` | 4 | `gui`. Checks that success, run failure, SIGINT and SIGTERM preserve the expected exit status and remove only the two tags built by that run. |
 | `test_gpu_vram_labels.py` | 22 | `core`. Checks the ten expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). |

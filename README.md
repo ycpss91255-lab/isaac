@@ -351,6 +351,10 @@ cap = "MKNOD"
 
 ## Smoke Tests
 
+Run `./script/test --changed` for local lint and the affected hosted pytest groups (docs always runs), or `./script/test --all` for the full hosted suite. The changed check compares the working tree, including new non-ignored paths, with the merge base of `HEAD` and `origin/main`. Set `ISAAC_TEST_BASE` to use a different base. Docker is required.
+
+Enable the pre-push hook once per clone with `git config --local core.hooksPath .githooks`. It checks each outgoing branch commit in a temporary worktree. Existing branches use the remote tip as the base, new branches use `<remote>/main`, and `ISAAC_TEST_BASE` overrides either. A lint or test failure stops the push.
+
 See [doc/test/TEST.md](doc/test/TEST.md).
 
 Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headless`, `docs`): a pytest module sets `pytestmark = pytest.mark.<group>` (run one group with `pytest -m <group>`), a bats spec carries `# bats file_tags=<group>`. A test with no group fails collection. `test/pytest-baseline.txt` keeps one floor per group. See the group table in TEST.md.

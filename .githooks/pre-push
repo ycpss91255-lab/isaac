@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Test the commit Git will send, including pushes from a different checkout.
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+remote=$1
+while read -r _local_ref local_oid remote_ref remote_oid; do
+  [[ $remote_ref == refs/heads/* && ! $local_oid =~ ^0+$ ]] || continue
+  if [[ $remote_oid =~ ^0+$ ]]; then
+    base=${ISAAC_TEST_BASE:-refs/remotes/$remote/main}
+  else
+    base=${ISAAC_TEST_BASE:-$remote_oid}
+  fi
+
+  (
+    snapshot=$(mktemp -d)
+    trap 'git -C "$root" worktree remove --force "$snapshot" || rmdir "$snapshot"' EXIT
+    git -C "$root" worktree add --quiet --detach "$snapshot" "$local_oid"
+    cd "$snapshot"
+    ISAAC_TEST_BASE=$base "$root/script/test" --changed </dev/null
+  )
+done

@@ -77,10 +77,11 @@ def test_local_selection(repo, mode, path, expected):
     git(repo, "add", path)
     git(repo, "commit", "-m", "topic change")
     result = subprocess.run(
-        ["bash", "script/test", mode], cwd=repo, text=True, capture_output=True
+        ["bash", "script/test", mode], cwd=repo, text=True, capture_output=True, check=False
     )
     assert result.returncode == 0, result.stderr
-    assert {line[4:] for line in result.stdout.splitlines() if line.startswith("ran ")} == expected
+    executed = {line[4:] for line in result.stdout.splitlines() if line.startswith("ran ")}
+    assert executed == expected
 
 
 @pytest.mark.parametrize("failure", ["lint", "test", None])

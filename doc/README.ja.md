@@ -351,6 +351,10 @@ cap = "MKNOD"
 
 ## Smoke Tests
 
+`./script/test --changed` はローカルの lint と変更に対応する hosted pytest のグループを実行します。docs は毎回実行します。`./script/test --all` は hosted テストをすべて実行します。変更範囲は `HEAD` と `origin/main` の共通祖先から作業ツリーまでで、無視対象外の新規パスも含みます。基準は `ISAAC_TEST_BASE` で変更できます。どちらも Docker が必要です。
+
+クローンごとに `git config --local core.hooksPath .githooks` を一度実行すると pre-push が有効になります。フックは送信する各ブランチのコミットを一時 worktree で検査します。既存ブランチではリモート側の先端、新規ブランチでは `<remote>/main` を基準とし、どちらも `ISAAC_TEST_BASE` で上書きできます。lint またはテストに失敗すると push は中止されます。
+
 詳細は [doc/test/TEST.md](test/TEST.md) を参照。
 
 すべてのテストはちょうど 1 つの範囲グループ（`core`、`gui`、`stream`、`headless`、`docs`）に属します。pytest モジュールは `pytestmark = pytest.mark.<グループ>`（1 グループだけ実行するには `pytest -m <グループ>`）、bats spec は `# bats file_tags=<グループ>` を書きます。グループのないテストは収集時に失敗します。`test/pytest-baseline.txt` にはグループごとの下限があります。件数は TEST.md のグループ表を参照。

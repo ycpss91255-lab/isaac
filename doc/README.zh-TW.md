@@ -351,6 +351,10 @@ cap = "MKNOD"
 
 ## Smoke Tests
 
+執行 `./script/test --changed` 會跑本機 lint 及受變更影響的 hosted pytest 組別，每次都包含 docs。`./script/test --all` 會跑完整 hosted 套件。變更範圍以 `HEAD` 與 `origin/main` 的共同祖先比對工作樹，包含未被忽略的新增路徑。可用 `ISAAC_TEST_BASE` 指定其他基準。兩種模式都需要 Docker。
+
+每個 clone 執行一次 `git config --local core.hooksPath .githooks` 即可啟用 pre-push。Hook 會在暫存 worktree 檢查每個要推送的分支 commit。現有分支以遠端分支尖端為基準，新分支使用 `<remote>/main`，兩者均可用 `ISAAC_TEST_BASE` 覆寫。lint 或測試失敗即停止推送。
+
 詳見 [doc/test/TEST.md](test/TEST.md)。
 
 每個測試只屬於一個範圍組別（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模組設 `pytestmark = pytest.mark.<組別>`（用 `pytest -m <組別>` 只跑一組），bats spec 寫 `# bats file_tags=<組別>`。沒有組別的測試會讓收集失敗。`test/pytest-baseline.txt` 每組各有一個下限。各組數量見 TEST.md 的組別表。
