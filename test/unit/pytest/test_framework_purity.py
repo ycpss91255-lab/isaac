@@ -47,7 +47,7 @@ def test_lint_reports_application_terms_in_contract(checkout, path, term):
 
 
 def test_lint_ignores_files_outside_contract(checkout):
-    for path in ("src/example.py", "framework/README.md", "framework/isaac_devkit/cache.txt"):
+    for path in ("script/example.py", "framework/README.md", "framework/isaac_devkit/cache.txt"):
         file = checkout / path
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text("# forklift\n")
