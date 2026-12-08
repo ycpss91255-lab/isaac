@@ -9,11 +9,12 @@ pytestmark = pytest.mark.docs
 _ROOT = Path(__file__).resolve().parents[3]
 
 
-@pytest.mark.parametrize("readme", [
-    "README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md",
+@pytest.mark.parametrize("guide", [
+    "doc/operations.md", "doc/operations.zh-TW.md", "doc/operations.zh-CN.md",
+    "doc/operations.ja.md",
 ])
-def test_documented_stream_overrides(readme):
-    text = (_ROOT / readme).read_text(encoding="utf-8")
+def test_documented_stream_overrides(guide):
+    text = (_ROOT / guide).read_text(encoding="utf-8")
     blocks = re.findall(r"^```yaml\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
     configs = [config for config in map(yaml.safe_load, blocks) if isinstance(config, dict)]
     assert any(config.get("physics_engine") == "newton" for config in configs)
