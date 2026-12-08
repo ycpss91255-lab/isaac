@@ -128,7 +128,6 @@ class TestParseLivestreamSimulationApp:
 
 @pytest.fixture
 def host_yaml(tmp_path, monkeypatch):
-    """Point endpoint resolution at an isolated host config and the repo parser."""
     path = tmp_path / "host.yaml"
     monkeypatch.setenv("HOST_YAML_FILE", str(path))
     monkeypatch.setenv("HOST_YAML_LIB", str(HOST_YAML_LIB))

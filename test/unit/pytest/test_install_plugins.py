@@ -10,7 +10,6 @@ INSTALLER = Path(__file__).resolve().parents[3] / "script/docker/install_plugins
 
 @pytest.fixture
 def install(tmp_path, monkeypatch):
-    """Run the build helper with GitHub shorthand redirected to local fixtures."""
     git_config = tmp_path / "gitconfig"
     git_config.write_text(
         f'[url "{tmp_path.as_uri()}/"]\n'

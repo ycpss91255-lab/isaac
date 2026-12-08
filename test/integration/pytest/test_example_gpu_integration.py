@@ -100,7 +100,6 @@ def _dump(result) -> None:
 
 @pytest.fixture(scope="module")
 def example_run(tmp_path_factory):
-    """Boot the Jetbot scene headless once (module-scoped, retry<=1)."""
     robot_usd = fetch_test_asset("jetbot")
     result = _run_with_retry(robot_usd, tmp_path_factory.mktemp("jetbot"))
     if not _boot_succeeded(result):

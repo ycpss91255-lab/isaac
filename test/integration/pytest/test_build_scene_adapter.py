@@ -47,7 +47,6 @@ def _run_adapter(robot_usd, object_usd, *extra_args):
 
 @pytest.fixture(scope="module")
 def adapter_run():
-    """Spawn the Jetbot + cube scene via the framework adapter once."""
     return _run_adapter(fetch_test_asset("jetbot"), fetch_test_asset("nvidia_cube"))
 
 

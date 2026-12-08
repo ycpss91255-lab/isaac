@@ -22,7 +22,6 @@ GROUND_ENVIRONMENT = {
 
 @pytest.fixture
 def model_root(tmp_path, monkeypatch):
-    """Mount a temporary model repository through MODEL_PATH."""
     root = tmp_path / "sim_asset"
     robot = root / ROBOT_MODEL
     robot.parent.mkdir(parents=True)
@@ -38,7 +37,6 @@ def model_root(tmp_path, monkeypatch):
 
 @pytest.fixture
 def repo_root(tmp_path, model_root):
-    """Create the scene repository alongside the mounted models."""
     root = tmp_path / "isaac"
     (root / "model" / "usd" / "object" / "pallet").mkdir(parents=True)
     return root

@@ -12,7 +12,6 @@ const deadline = start + budgetMs;
 const result = { pass: false, attemptCount: 0, attempts: [] };
 mkdirSync(out, { recursive: true });
 
-// This runs in each new document before the viewer creates its peer.
 function observePeer() {
   window.RTCPeerConnection = class extends window.RTCPeerConnection {
     constructor(...args) {
@@ -44,7 +43,6 @@ function capture() {
   const context = canvas.getContext('2d', { willReadFrequently: true });
   context.drawImage(video, 0, 0, canvas.width, canvas.height);
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  // Encode in chunks small enough for fromCharCode's argument limit.
   let bytes = '';
   for (let i = 0; i < pixels.length; i += 8192) {
     bytes += String.fromCharCode(...pixels.subarray(i, i + 8192));

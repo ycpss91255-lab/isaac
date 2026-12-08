@@ -1,8 +1,4 @@
 # managed by template: line endings begin (do not remove)
-# Text files are LF in the repository and in every checkout, whatever the
-# local core.autocrlf is. This block is template-owned and is rewritten on
-# upgrade: put a repo's own rules BELOW the end marker, where they win
-# (the last matching line decides).
 * text=auto eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
