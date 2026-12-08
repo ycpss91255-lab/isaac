@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1352 tests**.
+**250 tests** total (bats). Hosted pytest collects **1360 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -20,7 +20,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
-| docs | 0 | 155 | 0 | 155 |
+| docs | 0 | 163 | 0 | 163 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the six wiring tests by node ID. Both the GPU boot check (#461) and `gate` depend on this hosted job.
 
@@ -50,7 +50,7 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest test/integration/pytes
 A local filesystem remote received a dry-run push of a branch with one comment
 added to `script/host_yaml.sh`. With the standard `python:3.12` image already
 present, `git -c core.hooksPath=.githooks push --dry-run origin HEAD` took
-65.48 seconds (one wall-clock sample, exit 0). The hook now checks 59 stream and 155
+65.48 seconds (one wall-clock sample, exit 0). The hook now checks 59 stream and 163
 docs tests against their group floors. The 1–2 minute target includes
 worktree creation, Docker startup, dependency installation and cleanup.
 
@@ -692,7 +692,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_adr_drop_isaac_lab.py` | 3 | `docs`. Checks the replacement backend and URDF owner in ADR-0026, the amendment in ADR-0017 and the archived ROS templates. |
 | `test_adr_layout.py` | 6 | `docs`. Guards the nested workspace against files outside its script directory, resolves local links in the retained decisions, and checks the base-contract link in all four README languages. |
 | `test_no_ros_isaaclab_residue.py` | 8 | `docs` (#475, #576). Checks that the convergence PRD draft is absent and scans tracked text files for its filename stem, excluding the changelog and this test inventory. Checks that the retired Action Graph guide is absent and scans active repository text files for references to it. Checks the no-ROS integration README for ROS and Isaac Lab terms, the image smoke test for the ROS extension, and both UID matrix files for the Lab path variable. |
-| `test_readme_multi_instance.py` | 24 | `docs`. Six checks per language (isaac#289) cover the link from the first-launch guide, the ADR-0019 and multi_run#15 links, per-instance cache and project guidance, headless ports, and the absence of personal identifiers. |
+| `test_readme_multi_instance.py` | 32 | `docs`. Eight checks per language (isaac#289, isaac#754) cover slug naming and lookup in the first-launch guide, both naming formats in the operations guide, the link between the guides, the ADR-0019 and multi_run#15 links, per-instance cache and project guidance, headless ports, and the absence of personal identifiers. |
 | `test_no_ai_attribution.py` | 30 | PR commit checks (isaac#413, isaac#414). Clean commits, ordinary mentions, and human co-author names containing Claude pass. Model names and versions, anthropic.com co-author, author, or committer addresses, generation notices (including Markdown links), and session trailers flag the offending commit SHAs. Coverage includes indentation, mixed case, and versions written without a space (`Claude Sonnet4.5`, `Claude Opus4`, and `Claude-3`). With a stubbed git log, an empty range succeeds and an invalid range reports an error with exit code 2. Omitting both the range and `--stdin` is a usage error. |
 | `test_model_mount_docs.py` | 4 | `docs`. Checks that the model mount section of each README links to the asset repository alongside `just run scene` and `MODEL_PATH`. The full mount guide lives in `doc/operations*.md`. |
 | `test_standalone_scripts.py` | 2 | Checks that the retired nested script directory stays absent and tracked Python files contain no references to the retired control extension. |
