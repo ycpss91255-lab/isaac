@@ -157,6 +157,7 @@ Kit 每次啟動都會印出幾種不影響執行的警告：
 ## 掛載本機 USD 模型
 
 掛載存放 USD 模型的目錄，例如 [sim_asset](https://github.com/ycpss91255-lab/sim_asset) 或 `asset_converter` 的輸出目錄。場景 YAML 的模型路徑若為相對路徑，會依 `MODEL_PATH` 由左至右搜尋各個容器內目錄。
+請將場景 YAML 放在自己的專案中，並將 `robot.model` 設為機器人 USD 相對於 `MODEL_PATH` 中某個目錄的路徑。
 
 若場景 YAML 設有 `environment.ground_plane: true`，請在 `environment.ground_overrides.usd_path` 填入地面的 USD 路徑。例如，可轉換 `sim_asset` 的 `env/room/ground` 模型，再填入匯出的 USD 路徑。省略路徑會引發 `ValueError`。請移除舊的 `ground_overrides.size` 設定，改在資產中定義尺寸。
 
@@ -308,6 +309,8 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 out.step()
 ```
 
+每步成本的量測方法與重跑步驟見 [OutputHub benchmark 交接紀錄](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)。
+
 ## Cache 路徑
 
 所有 Isaac Sim runtime state 都持久化在 host 端的 `${WS_PATH}/isaac-sim/`。`WS_PATH` 解析為 repo root，所以就是你 checkout 裡的 `isaac-sim/`。它已列入 gitignore，並由 `.dockerignore` 排除在 docker build context 之外：
@@ -376,11 +379,15 @@ cap = "MKNOD"
 
 詳見 [doc/test/TEST.md](test/TEST.md)。
 
+手動執行 CI 時，可在 `groups` 輸入以逗號分隔的組別，例如 `gui,stream`。CI 會自動加入 `docs` 組。
+
 每個測試只屬於一個範圍組別（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模組設 `pytestmark = pytest.mark.<組別>`（用 `pytest -m <組別>` 只跑一組），bats spec 寫 `# bats file_tags=<組別>`。沒有組別的測試會讓收集失敗。`test/pytest-baseline.txt` 每組各有一個下限。各組數量見 TEST.md 的組別表。
 
 GUI 執行時測試在 Docker 內使用含 GLX 的 Xvfb，觸發 Cube 選單動作並確認 USD stage 新增 Cube。詳見[本機測試指令](test/TEST.md#gui-runtime-428)。
 
-stream 組的 `stream-visual-e2e` GPU job 會啟動 stream stage，驗證 Chromium 持續收到能看見紅色測試方塊的影格。
+GUI 變更須附上場景已載入的截圖或錄影，並註明執行指令、GPU 型號與驅動程式版本。詳見[貢獻指南](../CONTRIBUTING.md)。
+
+`stream-smoke` GPU 作業會連接用戶端，確認串流持續運作。`stream-visual-e2e` GPU 作業會驗證 Chromium 持續收到看得見紅色測試方塊的影格。
 
 `core-gpu-pythontests-asset` 工作依序執行 Isaac Sim 官方 `asset` 與 `deprecated` Python 測試，並將兩份 JUnit 報告上傳至 `official-tests-pythontests-asset` 產物。
 

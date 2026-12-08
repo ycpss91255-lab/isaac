@@ -157,6 +157,7 @@ Available GPU memory sets the practical instance count. On a 32607 MiB card, eac
 ## Mounting local USD models
 
 Mount a directory of USD models, such as [sim_asset](https://github.com/ycpss91255-lab/sim_asset) or the output of `asset_converter`. Scene YAML resolves relative model paths under the container directories in `MODEL_PATH`, searching from left to right.
+Keep the scene YAML in your project. Set `robot.model` to the path of the robot USD relative to a directory in `MODEL_PATH`.
 
 If your scene YAML sets `environment.ground_plane: true`, set `environment.ground_overrides.usd_path` to the ground USD as well. For example, convert the `sim_asset` model `env/room/ground` and use the exported USD path. Omitting the path raises a `ValueError`. Remove the old `ground_overrides.size` setting and define the dimensions in the asset.
 
@@ -308,6 +309,8 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 out.step()
 ```
 
+For the per-step cost benchmark and its run instructions, see the [OutputHub benchmark handoff](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37).
+
 ## Cache layout
 
 All Isaac Sim runtime state persists under `${WS_PATH}/isaac-sim/` on the host. `WS_PATH` resolves to the repo root, so this is `isaac-sim/` in your checkout. It is gitignored and kept out of the docker build context by `.dockerignore`:
@@ -376,11 +379,15 @@ Enable the pre-push hook once per clone with `git config --local core.hooksPath 
 
 See [doc/test/TEST.md](doc/test/TEST.md).
 
+For a manual CI run, set `groups` to a comma-separated list such as `gui,stream`. CI includes the `docs` group automatically.
+
 Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headless`, `docs`): a pytest module sets `pytestmark = pytest.mark.<group>` (run one group with `pytest -m <group>`), a bats spec carries `# bats file_tags=<group>`. A test with no group fails collection. `test/pytest-baseline.txt` keeps one floor per group. See the group table in TEST.md.
 
 The GUI runtime test uses Xvfb with GLX in Docker to trigger the Cube menu action and verify the new USD prim. See the [local test commands](doc/test/TEST.md#gui-runtime-428).
 
-The stream group’s `stream-visual-e2e` GPU job boots the stream stage and checks that Chromium receives advancing frames showing the red test cube.
+For GUI changes, attach a screenshot or recording showing the loaded scene and include the command, GPU model and driver version. See the [contributor guide](CONTRIBUTING.md).
+
+The `stream-smoke` GPU job connects a client and checks that the stream stays alive. The `stream-visual-e2e` GPU job checks that Chromium receives advancing frames showing the red test cube.
 
 The `core-gpu-pythontests-asset` job runs the official Isaac Sim `asset` and `deprecated` Python test buckets in sequence. Both JUnit reports are included in the `official-tests-pythontests-asset` artifact.
 
