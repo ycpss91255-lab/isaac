@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Keep application vocabulary out of the downstream framework contract.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 

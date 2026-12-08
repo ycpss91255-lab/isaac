@@ -389,6 +389,8 @@ CI を手動で実行する際は、`groups` に `gui,stream` のようにグル
 
 すべてのテストはちょうど 1 つの範囲グループ（`core`、`gui`、`stream`、`headless`、`docs`）に属します。pytest モジュールは `pytestmark = pytest.mark.<グループ>`（1 グループだけ実行するには `pytest -m <グループ>`）、bats spec は `# bats file_tags=<グループ>` を書きます。グループのないテストは収集時に失敗します。`test/pytest-baseline.txt` にはグループごとの下限があります。各グループの件数と下限の変更履歴を調べる方法は[テストガイド](test/TEST.md#tests-by-group-isaac434)を参照。
 
+テストイメージ内で Bats のグループを一つだけ実行するには、`bats --filter-tags core /smoke_test/` の `core` に対象のグループ名を指定します。
+
 [GUI テスト用イメージ](../test/gui/Dockerfile)は、このチェックアウトの `gui` イメージに Xvfb を追加します。実行時テストは GLX 対応の Xvfb 上で Cube メニューの操作を実行し、USD ステージに Cube が追加されたことを確認します。[ローカルでの実行手順](test/TEST.md#gui-runtime-428)を参照してください。
 
 GUI を変更した PR には、シーンを読み込んだ画面のスクリーンショットまたは録画を添付し、実行コマンド、GPU 型番、ドライバーのバージョンを記載してください。詳しくは[貢献ガイド](../CONTRIBUTING.md)を参照してください。
@@ -418,6 +420,8 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest --cov=<pkg> test/
 ホストのリポジトリルートで `./test/assert_pytest_baseline.sh` を実行すると、Docker 内で `framework/pyproject.toml` の除外設定を使って `isaac_devkit` のカバレッジを測定できます。
 
 テストコンテナ内で `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` を実行すると、ホスト側テストで使用するフィクスチャとその説明を確認できます。
+
+hosted core テストの実行前に、カンマ区切りの名前リストを `FORBIDDEN_NAMES` としてエクスポートすると、Git の追跡対象ファイルをスキャンできます。未設定の場合、スキャナーは `SKIPPED` と表示し、テストは続行します。
 
 システムの `python3` ではこれらのパッケージはインストールできない（Isaac base image の PEP 668 が `pip` をブロック）— 必ず `/isaac-sim/python.sh -m pytest ...` を使い、`pytest ...` は使わない。
 

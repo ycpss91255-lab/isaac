@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Check a formal X/Y tag in a checkout containing all tags of the repository.
-# gh reads the latest main.yaml push result for the exact RC tag and commit.
 set -euo pipefail
 
 if [[ $# != 1 || ! $1 =~ ^v[0-9]+\.[0-9]+\.0$ ]]; then

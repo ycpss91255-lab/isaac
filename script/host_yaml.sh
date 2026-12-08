@@ -1,23 +1,5 @@
 #!/usr/bin/env bash
-# host_yaml.sh -- extract and validate per-host launch settings.
-# Shared by the host and container launch scripts:
-#   - script/hooks/post/run.sh      (host side, sourced from repo_root)
-#   - script/ci/stream_smoke.sh     (host side, sourced from repo_root)
-#   - script/runheadless-host-config.sh (container side, sourced from
-#                                        /usr/local/lib/host_yaml.sh)
-#
-# The parsed value flows into Kit's --/exts/omni.kit.livestream.app/primaryStream/publicIp
-# and the web-viewer SIGNALING_SERVER, so it must be clean: a trailing
-# inline `# comment`, surrounding quotes, and stray whitespace are
-# stripped, and the result is charset-validated before use. A present-but-
-# unparseable key warns (localhost-only) rather than silently passing a
-# garbage value that breaks WebRTC with no diagnostic.
 
-# _hy_extract_scalar <file> <key> -- print the first `<key>:` scalar value
-# with inline comment, surrounding quotes, and whitespace removed. Empty if
-# the key is absent or present-but-blank. The key is matched at any
-# indentation (the file has a single `public_ip` and a single
-# `livestream.ports` block, so a leaf-name match is unambiguous).
 _hy_extract_scalar() {
   awk -v key="$2" '
     $0 ~ ("^[[:space:]]*" key ":") {
@@ -31,23 +13,14 @@ _hy_extract_scalar() {
   ' "$1" 2>/dev/null || true
 }
 
-# _hy_extract <file> -- print the public_ip scalar with inline comment,
-# quotes, and surrounding whitespace removed. Empty if the key is absent.
 _hy_extract() {
   _hy_extract_scalar "$1" public_ip
 }
 
-# _hy_has_key <file> -- succeed if a public_ip: key line exists at all
-# (used to tell "not configured" apart from "configured but unparseable").
 _hy_has_key() {
   grep -qE '^[[:space:]]*public_ip:' "$1" 2>/dev/null
 }
 
-# resolve_public_ip <file> -- echo a validated public_ip, or nothing.
-#   - file absent / key absent      -> empty, rc 0 (localhost-only, silent)
-#   - key present but empty/garbage -> empty, rc 0, WARN on stderr
-#   - value present but invalid     -> rc 1, ERROR on stderr (caller aborts)
-#   - value valid                   -> echo value, rc 0
 resolve_public_ip() {
   local file="$1" val
   [ -f "${file}" ] || return 0
@@ -67,13 +40,6 @@ resolve_public_ip() {
   printf '%s' "${val}"
 }
 
-# resolve_port <file> <signal|media|serve|api> (#231) -- echo a validated
-# livestream port, or nothing. Absent/omitted keys reproduce today's
-# defaults at the call site, so:
-#   - file absent / key absent / value blank -> empty, rc 0 (omit => default)
-#   - value present but non-numeric / out of 1..65535 -> rc 1, ERROR on
-#     stderr (caller aborts, same discipline as resolve_public_ip)
-#   - valid port -> echo value, rc 0
 resolve_port() {
   local file="$1" key="$2" val
   [ -f "${file}" ] || return 0
@@ -95,7 +61,6 @@ resolve_viewer_url() {
   printf 'http://%s:%s\n' "${host:-localhost}" "${port:-5173}"
 }
 
-# Read a scalar at the root or directly under the given top-level block.
 _hy_block_scalar() {
   local file="$1" key="$2" parent="${3:-}" value
   [ -f "${file}" ] || return 0

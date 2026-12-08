@@ -389,6 +389,8 @@ cap = "MKNOD"
 
 每个测试只属于一个范围组别（`core`、`gui`、`stream`、`headless`、`docs`）：pytest 模块设置 `pytestmark = pytest.mark.<组别>`（用 `pytest -m <组别>` 只跑一组），bats spec 写 `# bats file_tags=<组别>`。没有组别的测试会让收集失败。`test/pytest-baseline.txt` 每组各有一个下限。各组当前的数量及历次门槛的查询方式见[测试指南](test/TEST.md#tests-by-group-isaac434)。
 
+要在测试镜像中单独运行一组 Bats，可执行 `bats --filter-tags core /smoke_test/`，将 `core` 换成目标组名。
+
 [GUI 测试镜像](../test/gui/Dockerfile) 基于当前检出版本的 `gui` 镜像安装 Xvfb。运行时测试使用支持 GLX 的 Xvfb 触发 Cube 菜单操作，并确认 USD stage 中新增了 Cube。参见[本地测试命令](test/TEST.md#gui-runtime-428)。
 
 GUI 变更须附上场景已加载的截图或录屏，并注明运行命令、GPU 型号和驱动程序版本。详见[贡献指南](../CONTRIBUTING.md)。
@@ -418,6 +420,8 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest --cov=<pkg> test/
 在主机的仓库根目录运行 `./test/assert_pytest_baseline.sh`，即可在 Docker 中按 `framework/pyproject.toml` 的排除规则测量 `isaac_devkit` 覆盖率。
 
 在测试容器内运行 `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` 可列出 hosted 测试使用的 fixture 及其说明。
+
+运行 hosted core 测试前，可用 `export FORBIDDEN_NAMES` 传入以逗号分隔的名称列表，扫描 Git 跟踪的文件。未设置时，扫描程序会显示 `SKIPPED`，测试继续运行。
 
 系统的 `python3` 无法安装这些套件（Isaac base image 的 PEP 668 拦截 `pip`）— 一律走 `/isaac-sim/python.sh -m pytest ...`，不要用 `pytest ...`。
 

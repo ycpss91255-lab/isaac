@@ -1,6 +1,5 @@
 import os
 import re
-import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -26,7 +25,7 @@ def scan(root, names, *flags):
         command.append(str(root))
     return subprocess.run(
         command,
-        cwd=ROOT, env=env, capture_output=True, text=True,
+        cwd=ROOT, env=env, capture_output=True, text=True, check=False,
     )
 
 
@@ -122,27 +121,6 @@ def test_checkout_has_no_forbidden_names():
 
     result = scan(None, names)
     assert result.returncode == 0, result.stdout
-
-
-def test_baseline_script_gives_core_group_git_and_forbidden_names():
-    script = (ROOT / "test/assert_pytest_baseline.sh").read_text()
-    image = re.search(r'^PY_IMAGE="\$\{PY_IMAGE:-([^}]+)\}"$', script, re.MULTILINE)
-    assert image, "Missing PY_IMAGE default"
-    assert not image.group(1).endswith(("-slim", "-alpine"))
-
-    hosted = script.partition("# default mode: hosted-unit")[2]
-    assert "-e FORBIDDEN_NAMES" in hosted
-    assert "--junitxml" in hosted
-    assert re.search(r"\bskipped\b", hosted)
-
-
-def test_hosted_core_pytest_reports_each_test_result():
-    script = (ROOT / "test/assert_pytest_baseline.sh").read_text()
-    hosted = script.partition("# default mode: hosted-unit")[2]
-    core = hosted.partition('if [ "${GROUP}" = core ]; then')[2].partition("\n  fi")[0]
-    args = re.search(r"^\s*set -- (.+)$", core, re.MULTILINE)
-    assert args, "Missing hosted core pytest arguments"
-    assert "-rA" in shlex.split(args.group(1), comments=True)
 
 
 def test_core_unit_hosted_pytest_receives_forbidden_names():

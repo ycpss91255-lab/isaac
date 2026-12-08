@@ -389,6 +389,8 @@ For a manual CI run, set `groups` to a comma-separated list such as `gui,stream`
 
 Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headless`, `docs`): a pytest module sets `pytestmark = pytest.mark.<group>` (run one group with `pytest -m <group>`), a bats spec carries `# bats file_tags=<group>`. A test with no group fails collection. `test/pytest-baseline.txt` keeps one floor per group. See the [test guide](doc/test/TEST.md#tests-by-group-isaac434) for the current counts and how to trace a change to a floor.
 
+To run one Bats group in the test image, use `bats --filter-tags core /smoke_test/`. Replace `core` with the group you want to run.
+
 [The GUI test image](test/gui/Dockerfile) adds Xvfb to this checkout’s `gui` image. The runtime test uses Xvfb with GLX to trigger the Cube menu action and verify the new USD prim. See the [local test commands](doc/test/TEST.md#gui-runtime-428).
 
 For GUI changes, attach a screenshot or recording showing the loaded scene and include the command, GPU model and driver version. See the [contributor guide](CONTRIBUTING.md).
@@ -418,6 +420,8 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest --cov=<pkg> test/
 From the repository root on the host, run `./test/assert_pytest_baseline.sh` to measure `isaac_devkit` coverage in Docker using the exclusions in `framework/pyproject.toml`.
 
 In the test container, `/isaac-sim/python.sh -m pytest --fixtures test/unit/pytest/` lists hosted fixtures and their descriptions.
+
+Export `FORBIDDEN_NAMES` as a comma-separated list before running the hosted core tests to scan tracked files. If the variable is unset, the scanner reports `SKIPPED` and the tests continue.
 
 System `python3` cannot install these packages (PEP 668 blocks `pip` on the Isaac base image) — always invoke `/isaac-sim/python.sh -m pytest ...` instead of `pytest ...`.
 

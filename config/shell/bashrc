@@ -1,5 +1,4 @@
 
-# Write Hello and alias to bashrc
 echo 'Hello Docker!'
 
 alias_func() {
@@ -18,7 +17,7 @@ swc() {
 
   for path in "${setup_path[@]}"; do
     if [[ -f "${path}/${setup_file}" ]]; then
-      # shellcheck disable=SC1090  # path is dynamic by design
+      # shellcheck disable=SC1090
       source "${path}/${setup_file}"
       printf "sourced %s\n" "${path}/${setup_file}"
       return 0
@@ -45,8 +44,6 @@ color_git_branch() {
     [[ -n "$ref" ]] && printf '(%s)' "$ref"
   }
 
-  # debian_chroot is populated by /etc/bash.bashrc when running inside
-  # a chroot; harmless when unset (PS1 substitution is guarded with :+).
   # shellcheck disable=SC2154
   if [[ "${color_prompt}" == "yes" ]]; then
     PS1='${debian_chroot:+($debian_chroot)}\[\033[01;32m\]\u@\h\[\033[00m\]:\[\033[01;34m\]\w\[\033[01;31m\]$(parse_git_branch)\[\033[00m\]\$ '
