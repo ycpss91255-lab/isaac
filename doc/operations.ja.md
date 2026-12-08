@@ -149,7 +149,7 @@ physics_engine: newton
 この設定を省略するか `physx` を指定すると、PhysX を使います。`newton` を指定すると、Kit 拡張機能 `isaacsim.physics.newton` も有効になります。
 ヘッドレスコンテナを使う場合やスクリプトを直接実行する場合は配信用の post-run フックが実行されないため、実行環境で環境変数 `ISAAC_PHYSICS_ENGINE` を `physx` または `newton` に設定してください。
 
-[両エンジンの GPU テスト](test/TEST.md#same-usd-on-physx-and-newton-420)を実行すると、同じ NVIDIA Cartpole USD でシミュレーション時間 10 秒間の関節の動きを検証できます。各エンジンのテストは、その回の計測結果を `[REFERENCE_PHYSICS]` 付きの JSON として 1 件ずつ出力します。
+[ドライバーの GPU テスト](../test/integration/pytest/test_driver_joint_motion.py)では、選択したエンジンが実際に有効になり、Jetbot の両輪がドライバーの指令に応じて動くことを確認できます。
 
 viewer イメージを指定するには、ストリームコンテナの起動時に環境変数 `OWV_IMAGE` を設定します。LAN から見るには、クライアントとサーバー間で viewer の HTTP ポート、WebRTC シグナリング（TCP）、ネゴシエートされたメディアポート（UDP）を許可してください。
 

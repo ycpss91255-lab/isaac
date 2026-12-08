@@ -14,7 +14,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1096 | 58 | 1270 |
+| core | 116 | 1096 | 56 | 1268 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
@@ -50,23 +50,6 @@ On a tag push such as `v1.2.0-rc1` or `v1.2.3`, inspect the following results be
 - GUI runtime, headless smoke, GPU pytest and the UID matrix succeed. The official startup, asset/deprecated, core, sensors and native Python suites succeed.
 - Both `stream-smoke` and `stream-visual-e2e` succeed. Each GPU caller receives `ISAAC_CI_COLD_CACHE=1`. Jobs using the shared cache helper log `cache mode: cold`, start empty and preserve the seed. GUI already uses disposable container state.
 - `gate` reports success for every required result before `release` can run. A missing, skipped, cancelled or failed job blocks publication.
-
-## Same USD on PhysX and Newton (#420)
-
-In the GPU test container, run the following from the checkout root.
-
-```sh
-/isaac-sim/python.sh -m pytest -q -s test/integration/no_ros/test_reference_physics.py
-```
-
-Each case launches a fresh Kit process through `isaac_devkit.run_scene` with
-the image's `cartpole_mjc.usda`. The probe tilts the pole in memory, then reads
-joint positions and velocities after every application update for at least ten
-seconds of physics time. Both cases require finite samples and hinge movement.
-Newton enables its tensor extension to read joint state. Each successful case
-prints a `[REFERENCE_PHYSICS]` JSON record with that run's step count, sample
-count and maximum hinge travel. The original pair of measurements is archived
-in [#686](https://github.com/ycpss91255-lab/isaac/issues/686).
 
 ## Formal release promotion (#674)
 
@@ -702,7 +685,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 
 ### test/integration/pytest/
 
-The GPU suite collects **58 tests** across both directories under `test/integration/`. `test/assert_pytest_baseline.sh --gpu` runs them inside the Isaac test container. The JUnit report must meet the GPU collection floor, include at least one pass and contain zero failures and errors.
+The GPU suite collects **56 tests** across both directories under `test/integration/`. `test/assert_pytest_baseline.sh --gpu` runs them inside the Isaac test container. The JUnit report must meet the GPU collection floor, include at least one pass and contain zero failures and errors.
 
 For `test/integration/pytest/`, the terminal summary prints a `[FILE-TIMING]` row per file and a `TOTAL` row. Each row splits elapsed time, including fixture setup and teardown, into Kit construction (`kit_boot_sec`) and the remaining time (`test_body_sec`). Set `KIT_TIMING_JSON` to a file path to save the same measurements.
 
