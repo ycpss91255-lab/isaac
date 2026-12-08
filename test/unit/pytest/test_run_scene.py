@@ -96,6 +96,77 @@ def test_main_requires_usd(launcher, monkeypatch):
     assert exc.value.code not in (0, None)
 
 
+@pytest.mark.parametrize("options", [[], ["--outputs", "depth"]], ids=["play", "outputs"])
+@pytest.mark.parametrize("ground", [False, True], ids=["empty", "ground"])
+def test_scene_ground_is_opt_in(launcher, monkeypatch, options, ground):
+    from pxr import Usd, UsdGeom, UsdPhysics
+
+    stage = Usd.Stage.CreateInMemory()
+    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+    UsdGeom.SetStageMetersPerUnit(stage, 1)
+    monkeypatch.setattr(
+        launcher.IsaacDriver, "run", lambda driver: driver._ensure_scene_defaults(stage)
+    )
+    launcher.main(["robot.usda", *options, *(["--ground"] if ground else [])])
+
+    root = stage.GetPrimAtPath("/SceneGround")
+    if not ground:
+        assert not root
+        return
+    shapes = {child.GetName(): child.GetTypeName() for child in root.GetChildren()}
+    assert shapes == {"Floor": "Mesh", "Box1": "Cube", "Box2": "Cube", "Box3": "Cube"}
+    for shape in root.GetChildren():
+        assert shape.HasAPI(UsdPhysics.CollisionAPI)
+        assert UsdPhysics.CollisionAPI(shape).GetCollisionEnabledAttr().Get()
+
+
+def test_scene_ground_follows_robot_heading_in_stage_units():
+    from pxr import Usd, UsdGeom
+
+    from isaac_devkit.scene_ground import add_ground
+
+    stage = Usd.Stage.CreateInMemory()
+    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.y)
+    UsdGeom.SetStageMetersPerUnit(stage, 0.01)
+    robot = UsdGeom.Xform.Define(stage, "/Robot")
+    robot.AddTranslateOp().Set((1000, 0, 200))
+    robot.AddRotateYOp().Set(90)
+    stage.SetDefaultPrim(robot.GetPrim())
+    original_layer = stage.GetRootLayer().ExportToString()
+
+    add_ground(stage)
+
+    floor = UsdGeom.Mesh.Get(stage, "/SceneGround/Floor")
+    bounds = UsdGeom.BBoxCache(0, [UsdGeom.Tokens.default_])
+    floor_range = bounds.ComputeWorldBound(floor.GetPrim()).ComputeAlignedRange()
+    assert tuple(floor_range.GetMin()) == pytest.approx((400, 0, -400))
+    assert tuple(floor_range.GetMax()) == pytest.approx((1600, 0, 800))
+    centers = []
+    for name in ("Box1", "Box2", "Box3"):
+        prim = stage.GetPrimAtPath(f"/SceneGround/{name}")
+        box = bounds.ComputeWorldBound(prim).ComputeAlignedRange()
+        assert box.GetMin()[1] == pytest.approx(0)
+        centers.append(tuple(box.GetMidpoint()))
+    assert centers[0] == pytest.approx((1000, 50, 0))
+    assert all(center[2] < 200 for center in centers)
+    assert stage.GetRootLayer().ExportToString() == original_layer
+
+
+def test_scene_ground_preserves_existing_prim_paths():
+    from pxr import Usd, UsdGeom, UsdPhysics
+
+    from isaac_devkit.scene_ground import add_ground
+
+    stage = Usd.Stage.CreateInMemory()
+    existing = UsdGeom.Sphere.Define(stage, "/SceneGround/Floor").GetPrim()
+
+    add_ground(stage)
+
+    assert existing.IsA(UsdGeom.Sphere)
+    assert not existing.HasAPI(UsdPhysics.CollisionAPI)
+    assert stage.GetPrimAtPath("/SceneGround1/Floor").HasAPI(UsdPhysics.CollisionAPI)
+
+
 def test_script_entrypoint_runs_driver_with_cli_usd(tmp_path):
     usd = tmp_path / "robot.usda"
     usd.touch()

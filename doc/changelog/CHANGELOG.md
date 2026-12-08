@@ -5,6 +5,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- `just run scene <usd> --ground` 可在播放時加入帶靜態碰撞的地面與三個方塊，讓深度相機與光達在只有機器人的 USD 中也能取得有效讀值。
 - `just run scene <usd> --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d` 可在終端查看場景的 Python output API。每秒顯示各來源的讀值摘要，關節列出名稱與位置，缺少指定來源時顯示「無此輸出」。
 - 新增 hosted core 的 Docker 回歸測試，以合成名稱和未設定清單驗證名稱掃描，並檢查逐項報告與略過 pytest 案例時的失敗結果。原先依賴 shell 分隔註解的兩項斷言已移除。
 - 新增 `./script/test --changed` 與 `--all`。啟用 pre-push 後會對推送的分支 commit 執行 lint 與對應的 hosted pytest，失敗時攔下推送（#672）。

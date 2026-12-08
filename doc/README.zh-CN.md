@@ -87,8 +87,10 @@ just run scene "/models/my robot.usd"
 按上一节挂载来自 `asset_converter` 或 `sim_asset` 的 USD 并启动 headless。使用以下命令播放，替换文件名并保留要查看的输出类型。
 
 ```bash
-just run scene "/models/my robot.usd" --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
+just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
+
+空场景没有可命中的物体，深度相机和激光雷达就没有有效读数；`--ground` 会添加地面，并在机器人前方放置三个方块。
 
 每个来源每秒打印一行 JSON，包含类型、prim 路径、模拟时间戳、形状和数值或范围。比较相邻两次关节读数中的 `names` 和 `positions` 即可观察关节运动。模型缺少指定来源时会显示「無此輸出」。
 
