@@ -33,12 +33,14 @@ STUB
 
   export RUN_ARGS_FILE="${FAKE}/run-args.txt"
   export RUN_ENV_FILE="${FAKE}/run-env.txt"
+  export RUN_PROJ_FILE="${FAKE}/run-proj.txt"
   cat > "${FAKE}/script/run.sh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >> "${RUN_ARGS_FILE:?}"
 printf 'ISAAC_STREAM_CONTAINER=%s\n' "${ISAAC_STREAM_CONTAINER:-}" \
   >> "${RUN_ENV_FILE:?}"
 grep 'container_name:' compose.yaml >> "${RUN_ENV_FILE}" 2>/dev/null || true
+grep '^PROJECT_NAME=' .env.generated >> "${RUN_PROJ_FILE:?}"
 exit 0
 STUB
   chmod +x "${FAKE}/script/run.sh"
@@ -71,13 +73,23 @@ case "$*" in
     printf '%s\n' "${STUB_NAMES:-}" ;;
   "ps -aq --filter label=com.docker.compose.project="*)
     _last="${!#}"; echo "id-${_last##*=}" ;;
+  "ps -q --filter label=com.docker.compose.project="*)
+    _last="${!#}"; _p="${_last##*=}"
+    case $'\n'"${STUB_RUNNING_PROJECTS:-}"$'\n' in
+      *$'\n'"${_p}"$'\n'*) echo "run-${_p}" ;;
+    esac ;;
+  "ps -q --filter name="*)
+    _last="${!#}"; _n="${_last##*=}"; _n="${_n#^}"; _n="${_n%\$}"
+    case $'\n'"${STUB_RUNNING_NAMES:-}"$'\n' in
+      *$'\n'"${_n}"$'\n'*) echo "run-${_n}" ;;
+    esac ;;
 esac
 exit 0
 STUB
   chmod +x "${FAKE}/bin/docker"
   export PATH="${FAKE}/bin:${PATH}"
   unset SMOKE_REAP_PROJECT_PREFIX SMOKE_CLIENT_CMD STUB_ALIVE STUB_RESTARTS STUB_KIT_LOG \
-    STUB_PROJECTS STUB_NAMES ISAAC_STREAM_CONTAINER SMOKE_SKIP_PORT_PREFLIGHT \
+    STUB_PROJECTS STUB_NAMES STUB_RUNNING_PROJECTS STUB_RUNNING_NAMES ISAAC_STREAM_CONTAINER SMOKE_SKIP_PORT_PREFLIGHT \
     STUB_BUSY_PORT STUB_PORT_MAPPINGS ISAAC_SIGNAL_PORT ISAAC_MEDIA_PORT
 }
 
@@ -141,7 +153,8 @@ YAML
   grep -qx -- '-d' "${RUN_ARGS_FILE}"
   run grep -qx -- '--instance' "${RUN_ARGS_FILE}"
   [ "$status" -ne 0 ]
-  grep -qE '^PROJECT_NAME=alice-isaac-demo$' "${FAKE}/.env.generated"
+  grep -qxF 'PROJECT_NAME=alice-isaac-demo' "${RUN_PROJ_FILE}"
+  grep -qxF 'PROJECT_NAME=alice-isaac' "${FAKE}/.env.generated"
 }
 
 @test "stream_smoke: resolves the stream container BY PROJECT, not by a global name (owv#55)" {
@@ -174,7 +187,8 @@ YAML
   [ -f "${RUN_ARGS_FILE}" ]
   [ -f "${DOCKER_ARGS_FILE}" ]
 
-  grep -qE '^PROJECT_NAME=alice-isaac-smoke$' "${FAKE}/.env.generated"
+  grep -qxF 'PROJECT_NAME=alice-isaac-smoke' "${RUN_PROJ_FILE}"
+  grep -qxF 'PROJECT_NAME=alice-isaac' "${FAKE}/.env.generated"
   grep -qE 'compose -p alice-isaac-smoke .* down' "${DOCKER_ARGS_FILE}"
   grep -qE 'rm -f alice-isaac-owv-smoke' "${DOCKER_ARGS_FILE}"
 }
@@ -209,20 +223,22 @@ YAML
   [ "$status" -ne 0 ]
 }
 
-@test "stream_smoke: reaps only OTHER projects under SMOKE_REAP_PROJECT_PREFIX, never a developer stack (isaac#291)" {
+@test "stream_smoke: reaps only finished OTHER runs under SMOKE_REAP_PROJECT_PREFIX, never a running run or a developer stack (isaac#291, isaac#754)" {
   export SMOKE_PROJECT=isaac-smoke-9-1
   export SMOKE_REAP_PROJECT_PREFIX=isaac-smoke-
-  export STUB_PROJECTS=$'alice-isaac\nisaac-smoke-8-1\nisaac-smoke-9-1\nisaac-perf'
-  export STUB_NAMES=$'alice-isaac-stream\nalice-isaac-owv\nalice-isaac-owv-isaac-smoke-8-1\nisaac-smoke-8-1-client-browser\nalice-isaac-owv-isaac-smoke-9-1\nisaac-perf-viewer-i1'
+  export STUB_PROJECTS=$'alice-isaac\nisaac-smoke-7-1\nisaac-smoke-8-1\nisaac-smoke-9-1\nisaac-perf'
+  export STUB_NAMES=$'alice-isaac-stream\nalice-isaac-owv\nalice-isaac-owv-isaac-smoke-7-1\nisaac-smoke-7-1-client-browser\nalice-isaac-owv-isaac-smoke-8-1\nisaac-smoke-8-1-client-browser\nalice-isaac-owv-isaac-smoke-9-1\nisaac-perf-viewer-i1'
+  export STUB_RUNNING_PROJECTS=$'isaac-smoke-8-1'
+  export STUB_RUNNING_NAMES=$'alice-isaac-owv-isaac-smoke-8-1\nisaac-smoke-8-1-client-browser'
   run "${FAKE}/script/ci/stream_smoke.sh"
 
   [ -f "${DOCKER_ARGS_FILE}" ]
-  grep -qE '\] rm -f id-isaac-smoke-8-1$' "${DOCKER_ARGS_FILE}"
-  grep -qE '\] rm -f alice-isaac-owv-isaac-smoke-8-1$' "${DOCKER_ARGS_FILE}"
-  grep -qE '\] rm -f isaac-smoke-8-1-client-browser$' "${DOCKER_ARGS_FILE}"
-  run grep -qE 'rm -f id-(alice-isaac|isaac-perf|isaac-smoke-9-1)$' "${DOCKER_ARGS_FILE}"
+  grep -qE '\] rm -f id-isaac-smoke-7-1$' "${DOCKER_ARGS_FILE}"
+  grep -qE '\] rm -f alice-isaac-owv-isaac-smoke-7-1$' "${DOCKER_ARGS_FILE}"
+  grep -qE '\] rm -f isaac-smoke-7-1-client-browser$' "${DOCKER_ARGS_FILE}"
+  run grep -qE 'rm -f id-(alice-isaac|isaac-perf|isaac-smoke-9-1|isaac-smoke-8-1)$' "${DOCKER_ARGS_FILE}"
   [ "$status" -ne 0 ]
-  run grep -qE 'rm -f (alice-isaac-stream|alice-isaac-owv|isaac-perf-viewer-i1)$' "${DOCKER_ARGS_FILE}"
+  run grep -qE 'rm -f (alice-isaac-stream|alice-isaac-owv|isaac-perf-viewer-i1|alice-isaac-owv-isaac-smoke-8-1|isaac-smoke-8-1-client-browser)$' "${DOCKER_ARGS_FILE}"
   [ "$status" -ne 0 ]
 }
 

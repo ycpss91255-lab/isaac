@@ -14,7 +14,10 @@ fi
 _default_project="${DOCKER_HUB_USER:-local}-${IMAGE_NAME:-isaac}"
 project="${SMOKE_PROJECT:-${PROJECT_NAME:-${_default_project}}-headless-smoke}"
 
+env_backup=""
 if [[ -f "${repo_root}/.env.generated" ]]; then
+  env_backup="$(mktemp)"
+  cp "${repo_root}/.env.generated" "${env_backup}"
   sed -i "s|^PROJECT_NAME=.*|PROJECT_NAME=${project}|" \
     "${repo_root}/.env.generated"
 fi
@@ -29,6 +32,10 @@ cleanup() {
   echo "[headless-smoke] teardown: down project ${project}"
   COMPOSE_PROFILES='*' compose_smoke down -t 0 --remove-orphans \
     >/dev/null 2>&1 || true
+  if [[ -n "${env_backup}" ]]; then
+    cp "${env_backup}" "${repo_root}/.env.generated" 2>/dev/null || true
+    rm -f "${env_backup}"
+  fi
 }
 trap cleanup EXIT INT TERM
 
