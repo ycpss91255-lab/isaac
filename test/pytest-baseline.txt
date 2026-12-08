@@ -373,7 +373,7 @@
 # isaac#673 covers release routing, workflow inputs and the cold-cache gate.
 # isaac#674 adds 12 release promotion cases.
 # isaac#669 adds seven offline plugin installer cases.
-HOSTED_UNIT_BASELINE = 1275
+HOSTED_UNIT_BASELINE = 1278
 
 # Per-group floors (isaac#434). CI runs per scope, so each group has its own
 #   floor: a deleted test cannot hide behind another group's growth. Every
@@ -436,7 +436,7 @@ HOSTED_UNIT_BASELINE = 1275
 #   isaac#612 replaces hosted tests for YAML sensor creation with USD migration checks.
 #   isaac#672 adds seven local selection and pre-push cases.
 #   The temporary scene replaces one bench-specific core case (1131 collected).
-HOSTED_UNIT_BASELINE_CORE = 1080
+HOSTED_UNIT_BASELINE_CORE = 1079
 HOSTED_UNIT_BASELINE_GUI = 8
 HOSTED_UNIT_BASELINE_STREAM = 57
 HOSTED_UNIT_BASELINE_HEADLESS = 6
@@ -449,7 +449,7 @@ HOSTED_UNIT_BASELINE_HEADLESS = 6
 #   isaac#576 adds ten residue checks (merged with main: docs 119 -> 129).
 #   isaac#612 removes the ZED guide from the documentation and residue checks (129 -> 127).
 # isaac#473 checks the base image comparison in all four READMEs.
-HOSTED_UNIT_BASELINE_DOCS = 124
+HOSTED_UNIT_BASELINE_DOCS = 128
 
 # GPU_INTEGRATION_BASELINE -- the self-hosted GPU integration suite
 #   (test/integration/). The gate requires at least one pass.

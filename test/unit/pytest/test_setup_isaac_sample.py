@@ -65,9 +65,9 @@ def test_merged_layer_preserves_repo_mounts_and_environment():
             _SAMPLE,
         ],
         capture_output=True,
+        check=True,
         text=True,
     )
-    assert result.returncode == 0, result.stderr
     defaults = _read_toml(_SETUP)
     merged = json.loads(result.stdout)
     assert _mount_pairs(defaults) | {(_MODEL_SOURCE, _MODEL_TARGET)} <= _mount_pairs(merged)

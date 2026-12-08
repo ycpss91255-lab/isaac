@@ -1,6 +1,8 @@
 """Host-side contract for the physics engine selected at Kit startup."""
 
+import importlib
 import ipaddress
+import itertools
 import re
 import runpy
 import sys
@@ -17,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT_DIR = REPO_ROOT / "src/script"
 sys.path.insert(0, str(REPO_ROOT / "framework"))
 
-from isaac_devkit import driver  # noqa: E402
+driver = importlib.import_module("isaac_devkit.driver")
 
 ENGINE_SETTING = "--/exts/isaacsim.core.simulation_manager/default_engine="
 NEWTON_EXTENSION = "isaacsim.physics.newton"
@@ -100,7 +102,7 @@ def test_standalone_smoke_engine_at_boot(handoff, monkeypatch, engine):
             ENGINE_SETTING + (engine or "physx")
         ]
         if engine == "newton":
-            assert ("--enable", NEWTON_EXTENSION) in zip(args, args[1:])
+            assert ("--enable", NEWTON_EXTENSION) in itertools.pairwise(args)
         else:
             assert NEWTON_EXTENSION not in args
         raise BootReached

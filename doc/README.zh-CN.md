@@ -167,7 +167,7 @@ Kit 每次启动都会打印几种不影响运行的警告：
 
 如需验证 USD 资产，请使用 Isaac Sim 官方的 [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html) 工具。
 
-1. 运行 `cp setup.isaac_sample.toml setup.local.toml`，创建 Git 会忽略的本地配置文件。如果已有本地配置文件，请将示例合并进去，以保留当前 checkout 的配置。
+1. 如果已有 `setup.local.toml`，请合并示例中的 `environment.env_10` 和挂载项，保留 checkout 标识和其他挂载。首次创建文件时运行 `cp setup.isaac_sample.toml setup.local.toml`。
 2. 将模型挂载的 `source` 改为模型所在的目录。只读挂载的目标保持为 `/home/${USER_NAME}/models/sim_asset`，让场景在每台机器上都能解析相同的路径。如果添加模型挂载，请将对应的容器内路径加入 `MODEL_PATH`，并用冒号分隔。
 3. 运行 `just docker run -t headless -d` 启动容器。
 
@@ -185,10 +185,10 @@ Isaac Sim 6.2.0 用 NVCF（`omni.services.livestream.nvcf`）livestream 协议�
 
 [`omniverse_web_viewer`](https://github.com/ycpss91255-lab/omniverse_web_viewer) repo 提供浏览器 client，以 sidecar 容器运行。如果本机没有固定版本的镜像 `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0`，post-run hook 会自动拉取。
 
+首次配置时请复制主机示例。默认的环回地址可供本机浏览器连接。要远程观看，请将 `network.public_ip` 设为客户端可以访问的地址。
+
 ```bash
-# 首次运行时创建本机配置
 cp config/host.yaml.example config/host.yaml
-# 编辑 config/host.yaml：把 network.public_ip 填这台机器的 LAN IP
 
 # 启动 idle stream 容器 + host.yaml + web-viewer。
 # post-run hook（base #440）把 host.yaml copy 进去并启动 viewer。
@@ -216,12 +216,19 @@ just docker stop
 使用 `SimulationApp(config)` 的脚本可通过 `parse_livestream_env` 生成设置。`ISAAC_LIVESTREAM=1` 或 `2` 都会在无头模式下启用 WebRTC 扩展。`IsaacDriver` 在这两种模式下均使用 NVIDIA 随附的串流 experience。
 驱动程序使用 `PUBLIC_IP` 时，如果值含有 `[A-Za-z0-9.-]` 以外的字符，就会抛出 `ValueError`。
 
-要在串流画面中显示 Isaac Sim 的菜单、面板和 Stage 树，请在启动串流容器前，在 `config/host.yaml` 中设置 `livestream.ui`。
+在 `config/host.yaml` 中设置 `livestream.ui` 可以显示菜单、面板和 Stage 树。下例也演示了如何覆盖四种端口，启动串流容器前只需复制要调整的设置。
 
 ```yaml
 livestream:
   ui: ui
+  ports:
+    signal: 49200
+    media: 48000
+    serve: 5174
+    api: 8222
 ```
+
+端口可设为 1 到 65535 的整数。省略相应字段时，WebRTC 信令（`signal`）使用 49100，媒体端口（`media`）由 SDP 协商，浏览器查看器（`serve`）使用 5173，Kit 自行选择 HTTP API 端口（`api`）。
 
 省略 `ui` 或将其设为 `scene` 时，只串流场景。串流启动脚本（`runheadless-host-config.sh`）直接启动 Kit，在 `scene` 模式下传入 `--/app/window/hideUi=true`，在 `ui` 模式下传入 `--/app/window/hideUi=false`。Python 的 `SimulationApp` 驱动程序在 `scene` 模式下将 `hide_ui` 设为 `True`，在 `ui` 模式下设为 `False`。 [NVIDIA SimulationApp 配置说明](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
 
