@@ -229,7 +229,7 @@ physics_engine: newton
 省略此设置或将其设为 `physx` 即使用 PhysX。选择 `newton` 也会启用 Kit 扩展 `isaacsim.physics.newton`。
 使用无头容器或直接运行脚本时会跳过串流的 post-run hook，请在运行环境中将环境变量 `ISAAC_PHYSICS_ENGINE` 设为 `physx` 或 `newton`。
 
-[双引擎 GPU 测试](test/TEST.md#same-usd-on-physx-and-newton-420) 分别用两个引擎打开同一份 NVIDIA Cartpole USD，检查十秒仿真期间的关节运动。
+运行[双引擎 GPU 测试](test/TEST.md#same-usd-on-physx-and-newton-420)，即可用同一份 NVIDIA Cartpole USD 检查十秒仿真期间的关节运动。每个引擎的测试各输出一条标记为 `[REFERENCE_PHYSICS]` 的本次测量 JSON 记录。
 
 如需切换 viewer 版本，请在运行 `just docker run -t stream -d` 时，在环境变量或 `.env` 中设置 `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>`。
 
