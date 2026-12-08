@@ -352,7 +352,7 @@ See [doc/test/TEST.md](doc/test/TEST.md).
 
 Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headless`, `docs`): a pytest module sets `pytestmark = pytest.mark.<group>` (run one group with `pytest -m <group>`), a bats spec carries `# bats file_tags=<group>`. A test with no group fails collection. `test/pytest-baseline.txt` keeps one floor per group. See the group table in TEST.md.
 
-The GUI runtime test uses Xvfb with GLX in Docker to click the Cube menu and verify the new USD prim. See the [local test commands](doc/test/TEST.md#gui-runtime-428).
+The GUI runtime test uses Xvfb with GLX in Docker to trigger the Cube menu action and verify the new USD prim. See the [local test commands](doc/test/TEST.md#gui-runtime-428).
 
 The stream group’s `stream-visual-e2e` GPU job boots the stream stage and checks that Chromium receives advancing frames showing the red test cube.
 

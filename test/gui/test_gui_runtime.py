@@ -1,4 +1,4 @@
-"""Click the Cube menu in a fresh Isaac Sim desktop on the container's Xvfb."""
+"""Trigger the Cube menu in a fresh Isaac Sim desktop on the container's Xvfb."""
 
 import json
 import os
@@ -24,9 +24,11 @@ def test_create_cube(tmp_path):
     if run.returncode in (124, 137) and not ready.exists():
         pytest.fail("就緒逾時 (Kit startup or UI polling)")
     assert run.returncode == 0, f"Kit probe exited {run.returncode}"
-    assert ready.is_file(), "Kit exited before reporting GUI readiness"
     assert result.is_file(), f"Kit exited before completing {menu}"
     stage = json.loads(result.read_text())
+    if "error" in stage:
+        pytest.fail(stage["error"])
+    assert ready.is_file(), "Kit exited before reporting GUI readiness"
     new_cubes = sorted(set(stage["cube_paths_after"]) - set(stage["prim_paths_before"]))
     assert new_cubes, f"{menu} did not create a new Cube prim"
     print(f"Ready in {ready.read_text()} s; {menu} created {new_cubes}")

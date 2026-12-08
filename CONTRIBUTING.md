@@ -4,7 +4,7 @@
 
 凡 PR 涉及 `gui` stage、`[gui]` 設定，或需要桌面視窗的場景或工具，都必須附上人工驗證截圖或錄影才能合併。畫面須顯示 Isaac Sim 視窗已成功開啟，且場景已載入。請附上實際執行的指令，驗證環境只填「電腦規格」或「test_1 server」。
 
-本機與 `gui-runtime` 作業使用容器內的 Xvfb（含 GLX）啟動完整 GUI，等候選單、Stage 與 Viewport 就緒，再點選 `Create/Shape/Cube` 並檢查 USD stage 新增的 Cube。重跑指令見 [TEST.md](doc/test/TEST.md#gui-runtime-428)。整個視窗的 golden 比對仍待實作，截圖或錄影由 PR 作者人工提供。
+本機與 `gui-runtime` 作業使用容器內的 Xvfb（含 GLX）啟動完整 GUI，等候選單、Stage 與 Viewport 就緒，再觸發 `Create/Shape/Cube` 已註冊的動作 並檢查 USD stage 新增的 Cube。重跑指令見 [TEST.md](doc/test/TEST.md#gui-runtime-428)。整個視窗的 golden 比對仍待實作，截圖或錄影由 PR 作者人工提供。
 
 ## Xvfb 實驗結果
 

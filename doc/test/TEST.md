@@ -25,7 +25,7 @@ The total above counts Bats tests. The GUI configuration and PR policy checks (#
 ~/cc-work/bin/cc-gpu-run --need-gb 8 -- ./script/ci/gui_runtime.sh
 ```
 
-Run one GUI container at a time on the workstation. On GPU runners without the local admission wrapper, the workflow runs `./script/ci/gui_runtime.sh` directly. The private Xvfb must advertise GLX. Kit starts the full desktop experience with `--no-window` and visible UI. The probe polls the Cube menu and both windows, rebuilding missing menus for up to 600 seconds after startup. A 900-second external watchdog also covers a blocked Kit update or startup. A readiness timeout reports `就緒逾時`. The test clicks the menu and compares the USD prim paths before and after the action. It prints the new Cube paths and the time from Kit startup to readiness.
+Run one GUI container at a time on the workstation. On GPU runners without the local admission wrapper, the workflow runs `./script/ci/gui_runtime.sh` directly. The private Xvfb must advertise GLX. Kit starts the full desktop experience with `--no-window` and visible UI. The probe polls the Cube menu and both windows, rebuilding missing menus for up to 600 seconds after startup. A 900-second external watchdog also covers a blocked Kit update or startup. A readiness timeout reports `就緒逾時`. The test invokes the registered menu action with `trigger_menu_item` and compares the USD prim paths before the action and for up to 30 seconds afterward. It prints the new Cube paths and the time from Kit startup to readiness.
 
 For the negative control, prefix the GPU command with `GUI_TEST_MENU=Create/Shape/MissingCube`. The readiness check still uses the real Cube menu. Desktop screenshots remain a manual PR requirement.
 

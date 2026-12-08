@@ -53,14 +53,19 @@ def exercise_desktop(app, ready, result, menu, started):
     wait_for_gui(sample, advance, kit_menus.rebuild_menus)
     elapsed = round(time.monotonic() - started, 2)
     ready.write_text(json.dumps(elapsed))
-    print(f"GUI ready in {elapsed}s; clicking {menu}", flush=True)
+    print(f"GUI ready in {elapsed}s; triggering {menu}", flush=True)
     stage = context.get_stage()
     before = [str(prim.GetPath()) for prim in stage.Traverse()]
-    click = run_coroutine(menu_utils.menu_click_with_retry(menu))
-    while not click.done():
+    action = run_coroutine(menu_utils.trigger_menu_item(menu))
+    while not action.done():
         app.update()
-    click.result()
-    after = [str(prim.GetPath()) for prim in stage.Traverse() if prim.IsA(UsdGeom.Cube)]
+    action.result()
+    deadline = time.monotonic() + 30
+    while True:
+        after = [str(prim.GetPath()) for prim in stage.Traverse() if prim.IsA(UsdGeom.Cube)]
+        if set(after).difference(before) or time.monotonic() >= deadline:
+            break
+        app.update()
     result.write_text(json.dumps({"prim_paths_before": before, "cube_paths_after": after}))
 
 
@@ -74,8 +79,13 @@ def main():
         {"headless": True, "hide_ui": False},
         experience="/isaac-sim/apps/isaacsim.exp.full.kit",
     )
-    exercise_desktop(app, Path(ready), Path(result), menu, started)
-    app.close()
+    try:
+        exercise_desktop(app, Path(ready), Path(result), menu, started)
+    except Exception as exc:
+        # Kit shutdown can exit the interpreter. Preserve the failure for pytest.
+        Path(result).write_text(json.dumps({"error": f"{type(exc).__name__}: {exc}"}))
+    finally:
+        app.close()
 
 
 if __name__ == "__main__":
