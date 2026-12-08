@@ -46,6 +46,8 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 端末に `app ready` が表示されたら、`isaac-sim/kit/logs/` にある今回の Kit ログで `cube_cylinder.usda opened successfully` を確認できます。
 
+`just run scene` はフォアグラウンドで再生を続けるので、対話端末では Ctrl+C を押してプロンプトが戻るのを待ちます。`timeout` などでホスト側のコマンドだけを終了すると、コンテナ内で再生が続くことがあります。
+
 ## WebRTC livestream への接続
 
 <a id="stream-viewer"></a>
@@ -60,7 +62,7 @@ just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
 
 ## セッションを停止する
 
-Ctrl+C を押した後、ホストの端末で同じチェックアウトを開き、以下のコマンドを実行してコンテナを停止します。
+このチェックアウトのコンテナを停止して削除するには、ホスト上の同じディレクトリで次のコマンドを実行します。
 
 ```bash
 just docker stop
@@ -78,6 +80,8 @@ just docker run -t headless -d
 just run scene "/models/my robot.usd"
 ```
 
+USD モデルに `Payload/` サブディレクトリがある場合や、複数のモデルをまとめて使う場合は、共通の親ディレクトリを `/models` にマウントし、`just run scene` にコンテナ内のフルパス（例：`/models/tb3_waffle_pi_d457/turtlebot3_waffle_pi.usda`）を渡します。
+
 ## モデルを読み込んで出力を確認する
 
 前節の手順で `asset_converter` または `sim_asset` の USD をマウントし、headless を起動します。再生には次のコマンドを使います。ファイル名を置き換え、確認したい出力の種類を指定してください。
@@ -88,6 +92,8 @@ just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,i
 
 空のシーンでは深度カメラや LiDAR が捉える物体がなく有効な測定値が得られないため、`--ground` で地面とロボット前方の 3 個の立方体を追加します。
 
-各出力元について、種類、prim パス、シミュレーション時刻、形状、値または値の範囲が毎秒 1 行の JSON で表示されます。前後の関節データの `names` と `positions` を比べると関節の動きを確認できます。モデルに指定の出力元がない場合は「無此輸出」と表示されます。別の端末で `just docker stop` を実行すると再生が終了します。
+各出力元について、種類、prim パス、シミュレーション時刻、形状、値または値の範囲が毎秒 1 行の JSON で表示されます。前後の関節データの `names` と `positions` を比べると関節の動きを確認できます。モデルに指定の出力元がない場合は「無此輸出」と表示されます。
+
+任意の OmniHub キャッシュを無効にして `Hub failed to launch` 警告を止めるには、上記の `just docker setup apply` の前に `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` を実行します。
 
 [運用・ドライバーリファレンス](operations.ja.md)

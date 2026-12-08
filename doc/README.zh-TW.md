@@ -46,6 +46,8 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 終端機顯示 `app ready` 後，可在 `isaac-sim/kit/logs/` 的本次 Kit 日誌確認 `cube_cylinder.usda opened successfully`。
 
+`just run scene` 會在前景持續播放，可在互動終端機按 Ctrl+C 並等待命令提示字元再次出現。若只終止主機端指令（例如使用 `timeout`），場景可能仍在容器內執行。
+
 ## 連接 WebRTC livestream
 
 <a id="stream-viewer"></a>
@@ -60,7 +62,7 @@ just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
 
 ## 停止工作階段
 
-按 Ctrl+C 後，在主機終端機進入同一份儲存庫，執行下列指令停止容器。
+若要停止並移除這份 checkout 的容器，請在主機上從該目錄執行下列指令。
 
 ```bash
 just docker stop
@@ -78,6 +80,8 @@ just docker run -t headless -d
 just run scene "/models/my robot.usd"
 ```
 
+若 USD 模型帶有 `Payload/` 子目錄，或要一次掛載多個模型，請將共同的上層目錄掛載到 `/models`，再將容器內的完整路徑傳給 `just run scene`，例如 `/models/tb3_waffle_pi_d457/turtlebot3_waffle_pi.usda`。
+
 ## 匯入模型並看到輸出
 
 依上一節掛載來自 `asset_converter` 或 `sim_asset` 的 USD 並啟動 headless。將播放指令換成下列指令，替換檔名並保留要看的輸出種類。
@@ -88,6 +92,8 @@ just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,i
 
 空場景沒有可命中的物體，深度相機和光達就沒有有效讀值；`--ground` 會加入地面，並在機器人前方放置三個方塊。
 
-每個來源每秒印一行 JSON，包含種類、prim 路徑、模擬時間戳、形狀與數值或範圍。比對相鄰兩行關節資料的 `names` 和 `positions` 即可觀察關節運動。模型缺少指定來源時會印出「無此輸出」。在另一個終端執行 `just docker stop` 結束播放。
+每個來源每秒印一行 JSON，包含種類、prim 路徑、模擬時間戳、形狀與數值或範圍。比對相鄰兩行關節資料的 `names` 和 `positions` 即可觀察關節運動。模型缺少指定來源時會印出「無此輸出」。
+
+若要停用選用的 OmniHub 快取並關閉 `Hub failed to launch` 警告，請在上述 `just docker setup apply` 步驟前執行 `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"`。
 
 [維運與 driver 參考](operations.zh-TW.md)
