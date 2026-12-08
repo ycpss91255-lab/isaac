@@ -1,5 +1,7 @@
 # IsaacDriver Base Class: Lifecycle-Only Pattern
 
+目前的 [IsaacDriver](../../../framework/isaac_devkit/driver.py) 以 `USD` 開啟場景，並提供 `setup(stage)`、`main()`、`shutdown()`。下文的 Isaac Lab 啟動方案已由 [ADR-0026](0026-drop-isaac-lab-dependency.md) 取代。
+
 4 個 driver script 共享 ~60 行 boilerplate（SimulationApp init、signal handler、stage open、scene defaults、shutdown）。隨著 Docker stage 整合（ycpss91255-docker/isaac#28）引入 `ISAAC_LIVESTREAM` env var，需要一個共用入口讀取該 env var 並配置 `SimulationApp`。直接在 4 個 driver 各自 patch 是 copy-paste — 應該抽 base class。
 
 **Decision**: 採 **Lifecycle-Only Pattern**（Pattern B）— base class 管 init/shutdown lifecycle，subclass 完全控制 main loop。

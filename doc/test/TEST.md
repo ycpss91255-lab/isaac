@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1300 tests**.
+**250 tests** total (bats). Hosted pytest collects **1319 tests**.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -12,11 +12,11 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1093 | 58 | 1267 |
+| core | 116 | 1095 | 58 | 1269 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
-| docs | 0 | 134 | 0 | 134 |
+| docs | 0 | 151 | 0 | 151 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. The `headless` group has the boot check (#461).
 
@@ -667,7 +667,7 @@ The hosted suite runs without Isaac Sim. isaac#336 adds 14 core cases for the US
 | `test_stream_visual_wiring.py` | 5 | 驗證 stream 組觸發條件、GPU 工作流程、失敗時的產物上傳、必要檢查，以及容器清理篩選器只命中同一次執行與嘗試的容器。 |
 | `test_main_workflow_scope.py` | 39 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and calls `gate_result.py` with `toJSON(needs)`; the ten job outputs forward their matching scope-step values; each scoped job needs `changes` and checks its own flag; `docs-unit` checks the docs flag; all five core GPU jobs keep the fork guard and need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml`, needs `stream-unit` and has the same fork guard; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks, and the job conditions admit every job through `gate` while reserving `release` for tags (isaac#453). |
 | `test_official_nativepython.py` | 16 | `core`. Scoped and manual GPU workflow, required CI gate, artifact upload, Docker network and mounts, the complete NVIDIA bucket, and failure propagation for JUnit, both examples and the driver launch probe (#437). Checks the step timeout and verifies that a timed-out case and its children are killed while the next case completes. Pins the 1500 s watchdog default in code and the test guide. Observes case output before allowing the case to exit and checks that both success and failure reach the runner (#558). |
-| `test_official_pythontests.py` | 22 | `core`. Checks per-part GPU workflow and artifact wiring, sequential bucket execution within a job, bucket selection by argument, and failure on Docker errors or failed, skipped, missing, malformed, or incomplete JUnit results. Also checks retained Kit logs, RTX regression coverage, and the actuator skip allowlist (isaac#438, #440). Exercises timeouts for a single requested bucket and for a bucket in a sequence, including container removal, cleanup warnings, and completion of later buckets. Checks that an empty or truncated JUnit report is replaced and that a valid failing report retains its cases when the timeout failure is appended. Verifies the defaults in all four READMEs and the 600-second build and cleanup allowance for each job (#611). Checks all 14 sensor launchers to verify that only experimental RTX receives the tiled-data exclusion (isaac#637). Verifies that the sensors launcher sees the patched camera tests and that a source mismatch aborts the launch with an upstream reference (isaac#648). |
+| `test_official_pythontests.py` | 23 | `core`. Checks per-part GPU workflow and artifact wiring, sequential bucket execution within a job, bucket selection by argument, and failure on Docker errors or failed, skipped, missing, malformed, or incomplete JUnit results. Also checks retained Kit logs, RTX regression coverage, and the actuator skip allowlist (isaac#438, #440). Exercises timeouts for a single requested bucket and for a bucket in a sequence, including container removal, cleanup warnings, and completion of later buckets. Checks that an empty or truncated JUnit report is replaced and that a valid failing report retains its cases when the timeout failure is appended. Verifies the documented bucket timeouts in this guide and the 600-second build and cleanup allowance for each job (#611). Checks all 14 sensor launchers to verify that only experimental RTX receives the tiled-data exclusion (isaac#637). Verifies that the sensors launcher sees the patched camera tests and that a source mismatch aborts the launch with an upstream reference (isaac#648). Checks that the core bucket runs when an official camera test file is missing. |
 | `test_camera_readiness_patch.py` | 6 | `core`. Exercises the packaged pointcloud and non-square view tests with late frames and permanently empty buffers. Verifies the update limit, original assertions and teardown order on success and failure. Checks the temporary patch header and removal instructions in both files (isaac#648). |
 | `test_core_gpu_split.py` | 23 | `core`. The five core GPU jobs of `main.yaml` (isaac#626): all exist and `gate` needs them, each runs its own `ISAAC_GPU_PART` with a step timeout below the job timeout, each selects exactly one `vram-gb-<N>` label from the allowed set, artifacts and reap filters are distinct and an artifact name always comes with a path, each part runs only its own suites (stubbed), an unknown part and an unknown bucket fail. |
 | `test_official_startuptests.py` | 3 | `core`. The per-PR GPU job calls the official Isaac Sim suite helper, the helper has no Isaac Lab dependency, and the reusable workflow uploads `artifacts/startuptests` on success and failure (isaac#436). |

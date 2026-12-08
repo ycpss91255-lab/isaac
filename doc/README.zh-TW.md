@@ -8,6 +8,8 @@
 
 場景透過 Isaac Sim Core Experimental 建立。下游 ROS 應用可透過 driver 插件連接。[ROS I/O](https://github.com/ycpss91255-lab/isaac_ros_io)
 
+[Base 契約](../src/doc/adr/0017-isaac-base-repo-convergence-contract.md) 列出 driver、USD 輸入與 Python I/O 介面。[架構決策紀錄](../src/doc/adr/) 可回溯舊設計，並找到現行實作與維護端。
+
 ## 前置需求
 
 - NVIDIA Linux x86_64 驅動程式 `595.58.03`（NVIDIA 驗證 Isaac Sim 6.2.0 的版本）。[官方需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)

@@ -8,6 +8,8 @@
 
 シーンの構築には Isaac Sim Core Experimental を使用します。下流の ROS アプリケーションはドライバープラグイン経由で接続できます。[ROS I/O](https://github.com/ycpss91255-lab/isaac_ros_io)
 
+ドライバー、USD 入力、Python I/O のインターフェースは[ベースの契約](../src/doc/adr/0017-isaac-base-repo-convergence-contract.md)を参照してください。[設計判断の記録](../src/doc/adr/)から、過去の設計と現在の実装・保守先をたどれます。
+
 ## 前提条件
 
 - NVIDIA Linux x86_64 ドライバー `595.58.03`（NVIDIA が Isaac Sim 6.2.0 の検証に使用したバージョン）。[公式要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)

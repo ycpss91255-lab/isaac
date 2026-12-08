@@ -218,6 +218,18 @@ def test_sensors_rejects_changed_official_source_before_launch(tmp_path, monkeyp
     assert not (tmp_path / "calls").exists()
 
 
+def test_core_runs_without_preparing_camera_tests(tmp_path, monkeypatch):
+    _prepare_bucket_runner(tmp_path, monkeypatch)
+    (tmp_path / "image-tests/test_camera_view_sensor.py").unlink()
+
+    result = subprocess.run(
+        ["bash", HELPER, "core"], cwd=tmp_path, capture_output=True, text=True,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (tmp_path / "calls").read_text().splitlines() == ["core"]
+
+
 def test_only_experimental_rtx_receives_tiled_data_exclusion(tmp_path, monkeypatch):
     _prepare_bucket_runner(tmp_path, monkeypatch)
     scripts = tmp_path / "tests"

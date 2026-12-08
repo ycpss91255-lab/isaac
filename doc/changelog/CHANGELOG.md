@@ -37,6 +37,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- 舊 ADR 保留原網址，提供原決策永久連結與現行 API、CI 或下游維護入口。ADR-0017 改列掛載框架、USD 輸入、Python I/O 與測試契約。
 - 四語首次啟動指南統一使用 just 建立 checkout 專用映像與 Compose project，分別說明 devel shell、映像內附 USD 的 headless 播放、WebRTC 畫面驗證和停止方式。進階操作移至[維運與 driver 參考](../operations.zh-TW.md)，單機顯存估算已交由 [multi_run#44](https://github.com/ycpss91255-lab/multi_run/issues/44) 評估。
 - 清除根目錄與 GUI 測試用 Dockerfile 的敘述性註解，保留六行 Hadolint 指令。
 - 將 Python runtime 內的說明註解與 docstring 從原始碼移至提交紀錄，四語維運與 driver 參考補上自訂 `IsaacDriver` 的啟動與 hook 呼叫順序。互動式 `help()` 不再顯示已移除的說明文字。
