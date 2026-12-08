@@ -62,6 +62,7 @@
 
 ### Removed
 
+- 移除 ROS 2 的 Python、C++ app 模板、ament 測試與四語操作指南。原始套件與接手評估見 [isaac_ros_io#18](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18)。
 - 移除 CI 的 `changes` job 無下游讀取的 `groups` 輸出。手動執行仍可用 `groups` 選組，各 job 依各組旗標執行。
 - **移除 `output_mode.py` 與 `ISAAC_OUTPUT_MODE`（isaac#593）。** `setup_output` 固定使用 Python callback，移除 `environ` 參數與回傳物件上的 `mode` 屬性。設定舊環境變數已無作用，包括原本會觸發 `ValueError` 的 `ros` 與 `both`。
 - **移除 standalone 腳本已無呼叫端的 `run_and_exit`（isaac#587）。** 最後兩個 ROS 2 腳本已在 #429 移除。以一項防止重新匯出此函式的測試取代四項舊測試。

@@ -286,6 +286,8 @@ export ISAAC_IO_PLUGIN='my_pkg.io:setup_io'
 ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 ```
 
+Base 已移除 ROS 2 app 模板。原始 Python、C++ 套件與接手討論見[下游追蹤單](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18)。
+
 ### Python 輸出 API（isaac#365）
 
 `isaac_devkit.output.setup_output` 固定透過 Python callback 傳遞模擬資料，不經 ROS，也不讀取環境變數來選擇輸出方式。種類：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`，順序 `w, x, y, z`）、`lidar_3d`（C 連續的 float32 `(N, 3)` 陣列，每列是一組以公尺為單位的 XYZ 座標）、`lidar_2d`（`ranges` 為距離，單位為公尺，`angles` 為角度，單位為弧度，兩者皆為長度 N 的 float32 向量，依 USD 光達設定的固定格網按角度遞增排列。無回波格填 `-1`，同格保留最後一筆 GMO 回波）。只有已註冊 consumer 的種類才會做 GPU 到 CPU 複製。`isaac_ros_io` 透過 `ISAAC_IO_PLUGIN` 提供 ROS 輸出（ADR-0025 已被取代）。

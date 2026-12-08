@@ -286,6 +286,8 @@ export ISAAC_IO_PLUGIN='my_pkg.io:setup_io'
 ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
 ```
 
+The base no longer ships the ROS 2 app templates. See the [original Python and C++ packages and downstream discussion](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18).
+
 ### Python output API (isaac#365)
 
 `isaac_devkit.output.setup_output` always delivers simulation data through Python callbacks without ROS. It does not read an environment variable to select the output path. Kinds: `rgb` (uint8 `(H, W, 3)`), `depth` (float32 `(H, W)`), `joint_state` (`names` / `positions` / `velocities` / `efforts`), `imu` (`lin_acc` / `ang_vel` / `orientation`, order `w, x, y, z`), `lidar_3d` (C-contiguous float32 `(N, 3)` XYZ points in meters), and `lidar_2d` (paired float32 `(N,)` vectors of `ranges` in meters and increasing `angles` in radians on a fixed grid from the USD lidar profile; unfilled ranges are `-1`, and each bin keeps the last GMO return). The GPU to CPU copy happens only for kinds that have a registered consumer. The `isaac_ros_io` plugin provides ROS output through `ISAAC_IO_PLUGIN` (ADR-0025 has been superseded).

@@ -741,16 +741,3 @@ control, run `test_rgb_callback_receives_frame` twice with
 run, have the RGB reader discard every sample. Native color must still appear,
 with zero callbacks, first tick -1 and a failing RGB assertion. Track step
 timing in #663 and cold-render latency or Vulkan allocation failures in #664.
-
-## example/ros2/ — app-side ament package tests (colcon test, not in the counts above)
-
-The app-side ROS 2 templates (#133, `example/ros2/src/`) carry their own tests, run by `colcon test` inside a hosted `ros:humble` container (`docker run --rm`, no Isaac / no GPU per the PRD compatibility matrix ament row). They are NOT counted in the bats header total (the drift check counts `^@test` lines only) and are NOT part of the framework hosted-unit pytest baseline (`test/assert_pytest_baseline.sh` collects only `test/unit/pytest/`). Run: `docker run --rm -v "$PWD/example/ros2":/ws -w /ws ros:humble bash -c 'source /opt/ros/humble/setup.bash && colcon build && colcon test && colcon test-result --all'`.
-
-| Test | Package | Description |
-|------|---------|-------------|
-| `test_copyright.py` | `example_app_py` | `ament_copyright`: every source file carries an accepted licence header. |
-| `test_flake8.py` | `example_app_py` | `ament_flake8`: source is flake8-clean. |
-| `test_pep257.py` | `example_app_py` | `ament_pep257`: docstrings follow the ament PEP 257 convention. |
-| `test_helpers.py` | `example_app_py` | Pure-helper unit tests (no ROS context): default camera and velocity command topics, `describe_image` summary fields, `make_twist` sets only the planar components. |
-| `ament_lint_common` suite | `example_app_cpp` | `copyright` / `cpplint` / `uncrustify` / `lint_cmake` / `xmllint` / `cppcheck` (cppcheck skips when the optional tool is absent) over the C++ nodes + `CMakeLists.txt` + `package.xml`. |
-

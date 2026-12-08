@@ -1,6 +1,6 @@
 # 範例
 
-[ROS 2 套件](ros2/README.zh-TW.md) 會訂閱相機影像，並透過 `/cmd_vel` 發布速度指令。
+ROS 2 I/O 由 [isaac_ros_io 插件](https://github.com/ycpss91255-lab/isaac_ros_io) 提供。原有的 Python 與 C++ app 模板可從[下游追蹤單](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18)取得。
 
 本專案未附模擬範例。請參閱 [Isaac Sim 官方範例](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/introduction/examples.html#standalone-examples)。
 
