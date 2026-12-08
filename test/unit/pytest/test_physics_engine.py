@@ -1,5 +1,6 @@
 """Host-side contract for the physics engine selected at Kit startup."""
 
+import ipaddress
 import re
 import runpy
 import sys
@@ -8,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+import yaml
 
 pytestmark = pytest.mark.core
 
@@ -29,11 +31,11 @@ def handoff(tmp_path, monkeypatch):
     return path
 
 
-def test_example_documents_top_level_engine_and_choices():
-    example = (REPO_ROOT / "config/host.yaml.example").read_text(encoding="utf-8")
-    # Optional settings in the example can be commented out at the root.
-    assert re.search(r"^(?:# ?)?physics_engine:", example, re.MULTILINE)
-    assert {"physx", "newton"} <= set(re.findall(r"\w+", example))
+def test_host_sample_leaves_stream_and_engine_at_defaults():
+    example = REPO_ROOT / "config/host.yaml.example"
+    config = yaml.safe_load(example.read_text(encoding="utf-8"))
+    assert set(config) == {"network"}
+    assert ipaddress.IPv4Address(config["network"]["public_ip"]).is_loopback
 
 
 @pytest.mark.parametrize("engine", ["physx", "newton"])
