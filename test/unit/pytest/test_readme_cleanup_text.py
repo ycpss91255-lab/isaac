@@ -13,7 +13,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
     ("readme", "warning", "size_terms", "label_output", "layer_caveat"),
     [
         pytest.param(
-            "README.md",
+            "doc/operations.md",
             ("kills running containers", "only", "checkout", "no longer exists"),
             ("nominal", "shared layers", "less"),
             "label output",
@@ -21,7 +21,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
             id="en",
         ),
         pytest.param(
-            "doc/README.zh-TW.md",
+            "doc/operations.zh-TW.md",
             ("強制終止", "執行中的容器", "僅", "checkout", "已不存在"),
             ("名義上", "共用層", "較少"),
             "標籤輸出",
@@ -29,7 +29,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
             id="zh-TW",
         ),
         pytest.param(
-            "doc/README.zh-CN.md",
+            "doc/operations.zh-CN.md",
             ("强制终止", "运行中的容器", "仅", "checkout", "已不存在"),
             ("名义上", "共享层", "较少"),
             "标签输出",
@@ -37,7 +37,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
             id="zh-CN",
         ),
         pytest.param(
-            "doc/README.ja.md",
+            "doc/operations.ja.md",
             ("強制終了", "実行中のコンテナ", "のみ", "checkout", "存在しない"),
             ("名目上", "共有レイヤー", "少な"),
             "ラベルの出力",
