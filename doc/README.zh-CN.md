@@ -17,6 +17,22 @@
 
 NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；为何不用 `:6.2.0` 见 `Dockerfile` `BASE_IMAGE` 注释）公开可拉，无需 `docker login nvcr.io`。
 
+## 与 NVIDIA 官方镜像的差异
+
+默认的 `BASE_IMAGE` 是 `nvcr.io/nvidia/isaac-sim:6.2.0.1`。Isaac Sim 的 Python 运行环境、Newton 组件和 ROS 2 bridge 扩展均由 NVIDIA 提供。需要 Isaac Lab 的任务使用独立的 `isaac_lab` 项目。这里的运行镜像沿用内置 NumPy，没有额外安装 Isaac Lab、Torch 或 xacro。
+
+| 项目 | 本项目的调整 |
+|---|---|
+| 身份与存储（`sys`、`devel`） | 官方镜像使用 UID/GID 1234，主目录为 `/isaac-sim`。构建时对齐宿主机的 UID/GID，让挂载目录中的文件保留相同的所有者。用户有可写入的主目录、`~/.cache` 和 `~/.nv`，也能写入 Kit 数据、缓存和测试输出目录。 |
+| Kit 启动（`devel`） | 在 `/isaac-sim` 下预建 `extsUser`、`kit/exts` 和 `kit/extsPhysics`，让 Kit 能找到扩展目录，避免扫描工作目录。 |
+| 运行模式 | 官方入口执行 `runheadless.sh`。`gui`、`headless` 和 `stream` 三个阶段启动后待命，用户通过 `just docker exec` 启动驱动程序。只有 `gui` 挂载 X11。串流驱动程序使用官方的 `isaacsim.exp.full.streaming.kit`，可从 `config/host.yaml` 读取提供给客户端的连接地址。 |
+| 驱动程序扩展点 | `ISAAC_KIT_EXTRA_ARGS` 传入额外的 Kit 参数。`ISAAC_IO_PLUGIN` 在模拟时间轴开始前加载应用程序的插件。 |
+| 开发与测试 | `sys` 设置语言环境和时区，`devel-base` 加入 Git、Vim、tmux 等工具。`devel-test` 另提供 pytest、Bats、ShellCheck 和 Hadolint。 |
+
+`devel` 停用官方通过 Kit 日志判断健康状态的检查，因为容器等候驱动程序时，Kit 尚未启动也属于正常情况。
+
+实现见 [Dockerfile](../Dockerfile)、[各阶段配置](../setup.toml)和[驱动程序](../framework/isaac_devkit/driver.py)。
+
 ## Quick Start
 
 从刚 clone 下来的 repo 开始，先在 repo root 跑这两个首次步骤：

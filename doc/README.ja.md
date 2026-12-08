@@ -17,6 +17,22 @@
 
 NGC イメージ（`nvcr.io/nvidia/isaac-sim:6.2.0.1`、6.2.0 GA ビルド；`:6.2.0` を使わない理由は `Dockerfile` の `BASE_IMAGE` コメント参照）は公開取得可能、`docker login nvcr.io` 不要。
 
+## NVIDIA 公式イメージとの違い
+
+既定の `BASE_IMAGE` は `nvcr.io/nvidia/isaac-sim:6.2.0.1` です。Isaac Sim の Python 実行環境、Newton コンポーネント、ROS 2 bridge 拡張機能は NVIDIA が提供しています。Isaac Lab が必要な場合は別プロジェクトの `isaac_lab` を使用します。この実行イメージでは同梱の NumPy を使い、Isaac Lab、Torch、xacro は追加インストールしません。
+
+| 項目 | このプロジェクトでの変更 |
+|---|---|
+| 実行ユーザーとストレージ（`sys`、`devel`） | 公式イメージの UID/GID は 1234、ホームディレクトリは `/isaac-sim` です。ビルド時に UID/GID をホストに合わせ、マウントしたディレクトリ内でもファイルの所有者を維持します。ホーム、`~/.cache`、`~/.nv` に加え、Kit のデータ、キャッシュ、テスト出力にも書き込めます。 |
+| Kit の起動（`devel`） | `/isaac-sim` 配下に `extsUser`、`kit/exts`、`kit/extsPhysics` をあらかじめ作成します。Kit は作業ディレクトリを走査せずに拡張機能のディレクトリを見つけられます。 |
+| 実行モード | 公式イメージのエントリーポイントは `runheadless.sh` を実行します。`gui`、`headless`、`stream` の各ステージは起動後に待機し、`just docker exec` でドライバーを起動できます。X11 をマウントするのは `gui` だけです。配信用ドライバーは公式の `isaacsim.exp.full.streaming.kit` を使用し、クライアントに通知するアドレスを `config/host.yaml` から読み取れます。 |
+| ドライバーの拡張 | `ISAAC_KIT_EXTRA_ARGS` で Kit に追加の引数を渡せます。`ISAAC_IO_PLUGIN` で指定したプラグインはシミュレーションのタイムライン開始前に読み込まれます。 |
+| 開発・テスト環境 | `sys` でロケールとタイムゾーンを設定し、`devel-base` で Git、Vim、tmux などを追加します。`devel-test` には pytest、Bats、ShellCheck、Hadolint も含まれます。 |
+
+ドライバーの起動を待っている間は Kit が動作していなくても正常なため、`devel` では Kit ログを参照する公式のヘルスチェックを無効にしています。
+
+実装は [Dockerfile](../Dockerfile)、[ステージ設定](../setup.toml)、[ドライバー](../framework/isaac_devkit/driver.py)を参照してください。
+
 ## Quick Start
 
 clone した直後の repo で、まず repo root から次の 2 つの初回手順を実行する：
