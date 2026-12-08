@@ -1,0 +1,24 @@
+[
+  {
+    "engine": "physx",
+    "usd": "/isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cartpole_mjc.usda",
+    "sha256": "74036911680682c6d698cc0a46f8913403ee9a0cd2071f1379b9b50a0c980110",
+    "default_prim": "/test_cartpole",
+    "physics_steps": 600,
+    "simulation_seconds": 10,
+    "samples": 900,
+    "nonfinite_samples": 0,
+    "max_hinge_travel_rad": 1.7744371443986893
+  },
+  {
+    "engine": "newton",
+    "usd": "/isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/assets/cartpole_mjc.usda",
+    "sha256": "74036911680682c6d698cc0a46f8913403ee9a0cd2071f1379b9b50a0c980110",
+    "default_prim": "/test_cartpole",
+    "physics_steps": 1000,
+    "simulation_seconds": 10,
+    "samples": 750,
+    "nonfinite_samples": 0,
+    "max_hinge_travel_rad": 5.521516129374504
+  }
+]

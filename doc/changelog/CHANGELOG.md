@@ -5,6 +5,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- 新增 PhysX 與 Newton 的成對 GPU 驗收（#420）。兩個引擎各自開啟映像內附的同一份 Cartpole USD，檢查十秒物理模擬期間的關節運動與非有限值，並保留可由 hosted pytest 複驗的紀錄。
 - 正式 X/Y 標籤沿用同版本最後一個 RC 的驗證結果。只有 Git tree 相同且該 RC 的標籤推送驗證成功才發布。正式版略過測試與映像建置，亦可用 `script/ci/check_release_tree.sh vX.Y.0` 在本機檢查（#674）。
 - 新增 `script/docker/install_plugins.py`，依 `[plugins]` 指定的 Git 標籤安裝原始碼。版本缺漏或下載失敗時會指出插件並以非零結束。映像建置串接待 base#2021（isaac#669）。
 - 新增 GUI 執行時測試（isaac#428）。容器內的 Xvfb 提供 GLX，測試在完整桌面就緒後觸發 `Create/Shape/Cube`，確認 USD stage 新增 Cube，並在就緒逾時時回報。整視窗截圖仍由人工驗證。
