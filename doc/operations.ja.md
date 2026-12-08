@@ -284,7 +284,7 @@ cap = "MKNOD"
 
 ## EULA
 
-`ACCEPT_EULA=Y` と `PRIVACY_CONSENT=Y` は `setup.toml [environment]` 経由で注入。注意：Isaac Sim 6.x は privacy consent を `OMNI_ENV_PRIVACY_CONSENT` から読む（この名前は 5.1 で採用され、5.1 より前の版とは異なる）；現在設定している `PRIVACY_CONSENT=Y` は無害だが実際には作用しません。telemetry opt-in したい場合は正しい変数名を設定してください。
+セットアップでは既定で `ACCEPT_EULA=Y` を設定し、ライセンス条項に同意します。テレメトリへの参加には別途同意が必要です。参加する場合は `setup.toml` の `[environment]` に `env_2 = "PRIVACY_CONSENT=Y"` を追加し、`./script/setup.sh apply` を実行してから新しいコンテナを起動してください。[NVIDIA のコンテナ環境変数](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html#environment-variables)
 
 ## リリース候補から正式版を公開する
 
