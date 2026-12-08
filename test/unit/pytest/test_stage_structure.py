@@ -61,8 +61,8 @@ def test_gui_stream_headless_all_build_from_devel():
 
 
 def test_header_stage_list_matches_active_stages():
-    assert set(_header_stages()) >= set(_stage_parents()), (
-        "Dockerfile header '# Stages:' block is missing active stages"
+    assert set(_header_stages()) == set(_stage_parents()), (
+        "Dockerfile header '# Stages:' block does not match the active stages"
     )
 
 
