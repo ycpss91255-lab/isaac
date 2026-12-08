@@ -29,6 +29,8 @@ The default `BASE_IMAGE` is `nvcr.io/nvidia/isaac-sim:6.2.0.1`. Its Isaac Sim Py
 | Driver hooks | `ISAAC_KIT_EXTRA_ARGS` passes extra arguments to Kit. `ISAAC_IO_PLUGIN` loads an application hook before the simulation timeline starts. |
 | Development and tests | `sys` uses the Ubuntu package mirror selected by `APT_MIRROR_UBUNTU` in `setup.toml` and configures locale and time zone. `devel-base` adds Git, Vim, tmux and other shell tools. `devel-test` adds pytest, Bats, ShellCheck and Hadolint. |
 
+In `devel` and its derived stages, `/usr/local/lib/base/entrypoint.sh` starts logging and sources `script/entrypoint.sh` (installed as `/entrypoint.sh`) in the same shell. Use this hook to export variables for the watchdog and workload. Return control to the base entrypoint so it can arm the watchdog and run the requested command.
+
 The `devel` stage disables the official Kit log health check because the container can be healthy while it waits for a driver.
 
 See the [Dockerfile](Dockerfile), [stage settings](setup.toml) and [driver](framework/isaac_devkit/driver.py).

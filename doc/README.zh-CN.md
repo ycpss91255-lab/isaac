@@ -29,6 +29,8 @@ NGC image（`nvcr.io/nvidia/isaac-sim:6.2.0.1`，即 6.2.0 GA build；为何不�
 | 驱动程序扩展点 | `ISAAC_KIT_EXTRA_ARGS` 传入额外的 Kit 参数。`ISAAC_IO_PLUGIN` 在模拟时间轴开始前加载应用程序的插件。 |
 | 开发与测试 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 软件包镜像站，并设置语言环境和时区。`devel-base` 加入 Git、Vim、tmux 等工具。`devel-test` 另提供 pytest、Bats、ShellCheck 和 Hadolint。 |
 
+在 `devel` 及其派生阶段，`/usr/local/lib/base/entrypoint.sh` 先启用日志，再在同一个 shell 中加载 `script/entrypoint.sh`（镜像内为 `/entrypoint.sh`）。下游可在这个 hook 中导出 watchdog 和工作命令所需的环境变量。hook 结束后将控制权交还给 base 入口，由它启用 watchdog 并执行指定命令。
+
 `devel` 停用官方通过 Kit 日志判断健康状态的检查，因为容器等候驱动程序时，Kit 尚未启动也属于正常情况。
 
 实现见 [Dockerfile](../Dockerfile)、[各阶段配置](../setup.toml)和[驱动程序](../framework/isaac_devkit/driver.py)。

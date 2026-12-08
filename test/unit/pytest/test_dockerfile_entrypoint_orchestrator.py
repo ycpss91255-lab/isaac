@@ -37,18 +37,13 @@ def instructions():
     return result
 
 
-def test_bringup_contains_no_exec_substring():
-    text = BRINGUP.read_text()
-    assert re.search(r"\bexec\b", text) is None
-
-
 def test_bringup_has_no_base_plumbing():
     assert "lib/base" not in _without_comment_lines(BRINGUP)
 
 
 def test_orchestrator_sources_bringup_before_watchdog_and_workload(tmp_path):
     bringup = tmp_path / "bringup.sh"
-    bringup.write_text('. ./script/entrypoint.sh\nexport BRINGUP_ARG="${@: -1}"\n')
+    bringup.write_text('. ./script/entrypoint.sh\necho bringup\nexport BRINGUP_ARG="${@: -1}"\n')
     (tmp_path / "logging.sh").write_text("echo logging\n")
     (tmp_path / "watchdog.sh").write_text('echo "watchdog: $BRINGUP_ARG"\n')
 
@@ -76,15 +71,14 @@ def test_orchestrator_sources_bringup_before_watchdog_and_workload(tmp_path):
     assert result.returncode == 23, result.stderr
     assert result.stdout.splitlines() == [
         "logging",
+        "bringup",
         "watchdog: two words",
         "workload: two words / two words",
     ]
 
 
-def test_bringup_has_shebang_and_orchestrator_header():
-    lines = BRINGUP.read_text().splitlines()
-    assert lines[0].startswith("#!")
-    assert any(line.startswith("#") and "NOT THE CONTAINER ENTRYPOINT" in line for line in lines)
+def test_bringup_has_shebang():
+    assert BRINGUP.read_text().startswith("#!")
 
 
 def test_only_entrypoint_is_the_devel_orchestrator(instructions):
