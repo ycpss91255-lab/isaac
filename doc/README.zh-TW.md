@@ -179,43 +179,40 @@ Base 套用本機設定時會取代整份 `[[volumes]]` 清單。請在本機設
 
 ## 連接 WebRTC livestream
 
-Isaac Sim 6.2.0 用 NVCF（`omni.services.livestream.nvcf`）livestream 協定。可用桌面 client 或瀏覽器 viewer 連線：
+<a id="stream-viewer"></a>
 
-1. 從 [NVIDIA 文件 — manual livestream clients](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) 下載 **Isaac Sim WebRTC Streaming Client**。請使用 NVIDIA 文件在該處列出、對應你 Isaac Sim 版本的 client 版本。
-2. `stream` 跑著時，啟動 client，輸入 Server: `<server-ip>`（同機用 `localhost`，遠端用 server 的 LAN IP）。**不要加 `:8011` 或任何 port 後綴** — client 會自己挑 signaling / data port；加 port 後綴會走錯 path、看到黑畫面。
-3. 按 Connect。首次 shader compile 需要 1–3 分鐘 viewport 才會出畫面。
+### 瀏覽器 viewer 與 standalone driver
 
-### 瀏覽器 viewer (omniverse_web_viewer)
-
-[`omniverse_web_viewer`](https://github.com/ycpss91255-lab/omniverse_web_viewer) repo 提供瀏覽器版 client，以 sidecar 容器形式運行。若本機沒有固定版本的映像 `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0`，post-run hook 會自動拉取。
-
-首次設定請複製主機樣板。預設的回送位址可供同機瀏覽器連線。若要遠端觀看，請將 `network.public_ip` 設為用戶端可連到的位址。
+從 checkout 根目錄執行以下指令，容器的工作目錄須掛載這份 checkout。同機觀看可用預設設定。若要從區域網路觀看，先將 `config/host.yaml.example` 複製為 `config/host.yaml`，把 `network.public_ip` 設為用戶端可連到的伺服器位址。
 
 ```bash
-cp config/host.yaml.example config/host.yaml
-
-# Bring up the idle stream container + host.yaml + web-viewer.
-# The post-run hook (base #440) copies host.yaml in and starts the viewer.
+just docker build -t stream
 just docker run -t stream -d
+```
 
-# Launch Isaac Sim into the container -- an explicit step (run = infra,
-# exec = workload). Either a driver script:
-just docker exec -t stream /isaac-sim/python.sh <driver.py>
-# ...or, for a no-driver quick stream, the livestream wrapper:
-#   just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
+`stream` 容器啟動後會待命，post-run hook 會用 `ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0` 啟動瀏覽器 viewer。一次執行一個 Kit 工作負載。以下指令可啟動互動工作階段。
 
-# Watch Isaac Sim load: Kit's session log on the host (docker logs only
-# shows the container's idle main process)
-tail -f "$(ls -t isaac-sim/kit/logs/Kit/*/*/kit_*.log | head -1)"
+```bash
+just docker exec -t stream /usr/local/bin/runheadless-host-config.sh
+```
 
-# Open Chrome -> http://<host-ip>:5173
-# Boots straight into the live stream (stream-only auto-launch; no UI Option screen)
+若要做 30 秒的 smoke 測試，在待命容器執行 standalone driver。
 
-# Stop everything (the post-stop hook removes the web-viewer)
+```bash
+just docker exec -t stream /isaac-sim/python.sh src/script/standalone_livestream_smoke.py
+```
+
+Kit 執行期間，用 Chrome 或 Chromium 觀看。同機開啟 `http://localhost:5173`，區域網路的另一台裝置開啟 `http://<server-address>:5173`。若有設定 `livestream.ports.serve`，請換成該 HTTP 連接埠。執行 smoke 時應看到地面上有受光的立方體，終端最後印出 `[smoke] DONE`。要跑自己的 driver，可在同一條指令換成容器內的腳本路徑。
+
+互動操作結束時，在執行 Kit 的終端按 Ctrl+C。回到同一份 checkout 關閉容器。
+
+```bash
 just docker stop
 ```
 
-`config/host.yaml` 是各主機獨立的設定檔，由 Git 忽略，並掛載到兩個容器。web-viewer 的進入點使用 `network.public_ip` 設定 `SIGNALING_SERVER`。Isaac 端的 `runheadless-host-config.sh` 透過 Kit 參數 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 傳入該位址。當 `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，Python 的 `IsaacDriver` 也會設定此參數。對驅動程式而言，`PUBLIC_IP` 可覆寫檔案中的值，而在 `ISAAC_KIT_EXTRA_ARGS` 中手動指定的位址優先於兩者。
+也可使用 [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html)，輸入伺服器位址即可，省略連接埠。一次只連一個用戶端。
+
+`config/host.yaml` 是各主機獨立的設定檔，由 Git 忽略。post-run hook 會將它複製到 Isaac 容器，並掛載到 viewer。web-viewer 的進入點使用 `network.public_ip` 設定 `SIGNALING_SERVER`。Isaac 端的 `runheadless-host-config.sh` 透過 Kit 參數 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 傳入該位址。當 `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，Python 的 `IsaacDriver` 也會設定此參數。對驅動程式而言，`PUBLIC_IP` 可覆寫檔案中的值，而在 `ISAAC_KIT_EXTRA_ARGS` 中手動指定的位址優先於兩者。
 
 使用 `SimulationApp(config)` 的腳本可透過 `parse_livestream_env` 產生設定。`ISAAC_LIVESTREAM=1` 或 `2` 都會在無頭模式下啟用 WebRTC 擴充套件。`IsaacDriver` 在這兩種模式下均使用 NVIDIA 隨附的串流 experience。
 驅動程式採用 `PUBLIC_IP` 時，若值含有 `[A-Za-z0-9.-]` 以外的字元，就會拋出 `ValueError`。
@@ -247,17 +244,7 @@ physics_engine: newton
 
 執行[雙引擎 GPU 測試](test/TEST.md#same-usd-on-physx-and-newton-420)，即可用同一份 NVIDIA Cartpole USD 檢查十秒模擬期間的關節運動。每個引擎的測試各輸出一筆標記為 `[REFERENCE_PHYSICS]` 的當次量測 JSON。
 
-如需切換 viewer 版本，請在執行 `just docker run -t stream -d` 時，於環境變數或 `.env` 中設定 `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>`。
-
-需求：Chrome 或 Chromium（Firefox 不相容）。每個正在跑的 Isaac Sim 只能同時連一個互動 client。
-
-注意：
-
-- streaming kit app 同時 listen 在 `8011`（NVCF signaling，FastAPI/uvicorn）、`49100`（self-host WebRTC）以及 `8211`（kit API / streaming viewer）。WebRTC Streaming Client 會自己選對的，**不要寫 port**
-- **同時只能一個 client 連**（NVIDIA 限制）。第二個連線會被拒
-- `setup.toml` 的 `[network]` 設為 `mode = "host"`，容器內 listen 的 port = host 的 port。Host 防火牆要放行 `8011/tcp` 跟 `49100/tcp`（`sudo ufw allow 8011/tcp && sudo ufw allow 49100/tcp`）
-- `setup.toml` 的 `[deploy]` 設有 `gpu_capabilities = "all"`，其中包含 `video` — 沒有的話 nvidia-container-runtime 不 mount NVENC libs（`libnvidia-encode.so` / `libnvcuvid.so`），server 連得上但畫面 encode 不出來 → 黑畫面。
-- Server 端確認 listener：`ss -tln | grep -E ':8011|:49100'` 應看到兩個 `LISTEN`
+若要指定 viewer 映像，請在啟動串流容器時設定環境變數 `OWV_IMAGE`。區域網路觀看需要用戶端與伺服器之間放行 viewer 的 HTTP 連接埠、WebRTC 信令（TCP）與協商的媒體連接埠（UDP）。
 
 ## 驅動程式設定
 
