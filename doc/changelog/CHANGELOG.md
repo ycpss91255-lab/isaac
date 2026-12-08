@@ -37,6 +37,7 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- 四語首次啟動指南統一使用 just 建立 checkout 專用映像與 Compose project，分別說明 devel shell、映像內附 USD 的 headless 播放、WebRTC 畫面驗證和停止方式。進階操作移至[維運與 driver 參考](../operations.zh-TW.md)，單機顯存估算已交由 [multi_run#44](https://github.com/ycpss91255-lab/multi_run/issues/44) 評估。
 - 移除 11 段 pytest fixture 說明、WebRTC 探針的兩行註解、換行規則的四行註解，以及重述測試總數的一行註解。四語 README 與測試指南改用 `pytest --fixtures -v` 查詢 fixture 的定義位置。
 - 清除根目錄與 GUI 測試用 Dockerfile 的敘述性註解，保留六行 Hadolint 指令。四語 README 補上 GUI 測試映像的建置來源。
 - 清除 Python 測試及輔助程式中的敘述性註解與 docstring。fixture 的定義位置可透過四語 README 的查詢指令取得。
