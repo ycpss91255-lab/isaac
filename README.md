@@ -231,7 +231,7 @@ physics_engine: newton
 Omit the key or set it to `physx` to use PhysX. Selecting `newton` also enables the `isaacsim.physics.newton` Kit extension.
 Headless containers and scripts run directly skip the stream post-run hook, so set the `ISAAC_PHYSICS_ENGINE` environment variable to `physx` or `newton` in those environments.
 
-The [dual-engine GPU test](doc/test/TEST.md#same-usd-on-physx-and-newton-420) opens the same NVIDIA Cartpole USD in both engines and checks joint motion over ten seconds of simulation.
+Run the [dual-engine GPU test](doc/test/TEST.md#same-usd-on-physx-and-newton-420) to check joint motion over ten simulated seconds on the same NVIDIA Cartpole USD. Each engine prints its measurements as a `[REFERENCE_PHYSICS]` JSON record.
 
 To use a different viewer version, set `OWV_IMAGE=ghcr.io/ycpss91255-lab/omniverse_web_viewer:<tag>` in the environment or the `.env` overlay when running `just docker run -t stream -d`.
 
@@ -377,6 +377,8 @@ Run `./script/test --changed` for local lint and the affected hosted pytest grou
 Enable the pre-push hook once per clone with `git config --local core.hooksPath .githooks`. It checks each outgoing branch commit in a temporary worktree. Existing branches use the remote tip as the base, new branches use `<remote>/main`, and `ISAAC_TEST_BASE` overrides either. A lint or test failure stops the push.
 
 See [doc/test/TEST.md](doc/test/TEST.md).
+
+For a manual CI run, set `groups` to a comma-separated list such as `gui,stream`. CI includes the `docs` group automatically.
 
 Every test belongs to exactly one scope group (`core`, `gui`, `stream`, `headless`, `docs`): a pytest module sets `pytestmark = pytest.mark.<group>` (run one group with `pytest -m <group>`), a bats spec carries `# bats file_tags=<group>`. A test with no group fails collection. `test/pytest-baseline.txt` keeps one floor per group. See the group table in TEST.md.
 
