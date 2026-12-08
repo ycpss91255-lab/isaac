@@ -53,7 +53,9 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 端末に `app ready` が表示されたら、`isaac-sim/kit/logs/` 内の今回の Kit ログで `cube_cylinder.usda opened successfully` を確認できます。
 
-対話端末で Ctrl+C を押し、プロンプトが戻るまで待ちます。コンテナ内で再生が続く場合やモードを切り替える場合は、ホストからこのチェックアウトのコンテナを停止してください。
+Ctrl+C で再生を停止できます。フォアグラウンドの `just run scene` コマンドを終了した場合も、そのシーンは終了します。headless コンテナは起動したままなので、続けて次のシーンを再生できます。
+
+モードを切り替える前に、ホストからこのチェックアウトのコンテナを停止してください。
 
 ```bash
 just docker stop

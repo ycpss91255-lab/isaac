@@ -53,7 +53,9 @@ just run scene /isaac-sim/exts/isaacsim.pip.newton/pip_prebundle/newton/tests/as
 
 终端显示 `app ready` 后，在 `isaac-sim/kit/logs/` 下本次运行的 Kit 日志中确认 `cube_cylinder.usda opened successfully`。
 
-在交互式终端按 Ctrl+C，等待命令提示符出现。如果容器内仍在播放，或准备切换模式，请在主机上停止这份工作副本的容器。
+按 Ctrl+C 即可停止播放。终止前台的 `just run scene` 命令也会关闭该场景，headless 容器会继续运行，可直接播放下一个场景。
+
+切换模式前，请在主机上停止这份工作副本的容器。
 
 ```bash
 just docker stop

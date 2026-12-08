@@ -3,7 +3,7 @@ set positional-arguments
 
 [doc('Play a USD in the running headless container.')]
 scene usd *args:
-    @./script/exec.sh -t headless /isaac-sim/python.sh framework/isaac_devkit/run_scene.py "$@"
+    @exec python3 script/local/run/foreground.py "$PPID" ./script/exec.sh -T -t headless env ISAAC_SCENE_CONTROL_STDIN=1 /isaac-sim/python.sh framework/isaac_devkit/run_scene.py "$@"
 
 [doc('Start the WebRTC session for this checkout.')]
 stream:
