@@ -138,6 +138,8 @@ livestream:
 
 Ports accept integers from 1 to 65535. With a port omitted, WebRTC signaling (`signal`) uses 49100, WebRTC negotiates `media` via SDP, the browser viewer (`serve`) uses 5173, and Kit chooses its HTTP `api` port.
 
+For configured ports, `runheadless-host-config.sh` passes `ISAAC_SIGNAL_PORT` to Kit as `--/exts/omni.kit.livestream.app/primaryStream/signalPort` and `ISAAC_MEDIA_PORT` as `--/exts/omni.kit.livestream.app/primaryStream/streamPort`, matching NVIDIA’s Isaac Sim 6.2 launcher.
+
 Omit `ui` or set it to `scene` to stream only the scene. The stream wrapper (`runheadless-host-config.sh`) launches Kit directly and passes `--/app/window/hideUi=true` for `scene` or `--/app/window/hideUi=false` for `ui`. The Python `SimulationApp` driver sets the `hide_ui` config key to `True` for `scene` or `False` for `ui`. [NVIDIA SimulationApp configuration](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
 
 To use Newton, set the top-level `physics_engine` key in `config/host.yaml` before starting the stream container (the stream ignores this key under `livestream:`).

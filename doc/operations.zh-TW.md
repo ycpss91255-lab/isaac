@@ -138,6 +138,8 @@ livestream:
 
 連接埠可設為 1 到 65535 的整數。省略對應欄位時，WebRTC 信令（`signal`）使用 49100，媒體連接埠（`media`）由 SDP 協商，瀏覽器檢視器（`serve`）使用 5173，Kit 則自行決定 HTTP API 連接埠（`api`）。
 
+指定連接埠時，`runheadless-host-config.sh` 會使用 NVIDIA Isaac Sim 6.2 官方啟動腳本的 Kit 參數，將 `ISAAC_SIGNAL_PORT` 的值傳給 `--/exts/omni.kit.livestream.app/primaryStream/signalPort`，將 `ISAAC_MEDIA_PORT` 的值傳給 `--/exts/omni.kit.livestream.app/primaryStream/streamPort`。
+
 省略 `ui` 或設為 `scene` 時，只會串流場景。串流啟動腳本（`runheadless-host-config.sh`）直接啟動 Kit，在 `scene` 模式下傳入 `--/app/window/hideUi=true`，在 `ui` 模式下傳入 `--/app/window/hideUi=false`。Python 的 `SimulationApp` 驅動程式在 `scene` 模式下將 `hide_ui` 設為 `True`，在 `ui` 模式下設為 `False`。 [NVIDIA SimulationApp 設定說明](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
 
 若要使用 Newton，請在啟動串流容器前，於 `config/host.yaml` 設定頂層的 `physics_engine`（放在 `livestream:` 底下的設定會被忽略）。

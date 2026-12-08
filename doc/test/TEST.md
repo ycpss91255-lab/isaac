@@ -1,6 +1,6 @@
 # TEST.md
 
-**251 tests** total (bats). Hosted pytest collects **1383 tests**.
+**251 tests** total (bats). Hosted pytest collects **1384 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -18,7 +18,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 |-------|-----:|--------------:|-----------:|------:|
 | core | 117 | 1143 | 57 | 1317 |
 | gui | 0 | 8 | 1 | 9 |
-| stream | 121 | 59 | 0 | 180 |
+| stream | 121 | 60 | 0 | 181 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 167 | 0 | 167 |
 
@@ -50,7 +50,7 @@ just docker run -t test -- /isaac-sim/python.sh -m pytest test/integration/pytes
 A local filesystem remote received a dry-run push of a branch with one comment
 added to `script/host_yaml.sh`. With the standard `python:3.12` image already
 present, `git -c core.hooksPath=.githooks push --dry-run origin HEAD` took
-65.48 seconds (one wall-clock sample, exit 0). The hook now checks 59 stream and 167
+65.48 seconds (one wall-clock sample, exit 0). The hook now checks 60 stream and 167
 docs tests against their group floors. The 1–2 minute target includes
 worktree creation, Docker startup, dependency installation and cleanup.
 
@@ -243,7 +243,7 @@ The runheadless wrapper reads ports and the stream picture from the caller envir
 |------|-------------|
 | `runheadless: first token is the Kit launcher` | The emitted command line starts with `/isaac-sim/runheadless.sh`. |
 | `runheadless: always emits -v + quitOnSessionEnded=false` | The two unconditional Kit args are always present. |
-| `runheadless: port env -> livestream port kit-args` | `ISAAC_SIGNAL_PORT` / `ISAAC_MEDIA_PORT` / `ISAAC_API_PORT` map to `--/app/livestream/port` / `fixedHostPort` / the http port. |
+| `runheadless: port env -> livestream port kit-args` | Signal and media use `primaryStream/signalPort` and `primaryStream/streamPort`. The API uses the HTTP transport port. The wrapper omits both legacy stream port arguments. |
 | `runheadless: no port env -> no port kit-args (default instance)` | With no port env, the port args are omitted (Kit defaults). |
 | `runheadless: ports env file -> livestream port kit-args (#234)` | The ports the post-run hook copied in as `/etc/isaac/livestream-ports.env` reach the signal / media / api Kit args on any launch path, including the manual `exec`. |
 | `runheadless: absent ports env file -> no port kit-args (#234)` | No env file leaves the port args omitted (Kit defaults), the pre-#231 behavior preserved exactly. |
@@ -667,7 +667,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_physics_engine.py` | 22 | `core`. Parses the loopback-only host sample and checks the default engine, Kit arguments for `physx` and `newton`, caller-over-file precedence, invalid choices, and active engine verification at startup. |
 | `test_host_config_docs.py` | 4 | `docs`. Parses the YAML examples in each localized operations guide and checks the Newton and UI overrides and all four port settings. |
 | `test_stream_ui.py` | 17 | `stream`. Covers both picture modes, caller precedence, host-file fallback and invalid settings. Launches the smoke script against a Kit stand-in to check the picture selection, advertised endpoint and browser URL for default and per-host settings. |
-| `test_stream_visual_job.py` | 11 | Per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
+| `test_stream_visual_job.py` | 12 | Checks that the producer receives the viewer's signal and media ports through the wrapper environment and that the E2E script omits direct Kit port arguments. Also covers per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
 | `test_stream_visual_scene.py` | 3 | Kit startup, known scene content and recovery after a stage replacement. |
 | `test_stream_visual_probe.py` | 11 | Browser frame sampling, Chromium flags, session and timeout limits, Tier B alignment, and failure diagnostics. |
 | `test_stream_visual_verdict.py` | 12 | Pixel statistics, known-colour thresholds and WebRTC requirements. |
