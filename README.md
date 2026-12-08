@@ -28,7 +28,9 @@ Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](http
 
 ## Quick start (headless)
 
-Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+**Prerequisites**
+
+Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. `just run scene` requires Python 3 (`python3`) on the host. Ubuntu includes it by default. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 Clone [isaac](https://github.com/ycpss91255-lab/isaac) outside directories ending in `_ws` so the checkout mounts at `~/work`. Open a terminal at the checkout root. Install the project’s pinned just version and include `~/.local/bin` in your `PATH`.
 
@@ -133,7 +135,7 @@ just test hosted
 | --- | --- |
 | Pinned image | `nvcr.io/nvidia/isaac-sim:6.2.0.1` fixes the Kit and sensor versions for repeatable runs. Matching the host UID/GID keeps bind-mounted files writable. [Dockerfile](Dockerfile) |
 | Launch commands | NVIDIA documents direct container launches. The `just` recipes select the stage and reuse the checkout’s Compose settings. [NVIDIA installation](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html) · [Recipes](script/docker/justfile.docker) |
-| Checkout isolation | `just setup slug` derives the image and Compose project names from the checkout path so stopping one clone leaves another clone running. [Slug recipe](script/local/setup/justfile.setup) · [ADR-0019](doc/adr/0019-remove-same-repo-multi-instance.md) |
+| Checkout isolation | `just setup slug` sets the image and Compose project names to `isaac-<first 12 hex digits of the checkout path’s SHA-256>` so stopping one clone leaves another running. Check the names with `./script/checkout_identity.sh show` or find the built image with `docker images`. [Slug recipe](script/local/setup/justfile.setup) · [ADR-0019](doc/adr/0019-remove-same-repo-multi-instance.md) |
 | Test scene | `--ground` adds collision geometry at runtime so a robot-only USD can produce depth and lidar returns. [Scene change](https://github.com/ycpss91255-lab/isaac/pull/747) |
 | Python output API | `setup_output` delivers joint and sensor samples to callbacks so downstream code can consume them without ROS. [Base contract](doc/adr/0017-isaac-base-repo-convergence-contract.md) · [ADR-0023](doc/adr/0023-python-sole-external-interface.md) |
 | Camera tests | CI waits for data readiness and releases cameras before closing the stage to avoid intermittent upstream test failures. [#732](https://github.com/ycpss91255-lab/isaac/issues/732) |

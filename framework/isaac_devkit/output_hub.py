@@ -113,6 +113,7 @@ class OutputHub:
 
     def register(self, callback, kinds=None):
         if kinds is not None:
+            kinds = tuple(kinds)
             unknown = [k for k in kinds if k not in KINDS]
             if unknown:
                 raise ValueError(

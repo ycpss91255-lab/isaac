@@ -70,14 +70,14 @@ Each container uses a private PID namespace, so `pkill` inside it sees only that
 
 Every checkout of this repo on a host used to resolve the same image tag (`<hub>/isaac:<stage>`) and the same compose project (`<hub>-isaac`). `just docker build` then pruned the image another checkout had built, and `just docker stop` / `run` removed another checkout's containers (upstream: [base#1550](https://github.com/ycpss91255-lab/base/issues/1550), [base#1551](https://github.com/ycpss91255-lab/base/issues/1551), [base#1552](https://github.com/ycpss91255-lab/base/issues/1552)). Until base fixes that:
 
-- `./script/checkout_identity.sh isolate` writes `[[image.rules]] rule = "string:isaac-<dir>-<hash>"` (and `[project] name`) into the gitignored `setup.local.toml`. The image tag, the compose project and the container names all follow it. `./script/checkout_identity.sh show` prints what this checkout resolves to. Run `./script/checkout_identity.sh --help` to list the commands and their arguments.
+- For first-time setup, use `just setup slug`. It sets the image and Compose project names to `isaac-<first 12 hex digits of the checkout path’s SHA-256>`. If the guard reports a shared name, it suggests `./script/checkout_identity.sh isolate` as the remedy. This uses `isaac-<dir>-<hash>`, where `<dir>` is the normalized directory name and `<hash>` is the first 8 hex digits of the path’s SHA-256. If the normalized name is empty, the slug is `isaac-<hash>`. Both commands write to the gitignored `setup.local.toml`. `./script/checkout_identity.sh show` prints the resolved image and project names. Run `./script/checkout_identity.sh --help` to list the commands and their arguments.
 - The pre build / run / stop hooks refuse to act on the shared names. `ISAAC_ALLOW_SHARED_IDENTITY=1` overrides that; CI's build steps use it.
 - `just docker run` does not rebuild an image that already exists (base#1552). After pulling changes, run `just docker build -t <stage>` before `just docker run -t <stage>`.
-- Disk cost: each checkout or worktree that builds has its own image tags (`<hub>/isaac-<dir>-<hash>:<stage>`). The nominal size shown by `docker images` is about 21 GB per stage tag. Shared layers mean removing a tag reclaims less disk space. Deleting the checkout directory leaves the images in the Docker daemon.
-- Cleaning up a deleted checkout: take the `isaac-<dir>-<hash>` name from `./script/checkout_identity.sh show` (run it before deleting the directory; it needs `.env.generated`) or from `docker images`. A custom `PROJECT_NAME` can differ from `<hub>-<slug>`. Copy the project from the label output on the row for the deleted checkout's image.
+- Disk cost: each checkout or worktree that builds has its own image tags (`<hub>/<slug>:<stage>`). The nominal size shown by `docker images` is about 21 GB per stage tag. Shared layers mean removing a tag reclaims less disk space. Deleting the checkout directory leaves the images in the Docker daemon.
+- Before deleting a checkout, run `./script/checkout_identity.sh show` (requires `.env.generated`) and copy the slug from its `image: <hub>/<slug>:<stage>` line for cleanup. If the checkout is already gone, look up the image in `docker images`. Do not guess the slug from the directory name. A custom `PROJECT_NAME` can differ from `<hub>-<slug>`. Copy the project from the label output on the row for the deleted checkout's image.
 
   ```bash
-  SLUG='isaac-<dir>-<hash>'   # exact name, e.g. from "image: <hub>/<SLUG>:<stage>"
+  SLUG='<slug>'
   docker ps -a --format '{{.Label "com.docker.compose.project"}}  {{.Image}}  {{.Names}}'
   PROJECT='<project>'
   docker ps -a --filter "label=com.docker.compose.project=${PROJECT}" --format '{{.Names}}'

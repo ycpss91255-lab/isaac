@@ -28,7 +28,9 @@
 
 ## 快速开始（无头模式）
 
-Linux x86_64 主机需要 NVIDIA 驱动程序 595.58.03 或更高版本、RTX 4080 或同级 GPU、至少 16 GB 显存，以及约 50 GB 可用磁盘空间。请安装 Docker Engine、Compose v2 和 NVIDIA Container Toolkit。用户须能运行 Docker，并从 NGC 和 GHCR 拉取镜像。[NVIDIA 硬件要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+**先决条件**
+
+Linux x86_64 主机需要 NVIDIA 驱动程序 595.58.03 或更高版本、RTX 4080 或同级 GPU、至少 16 GB 显存，以及约 50 GB 可用磁盘空间。请安装 Docker Engine、Compose v2 和 NVIDIA Container Toolkit。`just run scene` 需要主机上的 Python 3（`python3`），Ubuntu 默认已安装。用户须能运行 Docker，并从 NGC 和 GHCR 拉取镜像。[NVIDIA 硬件要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 将 [isaac](https://github.com/ycpss91255-lab/isaac) 克隆到名称以 `_ws` 结尾的目录之外，让容器将这份工作副本挂载到 `~/work`。在仓库根目录打开终端，安装项目指定版本的 just，并确认 `~/.local/bin` 在 `PATH` 中。
 
@@ -133,7 +135,7 @@ just test hosted
 | --- | --- |
 | 镜像版本 | 固定 `nvcr.io/nvidia/isaac-sim:6.2.0.1`，使重复运行使用相同的 Kit 与传感器版本。构建时匹配主机 UID/GID，保留挂载文件的写入权限。[Dockerfile](../Dockerfile) |
 | 启动命令 | NVIDIA 文档直接启动容器。本项目用 `just` 选择运行阶段，并复用当前工作副本的 Compose 设置。[NVIDIA 安装文档](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html) · [Recipes](../script/docker/justfile.docker) |
-| 工作副本隔离 | `just setup slug` 根据工作副本路径生成镜像与 Compose 项目名称，停止其中一份时，其他副本可继续运行。[Slug recipe](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
+| checkout 隔离 | `just setup slug` 将镜像与 Compose 项目名称设为 `isaac-<checkout 路径 SHA-256 的前 12 位>`，停止其中一份时，其他 checkout 可继续运行。用 `./script/checkout_identity.sh show` 查看名称，或用 `docker images` 查看已构建的镜像。 [Slug recipe](../script/local/setup/justfile.setup) · [ADR-0019](adr/0019-remove-same-repo-multi-instance.md) |
 | 测试场景 | `--ground` 在运行时添加碰撞几何体，让只有机器人的 USD 也能产生深度与激光雷达读数。[场景变更](https://github.com/ycpss91255-lab/isaac/pull/747) |
 | Python 输出 API | `setup_output` 通过回调传递关节与传感器样本，下游程序无需 ROS 即可读取数据。[Base 接口约定](adr/0017-isaac-base-repo-convergence-contract.md) · [ADR-0023](adr/0023-python-sole-external-interface.md) |
 | 相机测试 | CI 等待数据就绪，并在关闭 stage 前释放相机，避免上游测试间歇性失败。[#732](https://github.com/ycpss91255-lab/isaac/issues/732) |
