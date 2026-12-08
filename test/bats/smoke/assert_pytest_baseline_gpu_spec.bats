@@ -13,16 +13,23 @@ setup() {
   cat > "${BATS_TEST_TMPDIR}/script/run.sh" <<'STUB'
 #!/usr/bin/env bash
 if [[ -n "${GPU_TEST_REPORT:-}" ]]; then
-  echo "${GPU_TEST_REPORT}" > "${BATS_TEST_TMPDIR}/test/.gpu-pytest-report.xml"
+  cd "${BATS_TEST_TMPDIR}" || exit 1
+  for arg in "$@"; do
+    if [[ "${arg}" == --junitxml=* ]]; then
+      echo "${GPU_TEST_REPORT}" > "${arg#--junitxml=}"
+    fi
+  done
 fi
 STUB
   chmod +x "${BATS_TEST_TMPDIR}/script/run.sh"
 }
 
 @test "GPU baseline requires a container JUnit report" {
-  run env -u GPU_TEST_REPORT "${baseline}/assert_pytest_baseline.sh" --gpu
+  echo '<testsuite tests="3"/>' > "${baseline}/alt.xml"
+  run env -u GPU_TEST_REPORT GPU_JUNIT_PATH=test/alt.xml "${baseline}/assert_pytest_baseline.sh" --gpu
   [ "$status" -eq 1 ]
   [[ "$output" == *"no JUnit report"* ]]
+  [ ! -e "${baseline}/alt.xml" ]
 }
 
 @test "GPU baseline requires at least one passing test" {
@@ -40,10 +47,19 @@ STUB
 }
 
 @test "GPU baseline accepts a partially skipped suite at its collection floor" {
-  run env GPU_TEST_REPORT='<testsuites><testsuite tests="3" skipped="1"/></testsuites>' \
+  run env GPU_JUNIT_PATH=test/alt.xml GPU_TEST_REPORT='<testsuites><testsuite tests="3" skipped="1"/></testsuites>' \
     "${baseline}/assert_pytest_baseline.sh" --gpu
   [ "$status" -eq 0 ]
+  [ -f "${baseline}/alt.xml" ]
   [[ "$output" == *"collected=3 passed=2 "* ]]
+}
+
+@test "GPU baseline rejects an absolute JUnit path" {
+  run env GPU_JUNIT_PATH="${baseline}/alt.xml" GPU_TEST_REPORT='<testsuite tests="3"/>' \
+    "${baseline}/assert_pytest_baseline.sh" --gpu
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"GPU_JUNIT_PATH"*"relative"* ]]
+  [ ! -e "${baseline}/alt.xml" ]
 }
 
 @test "GPU baseline rejects test failures even when other tests pass" {

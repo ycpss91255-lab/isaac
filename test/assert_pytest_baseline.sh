@@ -69,10 +69,14 @@ if [[ "${MODE}" == "gpu" ]]; then
   fi
   echo "gpu-integration baseline = ${gpu_baseline}"
 
-  GPU_REPORT="${REPO_ROOT}/test/.gpu-pytest-report.xml"
-  rm -f "${GPU_REPORT}"
   GPU_PYTEST="${GPU_PYTEST_PATH:-test/integration/}"
   GPU_JUNIT="${GPU_JUNIT_PATH:-test/.gpu-pytest-report.xml}"
+  if [[ "${GPU_JUNIT}" == /* ]]; then
+    echo "error: GPU_JUNIT_PATH must be relative to the repository root" >&2
+    exit 2
+  fi
+  GPU_REPORT="${REPO_ROOT}/${GPU_JUNIT}"
+  rm -f "${GPU_REPORT}"
   env_file="${REPO_ROOT}/.env.generated"
   if [[ -f "${env_file}" ]] && project_line="$(grep -m1 '^PROJECT_NAME=' "${env_file}")"; then
     original_project="${project_line#PROJECT_NAME=}"

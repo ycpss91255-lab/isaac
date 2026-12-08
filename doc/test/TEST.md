@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1352 tests**.
+**251 tests** total (bats). Hosted pytest collects **1352 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,7 +16,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1124 | 57 | 1297 |
+| core | 117 | 1124 | 57 | 1298 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
@@ -444,16 +444,17 @@ Behavioral guard for `test/assert_pytest_baseline.sh --gpu` (owv#55 second axis;
 | `assert_pytest_baseline --gpu isolates the GPU pytest run in its own compose project (PROJECT_NAME, owv#55)` | Runs the script against a stub `run.sh` (records argv) + a fake `.env.generated`, and asserts the `-t test` invocation NO LONGER carries `--instance` and that the distinct `BASELINE_PROJECT` was written into `.env.generated` before `run.sh` fired — placing the GPU pytest tier in a non-default, isolated compose project so `_app_cleanup`'s project-wide teardown can never reap a co-hosted manual `stream` container. |
 | `assert_pytest_baseline --gpu defaults the baseline project to <derived>-baseline when BASELINE_PROJECT is unset (owv#55)` | With the override unset, the pinned project defaults to a dedicated `<derived>-baseline` (`alice-isaac-baseline`, derived from the cache's own `PROJECT_NAME`), still distinct from the default project. |
 
-## test/bats/smoke/assert_pytest_baseline_gpu_spec.bats (6)
+## test/bats/smoke/assert_pytest_baseline_gpu_spec.bats (7)
 
 A stub container runner supplies the JUnit report to `test/assert_pytest_baseline.sh --gpu`.
 
 | Test | Description |
 |------|-------------|
-| `GPU baseline requires a container JUnit report` | Fails when the runner exits without writing a report. |
+| `GPU baseline requires a container JUnit report` | Removes a stale report at the configured path and fails when the runner produces no replacement. |
 | `GPU baseline requires at least one passing test` | Rejects a report where all collected tests were skipped. |
 | `GPU baseline enforces the in-container collection floor` | Rejects a passing suite whose collection count is below the GPU floor. |
-| `GPU baseline accepts a partially skipped suite at its collection floor` | At a floor of three, a report with one skip and two passes succeeds and reports two passes. |
+| `GPU baseline accepts a partially skipped suite at its collection floor` | Reads the report written to `test/alt.xml` and counts two passes and one skip. |
+| `GPU baseline rejects an absolute JUnit path` | Exits with status 2 before the runner writes a report. |
 | `GPU baseline rejects test failures even when other tests pass` | A failure blocks a suite that meets the floor and has passing tests. |
 | `GPU baseline rejects test errors even when other tests pass` | A JUnit error independently blocks the same suite. |
 
