@@ -155,9 +155,9 @@ physics_engine: newton
 
 ## 驱动程序配置
 
-自定义 `IsaacDriver` 时，将 `USD` 设为容器内的场景路径，再调用 `run()`。需要在开始播放后初始化时可重写 `setup(stage)`，通过 `main()` 自定义更新循环，并在循环返回后用 `shutdown()` 释放资源。
-
 driver 一节的 Python 命令在开发容器内执行。
+
+自定义 `IsaacDriver` 时，将 `USD` 设为容器内的场景路径，再调用 `run()`。需要在开始播放后初始化时可重写 `setup(stage)`，通过 `main()` 自定义更新循环，并在循环返回后用 `shutdown()` 释放资源。
 
 `IsaacDriver` 启动时默认只启用 `isaacsim.core.nodes`。要接入 ROS 2，将 `ISAAC_IO_PLUGIN` 设为外部插件的 `module:function`，并通过 `ISAAC_KIT_EXTRA_ARGS` 启用插件所需的 Kit 扩展。在 sim_asset TOML 中定义传感器，由 asset_converter 写入场景加载的机器人或物体 USD。
 
@@ -260,6 +260,8 @@ Kit 将运行状态写入 `${WS_PATH}/isaac-sim/`。请在 `.env.generated` 确�
 ## 容器 User
 
 容器以对齐 host UID 的非 root user 跑（`USER_NAME` 从 `.env` 读取，默认 UID 1000）。该 user 以数字 gid 加进 base image 官方账号（从其 `USER` 探测，不写死）的 group，可读取 `/isaac-sim/*`（mode `0750`）。该组可写入 MJCF 导入器与 UI 的 `data` 目录，以及导入器的 `data/mjcf`，让 UI 能在输入 XML 旁导出 USD。通过 `~/work`（mount 到 host `${WS_PATH}`）写的文件保留 host 端 owner，无需 `chown`。
+
+交互式 Bash 会通过上游配置加载 `~/.bashrc.d/*.sh`。旧 ROS 工作区的 `swc` 命令已移除。
 
 ## 容器权限
 

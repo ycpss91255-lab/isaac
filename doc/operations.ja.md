@@ -155,9 +155,9 @@ viewer イメージを指定するには、ストリームコンテナの起動�
 
 ## ドライバー設定
 
-`IsaacDriver` を継承する場合は、コンテナ内のステージのパスを `USD` に設定して `run()` を呼び出します。再生開始後の初期化には `setup(stage)` を、独自の更新ループには `main()` をオーバーライドします。ループが戻った後のリソース解放には `shutdown()` を使います。
-
 ドライバー設定の Python コマンドは開発コンテナ内で実行します。
+
+`IsaacDriver` を継承する場合は、コンテナ内のステージのパスを `USD` に設定して `run()` を呼び出します。再生開始後の初期化には `setup(stage)` を、独自の更新ループには `main()` をオーバーライドします。ループが戻った後のリソース解放には `shutdown()` を使います。
 
 `IsaacDriver` が起動時に既定で有効にする拡張は `isaacsim.core.nodes` のみ。ROS 2 を利用する場合は、外部プラグインの `module:function` を `ISAAC_IO_PLUGIN` に指定し、必要な Kit 拡張を `ISAAC_KIT_EXTRA_ARGS` で有効にする。センサーは sim_asset の TOML で定義する。asset_converter がロボットや物体の USD に書き込み、シーンがその USD を読み込む。
 
@@ -260,6 +260,8 @@ container は health status を報告しない（`HEALTHCHECK NONE`）。NGC bas
 ## コンテナ User
 
 コンテナは host UID と整合した非 root ユーザーで実行（`USER_NAME` は `.env` から読み取り、デフォルト UID 1000）。このユーザーは base イメージの公式アカウント（`USER` から検出、固定値なし）の group に数値 gid で追加され、`/isaac-sim/*`（mode `0750`）が読み取り可能。MJCF インポーターとその UI の `data` ディレクトリ、およびインポーターの `data/mjcf` にはこのグループの書き込み権限があり、UI は入力 XML と同じ場所に USD を出力できる。`~/work`（host 側 `${WS_PATH}` に mount）経由で書いたファイルは host 側 owner を保持、`chown` 不要。
+
+対話型 Bash は上流の設定を使って `~/.bashrc.d/*.sh` を読み込みます。旧 ROS ワークスペース用の `swc` コマンドは削除されました。
 
 ## コンテナの権限
 

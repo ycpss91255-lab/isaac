@@ -155,9 +155,9 @@ To override the viewer image, set `OWV_IMAGE` in the environment when starting t
 
 ## Driver configuration
 
-For a custom `IsaacDriver`, set `USD` to the stage path inside the container and call `run()`. Override `setup(stage)` to initialize after playback starts, `main()` to run a custom update loop, and `shutdown()` to release resources when that loop returns.
-
 Example commands in the driver section run inside the development container.
+
+For a custom `IsaacDriver`, set `USD` to the stage path inside the container and call `run()`. Override `setup(stage)` to initialize after playback starts, `main()` to run a custom update loop, and `shutdown()` to release resources when that loop returns.
 
 The base `IsaacDriver` enables only `isaacsim.core.nodes` at boot. To use ROS 2 with this driver, set `ISAAC_IO_PLUGIN` to the external plugin’s `module:function` and pass any Kit extensions it requires through `ISAAC_KIT_EXTRA_ARGS`. Define sensors in sim_asset TOML. asset_converter writes them into the robot or object USD that the scene loads.
 
@@ -260,6 +260,8 @@ First headless launch spends 1–3 min compiling shaders; subsequent launches st
 ## Container user
 
 The container runs as a host-UID-aligned non-root user (`USER_NAME` from `.env`, UID 1000 by default). The user is added, by numeric gid, to the group of the base image's official account (probed from its `USER`, not hard-coded) so it can read `/isaac-sim/*` (mode `0750`). The MJCF importer and its UI grant this group write access to their `data` directories and the importer’s `data/mjcf` directory so the UI can export beside the source XML. Files written through `~/work` (mounted to `${WS_PATH}` on the host) keep their host owner — no `chown` dance.
+
+Interactive Bash loads `~/.bashrc.d/*.sh` using the upstream Bash configuration. The legacy ROS workspace helper `swc` has been removed.
 
 ## Container permissions
 

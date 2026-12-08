@@ -37,11 +37,12 @@
 - **啟動前檢查本機掛載（isaac#528）。** `just docker run` 列出 `setup.local.toml` 套用後缺少的專案掛載，發出警告後繼續啟動。沿用 base 的掛載清單繼承與取代規則。新增 7 個 core 測試，hosted 基準由 944 提高至 951（core 800 → 807）。
 
 ### Changed
+- 舊 ADR 保留原網址，提供原決策永久連結與現行 API、CI 或下游維護入口。ADR-0017 改列掛載框架、USD 輸入、Python I/O 與測試契約。
+- 清除 Python 測試及輔助程式中的敘述性註解與 docstring。保留 pytest 會列出的 fixture 說明，並在測試指南補上查詢指令。
+- 移除 11 段 pytest fixture 說明、WebRTC 探針的兩行註解、換行規則的四行註解，以及重述測試總數的一行註解。測試指南改用 `pytest --fixtures -v` 查詢 fixture 的定義位置。
 - 四語首次啟動指南統一使用 just 建立 checkout 專用映像與 Compose project，分別說明 devel shell、映像內附 USD 的 headless 播放、WebRTC 畫面驗證和停止方式。進階操作移至[維運與 driver 參考](../operations.zh-TW.md)，單機顯存估算已交由 [multi_run#44](https://github.com/ycpss91255-lab/multi_run/issues/44) 評估。
-- 移除 11 段 pytest fixture 說明、WebRTC 探針的兩行註解、換行規則的四行註解，以及重述測試總數的一行註解。四語 README 與測試指南改用 `pytest --fixtures -v` 查詢 fixture 的定義位置。
-- 清除根目錄與 GUI 測試用 Dockerfile 的敘述性註解，保留六行 Hadolint 指令。四語 README 補上 GUI 測試映像的建置來源。
-- 清除 Python 測試及輔助程式中的敘述性註解與 docstring。fixture 的定義位置可透過四語 README 的查詢指令取得。
-- 將 Python runtime 內的說明註解與 docstring 從原始碼移至提交紀錄，四語 README 補上自訂 `IsaacDriver` 的啟動與 hook 呼叫順序。互動式 `help()` 不再顯示已移除的說明文字。
+- 清除根目錄與 GUI 測試用 Dockerfile 的敘述性註解，保留六行 Hadolint 指令。
+- 將 Python runtime 內的說明註解與 docstring 從原始碼移至提交紀錄，四語維運與 driver 參考補上自訂 `IsaacDriver` 的啟動與 hook 呼叫順序。互動式 `help()` 不再顯示已移除的說明文字。
 - 清除 CI 工作流程、工具設定、忽略規則及測試基線中的歷史註解。現行門檻仍列在 `test/pytest-baseline.txt`，四語 README 連到測試指南的分組數量與歷史查詢方式。
 - 四語 README 整合 standalone 串流操作與 6.2 瀏覽器 viewer 指南。手動 smoke 現在會印出依主機設定解析的 viewer 網址，並將公開位址與物理引擎設定一併傳給 Kit。
 - CI 測試改讀 GPU 作業的 `uses` 與 `runner-labels`、Dependabot 排程及版本 bot 的有效權限。升版與授權步驟移至貢獻指南。
@@ -120,7 +121,9 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- 移除舊 ROS 工作區的 `swc` 與 Isaac 自帶的 bashrc。互動式 Bash 現在沿用上游設定，會載入 `~/.bashrc.d/*.sh`，包括容器內處理群組名稱的腳本。
 
+- **修正官方相機測試在較慢 GPU 上過早讀取資料的問題（isaac#648）。** sensors 工作在測試容器內修補 Isaac Sim 6.2.0.1 的點雲與非正方形相機測試，等到資料有效或達到更新次數上限，再執行原有斷言。測試在關閉 stage 前釋放相機資源，避免前一個測試延遲銷毀下一個測試的 render product。若映像原始碼與修補不符，CI 會報錯。上游修正後移除此修補。[IsaacSim#966](https://github.com/isaac-sim/IsaacSim/issues/966)
 - **修正 standalone Python 串流設定（isaac#589）。** `parse_livestream_env` 與 `kit_config` 現在透過 Kit 參數啟用 WebRTC 擴充套件，並套用串流畫面與公開位址設定。移除 Isaac Sim 6.2 啟動器未使用的 `livestream` 鍵。
 - **修正 Jetbot 首張 RGB 回呼的 GPU 暖機測試（isaac#651）。** 相機的 render product 第一次產出 `LdrColor` 時開始計算 300 秒回呼時限。冷啟動的 shader 編譯受既有 900 秒子程序上限約束。測試記錄首次渲染與首次 Python 回呼的牆鐘耗時。
 - 修正 rc1 驗收清單的啟動說明，保留 rc1 延後物理步進的背景，並註明後續 driver 直接以 `isaacsim.SimulationApp` 啟動 Kit（#475、#480）。

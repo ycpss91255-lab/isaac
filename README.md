@@ -8,6 +8,8 @@ Downstream projects pin this repository as a Git submodule and import the shared
 
 Scene assembly uses Isaac Sim Core Experimental. Downstream ROS applications connect through the driver plugin. [ROS I/O](https://github.com/ycpss91255-lab/isaac_ros_io)
 
+See the [base contract](src/doc/adr/0017-isaac-base-repo-convergence-contract.md) for the driver, USD input and Python I/O interfaces. The [decision records](src/doc/adr/) link historical designs to their current implementations and maintainers.
+
 ## Prerequisites
 
 - NVIDIA Linux x86_64 driver `595.58.03` (version tested by NVIDIA for Isaac Sim 6.2.0). [Official requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
@@ -139,7 +141,9 @@ just run scene "../models/sim_asset/my robot.usd"
 
 Run `./script/test --changed` on the host to check your changes. For cache and permission settings, multiple instances, driver plugins and the Python output API, see the reference below.
 
-In the test container, `/isaac-sim/python.sh -m pytest --fixtures -v test/unit/pytest/` lists hosted fixtures and their source locations.
+To run one Bats group in the test image, use `bats --filter-tags core /smoke_test/`. Replace `core` with the group you want to run.
+
+Export `FORBIDDEN_NAMES` as a comma-separated list before running the hosted core tests to scan tracked files. If the variable is unset, the scanner reports `SKIPPED` and the tests continue.
 
 [Operations and driver reference](doc/operations.md) · [Test counts and baseline history](doc/test/TEST.md#tests-by-group-isaac434)
 

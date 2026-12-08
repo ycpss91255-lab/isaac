@@ -54,6 +54,7 @@ def test_gpu_workflow_step_timeout_leaves_time_for_artifacts():
 
 @pytest.fixture(scope="module")
 def watchdog():
+    """Load the watchdog from the script used by the workflow."""
     spec = importlib.util.spec_from_file_location("bucket_watchdog", WATCHDOG)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -72,8 +73,11 @@ def test_watchdog_default_case_timeout(watchdog):
 
 def test_guide_states_watchdog_default_timeout(watchdog):
     text = (ROOT / "doc/test/TEST.md").read_text(encoding="utf-8")
-    assert f"{watchdog.DEFAULT_CASE_TIMEOUT_SECONDS} seconds" in text
-    assert "CASE_TIMEOUT_SECONDS" in text
+    assert any(
+        f"{watchdog.DEFAULT_CASE_TIMEOUT_SECONDS} seconds" in paragraph
+        and "`CASE_TIMEOUT_SECONDS`" in paragraph
+        for paragraph in text.split("\n\n")
+    )
 
 
 @pytest.mark.parametrize("case_status", [0, 23])

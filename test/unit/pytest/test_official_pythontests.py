@@ -1,6 +1,7 @@
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import time
 import xml.etree.ElementTree as ET
@@ -14,6 +15,7 @@ pytestmark = pytest.mark.core
 
 ROOT = Path(__file__).resolve().parents[3]
 HELPER = ROOT / "script/ci/official_pythontests.sh"
+CAMERA_TESTS = "/isaac-sim/extsDeprecated/isaacsim.sensors.camera/isaacsim/sensors/camera/tests"
 
 
 @pytest.mark.parametrize("part", ["pythontests-asset", "pythontests-core", "pythontests-sensors"])
@@ -30,10 +32,12 @@ def test_official_bucket_jobs_always_upload_reports(part):
 
 def _prepare_bucket_runner(tmp_path, monkeypatch, mode="pass"):
     (tmp_path / ".env.generated").write_text("DOCKER_HUB_USER=fixture\nIMAGE_NAME=isaac\n")
+    shutil.copytree(ROOT / "test/fixtures/official-camera-6.2.0.1", tmp_path / "image-tests")
     docker = tmp_path / "docker"
     docker.write_text(
         """#!/usr/bin/env python3
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -49,7 +53,27 @@ if args[0] in ("rm", "kill"):
         Path("running-" + args[-1]).unlink(missing_ok=True)
     sys.exit(0)
 
+camera_tests = os.environ["FIXTURE_CAMERA_TESTS"]
+paths = {
+    "/isaac-sim/run_tests.py": str(Path("run_tests.py").resolve()),
+    camera_tests: str(Path("image-tests").resolve()),
+}
+for index, arg in enumerate(args):
+    if arg == "-v":
+        source, target, *_ = args[index + 1].split(":")
+        paths[target] = source
+command = args[args.index("fixture/isaac:test") + 1:]
+if "--bucket" not in args:
+    # Execute the patch step with the same command and image inputs as CI.
+    os.execv("/bin/bash", ["bash", *(paths.get(arg, arg) for arg in command)])
 bucket = args[args.index("--bucket") + 1]
+if bucket == "sensors":
+    mounted = Path("launched-camera-tests")
+    mounted.mkdir()
+    for target, source in paths.items():
+        if str(Path(target).parent) == camera_tests:
+            assert source + ":" + target + ":ro" in args
+            shutil.copyfile(source, mounted / Path(target).name)
 output = args[args.index("--output") + 1]
 with Path("calls").open("a") as calls:
     print(bucket, file=calls)
@@ -60,16 +84,10 @@ assert args[args.index("--workdir") + 1] == "/tmp"
 assert Path(output).parent == Path("/artifacts")
 assert args[args.index("--label") + 1] == "com.docker.compose.project=test-project"
 assert args[args.index("--entrypoint") + 1] == "python3"
-paths = {"/isaac-sim/run_tests.py": str(Path("run_tests.py").resolve())}
-for index, arg in enumerate(args):
-    if arg == "-v":
-        source, target, *_ = args[index + 1].split(":")
-        paths[target] = source
 assert output in paths
 os.environ["FIXTURE_CONTAINER_NAME"] = name
 os.environ["FIXTURE_KIT_LOGS"] = paths["/artifacts/kit-logs"]
 (Path(paths["/artifacts/kit-logs"]) / "kit.log").write_text("fixture Kit log")
-command = args[args.index("fixture/isaac:test") + 1:]
 os.execv(sys.executable, [sys.executable, *(paths.get(arg, arg) for arg in command)])
 """
     )
@@ -169,10 +187,45 @@ sys.exit(23 if mode == "docker" else 0)
     monkeypatch.delenv("RM_FAILS", raising=False)
     monkeypatch.delenv("BUCKET_TIMEOUT_SECONDS", raising=False)
     monkeypatch.setenv("MODE", mode)
+    monkeypatch.setenv("FIXTURE_CAMERA_TESTS", CAMERA_TESTS)
     reports = tmp_path / "artifacts" / "pythontests"
     reports.mkdir(parents=True)
     (reports / "asset.xml").write_text("stale report")
     return reports
+
+
+def test_sensors_launches_with_patched_camera_tests(tmp_path, monkeypatch):
+    _prepare_bucket_runner(tmp_path, monkeypatch)
+    result = subprocess.run(["bash", HELPER, "sensors"], cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    originals = tmp_path / "image-tests"
+    mounted = tmp_path / "launched-camera-tests"
+    assert sorted(p.name for p in mounted.glob("*.py")) == sorted(p.name for p in originals.glob("*.py"))
+    for path in originals.glob("*.py"):
+        assert (mounted / path.name).read_bytes() != path.read_bytes()
+
+
+def test_sensors_rejects_changed_official_source_before_launch(tmp_path, monkeypatch):
+    _prepare_bucket_runner(tmp_path, monkeypatch)
+    source = tmp_path / "image-tests/test_camera_view_sensor.py"
+    with source.open("a") as output:
+        output.write("# new upstream revision\n")
+    result = subprocess.run(["bash", HELPER, "sensors"], cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "IsaacSim#966" in result.stderr
+    assert not (tmp_path / "calls").exists()
+
+
+def test_core_runs_without_preparing_camera_tests(tmp_path, monkeypatch):
+    _prepare_bucket_runner(tmp_path, monkeypatch)
+    (tmp_path / "image-tests/test_camera_view_sensor.py").unlink()
+
+    result = subprocess.run(
+        ["bash", HELPER, "core"], cwd=tmp_path, capture_output=True, text=True,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (tmp_path / "calls").read_text().splitlines() == ["core"]
 
 
 def test_only_experimental_rtx_receives_tiled_data_exclusion(tmp_path, monkeypatch):
