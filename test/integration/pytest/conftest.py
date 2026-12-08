@@ -1,5 +1,3 @@
-"""Load the shared group guard and GPU timing hooks."""
-
 import importlib.util
 from pathlib import Path
 

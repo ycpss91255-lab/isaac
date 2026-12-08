@@ -1,5 +1,3 @@
-"""Legacy and experimental Jetbot output parity across three Kit boots (#590)."""
-
 import re
 import subprocess
 import sys
@@ -19,7 +17,6 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 RUNNER = Path(__file__).with_name("_output_parity_runner.py")
 PYTHON_SH = "/isaac-sim/python.sh"
 
-# Scale each metric independently against the AA-off legacy control from the same run.
 RGB_NOISE_MULTIPLIER = 3.0
 RGB_MIN_MEAN_LIMIT = 0.10
 RGB_MIN_FRAC_LIMIT = 0.10
@@ -37,7 +34,6 @@ def rgb_within_noise_floor(
     cand_mean: float,
     cand_frac: float,
 ) -> bool:
-    """Check candidate RGB differences against this run's two legacy captures."""
     if noise_equal == 1:
         return candidate_equal == 1
     mean_limit = max(RGB_NOISE_MULTIPLIER * noise_mean, RGB_MIN_MEAN_LIMIT)

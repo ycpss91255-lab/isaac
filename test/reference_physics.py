@@ -1,5 +1,3 @@
-"""Acceptance contract for the Cartpole USD shipped in the Isaac Sim image."""
-
 import math
 from pathlib import Path
 
@@ -9,7 +7,6 @@ CARTPOLE_SHA256 = "74036911680682c6d698cc0a46f8913403ee9a0cd2071f1379b9b50a0c980
 
 
 def assert_physics_run(report, engine):
-    """Require a real, finite trajectory on the pinned stage in the requested backend."""
     assert report["engine"] == engine
     assert report["usd"] == str(CARTPOLE)
     assert report["sha256"] == CARTPOLE_SHA256

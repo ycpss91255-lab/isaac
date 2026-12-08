@@ -1,5 +1,3 @@
-"""Check IsaacDriver stage completion and unsupported input in one Kit boot."""
-
 import os
 import subprocess
 from pathlib import Path
@@ -20,7 +18,6 @@ def test_open_stage_sublayers_and_unsupported_extension():
         text=True, timeout=240,
     )
     print(result.stdout)
-    # Kit shutdown can exit zero even when a runner assertion raised.
     lines = result.stdout.splitlines()
     assert result.returncode == 0 and "[OPEN STAGE CHECKS PASSED]" in lines
     if os.environ.get("ISAAC_OPEN_STAGE_DELAYED_PAYLOAD") != "0":

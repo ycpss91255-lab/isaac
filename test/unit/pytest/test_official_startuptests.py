@@ -1,5 +1,3 @@
-"""Per-PR wiring for the official Isaac Sim startup suite (isaac#436)."""
-
 from pathlib import Path
 
 import pytest

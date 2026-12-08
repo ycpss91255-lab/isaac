@@ -1,5 +1,3 @@
-"""Host-side contract for the physics engine selected at Kit startup."""
-
 import re
 import runpy
 import sys
@@ -31,7 +29,6 @@ def handoff(tmp_path, monkeypatch):
 
 def test_example_documents_top_level_engine_and_choices():
     example = (REPO_ROOT / "config/host.yaml.example").read_text(encoding="utf-8")
-    # Optional settings in the example can be commented out at the root.
     assert re.search(r"^(?:# ?)?physics_engine:", example, re.MULTILINE)
     assert {"physx", "newton"} <= set(re.findall(r"\w+", example))
 
@@ -90,7 +87,7 @@ def test_verify_active_engine_rejects_mismatch(configured, active):
 @pytest.mark.parametrize("engine", [None, "physx", "newton", "bullet"])
 def test_standalone_smoke_engine_at_boot(handoff, monkeypatch, engine):
     class BootReached(Exception):
-        """Stop at the SimulationApp constructor, before the script needs Kit."""
+        pass
 
     def capture_launch(config, experience=None):
         args = config.get("extra_args", [])
@@ -121,7 +118,7 @@ def test_standalone_smoke_engine_at_boot(handoff, monkeypatch, engine):
 ])
 def test_standalone_smoke_verifies_active_engine(handoff, monkeypatch, configured, active):
     class SignalSetupReached(Exception):
-        """Stop after startup verification, before the script installs signal handlers."""
+        pass
 
     get_active = Mock(return_value=active)
     verify = Mock(wraps=driver.verify_active_physics_engine)

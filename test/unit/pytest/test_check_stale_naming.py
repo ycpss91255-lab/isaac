@@ -1,5 +1,3 @@
-"""Regression tests for the tracked-file naming scan and its hosted CI step."""
-
 import importlib.util
 import shutil
 import subprocess
@@ -83,7 +81,6 @@ def test_removes_only_one_copy_of_each_allowed_phrase_in_its_own_file(scanner, p
 
 
 def test_excluded_paths(scanner):
-    # The scanner and its regression tests contain retired names as pattern data.
     excluded = (
         ".base/nested/run.sh", "CHANGELOG", "doc/CHANGELOG.md",
         ".gitignore", "nested/.gitignore", ".dockerignore", "nested/.dockerignore",

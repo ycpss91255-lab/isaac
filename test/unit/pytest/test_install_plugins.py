@@ -1,5 +1,3 @@
-"""Exercise build-time plugin installation with local tagged Git repositories."""
-
 import subprocess
 import sys
 from pathlib import Path
@@ -37,7 +35,6 @@ def install(tmp_path, monkeypatch):
 
 
 def make_plugin(path):
-    """Tag the first payload and leave a different payload on the default branch."""
     path.mkdir(parents=True)
     git = ["git", "-C", path, "-c", "user.name=Fixture", "-c", "user.email=f@example.org"]
     subprocess.run([*git, "init", "-q", "-b", "main"], check=True)

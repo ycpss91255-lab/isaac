@@ -1,11 +1,3 @@
-"""Workflow triggers (isaac#434): no nightly test run, stream smoke on demand.
-
-The stream smoke used to run from a `schedule` trigger every night. Over its
-last 100 runs it failed 86 times and nobody acted on it, so a scheduled run
-bought nothing. It is now a job of the stream group (runs when stream files
-change, and on push to main / a release tag), and stays runnable by hand.
-"""
-
 from pathlib import Path
 
 import pytest
@@ -15,8 +7,6 @@ pytestmark = pytest.mark.core
 
 _WORKFLOWS = Path(__file__).resolve().parents[3] / ".github" / "workflows"
 
-# A schedule is allowed only for a bot that tracks an upstream release; it
-# runs no tests. Anything else on a timer is the nightly run this removed.
 _SCHEDULE_ALLOWED = {"base-version-monitor.yaml", "bot-isaac-sim-version.yaml"}
 
 

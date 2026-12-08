@@ -1,5 +1,3 @@
-"""Hosted checks for the USD-only model boundary (isaac#477)."""
-
 import os
 import re
 import shutil
@@ -27,7 +25,6 @@ def _source_paths():
         names = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
         yield from (Path(os.fsdecode(name)) for name in names.split(b"\0") if name)
     else:
-        # Hosted pytest mounts a clean checkout in python:slim without Git.
         for directory, dirs, files in os.walk(ROOT):
             dirs[:] = [d for d in dirs if d not in {
                 ".git", ".base", "adr", "__pycache__", ".pytest_cache",

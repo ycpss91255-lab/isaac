@@ -1,15 +1,3 @@
-"""Scope selection for CI (isaac#434): which groups does a change touch?
-
-`script/ci/changed_groups.py` turns a PR's changed paths into the set of
-scope groups to run. The rules the workflow relies on:
-
-* push to main, a release tag, and a manual dispatch run every group;
-* a PR runs only the groups its paths belong to, plus `docs` (cheap lint);
-* a change to a shared layer (Dockerfile, compose, setup conf, base subtree,
-  the CI wiring itself) runs every group;
-* a path that matches no rule is `core`, never "nothing".
-"""
-
 import importlib.util
 import subprocess
 import sys
@@ -35,9 +23,6 @@ def cg():
 
 def _pr(cg, *paths):
     return cg.select("pull_request", list(paths), repo_root=_REPO_ROOT)
-
-
-# -- events -------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("event", ["push", "merge_group", "workflow_dispatch", "schedule", ""])
@@ -68,9 +53,6 @@ def test_dispatch_rejects_an_unknown_group(cg):
         cg.select(
             "workflow_dispatch", [], dispatch_groups="nightly", repo_root=_REPO_ROOT
         )
-
-
-# -- paths --------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -184,7 +166,6 @@ def test_scope_rules_cover_smoke_helpers_and_pre_hooks(cg, path, groups):
 
 
 def test_a_stream_spec_follows_its_declared_group(cg, tmp_path):
-    # Not a path pattern: the spec's own `# bats file_tags=stream` decides.
     assert _pr(cg, "test/bats/smoke/post_run_hook_spec.bats") == ["stream", "docs"]
     assert _pr(cg, "test/unit/pytest/test_stream_visual_job.py") == [
         "stream",
@@ -212,8 +193,6 @@ def test_a_deleted_or_unknown_test_path_is_core(cg):
 
 
 def test_ci_workflow_files_follow_their_group_in_the_name(cg):
-    # The naming rule (isaac#443) puts the group in the file name, so the
-    # path rule needs no per-file list.
     assert _pr(cg, ".github/workflows/ci-stream-smoke.yaml") == ["stream", "docs"]
     assert _pr(cg, ".github/workflows/ci-gui-smoke.yaml") == ["gui", "docs"]
     assert _pr(cg, ".github/workflows/ci-headless-smoke.yaml") == ["headless", "docs"]
@@ -261,9 +240,6 @@ def test_union_of_several_paths_keeps_canonical_order(cg):
     assert got == ["core", "stream", "docs"]
 
 
-# -- outputs ------------------------------------------------------------------
-
-
 def test_outputs_for_a_docs_only_run_skip_every_heavy_job(cg):
     out = cg.outputs(["docs"])
     assert out["core"] == "false"
@@ -294,9 +270,6 @@ def test_outputs_for_every_group_build_every_stage(cg):
     assert out["stages"] == "gui,stream,headless"
     assert out["bats_skip"] == ""
     assert out["groups"] == "core,gui,stream,headless,docs"
-
-
-# -- CLI ----------------------------------------------------------------------
 
 
 def _cli(env_extra, cwd=_REPO_ROOT):
@@ -338,8 +311,6 @@ def test_cli_exits_2_on_a_bad_dispatch_group():
 
 
 def test_cli_pr_diff_comes_from_git(tmp_path):
-    # The hosted slim-python container has no git, so a stub `git` on PATH
-    # stands in: it records its argv and prints the "changed" paths.
     bindir = tmp_path / "bin"
     bindir.mkdir()
     log = tmp_path / "git.log"

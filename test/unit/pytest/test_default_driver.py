@@ -1,5 +1,3 @@
-"""Host-side contract for opening a USD with the default driver (#336)."""
-
 import subprocess
 import sys
 import types

@@ -1,5 +1,3 @@
-"""Observe the stage and timeline while the default driver's own loop ticks."""
-
 import json
 import sys
 from pathlib import Path
@@ -46,7 +44,6 @@ def main():
                 if name == "rclpy" or name.startswith(("rclpy.", "isaacsim.ros2"))
             ),
         }
-        # Kit can exit with status zero in app.close() even after a failure.
         print("[SCENE] " + json.dumps(report), flush=True)
 
     with patch.object(DefaultSceneDriver, "main", observe_main):

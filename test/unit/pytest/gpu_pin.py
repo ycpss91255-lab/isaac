@@ -1,5 +1,3 @@
-"""Expected org GPU reusable workflow reference for hosted tests."""
-
 import re
 
 GPU_REUSABLE_TAG = "v0.4.0"
@@ -8,7 +6,6 @@ GPU_REUSABLE_PATH = "ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.ym
 GPU_REUSABLE = f"{GPU_REUSABLE_PATH}@{GPU_REUSABLE_TAG}"
 
 
-# main.yaml keeps core-gpu as the job ID for the pytest part.
 CORE_GPU_PARTS = {
     "core-gpu": "pytest",
     "core-gpu-startuptests": "startuptests",

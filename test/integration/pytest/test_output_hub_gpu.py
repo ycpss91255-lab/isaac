@@ -1,18 +1,3 @@
-"""OutputHub GPU delivery test (isaac#365).
-
-Boots a headless Isaac scene inside the devel-test GPU container with the
-official Jetbot USD (``test/test_assets.py``), connects Python callbacks
-to sensor outputs (RGB, depth, joint state, IMU and both lidars) through
-``setup_output``, steps the app and asserts every registered callback fired
-with the documented dtypes. Pass criterion is marker lines from
-``_output_hub_runner.py`` (Kit's ``app.close`` swallows the exit code).
-
-Run inside the GPU test container::
-
-    ./script/run.sh -t test -- /isaac-sim/python.sh -m pytest \
-        <repo>/test/integration/pytest/test_output_hub_gpu.py -s
-"""
-
 import json
 import re
 import subprocess
@@ -34,10 +19,8 @@ pytestmark = pytest.mark.core
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RUNNER = Path(__file__).parent / "_output_hub_runner.py"
 PYTHON_SH = "/isaac-sim/python.sh"
-# Leave time for the physics-only and resumed-render checks, then Kit shutdown.
 SUBPROC_TIMEOUT_SEC = WARMUP_TIMEOUT_SEC + 120
 
-# Geometry thresholds for the USD-authored 3D lidar in the Jetbot scene.
 MIN_CLOUD_POINTS = 1000
 MIN_GROUND_POINTS = 200
 MAX_GROUND_Z_ABS_M = 0.02
@@ -63,7 +46,7 @@ def runner_output(tmp_path_factory):
         text=True, timeout=SUBPROC_TIMEOUT_SEC,
     )
     out = result.stdout
-    print(out, end="")  # Preserve Kit output in pytest's capture and with -s.
+    print(out, end="")
     assert "[HUB RAISED]" not in out, out[-2000:]
     assert "[HUB EXIT CLEAN]" in out, out[-2000:]
     return out

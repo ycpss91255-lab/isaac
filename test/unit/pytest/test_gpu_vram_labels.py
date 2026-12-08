@@ -1,5 +1,3 @@
-"""檢查 GPU 作業的顯存標籤，以及重跑時的 Compose 專案與容器清理範圍。"""
-
 import json
 import pathlib
 import re
@@ -49,7 +47,6 @@ def test_gpu_caller_cases_cover_expected_jobs():
 
 
 def _comment_above_runner_labels(filename, job_name):
-    """依 YAML 鍵的位置取得註解，避免誤用同一檔案中其他作業的理由。"""
     source = (_WORKFLOWS / filename).read_text(encoding="utf-8")
     node = yaml.compose(source)
     for field in ("jobs", job_name, "with", "runner-labels"):

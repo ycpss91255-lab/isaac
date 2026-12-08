@@ -1,5 +1,3 @@
-"""Guard active files against references to retired guides and dependencies."""
-
 import os
 import re
 import subprocess

@@ -1,5 +1,3 @@
-"""Guard the copyable Isaac setup layer and its README references."""
-
 import json
 import re
 import subprocess
@@ -85,7 +83,6 @@ def test_sample_documents_each_table_and_key():
         if not stripped or stripped.startswith("#"):
             block_has_comment = bool(stripped)
             continue
-        # Ignore hash signs and equals signs inside quoted TOML strings.
         unquoted = re.sub(r'"(?:\\.|[^"\\])*"' r"|'[^']*'", "", line)
         code, comment, _ = unquoted.partition("#")
         if code.lstrip().startswith("["):

@@ -1,5 +1,3 @@
-"""Contract for the deleted-checkout cleanup instructions (isaac#381)."""
-
 from pathlib import Path
 
 import pytest
@@ -52,7 +50,6 @@ def test_deleted_checkout_cleanup(readme, warning, size_terms, label_output, lay
     assert sections, "Missing deleted-checkout cleanup procedure"
     section = sections[0]
 
-    # A reader grepping for the command must see the warning on a matching line.
     assert any(
         "docker rm -f" in line and all(word in line.lower() for word in warning)
         for line in section.splitlines()
