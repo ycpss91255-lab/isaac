@@ -174,11 +174,12 @@ def test_reader_called_once_per_emit_with_consumer():
     assert {s.kind: s.calls for s in sources}["depth"] == 2
 
 
-def test_two_consumers_share_one_copy():
+@pytest.mark.parametrize("kinds", [["rgb"], iter(["rgb"])], ids=["list", "iterator"])
+def test_two_consumers_share_one_copy(kinds):
     hub = OutputHub()
     src = _Source("cam", "rgb", _rgba())
     a, b = [], []
-    hub.register(a.append, ["rgb"])
+    hub.register(a.append, kinds)
     hub.register(b.append)
     hub.emit(0.0, [src.as_tuple()], physics_step=0)
     assert src.calls == 1
