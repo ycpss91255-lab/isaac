@@ -1,6 +1,6 @@
 # TEST.md
 
-**275 tests** total (bats). Hosted pytest collects **1339 tests**.
+**275 tests** total (bats). Hosted pytest collects **1338 tests**.
 
 ## Tests by group (isaac#434)
 
@@ -8,7 +8,7 @@ CI runs per scope, so every test belongs to exactly one group: core (framework, 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 141 | 1132 | 58 | 1331 |
+| core | 141 | 1131 | 58 | 1330 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 57 | 0 | 178 |
 | headless | 13 | 6 | 0 | 19 |
@@ -47,8 +47,9 @@ the image's `cartpole_mjc.usda`. The probe tilts the pole in memory, then reads
 joint positions and velocities after every application update for at least ten
 seconds of physics time. Both cases require finite samples and hinge movement.
 Newton enables its tensor extension to read joint state. Each successful case
-prints a `[REFERENCE_PHYSICS]` JSON record. The hosted suite checks the
-[recorded pair](reference-physics.json) against the same acceptance criteria.
+prints a `[REFERENCE_PHYSICS]` JSON record with that run's step count, sample
+count and maximum hinge travel. The original pair of measurements is archived
+in [#686](https://github.com/ycpss91255-lab/isaac/issues/686).
 
 ## Formal release promotion (#674)
 
