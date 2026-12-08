@@ -1,6 +1,6 @@
 # TEST.md
 
-**250 tests** total (bats). Hosted pytest collects **1379 tests**.
+**251 tests** total (bats). Hosted pytest collects **1383 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,7 +16,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 116 | 1139 | 57 | 1312 |
+| core | 117 | 1143 | 57 | 1317 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 59 | 0 | 180 |
 | headless | 13 | 6 | 0 | 19 |
@@ -444,16 +444,17 @@ Behavioral guard for `test/assert_pytest_baseline.sh --gpu` (owv#55 second axis;
 | `assert_pytest_baseline --gpu isolates the GPU pytest run in its own compose project (PROJECT_NAME, owv#55)` | Runs the script against a stub `run.sh` (records argv) + a fake `.env.generated`, and asserts the `-t test` invocation NO LONGER carries `--instance` and that the distinct `BASELINE_PROJECT` was written into `.env.generated` before `run.sh` fired — placing the GPU pytest tier in a non-default, isolated compose project so `_app_cleanup`'s project-wide teardown can never reap a co-hosted manual `stream` container. |
 | `assert_pytest_baseline --gpu defaults the baseline project to <derived>-baseline when BASELINE_PROJECT is unset (owv#55)` | With the override unset, the pinned project defaults to a dedicated `<derived>-baseline` (`alice-isaac-baseline`, derived from the cache's own `PROJECT_NAME`), still distinct from the default project. |
 
-## test/bats/smoke/assert_pytest_baseline_gpu_spec.bats (6)
+## test/bats/smoke/assert_pytest_baseline_gpu_spec.bats (7)
 
 A stub container runner supplies the JUnit report to `test/assert_pytest_baseline.sh --gpu`.
 
 | Test | Description |
 |------|-------------|
-| `GPU baseline requires a container JUnit report` | Fails when the runner exits without writing a report. |
+| `GPU baseline requires a container JUnit report` | Removes a stale report at the configured path and fails when the runner produces no replacement. |
 | `GPU baseline requires at least one passing test` | Rejects a report where all collected tests were skipped. |
 | `GPU baseline enforces the in-container collection floor` | Rejects a passing suite whose collection count is below the GPU floor. |
-| `GPU baseline accepts a partially skipped suite at its collection floor` | At a floor of three, a report with one skip and two passes succeeds and reports two passes. |
+| `GPU baseline accepts a partially skipped suite at its collection floor` | Reads the report written to `test/alt.xml` and counts two passes and one skip. |
+| `GPU baseline rejects an absolute JUnit path` | Exits with status 2 before the runner writes a report. |
 | `GPU baseline rejects test failures even when other tests pass` | A failure blocks a suite that meets the floor and has passing tests. |
 | `GPU baseline rejects test errors even when other tests pass` | A JUnit error independently blocks the same suite. |
 
@@ -618,6 +619,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_repository_purity.py` | 1 | `core` (#136). Reports tracked text lines containing `forklift` or `modela` outside the documented exceptions. |
 | `test_git_common_mount.py` | 3 | `core` (#574). Checks that a normal clone needs no extra mount, a linked worktree mounts its shared Git directory at the same absolute path, and both hosted Docker invocations receive the common directory as a volume during execution and collection. |
 | `test_operator_volumes.py` | 20 | `core`. Checks the pre-run hook’s advisory volume coverage against base’s TOML merge rules (isaac#528). Checks that missing bind sources are reported after cache initialization with resolved paths and a mkdir hint. Covers existing files and directories, relative operator mounts, home-directory expansion, named volumes, undefined variables, multiple missing sources and TOML parse warnings (isaac#603). Checks mounts for the selected stage, the `test` service alias, and command arguments resembling a target flag. A missing source in an inactive stage allows startup (isaac#631). |
+| `test_dockerfile_apt_mirror.py` | 2 | `core`. Runs the Dockerfile mirror command on deb822 sources with and without a legacy `sources.list`. Checks the archive mirror and the original security URI. |
 | `test_dockerfile_sim_dependencies.py` | 2 | `core`. The Dockerfile omits optional training and URDF packages and uses the NumPy bundled by NVIDIA (isaac#480). |
 | `test_setup_isaac_sample.py` | 16 | `core`. Applies the documented model mount to TOML layers, checks existing volumes and environment settings, and verifies the headless scene command with ground and sensor outputs in all four READMEs (#338, #336). |
 | `test_readme_image_differences.py` | 4 | `docs`. Checks the pinned NVIDIA image, build stages, source links for the comparison rows and tracking issues for temporary workarounds. |
@@ -658,7 +660,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_dockerfile_uid_agnostic.py` | 13 | Dockerfile host-user setup (isaac#474): no literal official uid or `isaac-sim` group name, official ids probed from the base USER, sudoers by `#UID`, group joined by numeric gid, POSIX sh MJCF loop, MJCF group write inherited by both targets, creation of group-writable `kit/data`, `kit/cache`, and `_testoutput` directories, recursive ownership guard, and hosted CPU and self-hosted GPU matrix wiring. |
 | `test_check_no_recursive_chown.py` | 27 | `core`. `script/ci/check_no_recursive_chown.py` (isaac#474): flags recursive chown outside `${HOME}/` in any option order, variable targets, `/`, `/opt`, `find -exec chown`, `xargs chown`, continuation lines; accepts safe forms and the real Dockerfile; CLI exit codes; `core-unit` runs the script. |
 | `test_test_groups.py` | 27 | Test-group contract (isaac#434), `core`: every pytest module has exactly one `pytestmark` group (static AST check over `test/unit/pytest`, `test/integration/pytest`, and `test/integration/no_ros`, with unmarked / two-group / unknown-group / function-level-marker detector self-tests on temp trees); every bats spec has exactly one `# bats file_tags=<group>` (non-group tags allowed, `test_tags` may not name a group) plus per-group bats counts; the collection-time plugin `test/group_markers.py` aborts a subprocess pytest run for an ungrouped or two-group test, accepts a grouped one, and `-m <other group>` collects nothing without an unknown-marker warning; the plugin and `script/ci/scope_groups.py` agree on the five groups; `test/pytest-baseline.txt` has a floor per group that sums to the total, the bats counts meet the `BATS_BASELINE_*` floors, and the 'Tests by group' table above matches the specs and the baseline. |
-| `test_changed_groups.py` | 67 | `core`. Scope selection for CI (isaac#434), `script/ci/changed_groups.py`: push / dispatch / tag run every group; a PR runs the groups its paths belong to plus `docs`; docs-only paths touch only `docs`; a shared layer (Dockerfile, compose, `setup.toml`, config, `.base`, `main.yaml`, the CI scripts and baseline) runs all five; a test file follows the group it declares (not a path pattern); `ci-<group>-*` workflow files follow the group in their name; an unknown or deleted path is `core`, never nothing; dispatch group list validated; outputs (`build`, `stages`, `bats_skip`) per scenario; the CLI prints `$GITHUB_OUTPUT` lines and reads the PR diff with `git diff --name-only base...head` (stub `git`). Each stream smoke input must select `stream` on its own, with the shared entrypoint and pre-hooks selecting all five groups (isaac#459). A merge group selects all five groups and the CLI enables every flag without PR SHAs (isaac#453). An `apps/` path is no longer a stream path and falls back to `core` (isaac#484). |
+| `test_changed_groups.py` | 69 | `core`. Scope selection for CI (isaac#434), `script/ci/changed_groups.py`: push / dispatch / tag run every group; a PR runs the groups its paths belong to plus `docs`; docs-only paths touch only `docs`; a shared layer (Dockerfile, compose, `setup.toml`, config, `.base`, `main.yaml`, the CI scripts and baseline) runs all five; a test file follows the group it declares (not a path pattern); `ci-<group>-*` workflow files follow the group in their name; an unknown or deleted path is `core`, never nothing; dispatch group list validated; outputs (`build`, `stages`, `bats_skip`) per scenario; the CLI prints `$GITHUB_OUTPUT` lines and reads the PR diff with `git diff --name-only base...head` (stub `git`). Each stream smoke input must select `stream` on its own, with the shared entrypoint and pre-hooks selecting all five groups (isaac#459). A merge group selects all five groups and the CLI enables every flag without PR SHAs (isaac#453). An `apps/` path is no longer a stream path and falls back to `core` (isaac#484). Changes under `script/local/run/` select core, stream and headless alongside docs. |
 | `test_ci_gate.py` | 10 | `core`. The required-check summary job (isaac#434), `script/ci/gate_result.py`: success and skipped jobs pass; failure or cancelled fails; `changes` not succeeding fails even when everything else is skipped (nothing was checked); empty needs fails; CLI exit codes 0 / 1 / 2. |
 | `test_release_promotion.py` | 14 | `core`. Checks which refs trigger promotion and whether the release tree matches the latest validated RC. |
 | `test_release_gate.py` | 28 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility, follow the cold-cache input through all direct and nested GPU calls, and require successful results from the entire release gate including stream visual E2E (#673) and the headless hosted tests (#716). |

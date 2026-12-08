@@ -141,6 +141,9 @@
 - 場景啟用地面時，`ground_overrides.usd_path` 現在與機器人及物件使用相同的模型搜尋路徑。找不到相對路徑指定的 USD 時，錯誤訊息會列出搜尋目錄（#754）。
 - `OutputHub.register` 支援用一次性迭代器指定輸出種類，回呼可收到訂閱的影格（#754）。
 - 四語 README 的先決條件補列 `just run scene` 所需的主機端 Python 3（`python3`），並註明 Ubuntu 預設已安裝（#761）。
+- Ubuntu 映像建置會將傳統 `sources.list` 與 deb822 `*.sources` 的 archive URI 指向設定的 APT 鏡像站，並保留 `security.ubuntu.com`（#754）。
+- PR 變更 `script/local/run/` 下的檔案時，CI 會執行 core、headless 與 stream 測試，涵蓋場景與串流兩種啟動方式（#754）。
+- GPU 測試依 `GPU_JUNIT_PATH` 清除並讀取同一份 JUnit 報告。路徑以儲存庫根目錄為基準，指定絕對路徑時以狀態碼 2 結束（#754）。
 - `just run scene` 載入 USD 時，會針對有 `Physics` 變體集但尚未選取變體的 prim 發出警告，列出該 prim 的可用變體名稱（#734）。
 - 四語操作指南說明平行執行所需的獨立 checkout、手動 Compose 專案的停止方式與 `USER_NAME` 來源。同步校正架構總覽的輸出介面與 GUI 測試說明，以及 ADR 與工作流程指南的過時引用（#754）。
 - 修正中斷前景的 `just run scene` 後播放程序仍留在容器內的問題。按 Ctrl+C 或終止該指令都會關閉該次播放，headless 容器可繼續使用（#729）。
