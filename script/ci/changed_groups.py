@@ -86,7 +86,7 @@ _PATH_RULES = (
         "src/script/standalone_livestream_smoke.py",
         ".github/workflows/ci-stream-*",
     )),
-    ("gui", ("script/ci/gui_*", ".github/workflows/ci-gui-*")),
+    ("gui", ("script/ci/gui_*", "test/gui/*", ".github/workflows/ci-gui-*")),
     ("headless", ("script/ci/headless_*", ".github/workflows/ci-headless-*")),
 )
 
