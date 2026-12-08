@@ -59,7 +59,7 @@ NEGATIVE_ASSERTIONS = (
     ("test/bats/smoke/checkout_identity_spec.bats", ('[ ! -e "${REPO}/.setup.conf.local" ]',)),
     ("test/bats/smoke/init_isaac_dirs_spec.bats", NEGATIVE_ASSERTIONS),
     ("doc/test/TEST.md", NEGATIVE_ASSERTIONS),
-    ("src/doc/adr/0022-conform-bats-smoke-to-base-canonical-layout.md",
+    ("doc/adr/0022-conform-bats-smoke-to-base-canonical-layout.md",
      ("+ `.setup.conf` relocation",)),
 ])
 def test_removes_only_one_copy_of_each_allowed_phrase_in_its_own_file(scanner, path, phrases):
@@ -73,13 +73,13 @@ def test_removes_only_one_copy_of_each_allowed_phrase_in_its_own_file(scanner, p
 
 
 @pytest.mark.parametrize(("number", "line"), [
-    ("0007", "make run"),
+    ("0014", "make run"),
     ("0014", "./run.sh"),
-    ("0011", "compose, `.setup.conf`, config, the base subtree"),
-    ("0025", "`.setup.conf.local`)."),
+    ("0017", "compose, `.setup.conf`, config, the base subtree"),
+    ("0019", "`.setup.conf.local`)."),
 ])
-def test_retired_commands_are_reported_in_adr_redirects(scanner, number, line):
-    decision, = (ROOT / "src/doc/adr").glob(f"{number}-*.md")
+def test_retired_commands_are_reported_in_current_decisions(scanner, number, line):
+    decision, = (ROOT / "doc/adr").glob(f"{number}-*.md")
     path = decision.relative_to(ROOT).as_posix()
     assert scanner.find_stale({path: line}) == [f"{path}:1:{line}"]
 
@@ -94,12 +94,11 @@ def test_excluded_paths(scanner):
     excluded = (
         ".base/nested/run.sh", "CHANGELOG", "doc/CHANGELOG.md",
         ".gitignore", "nested/.gitignore", ".dockerignore", "nested/.dockerignore",
-        "src/doc/adr/0005-standalone-with-livestream-as-default-dev-entrypoint.md",
         SCRIPT, TEST,
     )
     for path in excluded:
         assert scanner.is_excluded(path), path
-    for path in (".base-copy/run.sh", "src/doc/adr/0005-other.md", BATS_SPEC):
+    for path in (".base-copy/run.sh", "doc/adr/other.md", BATS_SPEC):
         assert not scanner.is_excluded(path), path
 
 

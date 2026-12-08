@@ -47,8 +47,7 @@ def test_readme_has_no_producer_version_block(path):
 
 
 @pytest.mark.parametrize("path", [
-    "src/README.md", "src/doc/readme/README.zh-TW.md",
-    "src/doc/readme/README.zh-CN.md", "src/doc/readme/README.ja.md",
+    "README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md",
 ])
 def test_workspace_readme_omits_retired_checkerboard(path):
     text = (REPO_ROOT / path).read_text(encoding="utf-8")

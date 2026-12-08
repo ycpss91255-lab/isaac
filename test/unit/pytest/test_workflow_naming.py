@@ -209,6 +209,6 @@ def test_the_new_file_name_is_not_mistaken_for_the_retired_one(lint, tmp_path):
 def test_history_documents_may_keep_old_names(lint, tmp_path):
     (tmp_path / "doc" / "changelog").mkdir(parents=True)
     (tmp_path / "doc" / "changelog" / "CHANGELOG.md").write_text("call-docker-build\n")
-    (tmp_path / "src" / "doc" / "adr").mkdir(parents=True)
-    (tmp_path / "src" / "doc" / "adr" / "0011.md").write_text("call-release\n")
+    (tmp_path / "doc" / "adr").mkdir(parents=True)
+    (tmp_path / "doc" / "adr" / "0011.md").write_text("call-release\n")
     assert lint.stale_references(tmp_path) == []

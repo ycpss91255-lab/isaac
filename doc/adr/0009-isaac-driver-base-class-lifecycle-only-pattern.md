@@ -1,6 +1,6 @@
 # IsaacDriver Base Class: Lifecycle-Only Pattern
 
-目前的 [IsaacDriver](../../../framework/isaac_devkit/driver.py) 以 `USD` 開啟場景，並提供 `setup(stage)`、`main()`、`shutdown()`。下文的 Isaac Lab 啟動方案已由 [ADR-0026](0026-drop-isaac-lab-dependency.md) 取代。
+目前的 [IsaacDriver](../../framework/isaac_devkit/driver.py) 以 `USD` 開啟場景，並提供 `setup(stage)`、`main()`、`shutdown()`。下文的 Isaac Lab 啟動方案已由 [ADR-0026](0026-drop-isaac-lab-dependency.md) 取代。
 
 4 個 driver script 共享 ~60 行 boilerplate（SimulationApp init、signal handler、stage open、scene defaults、shutdown）。隨著 Docker stage 整合（ycpss91255-docker/isaac#28）引入 `ISAAC_LIVESTREAM` env var，需要一個共用入口讀取該 env var 並配置 `SimulationApp`。直接在 4 個 driver 各自 patch 是 copy-paste — 應該抽 base class。
 
@@ -36,7 +36,7 @@ Isaac Sim 5.1 的 3-way signal handler 衝突（Kit handler + driver handler + r
 
 ### USD 路徑: repo-relative（不是絕對 hardcode）
 
-現有 3/4 driver hardcode `/home/<user>/work/src/model/...`，綁死容器 mount 點。改為 subclass 設 repo-relative path（如 `"model/usd/robot/camera_bot/camera_bot.usda"`），base class 從 `__file__` 推算 repo root 後 resolve。
+現有 3/4 driver hardcode 容器內的模型絕對路徑，綁死容器 mount 點。改為 subclass 設 repo-relative path（如 `"model/usd/robot/camera_bot/camera_bot.usda"`），base class 從 `__file__` 推算 repo root 後 resolve。
 
 ### Scene defaults: base class 預設補建（opt-out）
 
@@ -57,8 +57,8 @@ Isaac Sim 5.1 的 3-way signal handler 衝突（Kit handler + driver handler + r
 
 - **ycpss91255-docker/isaac#28**: Docker stage 整合（headless / headless-stream），`ISAAC_LIVESTREAM` env var 來源
 - **ycpss91255/isaac#23**: 實作 issue
-- **ADR-0007**: custom streaming Kit experience（`isaacsim.exp.base.python.streaming.kit`），由 `create_sim_app()` 在 `ISAAC_LIVESTREAM=2` 時自動選用（此自訂 experience 已由 isaac#484 取代，見 ADR-0007 狀態說明。）
-- **[ADR-0008](https://github.com/ycpss91255-docker/isaac_physics_test/blob/main/src/doc/adr/0008-l2-l3-physics-level-vocabulary-and-coexistence-rules.md)**: L2/L3 physics level vocabulary — `cmd_vel_planar_standalone_l2.py` 是首個 L2 driver，將由 `IsaacDriver` 重構
+- **ADR-0007**: custom streaming Kit experience（`isaacsim.exp.base.python.streaming.kit`），由 `create_sim_app()` 在 `ISAAC_LIVESTREAM=2` 時自動選用（此自訂 experience 已由 [isaac#484](https://github.com/ycpss91255-lab/isaac/issues/484) 取代。）
+- [isaac_physics_test#38](https://github.com/ycpss91255-lab/isaac_physics_test/issues/38) 保存 L2/L3 的物理驗證。
 
 ## Editorial note (2026-06-11)
 

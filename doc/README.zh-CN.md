@@ -2,6 +2,8 @@
 
 **[English](../README.md)** | **[繁體中文](README.zh-TW.md)** | **[简体中文](README.zh-CN.md)** | **[日本語](README.ja.md)**
 
+[Base 契约](adr/0017-isaac-base-repo-convergence-contract.md) 列出 driver、USD 输入与 Python I/O 接口。[架构决策记录](adr/) 说明这些接口的设计理由。
+
 ## 前置需求
 
 - NVIDIA Linux x86_64 驱动程序 `595.58.03` 或更新版本。 [官方要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
@@ -66,7 +68,7 @@ just docker stop
 
 ## 挂载本地 USD 模型
 
-用 `just docker build -t headless` 构建 headless 镜像。若此 checkout 的容器正在运行，先用 `just docker stop` 停止。将 `/path/to/models` 换成存放 [USD 资产](https://github.com/ycpss91255-lab/sim_asset) 的绝对路径（不能含空格）。挂载只需添加一次。`my robot.usd` 请换成该目录下的文件名。
+用 `just docker build -t headless` 构建 headless 镜像。若此 checkout 的容器正在运行，先用 `just docker stop` 停止。将 `/path/to/models` 换成存放 [sim_asset](https://github.com/ycpss91255-lab/sim_asset) 模型的目录绝对路径（不能含空格）。挂载只需添加一次。`my robot.usd` 请换成该目录下的文件名。
 
 ```bash
 just docker setup add --local volumes.mount "/path/to/models:/models:ro"

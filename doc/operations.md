@@ -94,7 +94,7 @@ To preview worktree cleanup, use `scripts/worktree-prune.sh <workspace> --dry-ru
 
 ## Running multiple instances
 
-One instance per checkout is the deliberate default. This repo removed its built-in support for running several instances from one checkout ([ADR-0019](../src/doc/adr/0019-remove-same-repo-multi-instance.md)). To run N instances, use multi_run to launch this repo's `compose.yaml` N times. The design is recorded in [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15).
+One instance per checkout is the deliberate default. This repo removed its built-in support for running several instances from one checkout ([ADR-0019](adr/0019-remove-same-repo-multi-instance.md)). To run N instances, use multi_run to launch this repo's `compose.yaml` N times. The design is recorded in [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15).
 
 - Give each instance a unique compose project name with `-p <name>`. This keeps `just docker stop` scoped to its own instance and prevents a new run from adopting a stale instance.
 - Each instance needs its own isolated `isaac-sim/` cache and data tree. Sharing writable cache directories silently corrupts the Kit cache of an already running instance. See [Cache layout](#cache-layout).
@@ -149,7 +149,7 @@ physics_engine: newton
 Omit the key or set it to `physx` to use PhysX. Selecting `newton` also enables the `isaacsim.physics.newton` Kit extension.
 Headless containers and scripts run directly skip the stream post-run hook, so set the `ISAAC_PHYSICS_ENGINE` environment variable to `physx` or `newton` in those environments.
 
-Run the [dual-engine GPU test](test/TEST.md#same-usd-on-physx-and-newton-420) to check joint motion over ten simulated seconds on the same NVIDIA Cartpole USD. Each engine prints its measurements as a `[REFERENCE_PHYSICS]` JSON record.
+Run the [driver GPU test](../test/integration/pytest/test_driver_joint_motion.py) to verify that the selected engine is active and both Jetbot wheels respond to the driver.
 
 To override the viewer image, set `OWV_IMAGE` in the environment when starting the stream container. For LAN viewing, allow the viewer HTTP port, WebRTC signaling (TCP) and negotiated media (UDP) between client and server.
 
@@ -165,7 +165,7 @@ When a driver builds a scene from YAML with `build_scene`, use `variant` under `
 
 ### Extra Kit arguments (`ISAAC_KIT_EXTRA_ARGS`)
 
-`IsaacDriver.run` reads `ISAAC_KIT_EXTRA_ARGS`, splits it on whitespace, and appends the tokens to the Kit arguments it boots with (after the built-in boot arguments). Unset, empty or whitespace-only leaves behaviour unchanged. Only `IsaacDriver` reads this variable; the scripts under `src/script/` do not support it.
+`IsaacDriver.run` reads `ISAAC_KIT_EXTRA_ARGS`, splits it on whitespace, and appends the tokens to the Kit arguments it boots with (after the built-in boot arguments). Unset, empty or whitespace-only leaves behaviour unchanged. Only `IsaacDriver` reads this variable; `script/standalone_livestream_smoke.py` does not support it.
 
 ```bash
 export ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1'
@@ -191,7 +191,7 @@ Each key is a GitHub `owner/repo` shorthand or an HTTPS or local `file://` repos
 
 ### Startup plugin (`ISAAC_IO_PLUGIN`)
 
-`IsaacDriver.run` reads `ISAAC_IO_PLUGIN` (`module:function`). After the stage is built and before the timeline plays, it imports the module and calls `function(stage, robot_prim, config)` once. `config` is an opaque dict (currently `usd_path` and `robot_prim`, the stage's default prim path). Unset or empty calls nothing and imports no ROS module. A malformed value, a module that cannot be imported, or a missing function each fail at startup with an error naming the cause. Only `IsaacDriver.run` supports it; the scripts under `src/script/` do not.
+`IsaacDriver.run` reads `ISAAC_IO_PLUGIN` (`module:function`). After the stage is built and before the timeline plays, it imports the module and calls `function(stage, robot_prim, config)` once. `config` is an opaque dict (currently `usd_path` and `robot_prim`, the stage's default prim path). Unset or empty calls nothing and imports no ROS module. A malformed value, a module that cannot be imported, or a missing function each fail at startup with an error naming the cause. Only `IsaacDriver.run` supports it; `script/standalone_livestream_smoke.py` does not.
 
 ```bash
 export ISAAC_IO_PLUGIN='my_pkg.io:setup_io'

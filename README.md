@@ -2,6 +2,8 @@
 
 **[English](README.md)** | **[繁體中文](doc/README.zh-TW.md)** | **[简体中文](doc/README.zh-CN.md)** | **[日本語](doc/README.ja.md)**
 
+See the [base contract](doc/adr/0017-isaac-base-repo-convergence-contract.md) for the driver, USD input and Python I/O interfaces. The [decision records](doc/adr/) explain the choices behind these interfaces.
+
 ## Prerequisites
 
 - NVIDIA Linux x86_64 driver `595.58.03` or newer. [Official requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
@@ -66,7 +68,7 @@ just docker stop
 
 ## Mounting local USD models
 
-Build the headless image with `just docker build -t headless`. If this checkout is running, stop it with `just docker stop`. Replace `/path/to/models` with the absolute path to your [USD assets](https://github.com/ycpss91255-lab/sim_asset) (no spaces). Add the mount once. Replace `my robot.usd` with a filename in that directory.
+Build the headless image with `just docker build -t headless`. If this checkout is running, stop it with `just docker stop`. Replace `/path/to/models` with the absolute path to the directory containing your USD models from [sim_asset](https://github.com/ycpss91255-lab/sim_asset) (no spaces). Add the mount once. Replace `my robot.usd` with a filename in that directory.
 
 ```bash
 just docker setup add --local volumes.mount "/path/to/models:/models:ro"
