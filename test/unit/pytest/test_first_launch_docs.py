@@ -9,6 +9,14 @@ import pytest
 pytestmark = pytest.mark.docs
 ROOT = Path(__file__).resolve().parents[3]
 READMES = ["README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md"]
+JUST_INSTALL_CURL = (
+    "curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh "
+    '| bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"'
+)
+JUST_INSTALL_WGET = (
+    "wget --https-only --secure-protocol=TLSv1_2 -qO- https://just.systems/install.sh "
+    '| bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"'
+)
 
 
 def launch_lines(readme):
@@ -18,11 +26,9 @@ def launch_lines(readme):
         line.strip() for block in blocks for line in block.replace("\\\n", " ").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
-    assert lines[0] == (
-        "curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh "
-        '| bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"'
-    )
-    return lines[1:]
+    assert lines[0] == JUST_INSTALL_CURL
+    assert lines[1] == JUST_INSTALL_WGET
+    return lines[2:]
 
 
 @pytest.mark.parametrize("readme", READMES)
@@ -82,6 +88,7 @@ def test_first_launch_prerequisites_and_expected_behavior(readme):
     paragraphs = content.split("\n\n")
     prerequisites = next(p for p in paragraphs if "NVIDIA Container Toolkit" in p)
     assert re.search(r"\bcurl\b", prerequisites)
+    assert re.search(r"\bwget\b", prerequisites)
     assert "`~/.local/bin`" in before_build and "`PATH`" in before_build
     assert any(
         "`just --version`" in p and "`./.base/dist/script/base/just-version.sh`" in p
@@ -93,8 +100,18 @@ def test_first_launch_prerequisites_and_expected_behavior(readme):
     assert any("`DISPLAY`" in p and "`GUI=false`" in p for p in paragraphs)
     assert any("5173" in p and "`just run stream`" in p and "`Viewer:`" in p for p in paragraphs)
     assert any(
-        "`just test`" in p and "hosted" in p and "85" in p and "95" in p for p in paragraphs
+        "`just test`" in p and "hosted" in p and "118" in p and "131" in p
+        and "pip install" in p and "85" not in p
+        for p in paragraphs
     )
+
+
+@pytest.mark.parametrize("readme", READMES)
+def test_wget_install_matches_pinned_curl_install(readme):
+    content = (ROOT / readme).read_text(encoding="utf-8")
+    assert content.count(JUST_INSTALL_WGET) == 1
+    assert content.index(JUST_INSTALL_CURL) < content.index(JUST_INSTALL_WGET)
+    assert content.index(JUST_INSTALL_WGET) < content.index("just setup slug")
 
 
 @pytest.mark.parametrize("readme", READMES)

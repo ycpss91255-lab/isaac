@@ -32,12 +32,18 @@ Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](http
 
 **Prerequisites**
 
-Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. The just installer below needs `curl`, and `just run scene` requires Python 3 (`python3`) on the host. Ubuntu includes `python3` by default but not always `curl`. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. The just installer below needs `curl` or `wget`, and `just run scene` requires Python 3 (`python3`) on the host. Ubuntu includes `python3` by default but not always `curl`; if only `wget` is present, use the `wget` command below. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 Clone [isaac](https://github.com/ycpss91255-lab/isaac) outside directories ending in `_ws` so the checkout mounts at `~/work`. Open a terminal at the checkout root. Install the project’s pinned just version and include `~/.local/bin` in your `PATH`.
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
+```
+
+If the host has no `curl` but has `wget`, run this equivalent command instead. It installs the same pinned version.
+
+```bash
+wget --https-only --secure-protocol=TLSv1_2 -qO- https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
 If just is already installed, compare `just --version` with the output of `./.base/dist/script/base/just-version.sh`. When they differ, the installer exits 1 with `already exists`. Add `--force` after `bash -s --` to replace it. Non-interactive shells need `~/.local/bin` in `PATH` as well.
@@ -129,7 +135,7 @@ just docker run -d
 just docker exec bash
 ```
 
-Leave the shell with Ctrl+D. `just test` without arguments runs the full hosted pytest suite, which takes about 85 to 95 seconds or more depending on the host. From the host, run the hosted pytest suite in Docker. At release time, regenerate the badge with `just test coverage-badge v1.0.0` using the version being measured.
+Leave the shell with Ctrl+D. `just test` without arguments runs the full hosted pytest suite, which takes about 2 minutes (118 to 131 seconds measured on CPU-only hosts, including the container `pip install` step; pytest itself is about 83 seconds). From the host, run the hosted pytest suite in Docker. At release time, regenerate the badge with `just test coverage-badge v1.0.0` using the version being measured.
 
 ```bash
 just test hosted

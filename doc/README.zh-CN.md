@@ -32,12 +32,18 @@
 
 **先决条件**
 
-Linux x86_64 主机需要 NVIDIA 驱动程序 595.58.03 或更高版本、RTX 4080 或同级 GPU、至少 16 GB 显存，以及约 50 GB 可用磁盘空间。请安装 Docker Engine、Compose v2 和 NVIDIA Container Toolkit。下方安装 just 的命令需要 `curl`，`just run scene` 需要主机上的 Python 3（`python3`）。Ubuntu 默认已安装 `python3`，但不一定有 `curl`。用户须能运行 Docker，并从 NGC 和 GHCR 拉取镜像。[NVIDIA 硬件要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Linux x86_64 主机需要 NVIDIA 驱动程序 595.58.03 或更高版本、RTX 4080 或同级 GPU、至少 16 GB 显存，以及约 50 GB 可用磁盘空间。请安装 Docker Engine、Compose v2 和 NVIDIA Container Toolkit。下方安装 just 的命令需要 `curl` 或 `wget`，`just run scene` 需要主机上的 Python 3（`python3`）。Ubuntu 默认已安装 `python3`，但不一定有 `curl`；只有 `wget` 时请改用下方的 `wget` 命令。用户须能运行 Docker，并从 NGC 和 GHCR 拉取镜像。[NVIDIA 硬件要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 将 [isaac](https://github.com/ycpss91255-lab/isaac) 克隆到名称以 `_ws` 结尾的目录之外，让容器将这份工作副本挂载到 `~/work`。在仓库根目录打开终端，安装项目指定版本的 just，并确认 `~/.local/bin` 在 `PATH` 中。
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
+```
+
+主机没有 `curl` 但有 `wget` 时，改运行下列等效命令，安装的版本相同。
+
+```bash
+wget --https-only --secure-protocol=TLSv1_2 -qO- https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
 若主机已安装 just，请比对 `just --version` 与 `./.base/dist/script/base/just-version.sh` 的输出。两者不同时，安装命令会以 `already exists` 结束并返回 1。在 `bash -s --` 后面加上 `--force` 即可覆盖。非交互式 shell 也需要在 `PATH` 中包含 `~/.local/bin`。
@@ -129,7 +135,7 @@ just docker run -d
 just docker exec bash
 ```
 
-按 Ctrl+D 退出 shell。不带参数的 `just test` 会运行完整的 hosted pytest，视主机而定约需 85 到 95 秒以上。回到主机运行 Docker 中的 hosted pytest。发布时用 `just test coverage-badge v1.0.0` 重新测量并生成徽章，版本参数填写本次测量的版本。
+按 Ctrl+D 退出 shell。不带参数的 `just test` 会运行完整的 hosted pytest，约需 2 分钟（CPU 主机实测 118 到 131 秒，含容器内 `pip install`，其中 pytest 约 83 秒）。回到主机运行 Docker 中的 hosted pytest。发布时用 `just test coverage-badge v1.0.0` 重新测量并生成徽章，版本参数填写本次测量的版本。
 
 ```bash
 just test hosted

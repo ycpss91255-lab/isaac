@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 四語 README 補上沒有 `curl` 只有 `wget` 時安裝 just 的指令（同一個固定版本，已在無 curl 的主機實測），並把 `just test` 耗時改為實測的約 2 分鐘（118 到 131 秒，含容器內 `pip install`）。新增 docs 測試鎖住兩項說明。Hosted 基準 1398 增至 1402，docs 由 181 增至 185（isaac#799）。
+
 ## [1.0.0] - TBD
 
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
