@@ -12,7 +12,9 @@
 
 在 NVIDIA Isaac Sim 中运行 USD 场景，通过 Python 读取关节与传感器数据。
 
-使用本仓库即表示接受 [NVIDIA Isaac Sim EULA](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/)。`setup.toml` 已默认设置 `ACCEPT_EULA=Y`。
+使用本仓库即表示接受 [NVIDIA Isaac Sim EULA](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/)。`setup.toml` 的默认行为如下。
+- `ACCEPT_EULA=Y` 会代您接受 NVIDIA Isaac Sim EULA。
+- `PRIVACY_CONSENT` 未设置，默认不同意 NVIDIA 遥测。如需启用，请参阅[运维指南](operations.zh-CN.md)。
 
 ## 目录
 

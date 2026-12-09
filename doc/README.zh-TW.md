@@ -12,7 +12,9 @@
 
 在 NVIDIA Isaac Sim 中播放 USD 場景，透過 Python 讀取關節與感測器資料。
 
-使用本儲存庫即表示接受 [NVIDIA Isaac Sim EULA](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/)。`setup.toml` 已預設 `ACCEPT_EULA=Y`。
+使用本儲存庫即表示接受 [NVIDIA Isaac Sim EULA](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/)。`setup.toml` 的預設行為如下。
+- `ACCEPT_EULA=Y` 會代您接受 NVIDIA Isaac Sim EULA。
+- `PRIVACY_CONSENT` 未設定，預設不同意 NVIDIA 遙測。若要啟用，請參閱[維運指南](operations.zh-TW.md)。
 
 ## 目錄
 

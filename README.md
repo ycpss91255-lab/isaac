@@ -12,7 +12,9 @@
 
 Run a USD scene in NVIDIA Isaac Sim and read its joint and sensor data through Python.
 
-Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/). `setup.toml` sets `ACCEPT_EULA=Y` by default.
+Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/). The following defaults apply in `setup.toml`.
+- `ACCEPT_EULA=Y` accepts the NVIDIA Isaac Sim EULA on your behalf.
+- `PRIVACY_CONSENT` is unset, so NVIDIA telemetry is declined. To opt in, see the [operations guide](doc/operations.md).
 
 ## Table of contents
 

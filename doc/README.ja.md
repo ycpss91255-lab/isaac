@@ -12,7 +12,9 @@
 
 NVIDIA Isaac Sim で USD シーンを再生し、関節やセンサーのデータを Python で読み取ります。
 
-本リポジトリを使用すると [NVIDIA Isaac Sim EULA](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/) に同意したものとみなされます。`setup.toml` では `ACCEPT_EULA=Y` が既定値です。
+本リポジトリを使用すると [NVIDIA Isaac Sim EULA](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/) に同意したものとみなされます。`setup.toml` の既定の動作は次のとおりです。
+- `ACCEPT_EULA=Y` により、利用者に代わって NVIDIA Isaac Sim EULA に同意します。
+- `PRIVACY_CONSENT` は未設定で、既定では NVIDIA のテレメトリに同意しません。有効にする手順は[運用ガイド](operations.ja.md)を参照してください。
 
 ## 目次
 
