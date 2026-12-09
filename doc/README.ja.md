@@ -32,12 +32,18 @@ NVIDIA Isaac Sim で USD シーンを再生し、関節やセンサーのデー�
 
 **前提条件**
 
-Linux x86_64 ホストに NVIDIA ドライバー 595.58.03 以降、RTX 4080 相当以上の GPU、16 GB 以上の VRAM、約 50 GB の空きディスク容量が必要です。Docker Engine、Compose v2、NVIDIA Container Toolkit をインストールしてください。下記の just インストールには `curl` が、`just run scene` にはホスト側の Python 3（`python3`）が必要です。Ubuntu には `python3` が標準で入っていますが、`curl` は入っていないことがあります。Docker の実行権限と、NGC および GHCR からイメージを取得できる環境が必要です。[NVIDIA の動作要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Linux x86_64 ホストに NVIDIA ドライバー 595.58.03 以降、RTX 4080 相当以上の GPU、16 GB 以上の VRAM、約 50 GB の空きディスク容量が必要です。Docker Engine、Compose v2、NVIDIA Container Toolkit をインストールしてください。下記の just インストールには `curl` または `wget` が、`just run scene` にはホスト側の Python 3（`python3`）が必要です。Ubuntu には `python3` が標準で入っていますが、`curl` は入っていないことがあります。`wget` しかない場合は下記の `wget` コマンドを使ってください。Docker の実行権限と、NGC および GHCR からイメージを取得できる環境が必要です。[NVIDIA の動作要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 名前が `_ws` で終わるディレクトリの外に [isaac](https://github.com/ycpss91255-lab/isaac) をクローンすると、チェックアウトがコンテナの `~/work` にマウントされます。リポジトリのルートで端末を開き、指定バージョンの just をインストールしてください。`~/.local/bin` を `PATH` に含めてください。
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
+```
+
+`curl` がなく `wget` がある場合は、次の同等コマンドを実行してください。インストールされるバージョンは同じです。
+
+```bash
+wget --https-only --secure-protocol=TLSv1_2 -qO- https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
 すでに just がインストールされている場合は、`just --version` と `./.base/dist/script/base/just-version.sh` の出力を比べてください。異なるとインストーラーは `already exists` を出して終了コード 1 で終わります。`bash -s --` の後ろに `--force` を付けると上書きできます。非対話シェルでも `~/.local/bin` を `PATH` に含める必要があります。
@@ -129,7 +135,7 @@ just docker run -d
 just docker exec bash
 ```
 
-Ctrl+D でシェルを終了します。引数なしの `just test` は hosted pytest をすべて実行し、ホストにより約 85 から 95 秒以上かかります。ホストから Docker 内の hosted pytest を実行します。リリース時は `just test coverage-badge v1.0.0` の引数に計測対象のバージョンを指定し、バッジを再生成してください。
+Ctrl+D でシェルを終了します。引数なしの `just test` は hosted pytest をすべて実行し、約 2 分かかります（CPU ホストでの実測は 118 から 131 秒で、コンテナ内の `pip install` を含み、pytest 自体は約 83 秒です）。ホストから Docker 内の hosted pytest を実行します。リリース時は `just test coverage-badge v1.0.0` の引数に計測対象のバージョンを指定し、バッジを再生成してください。
 
 ```bash
 just test hosted
