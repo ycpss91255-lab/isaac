@@ -36,6 +36,16 @@ def scene_checkout(tmp_path):
 
 
 @pytest.mark.skipif(shutil.which("just") is None, reason="requires the just executable")
+def test_just_run_lists_subcommands(scene_checkout):
+    result = subprocess.run(
+        ["just", "run"], cwd=scene_checkout, capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
+    for command in ("scene", "stream"):
+        assert re.search(rf"^\s*{command}\b", result.stdout, re.MULTILINE), result.stdout
+
+
+@pytest.mark.skipif(shutil.which("just") is None, reason="requires the just executable")
 def test_scene_list_help_survives_comment_removal(scene_checkout):
     recipe = scene_checkout / "script/local/run/justfile.run"
     lines = recipe.read_text(encoding="utf-8").splitlines(keepends=True)

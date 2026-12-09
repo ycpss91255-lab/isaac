@@ -91,7 +91,7 @@ def test_first_launch_prerequisites_and_expected_behavior(readme):
     assert "nvcr.io/nvidia/isaac-sim" in before_build
     assert any("Ctrl+C" in p and "130" in p and "`recipe scene failed`" in p for p in paragraphs)
     assert any("`DISPLAY`" in p and "`GUI=false`" in p for p in paragraphs)
-    assert any("5173" in p and "`docker logs" in p for p in paragraphs)
+    assert any("5173" in p and "`just run stream`" in p and "`Viewer:`" in p for p in paragraphs)
     assert any(
         "`just test`" in p and "hosted" in p and "85" in p and "95" in p for p in paragraphs
     )

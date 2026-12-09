@@ -90,7 +90,7 @@ just docker build -t stream
 just run stream
 ```
 
-此流程会启动 Isaac Sim 和由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供的浏览器客户端。串流期间，在同一台主机上用 Chrome 或 Chromium 打开 <http://localhost:5173>。若 5173 已被占用，客户端会改用随机端口，`just run stream` 不会输出实际地址，请用 `docker logs` 查看 viewer 容器的日志。
+此流程会启动 Isaac Sim 和由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供的浏览器客户端。请用 Chrome 或 Chromium 打开 `just run stream` 在 `Viewer:` 后输出的网址。默认为 <http://localhost:5173>。若 5173 已被占用，网址会显示客户端实际选用的端口。
 
 ## 导入模型与读取输出
 

@@ -45,7 +45,7 @@ _docker() {
 # shellcheck source=/dev/null
 . "${HOST_YAML_LIB:-${repo_root}/script/host_yaml.sh}"
 
-resolve_public_ip "${host_yaml}" >/dev/null || exit 1
+viewer_host="$(resolve_public_ip "${host_yaml}")" || exit 1
 stream_ui="$(resolve_stream_ui "${host_yaml}")" || exit 1
 physics_engine="$(resolve_physics_engine "${host_yaml}")" || exit 1
 port_signal="$(resolve_port "${host_yaml}" signal)" || exit 1
@@ -97,5 +97,9 @@ _docker run --rm -d --name "${wv_container}" --network=host \
   "${viewer_env[@]}" \
   -e "VIEWER_UI_MODE=stream-only" \
   "${wv_image}"
+
+if [[ "${ISAAC_PRINT_VIEWER_URL:-0}" == 1 && "${POST_RUN_DRYRUN:-0}" != 1 ]]; then
+  "${repo_root}/script/local/run/viewer_url.sh" "${wv_container}" "${viewer_host:-localhost}" || true
+fi
 
 exit 0

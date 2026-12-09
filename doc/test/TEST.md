@@ -1,6 +1,6 @@
 # TEST.md
 
-**253 tests** total (bats). Hosted pytest collects **1393 tests**.
+**253 tests** total (bats). Hosted pytest collects **1398 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,9 +16,9 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 119 | 1138 | 57 | 1314 |
+| core | 119 | 1139 | 57 | 1315 |
 | gui | 0 | 8 | 1 | 9 |
-| stream | 121 | 60 | 0 | 181 |
+| stream | 121 | 64 | 0 | 185 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 181 | 0 | 181 |
 
@@ -656,7 +656,8 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_removed_modules.py` | 4 | Checks that both retired devkit helpers have no source file and cannot be found by Python’s import machinery (isaac#593). |
 | `test_no_ros_import_in_devkit.py` | 28 | 逐檔檢查原始碼（含註解與 docstring）沒有 `rclpy` 或 `isaacsim.ros2`。在新的 Python 程序中匯入整個套件及所有子模組，逐次確認未載入 ROS 模組。另檢查預設 Kit 擴充套件、已移除的兩個模組及三個公開名稱。 |
 | `test_default_driver.py` | 7 | Checks the required USD path, relative path resolution, inherited stage and lifecycle hooks, playback with a fake Kit, and Kit-free imports of the driver and launcher. |
-| `test_run_scene_just.py` | 7 | Checks recipe registration and captures the arguments sent to the exec wrapper for USD and driver paths containing spaces. |
+| `test_run_scene_just.py` | 8 | Checks the subcommand listing for `just run`, scene recipe registration, argument forwarding for paths containing spaces and scene shutdown on interruption. |
+| `test_run_stream_just.py` | 4 | Runs `just run stream` with a Docker stub. Checks delayed viewer readiness, the default and fallback ports, a configured public host and foreground startup after a viewer URL timeout. |
 | `test_run_scene.py` | 16 | Checks custom driver discovery, USD precedence, CLI dispatch and the Python script entry point. |
 | `test_scene_outputs.py` | 7 | `core`. Checks joint-state and camera JSON output, the latest frame after a burst, the waiting status on the next idle sample, missing sensor reports and invalid output selections. |
 | `test_sensor_removal.py` | 5 | Checks the scene YAML migration error, retired framework modules and active references. Scans YAML files and YAML examples throughout `config/` for the retired top-level `sensor` field (#612). |

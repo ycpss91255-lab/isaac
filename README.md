@@ -90,7 +90,7 @@ just docker build -t stream
 just run stream
 ```
 
-This launches Isaac Sim and the browser viewer supplied by [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). While the session runs, open <http://localhost:5173> in Chrome or Chromium on the same host. If port 5173 is already in use, the viewer falls back to a random port and `just run stream` does not print the actual address. Find it with `docker logs` on the viewer container.
+This launches Isaac Sim and the browser viewer supplied by [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). Open the address printed after `Viewer:` by `just run stream` in Chrome or Chromium. The default is <http://localhost:5173>. If port 5173 is busy, the printed address uses the port the viewer selected.
 
 ## Import a model and read its outputs
 

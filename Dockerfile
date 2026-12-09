@@ -164,7 +164,8 @@ COPY script/*.sh /lint/script/
 COPY .base/dist/script/docker/lib /lint/lib
 RUN shellcheck -S warning /lint/*.sh /lint/lib/*.sh
 COPY script/hooks /lint/hooks
-RUN shellcheck -S warning /lint/hooks/pre/*.sh /lint/hooks/post/*.sh
+COPY script/local/run/viewer_url.sh /lint/local/run/viewer_url.sh
+RUN shellcheck -S warning /lint/hooks/pre/*.sh /lint/hooks/post/*.sh /lint/local/run/viewer_url.sh
 COPY script/ci /lint/ci
 RUN shellcheck -S warning -x /lint/ci/*.sh
 WORKDIR /lint

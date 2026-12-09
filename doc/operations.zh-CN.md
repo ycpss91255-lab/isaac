@@ -136,6 +136,8 @@ livestream:
 
 端口可设为 1 到 65535 的整数。省略相应字段时，WebRTC 信令（`signal`）使用 49100，媒体端口（`media`）由 SDP 协商，浏览器查看器（`serve`）使用 5173，Kit 自行选择 HTTP API 端口（`api`）。
 
+请打开 `just run stream` 在 `Viewer:` 后输出的网址。网址使用 `network.public_ip`（默认为 `localhost`）和查看器实际监听的端口。若指定的端口已被占用，网址会显示替代端口。
+
 指定端口时，`runheadless-host-config.sh` 使用 NVIDIA Isaac Sim 6.2 官方启动脚本的 Kit 参数，将 `ISAAC_SIGNAL_PORT` 的值传给 `--/exts/omni.kit.livestream.app/primaryStream/signalPort`，将 `ISAAC_MEDIA_PORT` 的值传给 `--/exts/omni.kit.livestream.app/primaryStream/streamPort`。
 
 省略 `ui` 或将其设为 `scene` 时，只串流场景。串流启动脚本（`runheadless-host-config.sh`）直接启动 Kit，在 `scene` 模式下传入 `--/app/window/hideUi=true`，在 `ui` 模式下传入 `--/app/window/hideUi=false`。Python 的 `SimulationApp` 驱动程序在 `scene` 模式下将 `hide_ui` 设为 `True`，在 `ui` 模式下设为 `False`。 [NVIDIA SimulationApp 配置说明](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
