@@ -5,6 +5,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- 四語 README 明列 `setup.toml` 預設代使用者接受 NVIDIA Isaac Sim EULA、不同意 NVIDIA 遙測，並連至各語言的遙測啟用說明。新增 docs 測試，核對 README 是否列出同意相關的環境變數預設值（isaac#794）。Hosted 基準由 1387 增至 1393，docs 由 175 增至 181。
 - `just run scene` 開始播放後印出一行場景摘要，包含 USD 路徑、defaultPrim、prim 數、articulation root 數與時間軸的實際播放狀態（#733）。
 - v1.0.0 四語 README 新增各情境的操作目錄、相關儲存庫與 NVIDIA 官方容器比較表，並說明預設 EULA 設定。
 - 新增 `just test coverage-badge <version>`，依完整 hosted pytest 對 `isaac_devkit` 的行覆蓋率產生版本 SVG；`just test hosted` 可單獨執行基準檢查。

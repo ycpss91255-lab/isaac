@@ -1,6 +1,7 @@
 import re
 import shlex
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -135,3 +136,30 @@ def test_release_badges_and_eula(readme):
         and "nvidia.com/en-us/agreements/enterprise-software/isaac-sim-" in paragraph
         for paragraph in content.split("\n\n")
     )
+
+
+def assert_consent_defaults_documented(readme_text, env_dict):
+    names = set()
+    for assignment in env_dict.values():
+        name, _ = assignment.split("=", 1)
+        names.add(name)
+        if re.search(r"ACCEPT|CONSENT|EULA|TELEMETRY|PRIVACY", name):
+            assert f"`{assignment}`" in readme_text, f"Missing `{assignment}`"
+    if "PRIVACY_CONSENT" not in names:
+        assert "`PRIVACY_CONSENT`" in readme_text, "Missing unset `PRIVACY_CONSENT`"
+
+
+@pytest.mark.parametrize("readme", READMES)
+def test_readme_documents_consent_defaults(readme):
+    with (ROOT / "setup.toml").open("rb") as setup:
+        environment = tomllib.load(setup)["environment"]
+    assert_consent_defaults_documented((ROOT / readme).read_text(encoding="utf-8"), environment)
+
+
+@pytest.mark.parametrize("assignment", ["PRIVACY_CONSENT=Y", "FOO_ACCEPT=Y"])
+def test_new_consent_default_requires_documentation(assignment):
+    environment = {"env_1": "ACCEPT_EULA=Y", "env_2": assignment}
+    readme_text = "`ACCEPT_EULA=Y`\n`PRIVACY_CONSENT`"
+    with pytest.raises(AssertionError, match=assignment):
+        assert_consent_defaults_documented(readme_text, environment)
+    assert_consent_defaults_documented(f"{readme_text}\n`{assignment}`", environment)
