@@ -32,12 +32,18 @@
 
 **先決條件**
 
-Linux x86_64 主機需要 NVIDIA 驅動程式 595.58.03 以上、RTX 4080 或同等級 GPU、至少 16 GB 顯示記憶體，以及約 50 GB 可用磁碟空間。請安裝 Docker Engine、Compose v2 與 NVIDIA Container Toolkit。下方安裝 just 的指令需要 `curl`，`just run scene` 需要主機上的 Python 3（`python3`）。Ubuntu 預設已安裝 `python3`，但不一定有 `curl`。使用者須能執行 Docker，並從 NGC 和 GHCR 拉取映像。[NVIDIA 硬體需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Linux x86_64 主機需要 NVIDIA 驅動程式 595.58.03 以上、RTX 4080 或同等級 GPU、至少 16 GB 顯示記憶體，以及約 50 GB 可用磁碟空間。請安裝 Docker Engine、Compose v2 與 NVIDIA Container Toolkit。下方安裝 just 的指令需要 `curl` 或 `wget`，`just run scene` 需要主機上的 Python 3（`python3`）。Ubuntu 預設已安裝 `python3`，但不一定有 `curl`；只有 `wget` 時請改用下方的 `wget` 指令。使用者須能執行 Docker，並從 NGC 和 GHCR 拉取映像。[NVIDIA 硬體需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 將 [isaac](https://github.com/ycpss91255-lab/isaac) 複製到名稱以 `_ws` 結尾的目錄之外，讓容器將這份 checkout 掛載到 `~/work`。在儲存庫根目錄開啟終端機，安裝專案指定版本的 just，並確認 `~/.local/bin` 在 `PATH` 中。
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
+```
+
+主機沒有 `curl` 但有 `wget` 時，改執行下列等效指令，安裝的版本相同。
+
+```bash
+wget --https-only --secure-protocol=TLSv1_2 -qO- https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
 若主機已安裝 just，請比對 `just --version` 與 `./.base/dist/script/base/just-version.sh` 的輸出。兩者不同時，安裝指令會以 `already exists` 結束並回傳 1。在 `bash -s --` 後面加上 `--force` 即可覆蓋。非互動式 shell 也需要在 `PATH` 中包含 `~/.local/bin`。
@@ -129,7 +135,7 @@ just docker run -d
 just docker exec bash
 ```
 
-按 Ctrl+D 離開 shell。不帶參數的 `just test` 會執行完整的 hosted pytest，視主機而定約需 85 到 95 秒以上。回到主機執行 Docker 內的 hosted pytest。發布時以 `just test coverage-badge v1.0.0` 重新量測並產生 badge，版本參數填入本次量測的版本。
+按 Ctrl+D 離開 shell。不帶參數的 `just test` 會執行完整的 hosted pytest，約需 2 分鐘（CPU 主機實測 118 到 131 秒，含容器內 `pip install`，其中 pytest 約 83 秒）。回到主機執行 Docker 內的 hosted pytest。發布時以 `just test coverage-badge v1.0.0` 重新量測並產生 badge，版本參數填入本次量測的版本。
 
 ```bash
 just test hosted
