@@ -455,6 +455,33 @@ class TestToSpawnSpecs:
             scene_builder.to_spawn_specs(scene, repo_root)
         assert f"searched: {model_root}" in str(error.value)
 
+    @pytest.mark.parametrize("url", [
+        "https://example.com/Isaac/Environments/Grid/default_environment.usd",
+        "http://example.com/ground.usd",
+        "omniverse://localhost/NVIDIA/Assets/ground.usd",
+    ])
+    def test_ground_remote_url_kept_verbatim(self, repo_root, url):
+        scene = _scene_dict(environment={
+            "ground_plane": True,
+            "ground_overrides": {"usd_path": url},
+        })
+        specs = scene_builder.to_spawn_specs(scene, repo_root)
+        ground = next(s for s in specs if s.kind == "ground_plane")
+        assert ground.kwargs["usd_path"] == url
+
+    def test_ground_package_uri_still_resolved(self, repo_root, model_root):
+        pkg_dir = model_root / "pkg"
+        pkg_dir.mkdir()
+        (pkg_dir / "ground.usd").write_text("#usda 1.0")
+        (pkg_dir / "package.xml").write_text("<package><name>pkg</name></package>")
+        scene = _scene_dict(environment={
+            "ground_plane": True,
+            "ground_overrides": {"usd_path": "package://pkg/ground.usd"},
+        })
+        specs = scene_builder.to_spawn_specs(scene, repo_root)
+        ground = next(s for s in specs if s.kind == "ground_plane")
+        assert ground.kwargs["usd_path"] == str(model_root / "pkg" / "ground.usd")
+
     @pytest.mark.parametrize("variant", ["Mesh=low", {"Mesh": 1}, {1: "low"}])
     def test_variant_error_for_invalid_mapping(self, variant, repo_root):
         scene = _scene_dict(robot={"variant": variant})
