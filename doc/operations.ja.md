@@ -136,6 +136,8 @@ livestream:
 
 ポートには 1 ～ 65535 の整数を指定します。省略時は WebRTC シグナリング（`signal`）が 49100、ブラウザービューアー（`serve`）が 5173 を使います。メディアポート（`media`）は SDP でネゴシエートし、HTTP API ポート（`api`）は Kit の既定値を使います。
 
+`just run stream` が `Viewer:` の後に表示する URL を開いてください。URL には `network.public_ip`（既定は `localhost`）とビューアーが実際に待ち受けるポートが使われます。指定したポートが使用中の場合は、代わりに選ばれたポートが表示されます。
+
 ポートを指定すると、`runheadless-host-config.sh` は NVIDIA の Isaac Sim 6.2 公式起動スクリプトと同じ Kit 引数を使い、`ISAAC_SIGNAL_PORT` の値を `--/exts/omni.kit.livestream.app/primaryStream/signalPort` に、`ISAAC_MEDIA_PORT` の値を `--/exts/omni.kit.livestream.app/primaryStream/streamPort` に渡します。
 
 `ui` を省略するか `scene` を指定すると、シーンだけを配信します。配信用の起動スクリプト（`runheadless-host-config.sh`）は Kit を直接起動し、`scene` では `--/app/window/hideUi=true` を、`ui` では `--/app/window/hideUi=false` を渡します。Python の `SimulationApp` ドライバーは、設定キー `hide_ui` を `scene` では `True` に、`ui` では `False` に設定します。 [NVIDIA SimulationApp 設定リファレンス](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)

@@ -135,6 +135,7 @@
   - ROS 跨容器往返測試移至 `isaac_ros_io`。本 repo 的 GPU gate 只計 Isaac 測試容器內的 35 例。移除主機測試及其專用檢查（含 isaac#460 的 Bats 規格）後，hosted pytest 共 847 例（core 706），Bats 共 219 例（core 115）。
 
 ### Fixed
+- `just run` 無參數時會列出子指令並正常結束。`just run stream` 會印出 viewer 實際監聽的網址，即使 5173 已被佔用也能看到替代連接埠（#777）。
 - Setup 預設只同意 EULA，遙測由使用者自行啟用。四語維運文件已補上設定方式，Dockerfile 也已移除未使用的 SSH 連接埠宣告 `EXPOSE 22`（#780）。
 - 修正自訂 WebRTC 串流連接埠的傳遞方式。啟動腳本將信令埠與媒體埠分別傳給 Kit 的 `primaryStream/signalPort` 與 `primaryStream/streamPort`，串流畫面 E2E 也透過同一腳本套用這兩個環境變數（#781）。
 - 統一 checkout 的映像與 Compose 專案名稱，以 `isaac-` 接上 checkout 根目錄的 `pwd -P` 輸出（含結尾換行）的 SHA-256 前 12 碼。guard 偵測到共用名稱時會提示執行 `just setup slug`，`./script/checkout_identity.sh isolate` 也會在 checkout 根目錄執行同一個指令（#779）。

@@ -88,7 +88,7 @@ just docker build -t stream
 just run stream
 ```
 
-Isaac Sim と、[omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) が提供するブラウザービューアーが起動します。配信中に同じホストの Chrome または Chromium で <http://localhost:5173> を開いてください。5173 がすでに使用中の場合、ビューアーはランダムなポートに切り替わり、`just run stream` は実際のアドレスを表示しません。ビューアーのコンテナで `docker logs` を実行して確認してください。
+Isaac Sim と、[omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) が提供するブラウザービューアーが起動します。Chrome または Chromium で、`just run stream` が `Viewer:` の後に表示する URL を開いてください。既定の URL は <http://localhost:5173> です。5173 が使用中の場合は、ビューアーが実際に選んだポートが表示されます。
 
 ## モデルの読み込みと出力の確認
 
