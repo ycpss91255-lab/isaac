@@ -196,13 +196,19 @@ def _usd_spec(prim_path, entry, usd_abs, mobility=None):
     )
 
 
+def _is_remote_uri(value):
+    return not value.startswith("package://") and bool(re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", value))
+
+
 def to_spawn_specs(scene, repo_root):
     specs = []
 
     environment = scene.get("environment", {}) or {}
     ground_kwargs = _ground_options(environment)
     if environment.get("ground_plane"):
-        ground_kwargs["usd_path"] = str(resolve_model_path(ground_kwargs["usd_path"], repo_root))
+        usd_path = ground_kwargs["usd_path"]
+        if not _is_remote_uri(usd_path):
+            ground_kwargs["usd_path"] = str(resolve_model_path(usd_path, repo_root))
         specs.append(
             SpawnSpec(
                 prim_path="/World/ground",
