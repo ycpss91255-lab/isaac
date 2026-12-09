@@ -276,13 +276,24 @@ def test_test_md_pytest_counts_match_the_baseline(tg):
     assert all(table[g]["gpu"] == 0 for g in ("stream", "headless", "docs"))
 
 
-def test_cleanup_merged_changelog_avoids_stale_bats_counts():
-    changelog = (_REPO_ROOT / "doc/changelog/CHANGELOG.md").read_text(encoding="utf-8")
-    entry, = (
+def _stale_cleanup_merged_entries(changelog):
+    """Return `just cleanup-merged` bullets that still quote a stale Bats count."""
+    return [
         line for line in changelog.splitlines()
         if line.startswith("- **`just cleanup-merged`")
-    )
-    assert not re.search(r"\b(?:159|162)\b", entry), entry
+        and re.search(r"\b(?:159|162)\b", line)
+    ]
+
+
+def test_cleanup_merged_changelog_avoids_stale_bats_counts():
+    # Independent of which release section holds the bullet, and of whether the
+    # bullet exists at all: only a bullet that quotes a stale count may fail.
+    assert _stale_cleanup_merged_entries(
+        "## [1.0.0]\n- **`just cleanup-merged` cleans up** 159 Bats\n"
+    ), "helper must flag a stale count"
+    assert not _stale_cleanup_merged_entries("## [1.0.0]\n- unrelated\n")
+    changelog = (_REPO_ROOT / "doc/changelog/CHANGELOG.md").read_text(encoding="utf-8")
+    assert not _stale_cleanup_merged_entries(changelog)
 
 
 def test_test_md_has_one_hosted_count_summary(tg):
