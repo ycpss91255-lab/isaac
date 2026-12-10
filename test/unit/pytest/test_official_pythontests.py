@@ -64,6 +64,10 @@ for index, arg in enumerate(args):
         paths[target] = source
 command = args[args.index("fixture/isaac:test") + 1:]
 if "--bucket" not in args:
+    assert args[args.index("--name") + 1] == "cc-test-project-sensors-patch"
+    overlay = Path(paths["/patched"])
+    assert overlay.stat().st_mode & 0o777 == 0o777
+    Path("patched-source").write_text(str(overlay))
     os.execv("/bin/bash", ["bash", *(paths.get(arg, arg) for arg in command)])
 bucket = args[args.index("--bucket") + 1]
 if bucket == "sensors":
@@ -189,6 +193,26 @@ sys.exit(23 if mode == "docker" else 0)
     reports.mkdir(parents=True)
     (reports / "asset.xml").write_text("stale report")
     return reports
+
+
+def test_sensors_overlay_mount_uses_job_workspace(tmp_path, monkeypatch):
+    workspace = tmp_path / "job"
+    workspace.mkdir()
+    runner_tmp = tmp_path / "runner-tmp"
+    runner_tmp.mkdir()
+    monkeypatch.setenv("TMPDIR", str(runner_tmp))
+    reports = _prepare_bucket_runner(workspace, monkeypatch)
+
+    result = subprocess.run(
+        ["bash", HELPER, "sensors"], cwd=workspace, capture_output=True, text=True, timeout=15,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    source = Path((workspace / "patched-source").read_text()).resolve()
+    assert not source.is_relative_to(runner_tmp)
+    assert source.is_relative_to(workspace)
+    assert not source.is_relative_to(reports)
+    assert not source.parent.exists()
 
 
 def test_sensors_launches_with_patched_camera_tests(tmp_path, monkeypatch):
