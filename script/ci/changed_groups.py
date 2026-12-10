@@ -11,6 +11,14 @@ GROUPS = ("core", "gui", "stream", "headless", "docs")
 STAGE_GROUPS = ("gui", "stream", "headless")
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
+_BASELINE_PATH = "test/pytest-baseline.txt"
+_BASELINE_GROUPS = {
+    "HOSTED_UNIT_BASELINE": None,
+    "GPU_INTEGRATION_BASELINE": "core",
+    "GUI_GPU_BASELINE": "gui",
+    **{f"HOSTED_UNIT_BASELINE_{g.upper()}": g for g in GROUPS},
+    **{f"BATS_BASELINE_{g.upper()}": g for g in GROUPS},
+}
 
 _SHARED = (
     "Dockerfile",
@@ -27,7 +35,7 @@ _SHARED = (
     "script/ci/run_bats.sh",
     "script/ci/scope_groups.py",
     "test/assert_pytest_baseline.sh",
-    "test/pytest-baseline.txt",
+    _BASELINE_PATH,
     "test/group_markers.py",
     "test/*/pytest/conftest.py",
 )
@@ -114,7 +122,38 @@ def _ordered(groups):
     return [g for g in GROUPS if g in groups]
 
 
-def select(event, paths, dispatch_groups="", repo_root=_REPO_ROOT):
+def _baseline_counts(text):
+    counts = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        match = re.fullmatch(r"([A-Z_]+)\s*=\s*([0-9]+)", line)
+        if not match:
+            raise ValueError("invalid baseline assignment")
+        key, value = match.groups()
+        if key not in _BASELINE_GROUPS or key in counts:
+            raise ValueError(f"unknown or duplicate baseline key: {key}")
+        counts[key] = int(value)
+    if not counts:
+        raise ValueError("empty baseline")
+    return counts
+
+
+def _changed_baseline_groups(baseline):
+    if baseline is None:
+        return set(GROUPS)
+    try:
+        base, head = map(_baseline_counts, baseline)
+    except ValueError:
+        return set(GROUPS)
+    return {
+        group for key, group in _BASELINE_GROUPS.items()
+        if group is not None and base.get(key) != head.get(key)
+    }
+
+
+def select(event, paths, dispatch_groups="", repo_root=_REPO_ROOT, baseline=None):
     if event == "workflow_dispatch" and dispatch_groups.strip() not in ("", "all"):
         wanted = {g.strip() for g in dispatch_groups.split(",") if g.strip()}
         unknown = sorted(wanted - set(GROUPS))
@@ -127,8 +166,11 @@ def select(event, paths, dispatch_groups="", repo_root=_REPO_ROOT):
         return list(GROUPS)
     selected = {"docs"}
     for path in paths:
-        if path.strip():
-            selected |= classify(path.strip(), repo_root)
+        path = path.strip()
+        if path == _BASELINE_PATH:
+            selected |= _changed_baseline_groups(baseline)
+        elif path:
+            selected |= classify(path, repo_root)
     return _ordered(selected)
 
 
@@ -153,6 +195,20 @@ def _git_paths(base, head):
     return proc.stdout.splitlines()
 
 
+def _git_baseline(base, head):
+    try:
+        return tuple(
+            subprocess.check_output(
+                ["git", "show", f"{sha}:{_BASELINE_PATH}"],
+                encoding="utf-8",
+                stderr=subprocess.DEVNULL,
+            )
+            for sha in (base, head)
+        )
+    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError):
+        return None
+
+
 def release_lane(event, ref):
     if event != "push" or not ref.startswith("refs/tags/"):
         return "none"
@@ -167,13 +223,17 @@ def release_lane(event, ref):
 def main():
     event = os.environ.get("EVENT_NAME", "")
     paths = []
+    baseline = None
     if event == "pull_request":
-        paths = _git_paths(os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
+        base, head = os.environ["BASE_SHA"], os.environ["HEAD_SHA"]
+        paths = _git_paths(base, head)
+        if _BASELINE_PATH in paths:
+            baseline = _git_baseline(base, head)
     try:
         lane = release_lane(event, os.environ.get("GITHUB_REF", ""))
         groups = (
             [] if lane == "formal"
-            else select(event, paths, os.environ.get("DISPATCH_GROUPS", ""))
+            else select(event, paths, os.environ.get("DISPATCH_GROUPS", ""), baseline=baseline)
         )
     except ValueError as err:
         print(f"error: {err}", file=sys.stderr)
