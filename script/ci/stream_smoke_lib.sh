@@ -6,10 +6,36 @@ if [[ -z "${SMOKE_DROP_REGEX:-}" ]]; then
   SMOKE_DROP_REGEX+='|Stream Server: stream[0-9]+.*stopped'
 fi
 
+smoke_host_run() {
+  docker run --rm --network host "$@"
+}
+
+smoke_host_http_ok() {
+  smoke_host_run --entrypoint curl "${SMOKE_PROBE_IMAGE:-${viewer_image:?}}" \
+    -fsS --max-time 2 "${1:?missing url}" >/dev/null
+}
+
 smoke_port_in_use() {
-  local port="${1:?missing port}"
-  (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null && return 0
-  command -v ss >/dev/null && [[ -n "$(ss -H -ltun "sport = :${port}" 2>/dev/null)" ]]
+  local port="${1:?missing port}" rc=0
+  smoke_host_run --entrypoint python3 "${SMOKE_PROBE_IMAGE:-${viewer_image:?}}" \
+    -c 'import socket, sys
+port = int(sys.argv[1])
+for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
+    with socket.socket(type=kind) as sock:
+        try:
+            sock.bind(("0.0.0.0", port))
+        except OSError:
+            sys.exit(0)
+sys.exit(1)' "${port}" >/dev/null 2>&1 || rc=$?
+  case "${rc}" in
+    0) return 0 ;;
+    1) return 1 ;;
+    *)
+      printf '[smoke] host port probe failed for %s (docker exit %s); treating as busy\n' \
+        "${port}" "${rc}" >&2
+      return 0
+      ;;
+  esac
 }
 
 smoke_load_avg() {

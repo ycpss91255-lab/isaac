@@ -6,6 +6,7 @@
 
 ### Fixed
 
+- 修正自架 GPU job 在 runner 容器內探測 `127.0.0.1` 連到自己的 loopback，造成 stream-visual-e2e 出現 `Viewer timed out` 的問題。選 port、等 viewer 與 stream-smoke 的 port 探測現在經由 `docker run --rm --network host` 在主機網路 namespace 內進行，本機執行行為不變。Hosted 基準 1406 增至 1407，bats stream 由 121 增至 122。（#806）
 - 修正自架 GPU job 在 runner 容器內偵測不到主機的 NVIDIA Container Toolkit，導致 Compose 未掛載 GPU、串流服務無法啟動的問題。五支 job 現在都會在 `setup.sh apply` 前將 `deploy.gpu_mode = "force"` 寫入該 checkout 的 `setup.local.toml`。（#804）
 - 修正自架 GPU CI 的快取連結指向 runner 容器內家目錄，導致主機 Docker daemon 無法掛載快取的問題。未指定 `ISAAC_CI_CACHE_ROOT` 時，優先使用 `$RUNNER_TEMP/isaac-ci-cache`。(#802)
 - 建立場景時會原樣保留地面 USD 的遠端網址，修正 `https://`、`http://` 與 `omniverse://` 網址被當成本機路徑解析的問題。 Hosted 基準由 1402 增至 1406，core 由 1139 增至 1143。(#798)

@@ -38,7 +38,9 @@ smoke_alive() {
 
 mkdir -p "${out}"
 chmod a+rwx "${out}"
-ports="$(python3 "${source_dir}/ports.py")"
+ports="$(smoke_host_run -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
+  -e ISAAC_SIGNAL_PORT -e ISAAC_MEDIA_PORT -e ISAAC_API_PORT -e SERVE_PORT \
+  -v "${source_dir}:/probe:ro" --entrypoint python3 "${viewer_image}" /probe/ports.py)"
 read -r signal media api serve <<< "${ports}"
 echo "Starting ${project} with signal=${signal} media=${media} api=${api} viewer=${serve}"
 trap cleanup EXIT
@@ -66,7 +68,7 @@ docker run -d --rm --name "${viewer}" --network host \
   -e "SIGNALING_PORT=${signal}" -e "MEDIA_PORT=${media}" -e "SERVE_PORT=${serve}" \
   "${viewer_image}"
 deadline=$((SECONDS + 60))
-until curl -fsS --max-time 2 "${url}" >/dev/null; do
+until smoke_host_http_ok "${url}"; do
   (( SECONDS < deadline )) || { echo "Viewer timed out" >&2; exit 1; }
   sleep 1
 done
