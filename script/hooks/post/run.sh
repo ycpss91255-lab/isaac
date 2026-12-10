@@ -93,6 +93,7 @@ viewer_env=(-e "SIGNALING_PORT=${port_signal:-49100}" -e "SERVE_PORT=${port_serv
 if [ -n "${port_media}" ]; then viewer_env+=(-e "MEDIA_PORT=${port_media}"); fi
 
 _docker run --rm -d --name "${wv_container}" --network=host \
+  --label "com.docker.compose.project=${PROJECT_NAME:-${_default_project}}" \
   ${hy_mount[@]+"${hy_mount[@]}"} \
   "${viewer_env[@]}" \
   -e "VIEWER_UI_MODE=stream-only" \
