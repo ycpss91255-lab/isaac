@@ -245,6 +245,8 @@ Kit stores runtime state under `${WS_PATH}/isaac-sim/`. Check `WS_PATH` in `.env
 | `isaac-sim/nvidia/computecache` | `~/.nv/ComputeCache` | CUDA compute cache |
 | `isaac-sim/documents` | `~/Documents` | User Documents (USD scenes etc.) |
 
+Self-hosted GPU jobs run setup inside the runner container, where the package database cannot report whether the Docker host has the NVIDIA Container Toolkit. Before generating Compose, each job sets `deploy.gpu_mode` to `force` in the checkout’s `setup.local.toml` so Compose requests GPU devices.
+
 Self-hosted GPU CI mounts a separate copy of the Kit and CUDA compute caches for each run. The runner uses `ISAAC_CI_CACHE_ROOT` when set. Otherwise it uses `$RUNNER_TEMP/isaac-ci-cache`, falling back to `$HOME/isaac-ci-cache` if `RUNNER_TEMP` is unset. GitHub Actions clears `RUNNER_TEMP` between jobs, so the default cache lasts for one job.
 
 The seed lives under `<key>/seed` within the cache root. The key combines the Dockerfile `BASE_IMAGE` tag (overridable with `ISAAC_CI_CACHE_KEY`) and the NVIDIA driver version (`nodriver` if unavailable).

@@ -245,6 +245,8 @@ Kit 將執行狀態寫入 `${WS_PATH}/isaac-sim/`。請在 `.env.generated` 確�
 | `isaac-sim/nvidia/computecache` | `~/.nv/ComputeCache` | CUDA compute cache |
 | `isaac-sim/documents` | `~/Documents` | User Documents（USD scenes 等）|
 
+自架 GPU job 在 runner 容器內執行 setup，容器的套件資料庫無法反映 Docker 主機是否安裝 NVIDIA Container Toolkit。每個 job 都會先在該 checkout 的 `setup.local.toml` 將 `deploy.gpu_mode` 設為 `force`，讓產生的 Compose 設定要求掛載 GPU 裝置。
+
 自架 GPU CI 會為每次執行掛載獨立的 Kit 與 CUDA 運算快取。Runner 優先使用 `ISAAC_CI_CACHE_ROOT` 指定的目錄，未指定時使用 `$RUNNER_TEMP/isaac-ci-cache`，若 `RUNNER_TEMP` 也未設定，則使用 `$HOME/isaac-ci-cache`。GitHub Actions 會在作業之間清空 `RUNNER_TEMP`，因此預設快取只在單一作業內有效。
 
 快取種子存放在快取根目錄下的 `<key>/seed`。鍵值由 Dockerfile 的 `BASE_IMAGE` 標籤（可用 `ISAAC_CI_CACHE_KEY` 覆寫）與 NVIDIA 驅動程式版本組成，無法取得驅動版本時使用 `nodriver`。

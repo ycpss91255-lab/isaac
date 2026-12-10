@@ -245,6 +245,8 @@ Kit 将运行状态写入 `${WS_PATH}/isaac-sim/`。请在 `.env.generated` 确�
 | `isaac-sim/nvidia/computecache` | `~/.nv/ComputeCache` | CUDA compute cache |
 | `isaac-sim/documents` | `~/Documents` | User Documents（USD scenes 等）|
 
+自托管 GPU 作业在 runner 容器内执行 setup，容器的软件包数据库无法反映 Docker 主机是否安装了 NVIDIA Container Toolkit。每个作业都会先在当前检出目录的 `setup.local.toml` 中将 `deploy.gpu_mode` 设为 `force`，使生成的 Compose 配置请求 GPU 设备。
+
 自托管 GPU CI 会为每次运行挂载独立的 Kit 和 CUDA 计算缓存。Runner 优先使用 `ISAAC_CI_CACHE_ROOT` 指定的目录，未指定时使用 `$RUNNER_TEMP/isaac-ci-cache`，若 `RUNNER_TEMP` 也未设置，则使用 `$HOME/isaac-ci-cache`。GitHub Actions 会在作业之间清空 `RUNNER_TEMP`，因此默认缓存仅在单个作业内有效。
 
 缓存种子保存在缓存根目录下的 `<key>/seed`。缓存键由 Dockerfile 的 `BASE_IMAGE` 标签（可用 `ISAAC_CI_CACHE_KEY` 覆盖）和 NVIDIA 驱动版本组成，无法获取驱动版本时使用 `nodriver`。
