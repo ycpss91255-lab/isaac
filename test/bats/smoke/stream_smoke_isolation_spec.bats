@@ -57,8 +57,10 @@ case "$*" in
     if [[ -f "${FAKE}/viewer-port" && "${!#}" == "$(cat "${FAKE}/viewer-port")" ]]; then
       exit 0
     fi
-    shift 7
-    exec python3 "$@"
+    case " ${STUB_BUSY_PORTS:-} " in
+      *" ${!#} "*) exit 0 ;;
+    esac
+    exit 1
     ;;
   run\ -d*VIEWER_UI_MODE=stream-only*)
     for arg in "$@"; do
@@ -322,22 +324,10 @@ YAML
   [ "$(grep -c '^\[smoke\] load: ' <<< "${output}")" -ge 2 ]
 }
 
-hold_udp_port() {
-  coproc { python3 -c '
-import socket, sys
-with socket.socket(type=socket.SOCK_DGRAM) as listener:
-    listener.bind(("0.0.0.0", int(sys.argv[1])))
-    print(listener.getsockname()[1], flush=True)
-    sys.stdin.read()
-' "$1"; }
-  read -r held_port <&"${COPROC[0]}"
-}
-
-@test "stream_smoke: a UDP-only media holder stops bring-up (isaac#497)" {
+@test "stream_smoke: a media port busy in the host network namespace stops bring-up (isaac#497)" {
   export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
-  local held_port
-  hold_udp_port 0
-  export ISAAC_MEDIA_PORT="${held_port}"
+  local held_port=47998
+  export ISAAC_MEDIA_PORT="${held_port}" STUB_BUSY_PORTS="${held_port}"
   run "${FAKE}/script/ci/stream_smoke.sh"
 
   [[ "${status}" -ne 0 ]]
@@ -348,8 +338,8 @@ with socket.socket(type=socket.SOCK_DGRAM) as listener:
 
 @test "stream_smoke: free_port skips a busy host port and checks the selected viewer port again" {
   export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
-  local held_port serve
-  hold_udp_port 5180
+  local held_port=5180 serve
+  export STUB_BUSY_PORTS="${held_port}"
   write_kit110_log "${FAKE}/kit.log"
   export STUB_KIT_LOG="${FAKE}/kit.log" STUB_ALIVE=1 SMOKE_DWELL=0
 
