@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 四語 README 補上複製儲存庫的指令，並新增 NVIDIA 官方 Nova Carter 範例，示範從 S3 載入模型、查看關節與感測器讀值，以及辨認缺少深度相機時的預期輸出。（#810）
+
 - 四語 README 補上沒有 `curl` 只有 `wget` 時安裝 just 的指令（同一個固定版本，已在無 curl 的主機實測），並把 `just test` 耗時改為實測的約 2 分鐘（118 到 131 秒，含容器內 `pip install`）。新增 docs 測試鎖住兩項說明。Hosted 基準 1398 增至 1402，docs 由 181 增至 185（isaac#799）。
 
 ### Changed
