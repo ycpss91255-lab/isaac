@@ -1,0 +1,10 @@
+# just run scene <Nova Carter URL> --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
+# Isaac Sim 6.2.0.1, RTX 5090, 2026-12-10, timeout -s INT 120
+[isaac_driver] scene usd=https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd defaultPrim=/nova_carter prims=1381 articulations=1 playing=True
+{"kind": "depth", "status": "無此輸出"}
+{"kind": "joint_state", "prim": "/nova_carter/chassis_link", "stamp": 4.0, "shape": [7], "names": ["joint_caster_base", "joint_wheel_left", "joint_wheel_right", "joint_swing_left", "joint_swing_right", "joint_caster_left", "joint_caster_right"], "positions": [-2.758849632300553e-06, -0.0013297441182658076, -0.0012759302044287324, -0.0002090046473313123, -0.00020422571105882525, -0.002423836151137948, -0.0023743018973618746]}
+{"kind": "rgb", "prim": "/nova_carter/chassis_link/sensors/front_owl/camera", "stamp": 3.966666666666667, "shape": [480, 640, 3], "count": 921600, "min": 0.0, "max": 255.0}
+{"kind": "imu", "prim": "/nova_carter/chassis_link/sensors/chassis_imu/Imu_Sensor", "stamp": 4.0, "shape": {"lin_acc": [3], "ang_vel": [3], "orientation": [4]}, "lin_acc": [0.015502485446631908, 2.189916358474875e-06, 9.80663776397705], "ang_vel": [0.0, 0.0, 0.0], "orientation": [0.9999997019767761, 1.189579705851429e-07, -0.0007904070662334561, 9.239892278856132e-06]}
+{"kind": "lidar_3d", "prim": "/nova_carter/chassis_link/sensors/XT_32/PandarXT_32_10hz", "stamp": 3.9166666666666665, "shape": [15679, 3], "count": 47037, "min": -6.004348278045654, "max": 6.226375579833984}
+{"kind": "lidar_2d", "prim": "/nova_carter/chassis_link/sensors/front_RPLidar/RPLidar_S2E", "stamp": 3.9166666666666665, "shape": [3200], "count": 465, "min": 0.40011653304100037, "max": 3.7863986492156982}
+{"kind": "lidar_2d", "prim": "/nova_carter/chassis_link/sensors/rear_RPLidar/RPLidar_S2E", "stamp": 3.9166666666666665, "shape": [3200], "count": 0, "min": null, "max": null}
