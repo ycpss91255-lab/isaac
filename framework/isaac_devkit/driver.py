@@ -10,6 +10,8 @@ import traceback
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from isaac_devkit.scene import _is_remote_uri
+
 
 def load_io_plugin(spec: str):
     parts = spec.split(":")
@@ -170,6 +172,15 @@ def resolve_repo_relative_usd(usd_path: str, *, module_file: str) -> Path:
     return repo_root / usd_path
 
 
+def resolve_scene_usd(usd_path: str | Path, *, module_file: str | None = None) -> str:
+    value = str(usd_path)
+    if _is_remote_uri(value):
+        return value
+    if module_file is not None:
+        return str(resolve_repo_relative_usd(value, module_file=module_file))
+    return str(Path(usd_path).resolve())
+
+
 def align_stage_time_codes(stage: Any) -> Optional[float]:
     from pxr import Usd, UsdPhysics
 
@@ -304,13 +315,13 @@ class IsaacDriver:
         import omni.usd
         from isaacsim.core.experimental.utils.stage import is_stage_loading, open_stage
 
-        abs_path = resolve_repo_relative_usd(self.USD, module_file=__file__)
+        usd_path = resolve_scene_usd(self.USD, module_file=__file__)
         open_error = (
-            f"open_stage failed for {abs_path}; check the path "
+            f"open_stage failed for {usd_path}; check the path "
             "is reachable from inside the container"
         )
         try:
-            opened, stage = open_stage(str(abs_path))
+            opened, stage = open_stage(usd_path)
         except ValueError as exc:
             raise RuntimeError(open_error) from exc
         if not opened or stage is None:
@@ -327,7 +338,7 @@ class IsaacDriver:
                 break
             self._app.update()
         reason = "still loading" if loading else "never reached OPENED"
-        raise RuntimeError(f"stage at {abs_path} {reason} after {update_limit} updates")
+        raise RuntimeError(f"stage at {usd_path} {reason} after {update_limit} updates")
 
     def _run_io_plugin(self, stage: Any) -> None:
         spec = os.environ.get("ISAAC_IO_PLUGIN", "")
@@ -337,9 +348,7 @@ class IsaacDriver:
         default_prim = stage.GetDefaultPrim()
         robot_prim = str(default_prim.GetPath()) if default_prim else "/World"
         config = {
-            "usd_path": str(
-                resolve_repo_relative_usd(self.USD, module_file=__file__)
-            ),
+            "usd_path": resolve_scene_usd(self.USD, module_file=__file__),
             "robot_prim": robot_prim,
         }
         plugin(stage, robot_prim, config)

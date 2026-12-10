@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 
 from isaac_devkit.default_driver import DefaultSceneDriver
-from isaac_devkit.driver import IsaacDriver
+from isaac_devkit.driver import IsaacDriver, resolve_scene_usd
 from isaac_devkit.output_hub import KINDS
 from isaac_devkit.scene_outputs import OutputSceneDriver
 
@@ -42,7 +42,7 @@ def build_driver(
         return DefaultSceneDriver(usd_path)
     driver = load_driver_class(driver_path)()
     if not driver.USD:
-        driver.USD = str(Path(usd_path).resolve())
+        driver.USD = resolve_scene_usd(usd_path)
     return driver
 
 
@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description="Launch a USD scene with the default driver or a user-defined IsaacDriver."
     )
-    parser.add_argument("usd", help="USD file to open")
+    parser.add_argument("usd", help="USD file path or remote URI to open")
     parser.add_argument("--ground", action="store_true",
                         help="Add a ground plane and three static obstacles in front of the robot")
     mode = parser.add_mutually_exclusive_group()
