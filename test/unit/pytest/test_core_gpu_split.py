@@ -83,7 +83,12 @@ def test_artifacts_and_teardown_are_isolated_within_one_run(jobs):
 ])
 def test_part_builds_test_and_runs_only_its_suite(tmp_path, part, suite_calls):
     project, calls = _run_gpu_job(tmp_path, f"ISAAC_GPU_PART={part}")
-    assert calls == [["setup.sh", "apply"], ["build.sh", "-t", "test"], *suite_calls]
+    assert calls == [
+        ["setup.sh", "set", "deploy.gpu_mode", "force", "--local"],
+        ["setup.sh", "apply"],
+        ["build.sh", "-t", "test"],
+        *suite_calls,
+    ]
     assert project == f"isaac-baseline-{_RUN_ID}-{_RUN_ATTEMPT}-{part}"
     targets = (tmp_path / "cache-targets").read_text().splitlines()
     run_dir = f"run-{_RUN_ID}-{_RUN_ATTEMPT}-{part}"

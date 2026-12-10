@@ -167,14 +167,15 @@ STUB
   chmod +x "${JFAKE}/script/"*.sh "${JFAKE}/script/ci/"*.sh
 }
 
-@test "headless smoke job: apply, build headless, smoke under a per-run project -- in order" {
+@test "headless smoke job: force GPU locally, apply, build headless, smoke under a per-run project -- in order" {
   job_setup
   run bash "${JFAKE}/script/ci/headless_smoke_job.sh"
   [ "${status}" -eq 0 ]
   run cat "${CALLS}"
-  [ "${lines[0]}" = "setup apply" ]
-  [ "${lines[1]}" = "build -t headless" ]
-  [ "${lines[2]}" = "smoke project=isaac-hl-smoke-1234-2" ]
+  [ "${lines[0]}" = "setup set deploy.gpu_mode force --local" ]
+  [ "${lines[1]}" = "setup apply" ]
+  [ "${lines[2]}" = "build -t headless" ]
+  [ "${lines[3]}" = "smoke project=isaac-hl-smoke-1234-2" ]
   rm -rf "${JFAKE}"
 }
 

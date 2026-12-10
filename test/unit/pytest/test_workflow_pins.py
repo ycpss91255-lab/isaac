@@ -301,14 +301,15 @@ def test_reap_filter_matches_script_baseline_project(tmp_path, job_id):
 def test_gpu_job_calls_all_stubs_in_order(tmp_path, script_env):
     project, calls = _run_gpu_job(tmp_path, script_env)
     assert project == f"isaac-baseline-{_RUN_ID}-{_RUN_ATTEMPT}"
-    assert calls[:5] == [
+    assert calls[:6] == [
+        ["setup.sh", "set", "deploy.gpu_mode", "force", "--local"],
         ["setup.sh", "apply"],
         ["build.sh", "-t", "test"],
         ["uid_matrix.sh"],
         ["assert_pytest_baseline.sh", "--gpu"],
         ["official_startuptests.sh"],
     ]
-    assert calls[5:] in (
+    assert calls[6:] in (
         [["official_pythontests.sh"]],
         [["official_pythontests.sh", "asset", "deprecated", "core", "sensors"]],
     )

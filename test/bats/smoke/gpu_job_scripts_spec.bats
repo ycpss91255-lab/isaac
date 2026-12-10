@@ -168,18 +168,38 @@ check_cold_job() {
   assert_discarded_run
 }
 
-@test "gpu integration job: apply, pin WS_PATH, build test, caches, gpu baseline, official startuptests -- in order" {
+@test "GPU job setup forces GPU locally before apply when the runner lacks the toolkit" {
+  local root="${SETUP_TEST_ROOT:-${BATS_TEST_DIRNAME}/../../..}" gpu_enabled
+  printf '#!/bin/sh\nexit 1\n' > "${FAKE}/bin/dpkg-query"
+  chmod +x "${FAKE}/bin/dpkg-query"
+  source "${root}/.base/dist/script/docker/lib/setup_detect.sh"
+  detect_gpu gpu_enabled
+  [ "${gpu_enabled}" = false ]
+
+  cd "${FAKE}"
+  cp "${root}/setup.toml" .
+  source ./script/ci/gpu_job_lib.sh
+  gpu_job_apply_and_pin_ws_path
+  cmp "${root}/setup.toml" setup.toml
+  run cat "${CALLS}"
+  [ "${lines[0]}" = "setup set deploy.gpu_mode force --local" ]
+  [ "${lines[1]}" = "setup apply" ]
+  [ "${#lines[@]}" -eq 2 ]
+}
+
+@test "gpu integration job: force GPU locally, apply, pin WS_PATH, build test, caches, gpu baseline, official startuptests -- in order" {
   run bash "${FAKE}/script/ci/gpu_integration_job.sh"
   [ "${status}" -eq 0 ]
   run cat "${CALLS}"
-  [ "${lines[0]}" = "setup apply" ]
-  [ "${lines[1]}" = "build -t test shared=1" ]
-  [ "${lines[2]}" = "baseline --gpu project=isaac-baseline-1234-2 shared=unset" ]
-  [ "${lines[3]}" = "WS_PATH=${FAKE}" ]
-  [ "${lines[4]}" = "caches=writable" ]
-  [[ "${lines[5]}" == "docker run "* ]]
-  [ "${lines[6]}" = "pythontests" ]
-  [ "${#lines[@]}" -eq 7 ]
+  [ "${lines[0]}" = "setup set deploy.gpu_mode force --local" ]
+  [ "${lines[1]}" = "setup apply" ]
+  [ "${lines[2]}" = "build -t test shared=1" ]
+  [ "${lines[3]}" = "baseline --gpu project=isaac-baseline-1234-2 shared=unset" ]
+  [ "${lines[4]}" = "WS_PATH=${FAKE}" ]
+  [ "${lines[5]}" = "caches=writable" ]
+  [[ "${lines[6]}" == "docker run "* ]]
+  [ "${lines[7]}" = "pythontests" ]
+  [ "${#lines[@]}" -eq 8 ]
 
   : > "${CALLS}"
   BASELINE_RC=3 run bash "${FAKE}/script/ci/gpu_integration_job.sh"
@@ -349,16 +369,17 @@ PY
   [ "${output}" = "0" ]
 }
 
-@test "stream smoke job: apply, pin WS_PATH, build stream, caches, smoke -- in order" {
+@test "stream smoke job: force GPU locally, apply, pin WS_PATH, build stream, caches, smoke -- in order" {
   run bash "${FAKE}/script/ci/stream_smoke_job.sh"
   [ "${status}" -eq 0 ]
   run cat "${CALLS}"
-  [ "${lines[0]}" = "setup apply" ]
-  [ "${lines[1]}" = "build -t stream shared=1" ]
-  [ "${lines[2]}" = "smoke project=isaac-smoke-1234-2 reap=isaac-smoke- shared=unset" ]
-  [ "${lines[3]}" = "WS_PATH=${FAKE}" ]
-  [ "${lines[4]}" = "caches=writable" ]
-  [ "${#lines[@]}" -eq 5 ]
+  [ "${lines[0]}" = "setup set deploy.gpu_mode force --local" ]
+  [ "${lines[1]}" = "setup apply" ]
+  [ "${lines[2]}" = "build -t stream shared=1" ]
+  [ "${lines[3]}" = "smoke project=isaac-smoke-1234-2 reap=isaac-smoke- shared=unset" ]
+  [ "${lines[4]}" = "WS_PATH=${FAKE}" ]
+  [ "${lines[5]}" = "caches=writable" ]
+  [ "${#lines[@]}" -eq 6 ]
 }
 
 @test "stream smoke job: a failed smoke fails the job and prints the full kit log" {

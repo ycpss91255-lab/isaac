@@ -245,6 +245,8 @@ Kit は実行時の状態を `${WS_PATH}/isaac-sim/` に保存します。`.env.
 | `isaac-sim/nvidia/computecache` | `~/.nv/ComputeCache` | CUDA compute cache |
 | `isaac-sim/documents` | `~/Documents` | User Documents（USD scenes 等）|
 
+セルフホスト GPU ジョブはランナーコンテナ内で setup を実行します。コンテナのパッケージ情報からは、Docker ホストに NVIDIA Container Toolkit がインストールされているか判断できません。各ジョブは Compose 設定を生成する前に、チェックアウト先の `setup.local.toml` で `deploy.gpu_mode` を `force` に設定し、GPU デバイスを要求します。
+
 セルフホスト GPU CI では、ジョブごとに Kit と CUDA 計算キャッシュのコピーをマウントします。ランナーは `ISAAC_CI_CACHE_ROOT` で指定したディレクトリを優先し、未設定の場合は `$RUNNER_TEMP/isaac-ci-cache` を使います。`RUNNER_TEMP` も未設定の場合は `$HOME/isaac-ci-cache` を使います。GitHub Actions はジョブ間で `RUNNER_TEMP` を空にするため、デフォルトのキャッシュはそのジョブ内でのみ有効です。
 
 キャッシュのコピー元はキャッシュルート配下の `<key>/seed` です。キーには Dockerfile の `BASE_IMAGE` タグ（`ISAAC_CI_CACHE_KEY` で上書き可能）と NVIDIA ドライバーのバージョンを使います。ドライバーのバージョンを取得できない場合は `nodriver` を使います。

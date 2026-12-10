@@ -5,6 +5,7 @@ gpu_job_endgroup() { echo "::endgroup::"; }
 
 gpu_job_apply_and_pin_ws_path() {
   gpu_job_group "Generate .env + compose.yaml (pin WS_PATH)"
+  ./script/setup.sh set deploy.gpu_mode force --local
   ./script/setup.sh apply
   sed -i "s|^WS_PATH=.*|WS_PATH=${GITHUB_WORKSPACE:?}|" .env.generated
   gpu_job_endgroup

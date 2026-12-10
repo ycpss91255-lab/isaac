@@ -1,6 +1,6 @@
 # TEST.md
 
-**254 tests** total (bats). Hosted pytest collects **1406 tests**.
+**255 tests** total (bats). Hosted pytest collects **1406 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,7 +16,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 120 | 1143 | 57 | 1320 |
+| core | 121 | 1143 | 57 | 1321 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 64 | 0 | 185 |
 | headless | 13 | 6 | 0 | 19 |
@@ -327,7 +327,7 @@ Behavioral guard for the headless boot check (`script/ci/headless_smoke.sh`, isa
 | `headless_smoke: a failing run.sh fails the smoke` | a non-zero `run.sh` fails the smoke. |
 | `headless_smoke: runs under its own compose project and tears it down, pass or fail` | `PROJECT_NAME` pinned in `.env.generated`; teardown is `COMPOSE_PROFILES='*' compose -p <proj> down`; the default project is never addressed. |
 | `headless_smoke: the project defaults to '<derived>-headless-smoke'` | default project name. |
-| `headless smoke job: apply, build headless, smoke under a per-run project -- in order` | job script order and per-run `SMOKE_PROJECT`. |
+| `headless smoke job: force GPU locally, apply, build headless, smoke under a per-run project -- in order` | job script order and per-run `SMOKE_PROJECT`. |
 | `headless smoke job: a failing smoke fails the job` | job exit status follows the smoke. |
 
 ## test/bats/smoke/stream_smoke_isolation_spec.bats (20)
@@ -486,13 +486,14 @@ The build, run and stop hooks refuse shared checkout names and suggest `just set
 | `guard: no .env.generated yet -> nothing to check, passes` | No resolved identity means nothing to refuse. |
 | `pre hooks: build/run/stop refuse a shared checkout and pass an isolated one` | The real baked hooks exit non-zero on the shared identity and zero on an isolated one. |
 
-## test/bats/smoke/gpu_job_scripts_spec.bats (30)
+## test/bats/smoke/gpu_job_scripts_spec.bats (31)
 
 Behavioral guard for the self-hosted GPU job scripts (`gpu_integration_job.sh`, `stream_smoke_job.sh`, and `stream_visual_e2e_job.sh`). These jobs run through the org reusable workflow `gpu-self-hosted.yml`, which owns the runner, the fork-PR gate, the pre-checkout workspace reclaim and the checkout, and then runs one repo script. This spec pins what those steps do: the order, the `WS_PATH` pin, which env reaches which command, the writable cache dirs, and that a failing step fails the job. The Docker stub executes the mounted startup script with a temporary home directory. Its fixture `run_tests.py` writes JUnit to `/tmp/r.xml` and a Kit log under `$HOME/.nvidia-omniverse/logs/Kit/Isaac-Sim Streaming (Newton)/6.2/`. The spec runs without Docker or a GPU.
 
 | Test | Description |
 |------|-------------|
-| `gpu integration job: apply, pin WS_PATH, build test, caches, gpu baseline, official startuptests -- in order` | The job runs startup tests after the GPU baseline, then runs the Python buckets. A baseline failure stops the job before both suites. |
+| `GPU job setup forces GPU locally before apply when the runner lacks the toolkit` | With a failing `dpkg-query`, GPU detection returns false. The helper calls `set deploy.gpu_mode force --local` before `apply` and preserves the contents of `setup.toml`. |
+| `gpu integration job: force GPU locally, apply, pin WS_PATH, build test, caches, gpu baseline, official startuptests -- in order` | The job runs startup tests after the GPU baseline, then runs the Python buckets. A baseline failure stops the job before both suites. |
 | `gpu integration job: successful startuptests retain JUnit and the Kit log` | Checks the passing JUnit report in `artifacts/startuptests/r.xml` and the Kit log under `kit-logs/` with its app and version directories preserved. |
 | `gpu integration job: failed startuptests fail the job and retain JUnit and the Kit log` | Checks that the job returns the fixture's exit code 23 and retains both the failing JUnit report and that run's Kit log. |
 | `gpu integration job: JUnit failure fails the job even when run_tests.py exits zero` | A single `<testsuite>` reports one failure for `tests-startup.main.sh` with the message `Exit code: 55`. The job fails and retains the report and Kit log. |
@@ -500,7 +501,7 @@ Behavioral guard for the self-hosted GPU job scripts (`gpu_integration_job.sh`, 
 | `gpu integration job: a truncated JUnit report fails the job even when run_tests.py exits zero` | The report is missing its closing tag. The job fails and retains the truncated XML and Kit log. |
 | `gpu integration job: works from any cwd (resolves the repo root itself)` | Invoked from `/`, the script resolves its own repo root. |
 | `gpu integration job: a failed build fails the job before the GPU suite` | A build failure (`BUILD_RC=3`) exits non-zero and does not reach the baseline step. |
-| `stream smoke job: apply, pin WS_PATH, build stream, caches, smoke -- in order` | The five steps fire in the expected order with the expected env. |
+| `stream smoke job: force GPU locally, apply, pin WS_PATH, build stream, caches, smoke -- in order` | The job sets the local GPU override before applying the configuration, then builds and runs the smoke test with the pinned workspace and writable caches. |
 | `gpu_job_cache_dirs makes the workspace world-writable (rootless Docker)` | Creates a restricted-permission file and directory, runs the integration job, and asserts both are widened to include other-read-write (and execute for directories) by the `chmod -R a+rwX` at the end of `gpu_job_cache_dirs`. On a rootless Docker daemon the container's non-root user maps to a host subuid, so the mounted workspace must be world-writable. |
 | `stream smoke job: a failed smoke fails the job and prints the full kit log` | A failing smoke exits with its status and prints the kit log. |
 | `stream smoke job: a failed smoke with no kit log still fails with the smoke's status` | A failing smoke with no log file still exits with the smoke's exit code. |
