@@ -30,6 +30,20 @@ def test_relative_usd_becomes_absolute(tmp_path, monkeypatch):
     assert DefaultSceneDriver(usd_path=usd).USD == str(tmp_path / usd)
 
 
+@pytest.mark.parametrize("url", [
+    "https://assets.example.org/scenes/robot.usd",
+    "omniverse://localhost/Projects/robot.usd",
+], ids=["https", "omniverse"])
+def test_remote_usd_kept_verbatim(url):
+    assert DefaultSceneDriver(url).USD == url
+
+
+def test_package_uri_resolves_under_cwd(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    driver = DefaultSceneDriver("package://robot/models/scene.usd")
+    assert driver.USD == str(tmp_path / "package:/robot/models/scene.usd")
+
+
 def test_inherits_stage_open_and_lifecycle_hooks():
     for name in ("_open_stage", "setup", "main", "shutdown"):
         assert getattr(DefaultSceneDriver, name) is getattr(id_mod.IsaacDriver, name)
