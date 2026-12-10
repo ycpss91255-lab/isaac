@@ -21,6 +21,7 @@
 - [快速開始（無頭模式）](#快速開始無頭模式)
 - [桌面 GUI](#桌面-gui)
 - [WebRTC 串流](#webrtc-串流)
+- [範例：NVIDIA 官方機器人](#範例nvidia-官方機器人)
 - [匯入模型與讀取輸出](#匯入模型與讀取輸出)
 - [ROS 2](#ros-2)
 - [物理實驗](#物理實驗)
@@ -34,7 +35,14 @@
 
 Linux x86_64 主機需要 NVIDIA 驅動程式 595.58.03 以上、RTX 4080 或同等級 GPU、至少 16 GB 顯示記憶體，以及約 50 GB 可用磁碟空間。請安裝 Docker Engine、Compose v2 與 NVIDIA Container Toolkit。下方安裝 just 的指令需要 `curl` 或 `wget`，`just run scene` 需要主機上的 Python 3（`python3`）。Ubuntu 預設已安裝 `python3`，但不一定有 `curl`；只有 `wget` 時請改用下方的 `wget` 指令。使用者須能執行 Docker，並從 NGC 和 GHCR 拉取映像。[NVIDIA 硬體需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
-將 [isaac](https://github.com/ycpss91255-lab/isaac) 複製到名稱以 `_ws` 結尾的目錄之外，讓容器將這份 checkout 掛載到 `~/work`。在儲存庫根目錄開啟終端機，安裝專案指定版本的 just，並確認 `~/.local/bin` 在 `PATH` 中。
+將 [isaac](https://github.com/ycpss91255-lab/isaac) 複製到名稱以 `_ws` 結尾的目錄之外，讓容器將這份 checkout 掛載到 `~/work`。
+
+```bash
+git clone https://github.com/ycpss91255-lab/isaac.git
+cd isaac
+```
+
+後續指令都在儲存庫根目錄執行。安裝專案指定版本的 just，並確認 `~/.local/bin` 在 `PATH` 中。
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
@@ -97,6 +105,34 @@ just run stream
 ```
 
 此流程會啟動 Isaac Sim 和由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供的瀏覽器 viewer。請用 Chrome 或 Chromium 開啟 `just run stream` 在 `Viewer:` 後印出的網址。預設為 <http://localhost:5173>。若 5173 已被佔用，網址會顯示 viewer 實際選用的連接埠。
+
+## 範例：NVIDIA 官方機器人
+
+本範例在執行時從 S3 載入 NVIDIA 官方公開的 Nova Carter 機器人，主機需要能連到 S3。資產由 NVIDIA 授權，未收錄在本儲存庫。之後我們會換成自己的模型。
+
+請先完成 `just setup slug` 與 `just docker setup apply`。如果剛跑過 WebRTC 串流或桌面 GUI，請先執行 `just docker stop`，再啟動無頭容器。執行最後一行前，請依[快速開始](#快速開始無頭模式)的說明按 Ctrl+C 結束播放。
+
+```bash
+just docker build -t headless
+just docker run -t headless -d
+just run scene https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
+just docker stop
+```
+
+每次啟動時，用戶端都會印出大量 `[carb.omniclient.plugin] OmniHub ... Hub failed to launch` 警告，這是預期現象，機器人仍可正常載入。用戶端實測首次啟動 Isaac 應用程式約需 22 秒，有快取後整個擷取過程約需 43 秒，實際耗時依網路狀況而異。
+
+開始播放後，終端機會顯示場景摘要與下列輸出。
+
+```text
+[isaac_driver] scene usd=https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd defaultPrim=/nova_carter prims=1381 articulations=1 playing=True
+```
+
+- `joint_state` — `/nova_carter/chassis_link` 的關節狀態形狀為 `[7]`，7 個關節依序為 `joint_caster_base`、`joint_wheel_left`、`joint_wheel_right`、`joint_swing_left`、`joint_swing_right`、`joint_caster_left`、`joint_caster_right`。
+- `rgb` — 共有 12 支相機，例如 `front_owl` 的形狀為 `[480, 640, 3]`。前幾秒會先印出 `waiting for sample`。機器人靜止，畫面變化小。`--ground` 加入的地面沒有材質，因此 RGB 影像偏白。
+- `depth` — `{"kind": "depth", "status": "無此輸出"}` 是預期的結果，因為 Nova Carter 沒有深度相機。
+- `imu` — 共有 5 個 IMU。`chassis_imu` 的 `lin_acc` 約為 `[0.0155, 0, 9.8066]`，`ang_vel` 為零。
+- `lidar_3d` — `XT_32` 的點雲形狀為 `[15676, 3]`。第一筆可能是 `[0, 3]`，也可能顯示正在等待樣本。
+- `lidar_2d` — `front_RPLidar` 的形狀為 `[3200]`，count 為 463，最小距離為 0.40 公尺，最大距離為 3.80 公尺。機器人後方沒有物體，因此 `rear_RPLidar` 的 count 為 0。
 
 ## 匯入模型與讀取輸出
 
