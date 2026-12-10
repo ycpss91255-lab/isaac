@@ -9,6 +9,11 @@ import pytest
 pytestmark = pytest.mark.docs
 ROOT = Path(__file__).resolve().parents[3]
 READMES = ["README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md"]
+CHECKOUT_LINES = ["git clone https://github.com/ycpss91255-lab/isaac.git", "cd isaac"]
+NOVA_CARTER_URL = (
+    "https://omniverse-content-production.s3-us-west-2.amazonaws.com/"
+    "Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd"
+)
 JUST_INSTALL_CURL = (
     "curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh "
     '| bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"'
@@ -19,16 +24,58 @@ JUST_INSTALL_WGET = (
 )
 
 
-def launch_lines(readme):
-    content = (ROOT / readme).read_text(encoding="utf-8")
+def shell_lines(content):
     blocks = re.findall(r"^```(?:bash|sh|shell)\n(.*?)^```", content, re.MULTILINE | re.DOTALL)
-    lines = [
+    return [
         line.strip() for block in blocks for line in block.replace("\\\n", " ").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
-    assert lines[0] == JUST_INSTALL_CURL
-    assert lines[1] == JUST_INSTALL_WGET
-    return lines[2:]
+
+
+def launch_lines(readme):
+    lines = shell_lines((ROOT / readme).read_text(encoding="utf-8"))
+    assert lines[:2] == CHECKOUT_LINES
+    assert lines[2:4] == [JUST_INSTALL_CURL, JUST_INSTALL_WGET]
+    return lines[4:]
+
+
+@pytest.mark.parametrize("readme", READMES)
+def test_quick_start_shows_checkout_before_just_install(readme):
+    content = (ROOT / readme).read_text(encoding="utf-8")
+    quick_start = next(section for section in content.split("\n## ") if JUST_INSTALL_CURL in section)
+    after_prerequisites = quick_start.split("NVIDIA Container Toolkit", 1)[1]
+    first_block = re.search(r"^```bash\n(.*?)^```", after_prerequisites, re.MULTILINE | re.DOTALL)
+    assert first_block and first_block[1].splitlines() == CHECKOUT_LINES
+
+
+def example_commands(readme):
+    content = (ROOT / readme).read_text(encoding="utf-8")
+    sections = content.split("\n## ")
+    stream = next(i for i, section in enumerate(sections) if "just run stream" in shell_lines(section))
+    example = sections[stream + 1]
+    title = example.splitlines()[0]
+    assert "NVIDIA" in title
+    if readme == READMES[0]:
+        assert title == "Example: official NVIDIA robot"
+    assert "MODEL_PATH" in sections[stream + 2]
+    return shell_lines(example)
+
+
+@pytest.mark.parametrize("readme", READMES)
+def test_official_robot_example_commands(readme):
+    commands = example_commands(readme)
+    assert commands == [
+        "just docker build -t headless",
+        "just docker run -t headless -d",
+        f"just run scene {NOVA_CARTER_URL} --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d",
+        "just docker stop",
+    ]
+    assert commands == example_commands(READMES[0])
+
+
+def test_nova_carter_asset_is_not_tracked():
+    paths = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).lower().split(b"\0")
+    assert not [path for path in paths if re.search(rb"nova[_-]?carter", path)]
 
 
 @pytest.mark.parametrize("readme", READMES)
@@ -62,7 +109,7 @@ def test_localized_commands_cover_first_launch(readme):
     stream_build = commands.index(["just", "docker", "build", "-t", "stream"])
     assert setup < stream_build
     assert commands[stream_build + 1] == ["just", "run", "stream"]
-    assert commands.count(["just", "docker", "stop"]) == 1
+    assert commands.count(["just", "docker", "stop"]) == 2
     for command in commands:
         subprocess.run(["just", "--dry-run", *command[1:]], cwd=ROOT, check=True)
 
@@ -126,7 +173,7 @@ def test_contents_link_to_each_workflow(readme):
         assert anchor == re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
     workflows = (
         "just docker build -t headless", "just docker build -t gui",
-        "omniverse_web_viewer", "--ground --outputs", "isaac_ros_io",
+        "omniverse_web_viewer", NOVA_CARTER_URL, "--ground --outputs", "isaac_ros_io",
         "isaac_physics_test", "just test hosted",
     )
     for section, marker in zip(sections, workflows, strict=False):
