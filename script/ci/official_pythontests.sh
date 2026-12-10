@@ -38,7 +38,7 @@ for bucket in "$@"; do
     script_args+=" --/exts/omni.kit.test/testExtDefaultTimeout=600"
   elif [[ "${bucket}" == sensors ]]; then
     if [[ -z ${camera_overlay} ]]; then
-      overlay_root="$(mktemp -d)"
+      overlay_root="$(mktemp -d "${PWD}/artifacts/camera-overlay.XXXXXX")"
       trap 'rm -rf -- "${overlay_root}"' EXIT
       camera_overlay="${overlay_root}/tests"
       mkdir -m 777 "${camera_overlay}"
