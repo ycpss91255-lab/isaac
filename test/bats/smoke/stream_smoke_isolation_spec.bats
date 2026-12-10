@@ -397,9 +397,10 @@ YAML
 
 @test "stream_smoke: client viewer and browser carry the smoke project label so the job reap filter selects them (isaac#812)" {
   export SMOKE_PROJECT=isaac-smoke-9-1
+  export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
   write_kit110_log "${FAKE}/kit.log"
-  export STUB_KIT_LOG="${FAKE}/kit.log" STUB_ALIVE=1 SMOKE_DWELL=1
-  run "${FAKE}/script/ci/stream_smoke.sh"
+  export STUB_KIT_LOG="${FAKE}/kit.log" STUB_ALIVE=1 SMOKE_DWELL=0
+  run timeout -k 2 8 "${FAKE}/script/ci/stream_smoke.sh"
 
   grep -qE '\] run -d --rm --name isaac-smoke-9-1-client-viewer .*--label com\.docker\.compose\.project=isaac-smoke-9-1 ' "${DOCKER_ARGS_FILE}"
   grep -qE '\] run -d --rm --name isaac-smoke-9-1-client-browser .*--label com\.docker\.compose\.project=isaac-smoke-9-1 ' "${DOCKER_ARGS_FILE}"
@@ -417,6 +418,6 @@ YAML
   grep -qE '\] rm -f alice-isaac-owv-isaac-smoke-7-1$' "${DOCKER_ARGS_FILE}"
   grep -qE '\] rm -f isaac-smoke-7-1-client-viewer$' "${DOCKER_ARGS_FILE}"
   grep -qE '\] rm -f isaac-smoke-7-1-client-browser$' "${DOCKER_ARGS_FILE}"
-  run grep -qE 'rm -f (alice-isaac-owv-isaac-smoke-8-1|isaac-smoke-8-1-client-browser|alice-isaac-owv-isaac-smoke-9-1)$' "${DOCKER_ARGS_FILE}"
+  run grep -qE 'rm -f (alice-isaac-owv-isaac-smoke-8-1|isaac-smoke-8-1-client-browser)$' "${DOCKER_ARGS_FILE}"
   [ "$status" -ne 0 ]
 }

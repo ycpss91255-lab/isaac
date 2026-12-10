@@ -109,9 +109,14 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+project_has_service_containers() {
+  [ -n "$(docker ps -q --filter label=com.docker.compose.service \
+            --filter "label=com.docker.compose.project=$1")" ]
+}
+
 reap_stale_smoke_projects() {
   local _prefix="${SMOKE_REAP_PROJECT_PREFIX:-}"
-  local _p="" _ids="" _name=""
+  local _p="" _ids="" _name="" _owner=""
   [ -n "${_prefix}" ] || return 0
   case "${smoke_project}" in
     "${_prefix}"*) ;;
@@ -126,7 +131,7 @@ reap_stale_smoke_projects() {
       *) continue ;;
     esac
     [ "${_p}" != "${smoke_project}" ] || continue
-    if [ -n "$(docker ps -q --filter "label=com.docker.compose.project=${_p}")" ]; then
+    if project_has_service_containers "${_p}"; then
       echo "[smoke] reap skipped: ${_p} still has running containers"
       continue
     fi
@@ -148,8 +153,14 @@ reap_stale_smoke_projects() {
       *) continue ;;
     esac
     if [ -n "$(docker ps -q --filter "name=^${_name}\$")" ]; then
-      echo "[smoke] reap skipped: ${_name} is still running"
-      continue
+      case "${_name}" in
+        "${_viewer_glob}"*) _owner="${_name#"${USER_NAME}-${IMAGE_NAME}-owv-"}" ;;
+        *) _owner="${_name%-client-*}" ;;
+      esac
+      if [ "${_owner}" = "${_name}" ] || project_has_service_containers "${_owner}"; then
+        echo "[smoke] reap skipped: ${_name} is still running"
+        continue
+      fi
     fi
     echo "[smoke] reap stale smoke container ${_name}"
     docker rm -f "${_name}" >/dev/null 2>&1 || true
@@ -185,6 +196,7 @@ start_default_client() {
     || fail "no free port in 5180-5299 for the client viewer"
   echo "[smoke] client viewer ${client_viewer} on :${_serve} -> signal ${signal_port}"
   docker run -d --rm --name "${client_viewer}" --network host \
+    --label "com.docker.compose.project=${smoke_project}" \
     -e SIGNALING_SERVER=127.0.0.1 \
     -e "SIGNALING_PORT=${signal_port}" \
     -e "SERVE_PORT=${_serve}" \
@@ -201,6 +213,7 @@ start_default_client() {
   echo "[smoke] client browser ${client_browser} (${browser_image})"
   # shellcheck disable=SC2016
   docker run -d --rm --name "${client_browser}" --network host \
+    --label "com.docker.compose.project=${smoke_project}" \
     --user pwuser --entrypoint sh "${browser_image}" -c \
     'set -- /ms-playwright/chromium-*/chrome-linux*/chrome
      exec timeout "'"${_hold}"'" "$1" --headless=new --no-sandbox \

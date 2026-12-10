@@ -1,6 +1,6 @@
 # TEST.md
 
-**256 tests** total (bats). Hosted pytest collects **1408 tests**.
+**260 tests** total (bats). Hosted pytest collects **1408 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -18,7 +18,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 |-------|-----:|--------------:|-----------:|------:|
 | core | 121 | 1144 | 57 | 1322 |
 | gui | 0 | 8 | 1 | 9 |
-| stream | 122 | 65 | 0 | 187 |
+| stream | 126 | 65 | 0 | 191 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 185 | 0 | 185 |
 
@@ -267,7 +267,7 @@ The runheadless wrapper reads ports and the stream picture from the caller envir
 | `runheadless: caller physx overrides newton in the handoff` | An explicit caller value wins over the env file. |
 | `runheadless: invalid physics engine in handoff or caller aborts startup` | An unknown engine from either source exits 1 and lists the valid values. |
 
-## test/bats/smoke/post_run_hook_spec.bats (27)
+## test/bats/smoke/post_run_hook_spec.bats (29)
 
 Post-run hook (`script/hooks/post/run.sh`, base #440): on `run.sh -t stream -d`, copies host.yaml into the Isaac container and starts the per-project `${USER_NAME}-${IMAGE_NAME}-owv<suffix>` web-viewer (#237, isaac#238). The WebRTC livestream ports are sourced from `host.yaml` (#231), not hardcoded. base v0.42.0 removed `--instance` / `INSTANCE_SUFFIX` (base#666); the viewer suffix is now derived from the resolved `PROJECT_NAME` (empty when it equals the default `${DOCKER_HUB_USER}-${IMAGE_NAME}` -> byte-identical to today's names, `-<remainder>` for any distinct project; owv#55). A distinct `PROJECT_NAME` is the internal isolation seam for CI/tooling (a distinct compose project + per-project viewer name, so a CI actor never reaps a co-hosted manual stack), not a return of user-facing same-repo multi-instance, which ADR-0019 removed as a feature. The hook copies configuration to the explicit `ISAAC_STREAM_CONTAINER` or looks up the running stream service by Compose project and service labels. Dry runs and empty lookup results use the legacy name. The tests use a Docker stub for container lookup, copies, and image selection.
 
@@ -300,6 +300,8 @@ Post-run hook (`script/hooks/post/run.sh`, base #440): on `run.sh -t stream -d`,
 | `post-run: ISAAC_STREAM_CONTAINER retargets the Isaac cp (per-run smoke name, isaac#291)` | An explicit container name bypasses discovery and receives both `/etc/host.yaml` and `/etc/isaac/livestream-ports.env`. |
 | `post-run: physics_engine alone is handed off to Isaac` | A host.yaml with only `physics_engine` still writes `ISAAC_PHYSICS_ENGINE` into the env file copied to Isaac. |
 | `post-run: invalid physics engine aborts before copying host config` | An unknown engine aborts the hook before anything is copied. |
+| `post-run: the viewer carries the Compose project label so a job reap filter selects it (isaac#812)` | The dry-run `docker run` for the viewer carries `--label com.docker.compose.project=alice-isaac` (the default project), so a `label=com.docker.compose.project=<project>` reap filter lists it. |
+| `post-run: a distinct PROJECT_NAME is the viewer's Compose project label (isaac#812)` | With `PROJECT_NAME=isaac-smoke-7-1` the viewer carries that project label. |
 
 ## test/bats/smoke/post_stop_hook_spec.bats (2)
 
@@ -330,7 +332,7 @@ Behavioral guard for the headless boot check (`script/ci/headless_smoke.sh`, isa
 | `headless smoke job: force GPU locally, apply, build headless, smoke under a per-run project -- in order` | job script order and per-run `SMOKE_PROJECT`. |
 | `headless smoke job: a failing smoke fails the job` | job exit status follows the smoke. |
 
-## test/bats/smoke/stream_smoke_isolation_spec.bats (21)
+## test/bats/smoke/stream_smoke_isolation_spec.bats (23)
 
 Behavioral guard for `script/ci/stream_smoke.sh` compose-project isolation (the remaining axis of `ycpss91255-lab/omniverse_web_viewer#55`). The nightly Tier A GPU smoke used to bring its stack up in the DEFAULT project and tear it down by name with `docker rm -f "${USER}-${IMAGE}-stream" owv` -- the exact name a manually-run DEFAULT stack uses, plus the stale pre-isaac#238 literal `owv` (which matched nothing, leaving the real viewer on the serve port). base v0.42.0 removed `--instance` (base#666); the smoke now pins a distinct `PROJECT_NAME` (default `<derived>-smoke`, overridable via `SMOKE_PROJECT`) in `.env.generated`, brings the stack up with a plain `run.sh -t stream -d`, resolves its stream container BY PROJECT (`docker compose -p <proj> ps -q stream`), and tears down project-scoped (`docker compose -p <proj> down`) plus the isaac-owned per-project viewer. The spec runs the real driver against a stub `run.sh` + stub `docker` (both record argv) -- behavioral, hermetic (no docker, no GPU). The driver is baked into `/smoke_test/` next to this spec by the devel-test stage.
 
@@ -357,6 +359,8 @@ Behavioral guard for `script/ci/stream_smoke.sh` compose-project isolation (the 
 | `stream_smoke: passes custom signal and media ports to Kit (isaac#563)` | The Kit launch passes the exported ports 49200 and 47999 as Docker exec environment options. |
 | `stream_smoke: passes default signal and media ports to Kit (isaac#563)` | With both variables unset and no host.yaml, the launch passes 49100 and 47998. |
 | `stream_smoke: host.yaml overrides the environment signal port passed to Kit (isaac#563)` | With signal port 49291 in host.yaml and 49200 in the environment, the launch passes 49291. |
+| `stream_smoke: client viewer and browser carry the smoke project label so the job reap filter selects them (isaac#812)` | The default client viewer and browser `docker run` both carry `--label com.docker.compose.project=<smoke project>`. |
+| `stream_smoke: reaps a still-running viewer whose project has no running service container, keeps one whose project is alive (isaac#812)` | A running viewer or client container of another smoke project is removed when that project has no running Compose service container, and kept when it has one. |
 
 ## test/bats/smoke/stream_smoke_lib_spec.bats (25)
 
