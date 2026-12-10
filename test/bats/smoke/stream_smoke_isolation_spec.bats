@@ -91,7 +91,7 @@ case "$*" in
     printf '%s\n' "${STUB_NAMES:-}" ;;
   "ps -aq --filter label=com.docker.compose.project="*)
     _last="${!#}"; echo "id-${_last##*=}" ;;
-  "ps -q --filter label=com.docker.compose.project="*)
+  "ps -q "*"--filter label=com.docker.compose.project="*)
     _last="${!#}"; _p="${_last##*=}"
     case $'\n'"${STUB_RUNNING_PROJECTS:-}"$'\n' in
       *$'\n'"${_p}"$'\n'*) echo "run-${_p}" ;;
@@ -393,4 +393,30 @@ YAML
   [[ "${failure}" == *"App is loaded."* ]]
   [[ "${failure}" == *49100* && "${failure}" == *signal-owner* ]]
   [[ "${failure}" == *47998* && "${failure}" == *media-owner* ]]
+}
+
+@test "stream_smoke: client viewer and browser carry the smoke project label so the job reap filter selects them (isaac#812)" {
+  export SMOKE_PROJECT=isaac-smoke-9-1
+  write_kit110_log "${FAKE}/kit.log"
+  export STUB_KIT_LOG="${FAKE}/kit.log" STUB_ALIVE=1 SMOKE_DWELL=1
+  run "${FAKE}/script/ci/stream_smoke.sh"
+
+  grep -qE '\] run -d --rm --name isaac-smoke-9-1-client-viewer .*--label com\.docker\.compose\.project=isaac-smoke-9-1 ' "${DOCKER_ARGS_FILE}"
+  grep -qE '\] run -d --rm --name isaac-smoke-9-1-client-browser .*--label com\.docker\.compose\.project=isaac-smoke-9-1 ' "${DOCKER_ARGS_FILE}"
+}
+
+@test "stream_smoke: reaps a still-running viewer whose project has no running service container, keeps one whose project is alive (isaac#812)" {
+  export SMOKE_PROJECT=isaac-smoke-9-1
+  export SMOKE_REAP_PROJECT_PREFIX=isaac-smoke-
+  export STUB_PROJECTS=$'isaac-smoke-7-1\nisaac-smoke-8-1\nisaac-smoke-9-1'
+  export STUB_NAMES=$'alice-isaac-owv-isaac-smoke-7-1\nisaac-smoke-7-1-client-viewer\nisaac-smoke-7-1-client-browser\nalice-isaac-owv-isaac-smoke-8-1\nisaac-smoke-8-1-client-browser'
+  export STUB_RUNNING_PROJECTS=$'isaac-smoke-8-1'
+  export STUB_RUNNING_NAMES=$'alice-isaac-owv-isaac-smoke-7-1\nisaac-smoke-7-1-client-viewer\nisaac-smoke-7-1-client-browser\nalice-isaac-owv-isaac-smoke-8-1\nisaac-smoke-8-1-client-browser'
+  run "${FAKE}/script/ci/stream_smoke.sh"
+
+  grep -qE '\] rm -f alice-isaac-owv-isaac-smoke-7-1$' "${DOCKER_ARGS_FILE}"
+  grep -qE '\] rm -f isaac-smoke-7-1-client-viewer$' "${DOCKER_ARGS_FILE}"
+  grep -qE '\] rm -f isaac-smoke-7-1-client-browser$' "${DOCKER_ARGS_FILE}"
+  run grep -qE 'rm -f (alice-isaac-owv-isaac-smoke-8-1|isaac-smoke-8-1-client-browser|alice-isaac-owv-isaac-smoke-9-1)$' "${DOCKER_ARGS_FILE}"
+  [ "$status" -ne 0 ]
 }
