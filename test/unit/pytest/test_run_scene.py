@@ -54,6 +54,33 @@ def test_build_default_driver_opens_cli_usd(launcher, tmp_path):
     assert driver.USD == str(usd)
 
 
+@pytest.mark.parametrize("custom", [False, True], ids=["default", "custom-fallback"])
+def test_build_driver_preserves_remote_usd(launcher, tmp_path, custom):
+    url = "https://assets.example.org/scene%20files/robot.usd?version=2"
+    path = write_driver(tmp_path, "class Robot(IsaacDriver): pass\n") if custom else None
+    assert launcher.build_driver(url, driver_path=path).USD == url
+
+
+def test_outputs_preserve_remote_usd(launcher, monkeypatch):
+    url = "https://assets.example.org/scenes/robot.usd"
+    run = Mock()
+    monkeypatch.setattr(launcher.OutputSceneDriver, "run", lambda driver: run(driver.USD))
+    launcher.main([url, "--outputs", "depth"])
+    run.assert_called_once_with(url)
+
+
+def test_scene_preserves_remote_robot_and_object_usds(tmp_path, monkeypatch):
+    from isaac_devkit.scene import to_spawn_specs
+
+    monkeypatch.delenv("MODEL_PATH", raising=False)
+    robot = "https://assets.example.org/models/robot.usd"
+    crate = "omniverse://localhost/warehouse/crate.usd"
+    pose = {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}
+    scene = {"robot": {"model": robot, "pose": pose}, "objects": [{"model": crate, "pose": pose}]}
+    specs = to_spawn_specs(scene, tmp_path)
+    assert [s.kwargs["usd_path"] for s in specs if s.kind == "usd"] == [robot, crate]
+
+
 @pytest.mark.parametrize("declared_usd", ["", "models/custom.usd"], ids=["fallback", "override"])
 def test_build_custom_driver_selects_usd(launcher, tmp_path, declared_usd):
     from isaac_devkit.driver import IsaacDriver

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from isaac_devkit.driver import IsaacDriver
+from isaac_devkit.driver import IsaacDriver, resolve_scene_usd
 
 
 class DefaultSceneDriver(IsaacDriver):
@@ -8,4 +8,4 @@ class DefaultSceneDriver(IsaacDriver):
         super().__init__()
         if not usd_path:
             raise ValueError("usd_path is required")
-        self.USD = str(Path(usd_path).resolve())
+        self.USD = resolve_scene_usd(usd_path)

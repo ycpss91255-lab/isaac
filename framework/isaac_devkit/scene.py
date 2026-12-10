@@ -103,6 +103,8 @@ def _resolve_package_uri(uri, roots):
 
 def resolve_model_path(model_rel, repo_root):
     model_rel = str(model_rel)
+    if _is_remote_uri(model_rel):
+        return model_rel
 
     if os.path.isabs(model_rel):
         p = Path(model_rel)
@@ -207,8 +209,7 @@ def to_spawn_specs(scene, repo_root):
     ground_kwargs = _ground_options(environment)
     if environment.get("ground_plane"):
         usd_path = ground_kwargs["usd_path"]
-        if not _is_remote_uri(usd_path):
-            ground_kwargs["usd_path"] = str(resolve_model_path(usd_path, repo_root))
+        ground_kwargs["usd_path"] = str(resolve_model_path(usd_path, repo_root))
         specs.append(
             SpawnSpec(
                 prim_path="/World/ground",

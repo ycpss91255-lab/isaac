@@ -409,9 +409,15 @@ class TestOpenStage:
         ctx.open_stage.assert_not_called()
         stage_utils.is_stage_loading.assert_called()
 
-    def test_custom_driver_shares_repo_usd_path_with_io_plugin(self, stage_env, monkeypatch):
+    @pytest.mark.parametrize(("usd", "expected_path"), [
+        ("models/r.usd", str(REPO_ROOT / "models/r.usd")),
+        ("https://assets.example.org/r.usd", "https://assets.example.org/r.usd"),
+    ], ids=["repo-relative", "https"])
+    def test_custom_driver_shares_usd_path_with_io_plugin(
+        self, stage_env, monkeypatch, usd, expected_path
+    ):
         class RobotDriver(id_mod.IsaacDriver):
-            USD = "models/r.usd"
+            USD = usd
 
         _, stage_utils, _, _ = stage_env
         plugin = Mock()
@@ -421,7 +427,6 @@ class TestOpenStage:
         driver = RobotDriver()
         driver._run_io_plugin(driver._open_stage())
 
-        expected_path = str(REPO_ROOT / "models/r.usd")
         stage_utils.open_stage.assert_called_once_with(expected_path)
         plugin.assert_called_once()
         assert plugin.call_args.args[2]["usd_path"] == expected_path
