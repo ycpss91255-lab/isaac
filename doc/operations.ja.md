@@ -245,7 +245,9 @@ Kit は実行時の状態を `${WS_PATH}/isaac-sim/` に保存します。`.env.
 | `isaac-sim/nvidia/computecache` | `~/.nv/ComputeCache` | CUDA compute cache |
 | `isaac-sim/documents` | `~/Documents` | User Documents（USD scenes 等）|
 
-セルフホスト GPU CI では、ジョブごとに Kit と CUDA 計算キャッシュのコピーをマウントします。キャッシュのコピー元は `${ISAAC_CI_CACHE_ROOT:-$HOME/isaac-ci-cache}/<key>/seed` です。キーには Dockerfile の `BASE_IMAGE` タグ（`ISAAC_CI_CACHE_KEY` で上書き可能）と NVIDIA ドライバーのバージョンを使います。ドライバーのバージョンを取得できない場合は `nodriver` を使います。
+セルフホスト GPU CI では、ジョブごとに Kit と CUDA 計算キャッシュのコピーをマウントします。ランナーは `ISAAC_CI_CACHE_ROOT` で指定したディレクトリを優先し、未設定の場合は `$RUNNER_TEMP/isaac-ci-cache` を使います。`RUNNER_TEMP` も未設定の場合は `$HOME/isaac-ci-cache` を使います。GitHub Actions はジョブ間で `RUNNER_TEMP` を空にするため、デフォルトのキャッシュはそのジョブ内でのみ有効です。
+
+キャッシュのコピー元はキャッシュルート配下の `<key>/seed` です。キーには Dockerfile の `BASE_IMAGE` タグ（`ISAAC_CI_CACHE_KEY` で上書き可能）と NVIDIA ドライバーのバージョンを使います。ドライバーのバージョンを取得できない場合は `nodriver` を使います。
 
 通常のジョブは同じ階層の `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>` にシードをコピーします。成功時にロックを取得してシードを置き換え、失敗時やキャンセル時にはコピーを破棄します。リリースタグ、手動実行の **final_acceptance**、または `ISAAC_CI_COLD_CACHE=1` を指定した場合は空のキャッシュで開始し、終了時に破棄します。ランナーは 1 日を過ぎた未使用の実行ディレクトリを削除し、最近使った 2 つのキーを保持します。
 

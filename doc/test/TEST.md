@@ -1,6 +1,6 @@
 # TEST.md
 
-**253 tests** total (bats). Hosted pytest collects **1406 tests**.
+**254 tests** total (bats). Hosted pytest collects **1406 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,7 +16,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 119 | 1143 | 57 | 1319 |
+| core | 120 | 1143 | 57 | 1320 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 121 | 64 | 0 | 185 |
 | headless | 13 | 6 | 0 | 19 |
@@ -486,7 +486,7 @@ The build, run and stop hooks refuse shared checkout names and suggest `just set
 | `guard: no .env.generated yet -> nothing to check, passes` | No resolved identity means nothing to refuse. |
 | `pre hooks: build/run/stop refuse a shared checkout and pass an isolated one` | The real baked hooks exit non-zero on the shared identity and zero on an isolated one. |
 
-## test/bats/smoke/gpu_job_scripts_spec.bats (29)
+## test/bats/smoke/gpu_job_scripts_spec.bats (30)
 
 Behavioral guard for the self-hosted GPU job scripts (`gpu_integration_job.sh`, `stream_smoke_job.sh`, and `stream_visual_e2e_job.sh`). These jobs run through the org reusable workflow `gpu-self-hosted.yml`, which owns the runner, the fork-PR gate, the pre-checkout workspace reclaim and the checkout, and then runs one repo script. This spec pins what those steps do: the order, the `WS_PATH` pin, which env reaches which command, the writable cache dirs, and that a failing step fails the job. The Docker stub executes the mounted startup script with a temporary home directory. Its fixture `run_tests.py` writes JUnit to `/tmp/r.xml` and a Kit log under `$HOME/.nvidia-omniverse/logs/Kit/Isaac-Sim Streaming (Newton)/6.2/`. The spec runs without Docker or a GPU.
 
@@ -507,7 +507,8 @@ Behavioral guard for the self-hosted GPU job scripts (`gpu_integration_job.sh`, 
 | `gpu integration job: replaces existing cache dirs with run links keyed by BASE_IMAGE and first GPU driver` | Both workspace mounts resolve to the run directory for the image tag and first reported driver. The initial run starts empty. |
 | `gpu integration job: sanitizes the BASE_IMAGE override and still includes the driver` | The sanitized override replaces the image tag in the key and keeps the driver suffix. |
 | `gpu integration job: a failed nvidia-smi query uses nodriver` | A failed query selects the `nodriver` key. |
-| `gpu integration job: both caches survive workspace cleanup between runs` | Both caches carry writes from a successful job into the next run after workspace cleanup. |
+| `gpu integration job: both cache links use RUNNER_TEMP when ISAAC_CI_CACHE_ROOT is unset` | Both workspace symlinks resolve to the current run under `$RUNNER_TEMP/isaac-ci-cache/<key>`. |
+| `gpu integration job: both caches survive workspace cleanup between runs` | With both cache root variables unset, the seed in `$HOME/isaac-ci-cache` carries writes from a successful job into the next run after workspace cleanup. |
 | `gpu integration job: baseline sees writable mounts and state dirs stay in the workspace` | The baseline sees writable cache mounts and ordinary workspace directories for Kit data, logs and other state. |
 | `warm job sees a writable copy of each seeded cache and leaves the live seed untouched` | Both mounted copies contain the seed files with widened permissions. Writes through either mount leave the live seed intact. |
 | `successful visual stream job promotes the whole run directory and removes the old seed` | The visual job holds the exclusive seed lock during both renames. The new seed has the run directory’s inode and the previous seed is removed. |
