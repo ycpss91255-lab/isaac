@@ -5,6 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   FAKE="$(mktemp -d)"
+  export FAKE
   mkdir -p "${FAKE}/script/ci" "${FAKE}/bin"
 
   cp "${BATS_TEST_DIRNAME}/stream_smoke.sh" "${FAKE}/script/ci/stream_smoke.sh"
@@ -51,6 +52,21 @@ STUB
 #!/usr/bin/env bash
 printf '[profiles=%s] %s\n' "${COMPOSE_PROFILES:-}" "$*" >> "${DOCKER_ARGS_FILE:?}"
 case "$*" in
+  run\ --rm\ --network\ host\ --entrypoint\ python3\ *)
+    printf '%s\n' "${!#}" >> "${FAKE}/probed"
+    if [[ -f "${FAKE}/viewer-port" && "${!#}" == "$(cat "${FAKE}/viewer-port")" ]]; then
+      exit 0
+    fi
+    shift 7
+    exec python3 "$@"
+    ;;
+  run\ -d*VIEWER_UI_MODE=stream-only*)
+    for arg in "$@"; do
+      if [[ "${arg}" == SERVE_PORT=* ]]; then
+        printf '%s\n' "${arg#*=}" > "${FAKE}/viewer-port"
+      fi
+    done
+    ;;
   *"ps -q stream"*)
     [ "${STUB_ALIVE:-0}" = 1 ] && echo cid0 ;;
   inspect\ -f*)
@@ -306,26 +322,44 @@ YAML
   [ "$(grep -c '^\[smoke\] load: ' <<< "${output}")" -ge 2 ]
 }
 
+hold_udp_port() {
+  coproc { python3 -c '
+import socket, sys
+with socket.socket(type=socket.SOCK_DGRAM) as listener:
+    listener.bind(("0.0.0.0", int(sys.argv[1])))
+    print(listener.getsockname()[1], flush=True)
+    sys.stdin.read()
+' "$1"; }
+  read -r held_port <&"${COPROC[0]}"
+}
+
 @test "stream_smoke: a UDP-only media holder stops bring-up (isaac#497)" {
   export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
-  local port=47998
-  while (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null ||
-        (exec 3<>"/dev/tcp/127.0.0.1/$((port + 1))") 2>/dev/null; do
-    port=$((port + 2))
-  done
-  export ISAAC_MEDIA_PORT="${port}" ISAAC_SIGNAL_PORT="$((port + 1))"
-  cat > "${FAKE}/bin/ss" <<'STUB'
-#!/usr/bin/env bash
-if [[ " $* " == *" sport = :${ISAAC_MEDIA_PORT} "* &&
-      " $* " =~ [[:space:]](-[[:alpha:]]*u[[:alpha:]]*|--udp)[[:space:]] ]]; then
-  printf 'udp UNCONN 0 0 0.0.0.0:%s 0.0.0.0:*\n' "${ISAAC_MEDIA_PORT}"
-fi
-STUB
+  local held_port
+  hold_udp_port 0
+  export ISAAC_MEDIA_PORT="${held_port}"
   run "${FAKE}/script/ci/stream_smoke.sh"
 
-  [ "${status}" -ne 0 ]
-  [[ "${output}" == *"[smoke] FAIL: port ${ISAAC_MEDIA_PORT} already in use by udp UNCONN"* ]]
-  [ ! -e "${RUN_ARGS_FILE}" ]
+  [[ "${status}" -ne 0 ]]
+  [[ "${output}" == *"[smoke] FAIL: port ${held_port} already in use"* ]]
+  [[ ! -e "${RUN_ARGS_FILE}" ]]
+  grep -qxF "${held_port}" "${FAKE}/probed"
+}
+
+@test "stream_smoke: free_port skips a busy host port and checks the selected viewer port again" {
+  export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
+  local held_port serve
+  hold_udp_port 5180
+  write_kit110_log "${FAKE}/kit.log"
+  export STUB_KIT_LOG="${FAKE}/kit.log" STUB_ALIVE=1 SMOKE_DWELL=0
+
+  run timeout -k 2 8 "${FAKE}/script/ci/stream_smoke.sh"
+  grep -qxF "${held_port}" "${FAKE}/probed"
+  [[ "${status}" -eq 0 ]]
+  serve="$(cat "${FAKE}/viewer-port")"
+  [[ "${serve}" -gt "${held_port}" && "${serve}" -le 5299 ]]
+  [[ "$(grep -cxF "${serve}" "${FAKE}/probed")" -eq 2 ]]
+  grep -qF "http://127.0.0.1:${serve}/" "${DOCKER_ARGS_FILE}"
 }
 
 @test "stream_smoke: skipping preflight reaches bring-up with a busy signal port (isaac#497)" {

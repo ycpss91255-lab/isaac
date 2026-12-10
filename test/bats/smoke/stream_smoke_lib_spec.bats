@@ -42,63 +42,31 @@ alive_for() {
 }
 
 
-unused_tcp_port() {
-  local port=47998
-  while (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; do
-    port=$((port + 1))
-  done
-  printf '%s\n' "${port}"
+probe_with_status() {
+  local probe_status="$1"
+  export viewer_image="test-viewer"
+  docker() {
+    printf '%s %s %s %s %s %s %s %s\n' "${@:1:7}" "${!#}" > "${STATE}/probe"
+    return "${probe_status}"
+  }
+  run --separate-stderr smoke_port_in_use 49100
+  [[ "$(cat "${STATE}/probe")" == "run --rm --network host --entrypoint python3 test-viewer 49100" ]]
 }
 
-@test "port_in_use: a UDP-only listener is busy" {
-  UDP_PORT="$(unused_tcp_port)"
-  export UDP_PORT
-  cat > "${STATE}/ss" <<'STUB'
-#!/usr/bin/env bash
-if [[ " $* " == *" sport = :${UDP_PORT} "* &&
-      " $* " =~ [[:space:]](-[[:alpha:]]*u[[:alpha:]]*|--udp)[[:space:]] ]]; then
-  printf 'udp UNCONN 0 0 0.0.0.0:%s 0.0.0.0:*\n' "${UDP_PORT}"
-fi
-STUB
-  chmod +x "${STATE}/ss"
-  export PATH="${STATE}:${PATH}"
-
-  run --separate-stderr smoke_port_in_use "${UDP_PORT}"
-  [ "$status" -eq 0 ]
+@test "port_in_use: a busy host network probe returns success" {
+  probe_with_status 0
+  [[ "${status}" -eq 0 ]]
 }
 
-@test "port_in_use: an empty ss result and a closed TCP port are free" {
-  local port
-  port="$(unused_tcp_port)"
-  printf '#!/bin/sh\nexit 0\n' > "${STATE}/ss"
-  chmod +x "${STATE}/ss"
-  export PATH="${STATE}:${PATH}"
-
-  run --separate-stderr smoke_port_in_use "${port}"
-  [ "$status" -ne 0 ]
+@test "port_in_use: a free host network probe returns one" {
+  probe_with_status 1
+  [[ "${status}" -eq 1 ]]
 }
 
-@test "port_in_use: a TCP listener is busy when ss is absent" {
-  local port
-  coproc { python3 -c '
-import socket, sys
-try:
-    listener = socket.socket()
-except PermissionError:
-    print("socket-denied", flush=True)
-    sys.exit(0)
-with listener:
-    listener.bind(("127.0.0.1", 0))
-    listener.listen()
-    print(listener.getsockname()[1], flush=True)
-    sys.stdin.read()
-'; }
-  read -r port <&"${COPROC[0]}"
-  if [[ "${port}" == socket-denied ]]; then
-    skip "runner denies creating TCP sockets"
-  fi
-
-  ( PATH="${STATE}"; smoke_port_in_use "${port}" )
+@test "port_in_use: a failed Docker probe reports the error and treats the port as busy" {
+  probe_with_status 125
+  [[ "${status}" -eq 0 ]]
+  [[ "${stderr}" == *49100* && "${stderr}" == *125* ]]
 }
 
 

@@ -5,6 +5,7 @@ import runpy
 import shutil
 import socket
 import subprocess
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -40,7 +41,25 @@ case "$1" in
         ;;
     logs) cat "$KIT" ;;
     run)
-        if [[ "$*" == *mcr.microsoft.com/playwright:* ]]; then
+        if [[ " $* " == *" --entrypoint python3 "* && "${!#}" == /probe/ports.py ]]; then
+            probe_env=()
+            while (( $# )); do
+                case "$1" in
+                    -e)
+                        shift
+                        if [[ -v "$1" ]]; then probe_env+=("$1=${!1}"); fi
+                        ;;
+                    -v)
+                        shift
+                        if [[ "$1" == *:/probe:ro ]]; then probe_dir="${1%:/probe:ro}"; fi
+                        ;;
+                esac
+                shift
+            done
+            exec env -i "${probe_env[@]}" "$REAL_PYTHON" "${probe_dir:?missing /probe mount}/ports.py"
+        elif [[ " $* " == *" --entrypoint curl "* ]]; then
+            exit 0
+        elif [[ "$*" == *mcr.microsoft.com/playwright:* ]]; then
             if [[ "$CASE" == terminate ]]; then kill -TERM 0; fi
             for arg do
                 case "$arg" in *:/out|*:/out:rw) out="${arg%:/out*}" ;; esac
@@ -88,7 +107,8 @@ echo "up $* project=$PROJECT_NAME" >> "$CALLS"
 test "$WS_PATH" = "$GITHUB_WORKSPACE" && test -w isaac-sim/kit/logs
 """)
         _stub(bin_dir / "docker", _DOCKER)
-        _stub(bin_dir / "curl", "exit 0")
+        for tool in ("python3", "curl"):
+            _stub(bin_dir / tool, 'echo "direct probe: ${0##*/} $*" | tee -a "$CALLS" >&2\nexit 97')
         kit = root / "fake-kit-stdout"
         markers = ["kit-output-from-this-run", "Started primary stream server", "App is loaded."]
         if case != "timeout":
@@ -98,7 +118,7 @@ test "$WS_PATH" = "$GITHUB_WORKSPACE" && test -w isaac-sim/kit/logs
         calls.touch()
         env = dict(PATH=f"{bin_dir}:{os.environ['PATH']}", HOME=str(root),
                    DOCKER_HOST="unix:///nonexistent-visual-test.sock",
-                   CALLS=str(calls), CASE=case, KIT=str(kit), GITHUB_WORKSPACE=str(root),
+                   CALLS=str(calls), CASE=case, KIT=str(kit), REAL_PYTHON=sys.executable, GITHUB_WORKSPACE=str(root),
                    GITHUB_RUN_ID=str(run_id), GITHUB_RUN_ATTEMPT=str(attempt),
                    SMOKE_TIMEOUT="1", SMOKE_POLL="1", **overrides)
         result = subprocess.run(["bash", str(_JOB)], cwd=root, env=env, timeout=12, start_new_session=True,
@@ -120,7 +140,7 @@ def _value(line, key):
 
 
 def _ports(lines):
-    viewer = _one(lines, "docker run ", _VIEWER)
+    viewer = _one(lines, "docker run -d ", _VIEWER)
     return int(_value(viewer, "SIGNALING_PORT=")), int(_value(viewer, "SERVE_PORT="))
 
 
@@ -132,8 +152,7 @@ def _check_cleanup(lines):
         "--profile stream " in down or "--profile * " in down
     ), "profile-blind compose down leaves the producer running"
     assert f"-p {project} " in _one(lines, "docker compose ", " ps -q stream")
-    for image in (_VIEWER, _BROWSER):
-        launch = _one(lines, "docker run ", image)
+    for launch in (_one(lines, "docker run -d ", _VIEWER), _one(lines, "docker run ", _BROWSER)):
         name = _value(launch, "--name ")
         assert name.startswith(project + "-")
         assert any(line.startswith("docker rm -f ") and name in line.split()
@@ -150,7 +169,7 @@ def test_job_uses_gpu_lib_and_tier_a_stream_bringup(run_job):
     assert lines.index("build -t stream shared=1") < lines.index(_one(lines, "up -t stream -d"))
     producer = _one(lines, "docker exec ", "runheadless-host-config.sh")
     assert "fake-stream" in producer and "--exec" in producer and "min_scene.py" in producer
-    viewer = _one(lines, "docker run ", _VIEWER)
+    viewer = _one(lines, "docker run -d ", _VIEWER)
     assert "VIEWER_UI_MODE=stream-only" in viewer
     signal, serve = _ports(lines)
     assert 0 < signal <= 65535 and 0 < serve <= 65535 and signal != serve
@@ -161,6 +180,22 @@ def test_job_uses_gpu_lib_and_tier_a_stream_bringup(run_job):
     assert f"http://127.0.0.1:{serve}" in browser and "probe.mjs" in browser
     assert (artifacts / "result.json").is_file() and (artifacts / "frame.png").is_file()
     _check_cleanup(lines)
+
+
+def test_port_selection_and_viewer_readiness_use_the_daemons_host_network(run_job):
+    result, lines, _ = run_job()
+    assert not any(line.startswith("direct probe:") for line in lines), lines
+    assert result.returncode == 0, result.stdout
+    prefix = "docker run --rm --network host "
+    select = _one(lines, prefix, f"--entrypoint python3 {_VIEWER} /probe/ports.py")
+    for name in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "ISAAC_SIGNAL_PORT",
+                 "ISAAC_MEDIA_PORT", "ISAAC_API_PORT", "SERVE_PORT"):
+        assert f" -e {name} " in select
+    _, serve = _ports(lines)
+    ready = _one(lines, prefix, f"--entrypoint curl {_VIEWER} -fsS --max-time 2 http://127.0.0.1:{serve}")
+    assert lines.index(select) < lines.index(_one(lines, "up "))
+    assert lines.index(_one(lines, "docker run -d ", _VIEWER)) < lines.index(ready)
+    assert lines.index(ready) < lines.index(_one(lines, "docker run ", _BROWSER))
 
 
 def test_ports_and_resource_names_are_per_run(run_job):

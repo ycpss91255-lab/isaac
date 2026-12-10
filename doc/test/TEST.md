@@ -1,6 +1,6 @@
 # TEST.md
 
-**255 tests** total (bats). Hosted pytest collects **1406 tests**.
+**256 tests** total (bats). Hosted pytest collects **1407 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -18,7 +18,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 |-------|-----:|--------------:|-----------:|------:|
 | core | 121 | 1143 | 57 | 1321 |
 | gui | 0 | 8 | 1 | 9 |
-| stream | 121 | 64 | 0 | 185 |
+| stream | 122 | 65 | 0 | 187 |
 | headless | 13 | 6 | 0 | 19 |
 | docs | 0 | 185 | 0 | 185 |
 
@@ -330,7 +330,7 @@ Behavioral guard for the headless boot check (`script/ci/headless_smoke.sh`, isa
 | `headless smoke job: force GPU locally, apply, build headless, smoke under a per-run project -- in order` | job script order and per-run `SMOKE_PROJECT`. |
 | `headless smoke job: a failing smoke fails the job` | job exit status follows the smoke. |
 
-## test/bats/smoke/stream_smoke_isolation_spec.bats (20)
+## test/bats/smoke/stream_smoke_isolation_spec.bats (21)
 
 Behavioral guard for `script/ci/stream_smoke.sh` compose-project isolation (the remaining axis of `ycpss91255-lab/omniverse_web_viewer#55`). The nightly Tier A GPU smoke used to bring its stack up in the DEFAULT project and tear it down by name with `docker rm -f "${USER}-${IMAGE}-stream" owv` -- the exact name a manually-run DEFAULT stack uses, plus the stale pre-isaac#238 literal `owv` (which matched nothing, leaving the real viewer on the serve port). base v0.42.0 removed `--instance` (base#666); the smoke now pins a distinct `PROJECT_NAME` (default `<derived>-smoke`, overridable via `SMOKE_PROJECT`) in `.env.generated`, brings the stack up with a plain `run.sh -t stream -d`, resolves its stream container BY PROJECT (`docker compose -p <proj> ps -q stream`), and tears down project-scoped (`docker compose -p <proj> down`) plus the isaac-owned per-project viewer. The spec runs the real driver against a stub `run.sh` + stub `docker` (both record argv) -- behavioral, hermetic (no docker, no GPU). The driver is baked into `/smoke_test/` next to this spec by the devel-test stage.
 
@@ -349,7 +349,8 @@ Behavioral guard for `script/ci/stream_smoke.sh` compose-project isolation (the 
 | `stream_smoke: a stream container that restarted fails even though it is Running now (isaac#461)` | The liveness probe reads `{{.State.Running}} {{.RestartCount}}` and needs `true 0`; a container with RestartCount 4 that is Running now fails the smoke. |
 | `stream_smoke: a busy signal port stops bring-up and names the holder (isaac#497)` | An occupied signal port reports the port and Docker container name before `run.sh` runs. |
 | `stream_smoke: a busy media port stops bring-up with an unknown holder (isaac#497)` | An occupied media port with no visible owner reports `unknown`, logs load again and exits before bring-up. |
-| `stream_smoke: a UDP-only media holder stops bring-up (isaac#497)` | The real port probe finds the UDP media socket through `ss`. The script reports the holder and exits before invoking `run.sh`. |
+| `stream_smoke: a UDP-only media holder stops bring-up (isaac#497)` | The Docker stub executes the actual probe against a bound UDP socket. The driver reports the busy port before invoking `run.sh`. |
+| `stream_smoke: free_port skips a busy host port and checks the selected viewer port again` | Holds the first candidate open over UDP and checks that the driver probes a free port, launches the viewer there and checks the same port for readiness. |
 | `stream_smoke: skipping preflight reaches bring-up with a busy signal port (isaac#497)` | With `SMOKE_SKIP_PORT_PREFLIGHT=1`, the same signal-port conflict allows `run.sh` to run. |
 | `stream_smoke: reports load at startup and elapsed time and load at readiness (isaac#497)` | Checks the three load averages before bring-up and again when Kit is ready, along with elapsed seconds. |
 | `stream_smoke: ready timeout reports load, marker progress and port holders (isaac#497)` | A live container logs only the first ready marker. The timeout diagnostic includes the wait duration, load, both markers and both ports' holders. |
@@ -363,9 +364,9 @@ Pass/fail decision logic of the Tier A stream smoke (`script/ci/stream_smoke_lib
 
 | Test | Description |
 |------|-------------|
-| `port_in_use: a UDP-only listener is busy` | A port-filtered UDP query finds a listener on a port closed to TCP. |
-| `port_in_use: an empty ss result and a closed TCP port are free` | The probe returns nonzero when neither protocol has a listener. |
-| `port_in_use: a TCP listener is busy when ss is absent` | The probe detects a live loopback TCP listener with `ss` absent from `PATH`. |
+| `port_in_use: a busy host network probe returns success` | Checks the Docker host-network invocation, viewer image and candidate port when the probe reports busy. |
+| `port_in_use: a free host network probe returns one` | A probe exit status of 1 marks the port free. |
+| `port_in_use: a failed Docker probe reports the error and treats the port as busy` | A Docker error reserves the candidate and reports its port and exit status on stderr. |
 | `marker_line: present marker prints its 1-based line number` | A fixed-string marker resolves to its kit log line number. |
 | `marker_line: absent marker -> rc 1, no stdout` | A missing marker fails without emitting a bogus line number. |
 | `marker_line: missing log file -> rc 1 (no crash)` | An absent kit log is a failure, not a crash. |
@@ -684,7 +685,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_physics_engine.py` | 22 | `core`. Parses the loopback-only host sample and checks the default engine, Kit arguments for `physx` and `newton`, caller-over-file precedence, invalid choices, and active engine verification at startup. |
 | `test_host_config_docs.py` | 8 | `docs`. Parses the YAML examples in each localized operations guide and checks the Newton and UI overrides and all four port settings. Each guide also shows how to opt in to telemetry in the setup configuration. |
 | `test_stream_ui.py` | 17 | `stream`. Covers both picture modes, caller precedence, host-file fallback and invalid settings. Launches the smoke script against a Kit stand-in to check the picture selection, advertised endpoint and browser URL for default and per-host settings. |
-| `test_stream_visual_job.py` | 12 | Checks that the producer receives the viewer's signal and media ports through the wrapper environment and that the E2E script omits direct Kit port arguments. Also covers per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
+| `test_stream_visual_job.py` | 13 | Checks that port selection and the viewer HTTP readiness probe run in the host network namespace. Verifies that the producer receives the viewer's signal and media ports through the wrapper environment and that the E2E script omits direct Kit port arguments. Also covers per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
 | `test_stream_visual_scene.py` | 3 | Kit startup, known scene content and recovery after a stage replacement. |
 | `test_stream_visual_probe.py` | 11 | Browser frame sampling, Chromium flags, session and timeout limits, Tier B alignment, and failure diagnostics. |
 | `test_stream_visual_verdict.py` | 12 | Pixel statistics, known-colour thresholds and WebRTC requirements. |
