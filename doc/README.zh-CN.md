@@ -130,9 +130,9 @@ just docker stop
 - `joint_state` — `/nova_carter/chassis_link` 的关节状态形状为 `[7]`，7 个关节依次为 `joint_caster_base`、`joint_wheel_left`、`joint_wheel_right`、`joint_swing_left`、`joint_swing_right`、`joint_caster_left`、`joint_caster_right`。
 - `rgb` — 共有 12 个相机，例如 `front_owl` 的形状为 `[480, 640, 3]`。前几秒会先打印 `waiting for sample`。机器人静止，画面变化很小。`--ground` 添加的地面没有材质，因此 RGB 图像偏白。
 - `depth` — `{"kind": "depth", "status": "無此輸出"}` 是预期结果，因为 Nova Carter 没有深度相机。
-- `imu` — 共有 6 个 IMU。`chassis_imu` 的 `lin_acc` 约为 `[0.0155, 0, 9.8066]`，`ang_vel` 为零。
-- `lidar_3d` — `XT_32` 的点云形状为 `[15679, 3]`。第一帧可能是 `[0, 3]`，也可能显示正在等待样本。
-- `lidar_2d` — `front_RPLidar` 的形状为 `[3200]`，count 为 465，最小距离为 0.40 米，最大距离为 3.79 米。机器人后方没有物体，因此 `rear_RPLidar` 的 count 为 0。
+- `imu` — 共有 5 个 IMU。`chassis_imu` 的 `lin_acc` 约为 `[0.0155, 0, 9.8066]`，`ang_vel` 为零。
+- `lidar_3d` — `XT_32` 的点云形状为 `[15676, 3]`。第一帧可能是 `[0, 3]`，也可能显示正在等待样本。
+- `lidar_2d` — `front_RPLidar` 的形状为 `[3200]`，count 为 463，最小距离为 0.40 米，最大距离为 3.80 米。机器人后方没有物体，因此 `rear_RPLidar` 的 count 为 0。
 
 ## 导入模型与读取输出
 

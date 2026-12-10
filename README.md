@@ -130,9 +130,9 @@ Once playback starts, the driver reports the scene and its outputs.
 - `joint_state` — The sample from `/nova_carter/chassis_link` has shape `[7]`. The seven joints, in order, are `joint_caster_base`, `joint_wheel_left`, `joint_wheel_right`, `joint_swing_left`, `joint_swing_right`, `joint_caster_left`, `joint_caster_right`.
 - `rgb` — There are 12 cameras. For example, `front_owl` reports shape `[480, 640, 3]`. During the first few seconds, the driver prints `waiting for sample`. The robot is stationary, so the view changes little. The `--ground` floor has no material, which makes the RGB images look mostly white.
 - `depth` — `{"kind": "depth", "status": "無此輸出"}` is expected because Nova Carter has no depth camera.
-- `imu` — There are 6 IMUs. On `chassis_imu`, `lin_acc` was approximately `[0.0155, 0, 9.8066]` and `ang_vel` was zero.
-- `lidar_3d` — `XT_32` produced a point cloud with shape `[15679, 3]`. The first sample can have shape `[0, 3]`, or the driver may still be waiting for a sample.
-- `lidar_2d` — `front_RPLidar` reported shape `[3200]`, count 465, min 0.40 m and max 3.79 m. `rear_RPLidar` reported count 0 because there were no objects behind the robot.
+- `imu` — There are 5 IMUs. On `chassis_imu`, `lin_acc` was approximately `[0.0155, 0, 9.8066]` and `ang_vel` was zero.
+- `lidar_3d` — `XT_32` produced a point cloud with shape `[15676, 3]`. The first sample can have shape `[0, 3]`, or the driver may still be waiting for a sample.
+- `lidar_2d` — `front_RPLidar` reported shape `[3200]`, count 463, min 0.40 m and max 3.80 m. `rear_RPLidar` reported count 0 because there were no objects behind the robot.
 
 ## Import a model and read its outputs
 

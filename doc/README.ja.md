@@ -130,9 +130,9 @@ just docker stop
 - `joint_state` — `/nova_carter/chassis_link` から取得した関節状態の形状は `[7]` で、7 個の関節が `joint_caster_base`、`joint_wheel_left`、`joint_wheel_right`、`joint_swing_left`、`joint_swing_right`、`joint_caster_left`、`joint_caster_right` の順に並びます。
 - `rgb` — カメラは 12 台あり、たとえば `front_owl` の形状は `[480, 640, 3]` です。最初の数秒間は `waiting for sample` と表示されます。ロボットは静止しているため、映像はほとんど変化しません。`--ground` で追加した床にはマテリアルがなく、RGB 画像は白っぽく見えます。
 - `depth` — Nova Carter には深度カメラがないため、`{"kind": "depth", "status": "無此輸出"}` と表示されます。
-- `imu` — IMU は 6 個あります。`chassis_imu` の `lin_acc` は約 `[0.0155, 0, 9.8066]`、`ang_vel` はゼロでした。
-- `lidar_3d` — `XT_32` の点群の形状は `[15679, 3]` です。最初は形状が `[0, 3]` になるか、サンプルを待っていると表示されることがあります。
-- `lidar_2d` — `front_RPLidar` の形状は `[3200]`、count は 465、最短距離は 0.40 m、最長距離は 3.79 m でした。ロボットの後方には物体がないため、`rear_RPLidar` の count は 0 でした。
+- `imu` — IMU は 5 個あります。`chassis_imu` の `lin_acc` は約 `[0.0155, 0, 9.8066]`、`ang_vel` はゼロでした。
+- `lidar_3d` — `XT_32` の点群の形状は `[15676, 3]` です。最初は形状が `[0, 3]` になるか、サンプルを待っていると表示されることがあります。
+- `lidar_2d` — `front_RPLidar` の形状は `[3200]`、count は 463、最短距離は 0.40 m、最長距離は 3.80 m でした。ロボットの後方には物体がないため、`rear_RPLidar` の count は 0 でした。
 
 ## モデルの読み込みと出力の確認
 
