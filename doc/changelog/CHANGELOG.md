@@ -9,6 +9,7 @@
 ### Fixed
 
 - 修正 `just run scene` 將遠端 USD 網址當成本機路徑的問題。預設與自訂 driver、`--outputs` 及 I/O plugin 都會收到原樣的網址，YAML 場景也可直接引用遠端機器人與物件 USD。新增 8 個 core 案例，Hosted 基準由 1408 增至 1416，core 由 1144 增至 1152。(#811)
+- 修正 stream job 被取消後 viewer 等輔助容器殘留的問題。post hook 的 viewer 與 stream-smoke 的 client viewer／browser 現在帶上 `com.docker.compose.project` label，job 的 reap 步驟能選到它們；`reap_stale_smoke_projects` 也會移除所屬 project 已無執行中 Compose 服務容器的仍在執行 viewer。一般 `just run stream`／`just docker stop` 行為不變。bats stream 由 122 增至 126。（#812）
 - 修正自架 GPU job 在 runner 容器內探測 `127.0.0.1` 連到自己的 loopback，造成 stream-visual-e2e 出現 `Viewer timed out` 的問題。選 port、等 viewer 與 stream-smoke 的 port 探測現在經由 `docker run --rm --network host` 在主機網路 namespace 內進行，本機執行行為不變。Hosted 基準 +1，bats stream 由 121 增至 122。（#806）
 - 修正 sensors 分組的 camera patch overlay 建在 runner 容器 `/tmp`，主機 Docker daemon 掛不到而出現 `Permission denied` 的問題。overlay 改建在 job 工作目錄的 `artifacts/camera-overlay.*` 底下（不在上傳的 `artifacts/pythontests` 內），結束時照舊清除。Hosted 基準由 1406 增至 1407，core 由 1143 增至 1144。(#807)
 - 修正自架 GPU job 在 runner 容器內偵測不到主機的 NVIDIA Container Toolkit，導致 Compose 未掛載 GPU、串流服務無法啟動的問題。五支 job 現在都會在 `setup.sh apply` 前將 `deploy.gpu_mode = "force"` 寫入該 checkout 的 `setup.local.toml`。（#804）

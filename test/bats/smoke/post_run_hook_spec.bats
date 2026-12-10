@@ -284,3 +284,17 @@ assert_viewer_calls() {
   run_with_docker_stub 1
   assert_viewer_calls "image inspect ${OWV_IMAGE}" "pull ${OWV_IMAGE}" "run ${OWV_IMAGE}"
 }
+
+@test "post-run: the viewer carries the Compose project label so a job reap filter selects it (isaac#812)" {
+  run --separate-stderr "${HOOK}" -t stream -d
+  [ "$status" -eq 0 ]
+  echo "${output}" | grep -qE 'docker run .*--label com\.docker\.compose\.project=alice-isaac '
+}
+
+@test "post-run: a distinct PROJECT_NAME is the viewer's Compose project label (isaac#812)" {
+  printf 'USER_NAME=alice\nIMAGE_NAME=isaac\nDOCKER_HUB_USER=alice\nPROJECT_NAME=isaac-smoke-7-1\n' \
+    > "${REPO}/.env.generated"
+  run --separate-stderr "${HOOK}" -t stream -d
+  [ "$status" -eq 0 ]
+  echo "${output}" | grep -qE 'docker run .*--label com\.docker\.compose\.project=isaac-smoke-7-1 '
+}
