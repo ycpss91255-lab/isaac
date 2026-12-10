@@ -10,6 +10,7 @@ pytestmark = pytest.mark.core
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SCRIPT = _REPO_ROOT / "script" / "ci" / "changed_groups.py"
 ALL = ["core", "gui", "stream", "headless", "docs"]
+BASELINE_PATH = "test/pytest-baseline.txt"
 
 
 @pytest.fixture(scope="module")
@@ -238,6 +239,43 @@ def test_shared_layer_change_runs_every_group(cg, path):
     assert _pr(cg, path) == ALL
 
 
+@pytest.mark.parametrize(
+    "base, head, expected",
+    [
+        ("HOSTED_UNIT_BASELINE = 9\nHOSTED_UNIT_BASELINE_DOCS = 2",
+         "HOSTED_UNIT_BASELINE = 10\nHOSTED_UNIT_BASELINE_DOCS = 3", ["docs"]),
+        ("GPU_INTEGRATION_BASELINE=5", "GPU_INTEGRATION_BASELINE=4", ["core", "docs"]),
+        ("BATS_BASELINE_STREAM=1", "BATS_BASELINE_STREAM=2", ["stream", "docs"]),
+        ("GUI_GPU_BASELINE=0", "GUI_GPU_BASELINE=1", ["gui", "docs"]),
+        ("BATS_BASELINE_CORE=01", "\nBATS_BASELINE_CORE = 1\n", ["docs"]),
+        ("HOSTED_UNIT_BASELINE=1", "HOSTED_UNIT_BASELINE=2", ["docs"]),
+        ("HOSTED_UNIT_BASELINE=1", "HOSTED_UNIT_BASELINE=1\nBATS_BASELINE_GUI=0",
+         ["gui", "docs"]),
+        ("HOSTED_UNIT_BASELINE_HEADLESS=0\nHOSTED_UNIT_BASELINE=1", "HOSTED_UNIT_BASELINE=1",
+         ["headless", "docs"]),
+    ],
+)
+def test_pr_selects_groups_with_changed_baseline_counts(cg, base, head, expected):
+    assert cg.select("pull_request", [BASELINE_PATH], baseline=(base, head)) == expected
+
+
+@pytest.mark.parametrize(
+    "baseline",
+    [
+        None,
+        ("BATS_BASELINE_CORE=1x", "BATS_BASELINE_CORE=1"),
+        ("BATS_BASELINE_CORE=1", "BATS_BASELINE_CORE=1\ninvalid"),
+        ("BATS_BASELINE_CORE=1", "BATS_BASELINE_CORE=1\nBATS_BASELINE_CORE=2"),
+        ("BATS_BASELINE_CORE=1", ""),
+        ("BATS_BASELINE_CORE=1", "BATS_BASELINE_CORE=1\nBATS_BASELINE_OTHER=0"),
+        ("NEW_BASELINE=1\nBATS_BASELINE_CORE=1", "BATS_BASELINE_CORE=1"),
+        ("NEW_BASELINE=1", "NEW_BASELINE=1"),
+    ],
+)
+def test_pr_with_unusable_baseline_runs_every_group(cg, baseline):
+    assert cg.select("pull_request", [BASELINE_PATH], baseline=baseline) == ALL
+
+
 def test_union_of_several_paths_keeps_canonical_order(cg):
     got = _pr(cg, "script/ci/stream_smoke.sh", "framework/isaac_devkit/driver.py")
     assert got == ["core", "stream", "docs"]
@@ -337,3 +375,27 @@ def test_cli_pr_diff_comes_from_git(tmp_path):
     lines = dict(line.split("=", 1) for line in result.stdout.splitlines())
     assert lines["groups"] == "docs"
     assert lines["build"] == "false"
+
+
+@pytest.mark.parametrize("head, expected", [("bbb222", "gui,docs"), ("deleted", ",".join(ALL))])
+def test_cli_pr_compares_baseline_at_both_revisions(tmp_path, head, expected):
+    stub = tmp_path / "git"
+    stub.write_text(
+        "#!/bin/sh\n"
+        'case "$*" in\n'
+        f'  "diff --name-only aaa111...{head}") echo {BASELINE_PATH} ;;\n'
+        f'  "show aaa111:{BASELINE_PATH}") echo GUI_GPU_BASELINE=1 ;;\n'
+        f'  "show bbb222:{BASELINE_PATH}") echo GUI_GPU_BASELINE=2 ;;\n'
+        "  *) exit 1 ;;\n"
+        "esac\n"
+    )
+    stub.chmod(0o755)
+    result = _cli({
+        "EVENT_NAME": "pull_request",
+        "BASE_SHA": "aaa111",
+        "HEAD_SHA": head,
+        "PATH": str(tmp_path),
+    })
+    assert result.returncode == 0, result.stderr
+    lines = dict(line.split("=", 1) for line in result.stdout.splitlines())
+    assert lines["groups"] == expected

@@ -6,6 +6,10 @@
 
 - 四語 README 補上沒有 `curl` 只有 `wget` 時安裝 just 的指令（同一個固定版本，已在無 curl 的主機實測），並把 `just test` 耗時改為實測的約 2 分鐘（118 到 131 秒，含容器內 `pip install`）。新增 docs 測試鎖住兩項說明。Hosted 基準 1398 增至 1402，docs 由 181 增至 185（isaac#799）。
 
+### Changed
+
+- PR 修改 `test/pytest-baseline.txt` 時，CI 依數值變動的項目選擇對應測試群組。只改 hosted 總數或 docs 基準時只跑 docs；任一版無法讀取、格式錯誤或含有未知項目時，仍執行全部五組。(#816)
+
 ### Fixed
 
 - 修正 `just run scene` 將遠端 USD 網址當成本機路徑的問題。預設與自訂 driver、`--outputs` 及 I/O plugin 都會收到原樣的網址，YAML 場景也可直接引用遠端機器人與物件 USD。新增 8 個 core 案例，Hosted 基準由 1408 增至 1416，core 由 1144 增至 1152。(#811)
