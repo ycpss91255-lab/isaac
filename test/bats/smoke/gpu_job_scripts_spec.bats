@@ -256,6 +256,7 @@ PY
 }
 
 @test "gpu integration job: replaces existing cache dirs with run links keyed by BASE_IMAGE and first GPU driver" {
+  export RUNNER_TEMP="${BATS_TEST_TMPDIR}/runner-temp"
   echo 'ARG BASE_IMAGE="nvcr.io/nvidia/isaac-sim:9.9.9"' > "${FAKE}/Dockerfile"
   local sim="${FAKE}/isaac-sim" observed_key
   mkdir -p "${sim}/kit/cache" "${sim}/nvidia/computecache"
@@ -295,8 +296,20 @@ PY
   assert_run_mounts "${observed_key}/run-1234-2"
 }
 
-@test "gpu integration job: both caches survive workspace cleanup between runs" {
+@test "gpu integration job: both cache links use RUNNER_TEMP when ISAAC_CI_CACHE_ROOT is unset" {
   unset ISAAC_CI_CACHE_ROOT
+  export RUNNER_TEMP="${BATS_TEST_TMPDIR}/runner-temp"
+  local key_dir="${RUNNER_TEMP}/isaac-ci-cache/default-550.54.15"
+  install_cache_probe
+
+  run bash "${FAKE}/script/ci/gpu_integration_job.sh"
+  [ -d "${key_dir}" ]
+  assert_run_mounts "${key_dir}/run-1234-2"
+  [ "${status}" -eq 0 ]
+}
+
+@test "gpu integration job: both caches survive workspace cleanup between runs" {
+  unset ISAAC_CI_CACHE_ROOT RUNNER_TEMP
   local sim="${FAKE}/isaac-sim" observed_key
   install_cache_probe
   run bash "${FAKE}/script/ci/gpu_integration_job.sh"

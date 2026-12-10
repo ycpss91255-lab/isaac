@@ -101,7 +101,8 @@ def main(args):
 
     workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
     cache_root = Path(
-        os.environ.get("ISAAC_CI_CACHE_ROOT") or Path(os.environ["HOME"]) / "isaac-ci-cache"
+        os.environ.get("ISAAC_CI_CACHE_ROOT")
+        or Path(os.environ.get("RUNNER_TEMP") or os.environ["HOME"]) / "isaac-ci-cache"
     ).resolve()
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)

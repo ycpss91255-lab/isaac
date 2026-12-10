@@ -245,7 +245,9 @@ Kit 將執行狀態寫入 `${WS_PATH}/isaac-sim/`。請在 `.env.generated` 確�
 | `isaac-sim/nvidia/computecache` | `~/.nv/ComputeCache` | CUDA compute cache |
 | `isaac-sim/documents` | `~/Documents` | User Documents（USD scenes 等）|
 
-自架 GPU CI 會為每次執行掛載獨立的 Kit 與 CUDA 運算快取。Runner 將快取種子存放在 `${ISAAC_CI_CACHE_ROOT:-$HOME/isaac-ci-cache}/<key>/seed`。鍵值由 Dockerfile 的 `BASE_IMAGE` 標籤（可用 `ISAAC_CI_CACHE_KEY` 覆寫）與 NVIDIA 驅動程式版本組成，無法取得驅動版本時使用 `nodriver`。
+自架 GPU CI 會為每次執行掛載獨立的 Kit 與 CUDA 運算快取。Runner 優先使用 `ISAAC_CI_CACHE_ROOT` 指定的目錄，未指定時使用 `$RUNNER_TEMP/isaac-ci-cache`，若 `RUNNER_TEMP` 也未設定，則使用 `$HOME/isaac-ci-cache`。GitHub Actions 會在作業之間清空 `RUNNER_TEMP`，因此預設快取只在單一作業內有效。
+
+快取種子存放在快取根目錄下的 `<key>/seed`。鍵值由 Dockerfile 的 `BASE_IMAGE` 標籤（可用 `ISAAC_CI_CACHE_KEY` 覆寫）與 NVIDIA 驅動程式版本組成，無法取得驅動版本時使用 `nodriver`。
 
 一般作業會將種子複製到同層的 `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>`。作業成功時取得鎖並替換種子，失敗或取消時丟棄副本。發行標籤、手動勾選 **final_acceptance** 或設定 `ISAAC_CI_COLD_CACHE=1` 都會使用空快取，結束後直接丟棄。Runner 會清理超過一天的殘留執行目錄，並保留最近使用的兩組鍵值。
 

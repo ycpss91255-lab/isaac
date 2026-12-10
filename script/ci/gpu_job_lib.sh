@@ -121,7 +121,7 @@ gpu_job_finish_cache() {
 
 gpu_job_cache_dirs() {
   local part_suffix="${1:-}"
-  local cache_root="${ISAAC_CI_CACHE_ROOT:-${HOME}/isaac-ci-cache}"
+  local cache_root="${ISAAC_CI_CACHE_ROOT:-${RUNNER_TEMP:-${HOME}}/isaac-ci-cache}"
   local key seed stale
   gpu_job_group "Pre-create Isaac Sim cache mount dirs (writable)"
   key="$(gpu_job_cache_key)"
