@@ -21,6 +21,7 @@ Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](http
 - [Quick start (headless)](#quick-start-headless)
 - [Desktop GUI](#desktop-gui)
 - [WebRTC streaming](#webrtc-streaming)
+- [Example: official NVIDIA robot](#example-official-nvidia-robot)
 - [Import a model and read its outputs](#import-a-model-and-read-its-outputs)
 - [ROS 2](#ros-2)
 - [Physics experiments](#physics-experiments)
@@ -34,7 +35,14 @@ Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](http
 
 Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. The just installer below needs `curl` or `wget`, and `just run scene` requires Python 3 (`python3`) on the host. Ubuntu includes `python3` by default but not always `curl`; if only `wget` is present, use the `wget` command below. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
-Clone [isaac](https://github.com/ycpss91255-lab/isaac) outside directories ending in `_ws` so the checkout mounts at `~/work`. Open a terminal at the checkout root. Install the project’s pinned just version and include `~/.local/bin` in your `PATH`.
+Clone [isaac](https://github.com/ycpss91255-lab/isaac) outside directories ending in `_ws` so the checkout mounts at `~/work`.
+
+```bash
+git clone https://github.com/ycpss91255-lab/isaac.git
+cd isaac
+```
+
+Run all remaining commands from the checkout root. Install the project’s pinned just version and include `~/.local/bin` in your `PATH`.
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
@@ -97,6 +105,34 @@ just run stream
 ```
 
 This launches Isaac Sim and the browser viewer supplied by [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). Open the address printed after `Viewer:` by `just run stream` in Chrome or Chromium. The default is <http://localhost:5173>. If port 5173 is busy, the printed address uses the port the viewer selected.
+
+## Example: official NVIDIA robot
+
+NVIDIA’s public Nova Carter robot loads from S3 at runtime, so the host needs network access to S3. The asset stays outside this repository and NVIDIA licenses it separately. We plan to replace it with our own model.
+
+Complete `just setup slug` and `just docker setup apply` first. If you just ran WebRTC streaming or the desktop GUI, run `just docker stop` before starting the headless container. To end playback before the final command, press Ctrl+C as described in [Quick start](#quick-start-headless).
+
+```bash
+just docker build -t headless
+just docker run -t headless -d
+just run scene https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
+just docker stop
+```
+
+On each launch, the client prints many `[carb.omniclient.plugin] OmniHub ... Hub failed to launch` warnings. These are expected and the robot still loads. The first Isaac app launch took about 22 seconds. With the cache populated, the full capture took about 43 seconds. Both times were measured on the client and vary with the network.
+
+Once playback starts, the driver reports the scene and its outputs.
+
+```text
+[isaac_driver] scene usd=https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd defaultPrim=/nova_carter prims=1381 articulations=1 playing=True
+```
+
+- `joint_state` — The sample from `/nova_carter/chassis_link` has shape `[7]`. The seven joints, in order, are `joint_caster_base`, `joint_wheel_left`, `joint_wheel_right`, `joint_swing_left`, `joint_swing_right`, `joint_caster_left`, `joint_caster_right`.
+- `rgb` — There are 12 cameras. For example, `front_owl` reports shape `[480, 640, 3]`. During the first few seconds, the driver prints `waiting for sample`. The robot is stationary, so the view changes little. The `--ground` floor has no material, which makes the RGB images look mostly white.
+- `depth` — `{"kind": "depth", "status": "無此輸出"}` is expected because Nova Carter has no depth camera.
+- `imu` — There are 6 IMUs. On `chassis_imu`, `lin_acc` was approximately `[0.0155, 0, 9.8066]` and `ang_vel` was zero.
+- `lidar_3d` — `XT_32` produced a point cloud with shape `[15679, 3]`. The first sample can have shape `[0, 3]`, or the driver may still be waiting for a sample.
+- `lidar_2d` — `front_RPLidar` reported shape `[3200]`, count 465, min 0.40 m and max 3.79 m. `rear_RPLidar` reported count 0 because there were no objects behind the robot.
 
 ## Import a model and read its outputs
 
