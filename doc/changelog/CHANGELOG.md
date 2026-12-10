@@ -6,6 +6,7 @@
 
 ### Fixed
 
+- 修正自架 GPU job 在 runner 容器內探測 `127.0.0.1` 連到自己的 loopback，造成 stream-visual-e2e 出現 `Viewer timed out` 的問題。選 port、等 viewer 與 stream-smoke 的 port 探測現在經由 `docker run --rm --network host` 在主機網路 namespace 內進行，本機執行行為不變。Hosted 基準 +1，bats stream 由 121 增至 122。（#806）
 - 修正 sensors 分組的 camera patch overlay 建在 runner 容器 `/tmp`，主機 Docker daemon 掛不到而出現 `Permission denied` 的問題。overlay 改建在 job 工作目錄的 `artifacts/camera-overlay.*` 底下（不在上傳的 `artifacts/pythontests` 內），結束時照舊清除。Hosted 基準由 1406 增至 1407，core 由 1143 增至 1144。(#807)
 - 修正自架 GPU job 在 runner 容器內偵測不到主機的 NVIDIA Container Toolkit，導致 Compose 未掛載 GPU、串流服務無法啟動的問題。五支 job 現在都會在 `setup.sh apply` 前將 `deploy.gpu_mode = "force"` 寫入該 checkout 的 `setup.local.toml`。（#804）
 - 修正自架 GPU CI 的快取連結指向 runner 容器內家目錄，導致主機 Docker daemon 無法掛載快取的問題。未指定 `ISAAC_CI_CACHE_ROOT` 時，優先使用 `$RUNNER_TEMP/isaac-ci-cache`。(#802)

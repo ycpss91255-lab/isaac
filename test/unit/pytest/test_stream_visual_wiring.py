@@ -47,7 +47,7 @@ def test_reap_filter_matches_only_containers_from_same_run_and_attempt(run_job):
         assert result.returncode == 0, result.stdout
         project = _check_cleanup(calls)
         names = [f"/{project}-stream-1"]
-        names.extend("/" + _value(call, "--name ") for call in calls if call.startswith("docker run "))
+        names.extend("/" + _value(call, "--name ") for call in calls if call.startswith("docker run ") and " --name " in call)
         assert len(set(names)) == 3
         containers[run_id, attempt] = names
 
