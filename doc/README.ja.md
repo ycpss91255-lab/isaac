@@ -21,6 +21,7 @@ NVIDIA Isaac Sim で USD シーンを再生し、関節やセンサーのデー�
 - [クイックスタート（ヘッドレス）](#クイックスタートヘッドレス)
 - [デスクトップ GUI](#デスクトップ-gui)
 - [WebRTC ストリーミング](#webrtc-ストリーミング)
+- [実行例：NVIDIA 公式ロボット](#実行例nvidia-公式ロボット)
 - [モデルの読み込みと出力の確認](#モデルの読み込みと出力の確認)
 - [ROS 2](#ros-2)
 - [物理実験](#物理実験)
@@ -34,7 +35,14 @@ NVIDIA Isaac Sim で USD シーンを再生し、関節やセンサーのデー�
 
 Linux x86_64 ホストに NVIDIA ドライバー 595.58.03 以降、RTX 4080 相当以上の GPU、16 GB 以上の VRAM、約 50 GB の空きディスク容量が必要です。Docker Engine、Compose v2、NVIDIA Container Toolkit をインストールしてください。下記の just インストールには `curl` または `wget` が、`just run scene` にはホスト側の Python 3（`python3`）が必要です。Ubuntu には `python3` が標準で入っていますが、`curl` は入っていないことがあります。`wget` しかない場合は下記の `wget` コマンドを使ってください。Docker の実行権限と、NGC および GHCR からイメージを取得できる環境が必要です。[NVIDIA の動作要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
-名前が `_ws` で終わるディレクトリの外に [isaac](https://github.com/ycpss91255-lab/isaac) をクローンすると、チェックアウトがコンテナの `~/work` にマウントされます。リポジトリのルートで端末を開き、指定バージョンの just をインストールしてください。`~/.local/bin` を `PATH` に含めてください。
+名前が `_ws` で終わるディレクトリの外に [isaac](https://github.com/ycpss91255-lab/isaac) をクローンすると、チェックアウトがコンテナの `~/work` にマウントされます。
+
+```bash
+git clone https://github.com/ycpss91255-lab/isaac.git
+cd isaac
+```
+
+以降のコマンドはすべてリポジトリのルートで実行します。指定バージョンの just をインストールしてください。`~/.local/bin` を `PATH` に含めてください。
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
@@ -97,6 +105,34 @@ just run stream
 ```
 
 Isaac Sim と、[omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) が提供するブラウザービューアーが起動します。Chrome または Chromium で、`just run stream` が `Viewer:` の後に表示する URL を開いてください。既定の URL は <http://localhost:5173> です。5173 が使用中の場合は、ビューアーが実際に選んだポートが表示されます。
+
+## 実行例：NVIDIA 公式ロボット
+
+この例では、NVIDIA が公開しているロボット Nova Carter を実行時に S3 から読み込むため、ホストから S3 に接続できる必要があります。モデルは NVIDIA のライセンスで提供され、このリポジトリには含まれません。今後は独自のモデルに置き換える予定です。
+
+先に `just setup slug` と `just docker setup apply` を実行してください。直前に WebRTC ストリーミングまたはデスクトップ GUI を使った場合は、`just docker stop` を実行してからヘッドレスコンテナを起動します。最後のコマンドを実行する前に、[クイックスタート](#クイックスタートヘッドレス)の説明に従って Ctrl+C で再生を終了してください。
+
+```bash
+just docker build -t headless
+just docker run -t headless -d
+just run scene https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
+just docker stop
+```
+
+起動のたびに `[carb.omniclient.plugin] OmniHub ... Hub failed to launch` という警告が多数表示されますが、これは想定どおりで、ロボットの読み込みに影響はありません。クライアント側の計測では、Isaac アプリの初回起動に約 22 秒、キャッシュがある状態でデータ取得の全工程に約 43 秒かかりました。所要時間はネットワーク環境によって変わります。
+
+再生が始まると、端末にシーンの概要と次の出力が表示されます。
+
+```text
+[isaac_driver] scene usd=https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd defaultPrim=/nova_carter prims=1381 articulations=1 playing=True
+```
+
+- `joint_state` — `/nova_carter/chassis_link` から取得した関節状態の形状は `[7]` で、7 個の関節が `joint_caster_base`、`joint_wheel_left`、`joint_wheel_right`、`joint_swing_left`、`joint_swing_right`、`joint_caster_left`、`joint_caster_right` の順に並びます。
+- `rgb` — カメラは 12 台あり、たとえば `front_owl` の形状は `[480, 640, 3]` です。最初の数秒間は `waiting for sample` と表示されます。ロボットは静止しているため、映像はほとんど変化しません。`--ground` で追加した床にはマテリアルがなく、RGB 画像は白っぽく見えます。
+- `depth` — Nova Carter には深度カメラがないため、`{"kind": "depth", "status": "無此輸出"}` と表示されます。
+- `imu` — IMU は 5 個あります。`chassis_imu` の `lin_acc` は約 `[0.0155, 0, 9.8066]`、`ang_vel` はゼロでした。
+- `lidar_3d` — `XT_32` の点群の形状は `[15676, 3]` です。最初は形状が `[0, 3]` になるか、サンプルを待っていると表示されることがあります。
+- `lidar_2d` — `front_RPLidar` の形状は `[3200]`、count は 463、最短距離は 0.40 m、最長距離は 3.80 m でした。ロボットの後方には物体がないため、`rear_RPLidar` の count は 0 でした。
 
 ## モデルの読み込みと出力の確認
 
