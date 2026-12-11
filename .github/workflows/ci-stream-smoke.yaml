@@ -17,6 +17,7 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       script-env: ${{ inputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
+      # isaac#818 RTX 5090 peak 3434 MiB x 1.25 = 4292 MiB; runner accepts only 1/2/4/8/16/32 tiers, so request 8 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       run-script: ./script/ci/stream_smoke_job.sh
       timeout-minutes: 30

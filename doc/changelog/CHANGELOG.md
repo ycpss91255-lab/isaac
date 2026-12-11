@@ -8,6 +8,8 @@
 
 ### Changed
 
+- GPU CI 作業的 `vram-gb` 標籤改依 RTX 5090 重新量測的容器峰值（isaac#818）。`gui-runtime` 由 8 降為 4 GiB，`core-gpu-startuptests` 由 2 升為 4 GiB（實測峰值 2825 MiB，原標籤不足），其餘標籤維持。runner 只認 1/2/4/8/16/32 級距，因此不能直接填任意整數。新增 1 個 core 測試，hosted 基準由 1443 提高至 1444（core 1170 → 1171）。
+
 - PR 修改 `test/pytest-baseline.txt` 時，CI 依數值變動的項目選擇對應測試群組。只改 hosted 總數或 docs 基準時只跑 docs；任一版無法讀取、格式錯誤或含有未知項目時，仍執行全部五組。(#816)
 
 ### Fixed

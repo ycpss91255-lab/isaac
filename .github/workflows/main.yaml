@@ -147,7 +147,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository)
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
-      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
+      # isaac#818 RTX 5090 peak 2832 MiB x 1.25 = 3540 MiB; runner accepts only 1/2/4/8/16/32 tiers, so request 4 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-4"]'
       run-script: ./script/ci/gui_runtime.sh
       script-env: ${{ needs.changes.outputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
       timeout-minutes: 40
@@ -186,6 +187,7 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
+      # isaac#818 RTX 5090 peak 3507 MiB x 1.25 = 4384 MiB; runner accepts only 1/2/4/8/16/32 tiers, so request 8 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       timeout-minutes: 60
       step-timeout-minutes: 50
@@ -203,7 +205,8 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      runner-labels: '["self-hosted", "gpu", "vram-gb-2"]'
+      # isaac#818 RTX 5090 peak 2825 MiB x 1.25 = 3531 MiB; runner accepts only 1/2/4/8/16/32 tiers, so request 4 GiB.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-4"]'
       timeout-minutes: 30
       step-timeout-minutes: 20
       script-env: |
@@ -223,6 +226,7 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
+      # isaac#818 RTX 5090 peak 823 MiB x 1.25 = 1029 MiB; runner accepts only 1/2/4/8/16/32 tiers, so request 2 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-2"]'
       timeout-minutes: 40
       step-timeout-minutes: 30
@@ -243,6 +247,7 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
+      # isaac#818 RTX 5090 peak 6348 MiB x 1.25 = 7935 MiB; runner accepts only 1/2/4/8/16/32 tiers, so request 8 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       timeout-minutes: 90
       step-timeout-minutes: 80
@@ -263,6 +268,7 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
+      # isaac#818 RTX 5090 peak 9297 MiB x 1.25 = 11621 MiB; runner accepts only 1/2/4/8/16/32 tiers, so request 16 GiB.
       runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'
       timeout-minutes: 100
       step-timeout-minutes: 90
