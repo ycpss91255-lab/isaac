@@ -1,0 +1,11 @@
+job,peak_mib,x1.25_mib,ceil_gib,tier_gib
+headless-smoke,0,0,1,1
+stream-smoke,3434,4292,5,8
+stream-visual-e2e,3500,4375,5,8
+gui-runtime,2832,3540,4,4
+core-gpu,3507,4384,5,8
+startuptests,2825,3531,4,4
+pythontests-asset,823,1029,2,2
+pythontests-core,6348,7935,8,8
+pythontests-sensors,9297,11621,12,16
+nativepython,9151,11439,12,16
