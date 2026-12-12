@@ -36,4 +36,4 @@ gpu_job_apply_and_pin_ws_path
 just docker build -t headless
 started=true
 just docker run -t headless -d
-python3 script/ci/headless_nova_carter.py "$artifacts/scene.log"
+python3 script/ci/headless_public_example.py "$artifacts/scene.log"

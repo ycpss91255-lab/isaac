@@ -1,4 +1,4 @@
-name: "CI: Headless Nova Carter"
+name: "CI: Headless Public Example"
 
 on:
   schedule:
@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - .github/workflows/ci-headless-nova-carter.yaml
-      - script/ci/headless_nova_carter.py
-      - script/ci/headless_nova_carter_job.sh
+      - .github/workflows/ci-headless-public-example.yaml
+      - script/ci/headless_public_example.py
+      - script/ci/headless_public_example_job.sh
 
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
-      run-script: bash script/ci/headless_nova_carter_job.sh
+      run-script: bash script/ci/headless_public_example_job.sh
       timeout-minutes: 40
       step-timeout-minutes: 35
       reap-container-filter: label=com.docker.compose.project=isaac-nova-${{ github.run_id }}-${{ github.run_attempt }}
