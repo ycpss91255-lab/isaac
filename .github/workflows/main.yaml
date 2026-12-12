@@ -69,6 +69,8 @@ jobs:
 
   docs-unit:
     needs: changes
+    permissions:
+      contents: read
     if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -91,6 +93,9 @@ jobs:
 
       - name: Hosted docs-group pytest + group floor
         run: ./test/assert_pytest_baseline.sh --group docs
+
+      - name: Install pinned just and apply README setup
+        run: bash script/ci/readme_setup.sh
 
   core-unit:
     needs: changes
@@ -357,6 +362,35 @@ jobs:
     if: >-
       !cancelled() && needs.gate.result == 'success' &&
       (needs.changes.outputs.release_lane == 'full' || needs.changes.outputs.release_lane == 'formal')
-    uses: ycpss91255-lab/base/.github/workflows/release-worker.yaml@v0.43.0-rc9
-    with:
-      archive_name_prefix: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Verify the tagged commit is on main
+        run: bash .base/script/ci/verify-tag-on-main.sh
+      - name: Resolve the release version
+        id: version
+        run: bash .base/script/ci/release-version.sh >> "$GITHUB_OUTPUT"
+      - name: Free hosted runner disk space for the Isaac image
+        if: needs.changes.outputs.release_lane == 'full'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache
+      - name: Assemble and verify both release archives
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_LANE: ${{ needs.changes.outputs.release_lane }}
+        run: bash script/ci/release_archives.sh "docker-$VERSION" "$RELEASE_LANE"
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.version.outputs.version }}
+          body_path: doc/changelog/CHANGELOG.md
+          generate_release_notes: true
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
+          fail_on_unmatched_files: true
+          files: |
+            docker-${{ steps.version.outputs.version }}.tar.gz
+            docker-${{ steps.version.outputs.version }}.zip

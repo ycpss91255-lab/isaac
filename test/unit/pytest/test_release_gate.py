@@ -68,6 +68,13 @@ def test_release_reads_the_selected_lane_and_waits_for_a_green_gate(jobs):
         "!cancelled() && needs.gate.result == 'success' && "
         "(needs.changes.outputs.release_lane == 'full' || needs.changes.outputs.release_lane == 'formal')"
     )
+    steps = jobs["release"]["steps"]
+    verify = next(i for i, step in enumerate(steps) if "verify-tag-on-main.sh" in step.get("run", ""))
+    package = next(i for i, step in enumerate(steps) if "release_archives.sh" in step.get("run", ""))
+    publish = next(i for i, step in enumerate(steps) if step.get("uses", "").startswith("softprops/action-gh-release@"))
+    assert verify < package < publish
+    assert steps[package]["env"]["RELEASE_LANE"] == "${{ needs.changes.outputs.release_lane }}"
+    assert steps[publish]["with"]["fail_on_unmatched_files"] is True
 
 
 @pytest.mark.parametrize("name", [
