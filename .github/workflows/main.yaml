@@ -328,6 +328,23 @@ jobs:
     with:
       cold_cache: ${{ needs.changes.outputs.cold_cache }}
 
+  headless-readme-acceptance:
+    needs: [changes, headless-unit]
+    if: >-
+      needs.changes.outputs.release_lane == 'full' ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       needs.changes.outputs.headless == 'true')
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
+      run-script: bash script/ci/headless_readme_acceptance.sh
+      timeout-minutes: 45
+      artifact-name: headless-readme-acceptance
+      artifact-path: artifacts/headless-readme-acceptance
+      artifact-when: always
+      reap-container-filter: label=com.docker.compose.project=isaac-readme-${{ github.run_id }}-${{ github.run_attempt }}
+
   gate:
     needs:
       - changes
@@ -346,6 +363,7 @@ jobs:
       - stream-visual-e2e
       - headless-unit
       - headless-smoke
+      - headless-readme-acceptance
       - core-official-nativepython
     if: ${{ always() }}
     runs-on: ubuntu-latest

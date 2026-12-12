@@ -8,16 +8,7 @@ lane=${2:?usage: release_archives.sh ARCHIVE_NAME full|formal}
 
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-release_files=(justfile setup.toml setup.isaac_sample.toml config framework test LICENSE CONTRIBUTING.md .github .dockerignore)
-for path in "${release_files[@]}"; do
-  if [[ ! -e "$path" ]]; then
-    echo "Missing release input: $path" >&2
-    exit 1
-  fi
-done
-
-RELEASE_EXTRA_FILES="${release_files[*]}" \
-  bash .base/script/ci/release-archive.sh .base/script/ci/release/archive.manifest "$scratch/$archive_name"
+bash script/ci/release_archive_tree.sh "$scratch/$archive_name"
 
 tar -czf "$scratch/$archive_name.tar.gz" -C "$scratch" "$archive_name"
 # The script wrappers resolve paths relative to their symlink targets.
