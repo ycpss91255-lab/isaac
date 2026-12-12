@@ -1,0 +1,26 @@
+name: "CI: Headless Nova Carter"
+
+on:
+  schedule:
+    - cron: '23 3 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: headless-nova-carter
+  cancel-in-progress: false
+
+jobs:
+  headless-nova-carter:
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
+      run-script: bash script/ci/headless_nova_carter_job.sh
+      timeout-minutes: 40
+      step-timeout-minutes: 35
+      reap-container-filter: label=com.docker.compose.project=isaac-nova-${{ github.run_id }}-${{ github.run_attempt }}
+      artifact-name: nova-carter
+      artifact-path: artifacts/nova-carter
+      artifact-when: always
