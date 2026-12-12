@@ -2,29 +2,13 @@
 
 ## [Unreleased]
 
-- 四語 README 補上複製儲存庫的指令，並新增 NVIDIA 官方 Nova Carter 範例，示範從 S3 載入模型、查看關節與感測器讀值，以及辨認缺少深度相機時的預期輸出。（#810）
-
-- 四語 README 補上沒有 `curl` 只有 `wget` 時安裝 just 的指令（同一個固定版本，已在無 curl 的主機實測），並把 `just test` 耗時改為實測的約 2 分鐘（118 到 131 秒，含容器內 `pip install`）。新增 docs 測試鎖住兩項說明。Hosted 基準 1398 增至 1402，docs 由 181 增至 185（isaac#799）。
-
-### Changed
-
-- PR 修改 `test/pytest-baseline.txt` 時，CI 依數值變動的項目選擇對應測試群組。只改 hosted 總數或 docs 基準時只跑 docs；任一版無法讀取、格式錯誤或含有未知項目時，仍執行全部五組。(#816)
-
-### Fixed
-
-- 修正 `just run scene` 將遠端 USD 網址當成本機路徑的問題。預設與自訂 driver、`--outputs` 及 I/O plugin 都會收到原樣的網址，YAML 場景也可直接引用遠端機器人與物件 USD。新增 8 個 core 案例，Hosted 基準由 1408 增至 1416，core 由 1144 增至 1152。(#811)
-- 修正 stream job 被取消後 viewer 等輔助容器殘留的問題。post hook 的 viewer 與 stream-smoke 的 client viewer／browser 現在帶上 `com.docker.compose.project` label，job 的 reap 步驟能選到它們；`reap_stale_smoke_projects` 也會移除所屬 project 已無執行中 Compose 服務容器的仍在執行 viewer。一般 `just run stream`／`just docker stop` 行為不變。bats stream 由 122 增至 126。（#812）
-- 修正自架 GPU job 在 runner 容器內探測 `127.0.0.1` 連到自己的 loopback，造成 stream-visual-e2e 出現 `Viewer timed out` 的問題。選 port、等 viewer 與 stream-smoke 的 port 探測現在經由 `docker run --rm --network host` 在主機網路 namespace 內進行，本機執行行為不變。Hosted 基準 +1，bats stream 由 121 增至 122。（#806）
-- 修正 sensors 分組的 camera patch overlay 建在 runner 容器 `/tmp`，主機 Docker daemon 掛不到而出現 `Permission denied` 的問題。overlay 改建在 job 工作目錄的 `artifacts/camera-overlay.*` 底下（不在上傳的 `artifacts/pythontests` 內），結束時照舊清除。Hosted 基準由 1406 增至 1407，core 由 1143 增至 1144。(#807)
-- 修正自架 GPU job 在 runner 容器內偵測不到主機的 NVIDIA Container Toolkit，導致 Compose 未掛載 GPU、串流服務無法啟動的問題。五支 job 現在都會在 `setup.sh apply` 前將 `deploy.gpu_mode = "force"` 寫入該 checkout 的 `setup.local.toml`。（#804）
-- 修正自架 GPU CI 的快取連結指向 runner 容器內家目錄，導致主機 Docker daemon 無法掛載快取的問題。未指定 `ISAAC_CI_CACHE_ROOT` 時，優先使用 `$RUNNER_TEMP/isaac-ci-cache`。(#802)
-- 建立場景時會原樣保留地面 USD 的遠端網址，修正 `https://`、`http://` 與 `omniverse://` 網址被當成本機路徑解析的問題。 Hosted 基準由 1402 增至 1406，core 由 1139 增至 1143。(#798)
-
 ## [1.0.0] - TBD
 
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- 四語 README 補上複製儲存庫的指令，並新增 NVIDIA 官方 Nova Carter 範例，示範從 S3 載入模型、查看關節與感測器讀值，以及辨認缺少深度相機時的預期輸出。（#810）
+- 四語 README 補上沒有 `curl` 只有 `wget` 時安裝 just 的指令（同一個固定版本，已在無 curl 的主機實測），並把 `just test` 耗時改為實測的約 2 分鐘（118 到 131 秒，含容器內 `pip install`）。新增 docs 測試鎖住兩項說明。Hosted 基準 1398 增至 1402，docs 由 181 增至 185（isaac#799）。
 - 四語 README 明列 `setup.toml` 預設代使用者接受 NVIDIA Isaac Sim EULA、不同意 NVIDIA 遙測，並連至各語言的遙測啟用說明。新增 docs 測試，核對 README 是否列出同意相關的環境變數預設值（isaac#794）。Hosted 基準由 1387 增至 1393，docs 由 175 增至 181。
 - `just run scene` 開始播放後印出一行場景摘要，包含 USD 路徑、defaultPrim、prim 數、articulation root 數與時間軸的實際播放狀態（#733）。
 - v1.0.0 四語 README 新增各情境的操作目錄、相關儲存庫與 NVIDIA 官方容器比較表，並說明預設 EULA 設定。
@@ -104,6 +88,8 @@
 - **Reproducible acceptance harness + L2.5 dynamic-object interaction driver (isaac#201/#217).** `doc/experiments/REPRODUCE.md` ties the Isaac Sim 6.0.1 environment to every acceptance item: the clean-clone env spin-up (`just docker build` / `setup apply` / the one-shot `docker compose --profile test run --rm test` recipe / the `just docker run -t stream -d` + `exec` live-watch path), and a per-experiment table with the exact one-shot command, the expected key numbers, the physics requirement, and whether it is live-viewable -- each row proven by an actual 6.0.1 run (independently re-run byte-identical). A new `src/script/exp_l25_dynamic_interaction.py` (`--mode push`/`carry`/`viz`) re-runs the dynamic-object interaction experiments with an **L2.5 actuator** (a dynamic body on a high-stiffness prismatic drive) instead of the true-L2 kinematic mover, to confirm L2.5 meets the application requirement: the cube is still pushed and the payload still rides at every stiffness, with only precision degrading as 1/k (pusher back-off 6.8mm@k=1e4 -> 0.035mm@k=1e6; carrier lag 23mm -> 0.036mm), so ~1e5 N/m reaches centimetre alignment and ~1e6 N/m is indistinguishable from true L2 (< 0.05mm). `--mode viz` renders the push at k=1e4 vs k=1e6 with a command-reference marker + per-frame HUD so the numbers are visually confirmable.
 
 ### Changed
+- PR CI 依 README 實跑固定版本的 just 安裝方式，並驗證 checkout 設定產生的 Compose（#822）。
+- PR 修改 `test/pytest-baseline.txt` 時，CI 依數值變動的項目選擇對應測試群組。只改 hosted 總數或 docs 基準時只跑 docs；任一版無法讀取、格式錯誤或含有未知項目時，仍執行全部五組。(#816)
 - 四語維運指南將舊版遷移紀錄移至此處（#782）。升級後首次執行 `./script/init_isaac_dirs.sh` 時，腳本會將 2026-05-21 以前的 `cache/{kit,ov,pip,glcache,computecache}` 與平鋪的 `logs/`、`data/` 移入各自的命名空間，保留既有的 shader、pip 與 compute 快取（#21 fix-A）。多 instance 的[設計討論（multi_run#15）](https://github.com/ycpss91255-lab/multi_run/issues/15)與[歷史顯存量測（multi_run#44）](https://github.com/ycpss91255-lab/multi_run/issues/44)保留供查考。
 - 四語 README 補上首次啟動的前置條件與預期行為：安裝 just 需要 `curl`、已有不同版本時加 `--force`、`~/.local/bin` 須在 `PATH`；首次建置會從 NGC 拉取基底映像（下載約 10.7 GB、磁碟約 31.9 GB，無快取主機實測首次建置 729 秒，不需 NGC 憑證）；沒有 `DISPLAY` 時 GUI 不會開窗；5173 被佔用時 viewer 改用隨機連接埠；不帶參數的 `just test` 會跑完整 hosted pytest；Ctrl+C 停止 `just run scene` 的結束碼 130 與 `recipe scene failed` 屬預期。新增 4 個 docs 測試，hosted 基準由 1379 增至 1383，docs 由 167 增至 171（#775）。
 - 四語 README 的首次啟動流程統一使用 `just` 設定 checkout 名稱、開啟開發 shell、播放無頭場景或連線本機 WebRTC viewer。串流快速開始只啟動一個互動工作階段。
@@ -234,6 +220,14 @@
 - **Physics experiments and forklift content extracted to ycpss91255-docker/isaac_physics_test (isaac#309).** 15 experiment drivers (`src/script/exp_*.py`), `forklift_blocky_driver_wip.py`, `poc59_articulation_bypass_wip.py`, `viz_render.py`, `repro_artic_kinematic_loopjoint_sigsegv.py`, `velocity_test.py`, 4 ADRs (0003/0004/0008/0021), `doc/experiments/REPRODUCE.md`, `test/gen_review_pdf.py`, L2 integration tests, pallet/collision verify scripts, and all experiment result JSON/log/PNG files moved to the new public repo. `standalone_common.py` retained (a copy lives in the new repo). Hosted-unit baseline adjusted 399 -> 386 (the 13 `test_render_settings.py` tests moved with `viz_render.py`). `_capture_noise_runner.py` inlines the converged-render recipe it previously imported from `viz_render`. GPU-integration baseline unchanged (35). ADR cross-references in remaining ADRs updated to point to the new repo.
 
 ### Fixed
+- 發布壓縮檔保留符號連結和 README 所需檔案，並在上傳前驗證解壓後的設定與建置（#820）。
+- 修正 `just run scene` 將遠端 USD 網址當成本機路徑的問題。預設與自訂 driver、`--outputs` 及 I/O plugin 都會收到原樣的網址，YAML 場景也可直接引用遠端機器人與物件 USD。新增 8 個 core 案例，Hosted 基準由 1408 增至 1416，core 由 1144 增至 1152。(#811)
+- 修正 stream job 被取消後 viewer 等輔助容器殘留的問題。post hook 的 viewer 與 stream-smoke 的 client viewer／browser 現在帶上 `com.docker.compose.project` label，job 的 reap 步驟能選到它們；`reap_stale_smoke_projects` 也會移除所屬 project 已無執行中 Compose 服務容器的仍在執行 viewer。一般 `just run stream`／`just docker stop` 行為不變。bats stream 由 122 增至 126。（#812）
+- 修正自架 GPU job 在 runner 容器內探測 `127.0.0.1` 連到自己的 loopback，造成 stream-visual-e2e 出現 `Viewer timed out` 的問題。選 port、等 viewer 與 stream-smoke 的 port 探測現在經由 `docker run --rm --network host` 在主機網路 namespace 內進行，本機執行行為不變。Hosted 基準 +1，bats stream 由 121 增至 122。（#806）
+- 修正 sensors 分組的 camera patch overlay 建在 runner 容器 `/tmp`，主機 Docker daemon 掛不到而出現 `Permission denied` 的問題。overlay 改建在 job 工作目錄的 `artifacts/camera-overlay.*` 底下（不在上傳的 `artifacts/pythontests` 內），結束時照舊清除。Hosted 基準由 1406 增至 1407，core 由 1143 增至 1144。(#807)
+- 修正自架 GPU job 在 runner 容器內偵測不到主機的 NVIDIA Container Toolkit，導致 Compose 未掛載 GPU、串流服務無法啟動的問題。五支 job 現在都會在 `setup.sh apply` 前將 `deploy.gpu_mode = "force"` 寫入該 checkout 的 `setup.local.toml`。（#804）
+- 修正自架 GPU CI 的快取連結指向 runner 容器內家目錄，導致主機 Docker daemon 無法掛載快取的問題。未指定 `ISAAC_CI_CACHE_ROOT` 時，優先使用 `$RUNNER_TEMP/isaac-ci-cache`。(#802)
+- 建立場景時會原樣保留地面 USD 的遠端網址，修正 `https://`、`http://` 與 `omniverse://` 網址被當成本機路徑解析的問題。 Hosted 基準由 1402 增至 1406，core 由 1139 增至 1143。(#798)
 - `just run` 無參數時會列出子指令並正常結束。`just run stream` 會印出 viewer 實際監聽的網址，即使 5173 已被佔用也能看到替代連接埠（#777）。
 - Setup 預設只同意 EULA，遙測由使用者自行啟用。四語維運文件已補上設定方式，Dockerfile 也已移除未使用的 SSH 連接埠宣告 `EXPOSE 22`（#780）。
 - 修正自訂 WebRTC 串流連接埠的傳遞方式。啟動腳本將信令埠與媒體埠分別傳給 Kit 的 `primaryStream/signalPort` 與 `primaryStream/streamPort`，串流畫面 E2E 也透過同一腳本套用這兩個環境變數（#781）。
