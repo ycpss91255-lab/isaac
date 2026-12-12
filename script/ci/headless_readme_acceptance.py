@@ -49,11 +49,11 @@ def observe(log, usd, mounted):
                 if scene.poll() is None:
                     os.killpg(scene.pid, signal.SIGINT)
                 try:
-                    scene.wait(timeout=30)
+                    scene.wait(timeout=120)
                 except subprocess.TimeoutExpired:
                     os.killpg(scene.pid, signal.SIGKILL)
                     scene.wait()
-                    raise RuntimeError("Scene did not stop after SIGINT") from None
+                    raise RuntimeError("Scene did not stop within 120 seconds after SIGINT") from None
     if scene.returncode != 130:
         raise RuntimeError(f"Expected exit 130 after SIGINT, got {scene.returncode}")
 

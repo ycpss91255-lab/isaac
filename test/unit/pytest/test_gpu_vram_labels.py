@@ -12,6 +12,7 @@ _WORKFLOWS = _ROOT / ".github" / "workflows"
 _EXPECTED_CALLERS = {
     ("main.yaml", "core-gpu"),
     ("main.yaml", "gui-runtime"),
+    ("main.yaml", "headless-readme-acceptance"),
     ("main.yaml", "core-gpu-startuptests"),
     ("main.yaml", "core-gpu-pythontests-asset"),
     ("main.yaml", "core-gpu-pythontests-core"),
