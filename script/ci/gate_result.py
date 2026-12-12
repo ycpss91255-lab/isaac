@@ -10,7 +10,7 @@ _RELEASE_JOBS = {
     "core-build", "core-gpu", "core-gpu-startuptests", "core-gpu-pythontests-asset",
     "core-gpu-pythontests-core", "core-gpu-pythontests-sensors",
     "core-official-nativepython", "headless-unit", "headless-smoke", "stream-smoke",
-    "stream-visual-e2e",
+    "stream-visual-e2e", "headless-readme-acceptance",
 }
 
 
