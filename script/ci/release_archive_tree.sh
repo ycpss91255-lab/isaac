@@ -12,4 +12,3 @@ done
 
 RELEASE_EXTRA_FILES="${release_files[*]}" \
   bash .base/script/ci/release-archive.sh .base/script/ci/release/archive.manifest "$destination"
-
