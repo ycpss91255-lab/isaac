@@ -1,0 +1,32 @@
+name: "CI: Headless Public Example"
+
+on:
+  schedule:
+    - cron: '23 3 * * 2'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/ci-headless-public-example.yaml
+      - script/ci/headless_public_example.py
+      - script/ci/headless_public_example_job.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: headless-nova-carter-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  headless-nova-carter:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
+      run-script: bash script/ci/headless_public_example_job.sh
+      timeout-minutes: 40
+      step-timeout-minutes: 35
+      reap-container-filter: label=com.docker.compose.project=isaac-nova-${{ github.run_id }}-${{ github.run_attempt }}
+      artifact-name: nova-carter
+      artifact-path: artifacts/nova-carter
+      artifact-when: always
