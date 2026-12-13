@@ -1,6 +1,6 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1446 tests**.
+**260 tests** total (bats). Hosted pytest collects **1448 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,7 +16,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 121 | 1172 | 57 | 1350 |
+| core | 121 | 1174 | 57 | 1352 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 126 | 65 | 0 | 191 |
 | headless | 13 | 7 | 0 | 20 |
@@ -628,7 +628,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_local_checks.py` | 7 | `core` (#672). Local Git fixtures check docs, stream and shared changes, full hosted selection, and the receiving ref after successful or rejected pushes from a different checked-out branch. |
 | `test_gui_readiness.py` | 4 | `gui`. Waits for the Cube menu and both windows, and classifies each missing prerequisite as a readiness timeout. |
 | `test_gui_runtime_cleanup.py` | 4 | `gui`. Checks that success, run failure, SIGINT and SIGTERM preserve the expected exit status and remove only the two tags built by that run. |
-| `test_gpu_vram_labels.py` | 24 | `core`. Checks the eleven expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, `headless-readme-acceptance`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). |
+| `test_gpu_vram_labels.py` | 25 | `core`. Checks the eleven expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, `headless-readme-acceptance`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). Each caller must carry the VRAM tier expected from its measured peak, and only tiers the runner parses are allowed (isaac#818). |
 | `test_kit_timing.py` | 4 | `core`. Checks that every Kit runner in `test/integration/pytest/` times its boot, each boot counts once, file durations add up to the suite total, and the JSON report matches the terminal rows (isaac#527). |
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_install_plugins.py` | 7 | `core`. Checks empty plugin configurations, tagged installs from local Git repositories and cleanup after installation failures. |
@@ -685,7 +685,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_changed_groups.py` | 88 | `core`. Scope selection for CI (isaac#434), `script/ci/changed_groups.py`: push / dispatch / tag run every group; a PR runs the groups its paths belong to plus `docs`; docs-only paths touch only `docs`; a shared layer (Dockerfile, compose, `setup.toml`, config, `.base`, `main.yaml`, the CI scripts) runs all five; a test file follows the group it declares (not a path pattern); `ci-<group>-*` workflow files follow the group in their name; an unknown or deleted path is `core`, never nothing; dispatch group list validated; outputs (`build`, `stages`, `bats_skip`) per scenario; the CLI prints `$GITHUB_OUTPUT` lines and reads the PR diff with `git diff --name-only base...head` (stub `git`). Each stream smoke input must select `stream` on its own, with the shared entrypoint and pre-hooks selecting all five groups (isaac#459). A merge group selects all five groups and the CLI enables every flag without PR SHAs (isaac#453). An `apps/` path is no longer a stream path and falls back to `core` (isaac#484). Changes under `script/local/run/` select core, stream and headless alongside docs. When a PR changes `test/pytest-baseline.txt`, the CLI reads both revisions with `git show`. Numeric changes and added or removed hosted and Bats group keys select their groups. GPU integration selects core and GUI GPU selects gui. The hosted total adds no group. A missing file, an invalid assignment or an unknown key selects all five groups (#816). |
 | `test_ci_gate.py` | 10 | `core`. The required-check summary job (isaac#434), `script/ci/gate_result.py`: success and skipped jobs pass; failure or cancelled fails; `changes` not succeeding fails even when everything else is skipped (nothing was checked); empty needs fails; CLI exit codes 0 / 1 / 2. |
 | `test_release_promotion.py` | 14 | `core`. Checks which refs trigger promotion and whether the release tree matches the latest validated RC. |
-| `test_release_gate.py` | 28 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility, follow the cold-cache input through all direct and nested GPU calls, and require successful results from the entire release gate including stream visual E2E (#673) and the headless hosted tests (#716). |
+| `test_release_gate.py` | 29 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility, follow the cold-cache input through all direct and nested GPU calls, and require successful results from the entire release gate including stream visual E2E (#673) and the headless hosted tests (#716). |
 | `test_physics_engine.py` | 22 | `core`. Parses the loopback-only host sample and checks the default engine, Kit arguments for `physx` and `newton`, caller-over-file precedence, invalid choices, and active engine verification at startup. |
 | `test_host_config_docs.py` | 8 | `docs`. Parses the YAML examples in each localized operations guide and checks the Newton and UI overrides and all four port settings. Each guide also shows how to opt in to telemetry in the setup configuration. |
 | `test_stream_ui.py` | 17 | `stream`. Covers both picture modes, caller precedence, host-file fallback and invalid settings. Launches the smoke script against a Kit stand-in to check the picture selection, advertised endpoint and browser URL for default and per-host settings. |

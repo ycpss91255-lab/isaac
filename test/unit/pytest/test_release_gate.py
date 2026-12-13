@@ -77,6 +77,12 @@ def test_release_reads_the_selected_lane_and_waits_for_a_green_gate(jobs):
     assert steps[publish]["with"]["fail_on_unmatched_files"] is True
 
 
+def test_docs_unit_runs_the_readme_install_and_setup(jobs):
+    runs = [step.get("run", "") for step in jobs["docs-unit"]["steps"]]
+    assert "bash script/ci/readme_setup.sh" in runs
+    assert jobs["docs-unit"]["permissions"] == {"contents": "read"}
+
+
 @pytest.mark.parametrize("name", [
     *CORE_GPU_PARTS, "gui-runtime", "core-official-nativepython",
     "stream-smoke", "stream-visual-e2e", "headless-smoke",
