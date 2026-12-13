@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
     (("script/ci/check_no_recursive_chown.py",), "recursive Dockerfile ownership"),
     (("script/ci/check_stale_naming.py",), "retired Docker commands"),
     (("script/ci/track_isaac_sim.py",), "packaged test inventory"),
+    (("script/ci/upstream_watch.py",), "Watch upstream issues"),
     (("script/docker/install_plugins.py",), "Install tagged Git plugin sources"),
     (("test/integration/pytest/_output_parity_runner.py",), "compare saved ticks"),
 ])

@@ -7,7 +7,11 @@ pytestmark = pytest.mark.core
 
 _WORKFLOWS = Path(__file__).resolve().parents[3] / ".github" / "workflows"
 
-_SCHEDULE_ALLOWED = {"base-version-monitor.yaml", "bot-isaac-sim-version.yaml"}
+_SCHEDULE_ALLOWED = {
+    "base-version-monitor.yaml",
+    "bot-isaac-sim-version.yaml",
+    "bot-upstream-watch.yaml",
+}
 
 
 def _load(name):
