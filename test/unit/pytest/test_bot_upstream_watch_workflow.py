@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -37,8 +38,8 @@ def test_runs_the_script_with_the_built_in_token_and_dry_run_switch(workflow):
     [job] = workflow["jobs"].values()
     [step] = [s for s in job["steps"] if _SCRIPT in s.get("run", "")]
     assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
-    assert "--dry-run" in step["env"]["DRY_RUN"]
     assert "inputs.dry_run" in step["env"]["DRY_RUN"]
+    assert '${DRY_RUN:+"--dry-run"}' in step["run"]
     assert '--repo "$GITHUB_REPOSITORY"' in step["run"]
 
 
@@ -51,8 +52,10 @@ def test_runs_do_not_overlap_and_checkout_keeps_no_credentials(workflow):
 
 def test_script_never_closes_edits_or_writes_upstream():
     text = (_ROOT / _SCRIPT).read_text()
+    assert set(re.findall(r'method="(\w+)"', text)) == {"GET", "POST"}
     assert text.count('method="POST"') == 1
-    for forbidden in ("PATCH", "DELETE", "state=closed", "gh issue close"):
+    assert 'f"repos/{repo}/issues/{number}/comments", method="POST"' in text
+    for forbidden in ("-X PATCH", "-X DELETE", "state=closed", "gh issue close"):
         assert forbidden not in text
 
 

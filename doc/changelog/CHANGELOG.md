@@ -6,6 +6,10 @@
 
 - 四語 README 補上沒有 `curl` 只有 `wget` 時安裝 just 的指令（同一個固定版本，已在無 curl 的主機實測），並把 `just test` 耗時改為實測的約 2 分鐘（118 到 131 秒，含容器內 `pip install`）。新增 docs 測試鎖住兩項說明。Hosted 基準 1398 增至 1402，docs 由 181 增至 185（isaac#799）。
 
+### Added
+
+- 新增 `script/ci/upstream_watch.py` 與 `bot-upstream-watch.yaml`：每天（UTC 00:00）掃描帶 `upstream` 標籤的開啟中 issue，對照內文 `Upstream:` 行指向的 NVIDIA 官方 issue，有新留言、狀態或標籤變化、連到 PR 或 commit 時，在本地 issue 留一則 zh-TW 摘要。只需 `issues: write` 權限，不會回覆官方、不會關閉或編輯 issue，也可用 `dry_run` 手動預覽。說明見 `doc/upstream-watch.md`。Hosted 基準由 1444 增至 1494，core 由 1171 增至 1221（isaac#838）。
+
 ### Changed
 
 - GPU CI 作業的 `vram-gb` 標籤改依 RTX 5090 重新量測的容器峰值（isaac#818）。`gui-runtime` 由 8 降為 4 GiB，`core-gpu-startuptests` 由 2 升為 4 GiB（實測峰值 2825 MiB，原標籤不足），其餘標籤維持。runner 只認 1/2/4/8/16/32 級距，因此不能直接填任意整數。新增 1 個 core 測試，hosted 基準由 1443 提高至 1444（core 1170 → 1171）。
