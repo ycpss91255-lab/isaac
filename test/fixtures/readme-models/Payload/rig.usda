@@ -1,0 +1,10 @@
+#usda 1.0
+
+def Xform "Rig"
+{
+    def Camera "PayloadCamera"
+    {
+        double3 xformOp:translate = (0, 0, 3)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+}

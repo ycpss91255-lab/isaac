@@ -89,6 +89,7 @@
 
 ### Changed
 - GPU CI 作業的 `vram-gb` 標籤改依 RTX 5090 重新量測的容器峰值（isaac#818）。`gui-runtime` 由 8 降為 4 GiB，`core-gpu-startuptests` 由 2 升為 4 GiB（實測峰值 2825 MiB，原標籤不足），其餘標籤維持。runner 只認 1/2/4/8/16/32 級距，因此不能直接填任意整數。新增 1 個 core 測試，hosted 基準由 1443 提高至 1444（core 1170 → 1171）。
+- RC 的完整 gate 新增 `headless-readme-acceptance`：從發布用 assembler 生成並解開的 tar.gz，照 README 實跑固定版本 just 安裝、setup、headless build 與 run，播放 bundled USD 並驗證 SIGINT 結束碼 130 與可重複播放，再以唯讀掛載本機 USD 取得相對 Payload 相機的 RGB。Hosted 基準由 1445 增至 1448，core 1172 增至 1174，headless 6 增至 7（#823、#824）。
 - PR CI 依 README 實跑固定版本的 just 安裝方式，並驗證 checkout 設定產生的 Compose（#822）。新增 1 個 core 測試，hosted 基準由 1444 增至 1445（core 1171 增至 1172）。
 - PR 修改 `test/pytest-baseline.txt` 時，CI 依數值變動的項目選擇對應測試群組。只改 hosted 總數或 docs 基準時只跑 docs；任一版無法讀取、格式錯誤或含有未知項目時，仍執行全部五組。(#816)
 - 四語維運指南將舊版遷移紀錄移至此處（#782）。升級後首次執行 `./script/init_isaac_dirs.sh` 時，腳本會將 2026-05-21 以前的 `cache/{kit,ov,pip,glcache,computecache}` 與平鋪的 `logs/`、`data/` 移入各自的命名空間，保留既有的 shader、pip 與 compute 快取（#21 fix-A）。多 instance 的[設計討論（multi_run#15）](https://github.com/ycpss91255-lab/multi_run/issues/15)與[歷史顯存量測（multi_run#44）](https://github.com/ycpss91255-lab/multi_run/issues/44)保留供查考。
