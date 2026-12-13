@@ -23,6 +23,26 @@ _EXPECTED_CALLERS = {
 }
 
 
+# isaac#818: label = smallest runner-accepted tier >= ceil(measured peak x 1.25 / 1024) GiB.
+# The runner (github_runner listener, ADR-0007) parses only 1/2/4/8/16/32/64/128/all, so an
+# arbitrary N (e.g. 12) would be ignored and charged as a whole GPU.
+# Peaks measured per container on RTX 5090 at a9ae3d43 (MiB): headless-smoke 0, stream-smoke 3434,
+# stream-visual-e2e 3500, gui-runtime 2832, core-gpu 3507, startuptests 2825,
+# pythontests-asset 823, pythontests-core 6348, pythontests-sensors 9297, nativepython 9151.
+_EXPECTED_VRAM = {
+    ("main.yaml", "core-gpu"): "vram-gb-8",
+    ("main.yaml", "gui-runtime"): "vram-gb-4",
+    ("main.yaml", "core-gpu-startuptests"): "vram-gb-4",
+    ("main.yaml", "core-gpu-pythontests-asset"): "vram-gb-2",
+    ("main.yaml", "core-gpu-pythontests-core"): "vram-gb-8",
+    ("main.yaml", "core-gpu-pythontests-sensors"): "vram-gb-16",
+    ("ci-stream-smoke.yaml", "stream-smoke"): "vram-gb-8",
+    ("ci-stream-visual-e2e.yaml", "stream-visual-e2e"): "vram-gb-8",
+    ("ci-headless-smoke.yaml", "headless-smoke"): "vram-gb-1",
+    ("ci-official-native-python.yaml", "core-official-nativepython"): "vram-gb-16",
+}
+
+
 _CALLERS = {(file, job_id): job for file, job_id, job in gpu_reusable_jobs(_WORKFLOWS)}
 _caller_cases = pytest.mark.parametrize(
     "caller", _CALLERS, ids=["/".join(key) for key in _CALLERS]
@@ -44,7 +64,12 @@ def test_gpu_runner_labels(caller):
 
     vram = [label for label in labels if label.startswith("vram-gb-")]
     assert len(vram) == 1, f"expected exactly one VRAM label, found {vram!r}"
-    assert re.fullmatch(r"vram-gb-(1|2|4|8|16|32|all)", vram[0])
+    assert re.fullmatch(r"vram-gb-(1|2|4|8|16|32|64|128|all)", vram[0])
+    assert vram[0] == _EXPECTED_VRAM[caller]
+
+
+def test_expected_vram_covers_expected_callers():
+    assert set(_EXPECTED_VRAM) == _EXPECTED_CALLERS
 
 
 @_caller_cases
