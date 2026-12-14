@@ -18,6 +18,7 @@ SCOPED = {
     "gui-unit": "gui",
     "headless-unit": "headless",
     "gui-runtime": "gui",
+    "gui-readme-acceptance": "gui",
     **dict.fromkeys(CORE_GPU_PARTS, "core"),
     "core-official-nativepython": "core",
     "core-build": "build",

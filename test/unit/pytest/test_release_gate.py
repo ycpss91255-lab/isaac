@@ -84,7 +84,7 @@ def test_docs_unit_runs_the_readme_install_and_setup(jobs):
 
 
 @pytest.mark.parametrize("name", [
-    *CORE_GPU_PARTS, "gui-runtime", "core-official-nativepython",
+    *CORE_GPU_PARTS, "gui-runtime", "gui-readme-acceptance", "core-official-nativepython",
     "stream-smoke", "stream-visual-e2e", "headless-smoke",
 ])
 def test_cold_flag_reaches_gpu_script_env(jobs, name):

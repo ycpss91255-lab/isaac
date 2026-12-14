@@ -9,7 +9,7 @@ _GPU_JOBS = {
     "gui-runtime", "core-gpu", "core-gpu-startuptests", "core-gpu-pythontests-asset",
     "core-gpu-pythontests-core", "core-gpu-pythontests-sensors",
     "core-official-nativepython", "headless-smoke", "stream-smoke",
-    "stream-visual-e2e", "headless-readme-acceptance",
+    "stream-visual-e2e", "headless-readme-acceptance", "gui-readme-acceptance",
 }
 
 _RELEASE_JOBS = _GPU_JOBS | {
