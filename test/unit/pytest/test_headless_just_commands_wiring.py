@@ -88,6 +88,16 @@ def test_the_ci_script_launches_scenes_through_just():
     assert not re.search(r"(?m)^[ \t]*[^#\s].*\brun_scene\.py\b", source)
 
 
+def test_failed_run_saves_each_project_containers_logs_before_teardown():
+    cleanup = _script().split("cleanup() {", 1)[1].split("\n}", 1)[0]
+    before_teardown = cleanup.split("kill -KILL", 1)[0]
+    assert re.search(r"if \(\( result != 0 \)\); then", before_teardown)
+    assert 'docker ps -a --filter "label=com.docker.compose.project=$project"' in before_teardown
+    assert "--format '{{.Names}}'" in before_teardown
+    assert 'docker logs "$container" >"$artifacts/$container.log" 2>&1' in before_teardown
+    assert "trap cleanup EXIT" in _script()
+
+
 def test_remote_scene_loads_the_http_fixture_and_plays():
     source = _script()
     assert _read(_HTTP_FIXTURE).startswith("#usda 1.0\n")

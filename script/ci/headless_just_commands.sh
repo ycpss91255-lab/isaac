@@ -14,6 +14,12 @@ http_pid=''
 
 cleanup() {
   local result=$?
+  local container
+  if (( result != 0 )); then
+    while IFS= read -r container; do
+      docker logs "$container" >"$artifacts/$container.log" 2>&1 || true
+    done < <(docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}}')
+  fi
   if [[ -n "$foreground_pid" ]]; then
     kill -KILL -- "-$foreground_pid" 2>/dev/null || true
     wait "$foreground_pid" 2>/dev/null || true
