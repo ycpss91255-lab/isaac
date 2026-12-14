@@ -181,7 +181,7 @@ Ctrl+D でシェルを終了します。シェルでコマンドを実行でき�
 just test hosted
 ```
 
-[テストと GPU 検証](test/TEST.md) · [運用とドライバーのリファレンス](operations.ja.md)
+[テストと GPU 検証](test/TEST.md) · [ユーザーコマンドと CI の検証状況](test/COMMANDS.md) · [運用とドライバーのリファレンス](operations.ja.md)
 
 ## NVIDIA 公式コンテナとの違い
 

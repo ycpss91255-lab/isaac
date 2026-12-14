@@ -255,6 +255,8 @@ Kit は実行時の状態を `${WS_PATH}/isaac-sim/` に保存します。`.env.
 
 RC タグ（`vX.Y.Z-rcN`）またはパッチタグ（`vX.Y.Z`、Z > 0）を push すると、全 CI グループが実行され、GPU ジョブに `ISAAC_CI_COLD_CACHE=1` が渡されます。公開には `stream-visual-e2e` を含む `gate` の全ジョブの成功が必要です。結果の欠落やスキップがあれば公開を停止します。
 
+Pull request とマージキューでは GPU ジョブを実行しません。これらのイベントでは `gate` は hosted ジョブのみを判定し、GPU ジョブは方針によるスキップとして一覧表示します。main への push とリリースタグでは GPU ジョブを実行し、`gate` はその成功を必須とします。GPU 関連パスを変更する PR にはローカルの GPU 実行結果を添付してください（isaac#858）。
+
 Kit は `isaac-sim/documents/Kit/shared/screenshots` がまだ存在しない場合、mode 000 で作成する。`init_isaac_dirs.sh` はこれを 0755 で事前作成し、mode 000 になっているものは修復する。
 
 container は health status を報告しない（`HEALTHCHECK NONE`）。NGC base image の check は Kit log を `App is loaded` で grep するが、これらの container は設計上 Kit なしで idle するため、すべて `unhealthy` と判定されていた。

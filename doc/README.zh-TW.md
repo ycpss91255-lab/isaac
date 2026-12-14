@@ -181,7 +181,7 @@ just docker exec bash
 just test hosted
 ```
 
-[測試與 GPU 驗證](test/TEST.md) · [維運與 driver 參考](operations.zh-TW.md)
+[測試與 GPU 驗證](test/TEST.md) · [使用者指令與 CI 覆蓋](test/COMMANDS.md) · [維運與 driver 參考](operations.zh-TW.md)
 
 ## 與 NVIDIA 官方容器的差異
 
