@@ -76,11 +76,14 @@ def test_each_gate_is_required(stats_change, rtc_change, passes):
     "background, highlight, highlighted, require_red, passes",
     [
         (2, 120, 26, False, True),
+        (0, 98, 10, False, True),
         (0, 0, 0, False, False),
         (0, 20, 5, False, False),
         (2, 120, 26, True, False),
+        (0, 98, 10, True, False),
     ],
-    ids=["idle-stage", "all-black", "nearly-black", "idle-stage-requires-red"],
+    ids=["idle-stage", "clean-host-hud-only", "all-black", "nearly-black",
+         "idle-stage-requires-red", "clean-host-hud-only-requires-red"],
 )
 def test_sparse_frame_verdict(background, highlight, highlighted, require_red, passes):
     # Each group of seven pixels contributes one luma sample.
@@ -97,14 +100,14 @@ def test_sparse_frame_verdict(background, highlight, highlighted, require_red, p
     "stats_change, passes",
     [
         ({}, True),
-        ({"meanLuma": 0.99}, False),
+        ({"meanLuma": 0.19}, False),
         ({"maxLuma": 31.99}, False),
-        ({"brightFraction": 0.0099}, False),
+        ({"brightFraction": 0.0049}, False),
     ],
     ids=["at-all-thresholds", "dim-mean", "dim-peak", "too-few-bright"],
 )
 def test_idle_stage_thresholds(stats_change, passes):
-    stats = dict(meanLuma=1, maxLuma=32, brightFraction=0.01, redFraction=0)
+    stats = dict(meanLuma=0.2, maxLuma=32, brightFraction=0.005, redFraction=0)
     assert _passes(_verdict(), {**stats, **stats_change}, require_red=False) is passes
 
 

@@ -342,7 +342,8 @@ def test_readme_sessions_open_the_advertised_urls_and_stop_the_reapable_project(
     second = "http://192.0.2.18:49123"
     stop = "just docker stop"
     expected = [
-        setup, apply, build, launch, f"launch {project}", f"http 200 {first}",
+        setup, "just docker setup set --local deploy.gpu_mode force", apply, build,
+        launch, f"launch {project}", f"http 200 {first}",
         f"browser 0 {first}", stop,
         *(["occupy 5173"] if case == "good" else []),
         launch, f"launch {project}", f"http 200 {second}",

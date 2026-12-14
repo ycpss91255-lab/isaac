@@ -23,10 +23,10 @@ def pixel_stats(rgba):
 
 
 def frame_passes(stats, *, connected, tracks, video_width, require_red=True):
-    # The idle Isaac stage has dark grid lines and axes on black (meanLuma ~1.5),
-    # so the non-red probe accepts a lower mean and fewer bright pixels.
-    min_mean_luma = 8 if require_red else 1
-    min_bright_fraction = 0.1 if require_red else 0.01
+    # Clean hosts draw only HUD text (meanLuma ~0.45, brightFraction ~0.0105).
+    # Warm hosts also draw a grid (meanLuma ~1.57). Its presence must not decide the verdict.
+    min_mean_luma = 8 if require_red else 0.2
+    min_bright_fraction = 0.1 if require_red else 0.005
     return (connected and tracks > 0 and video_width > 0
             and stats["meanLuma"] >= min_mean_luma and stats["maxLuma"] >= 32
             and stats["brightFraction"] >= min_bright_fraction
