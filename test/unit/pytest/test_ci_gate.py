@@ -178,3 +178,10 @@ def test_cli_without_needs_json_exits_2():
         check=False,
     )
     assert result.returncode == 2
+
+
+def test_main_identifies_failed_hosted_job(gate, monkeypatch, capsys):
+    monkeypatch.setenv("NEEDS_JSON", json.dumps(_needs(changes="success", **{"core-unit": "cancelled"})))
+    monkeypatch.setenv("EVENT_NAME", "pull_request")
+    assert gate.main() == 1
+    assert "FAIL core-unit: cancelled" in capsys.readouterr().out.splitlines()

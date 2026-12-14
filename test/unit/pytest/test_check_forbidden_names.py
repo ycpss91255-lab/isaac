@@ -141,3 +141,15 @@ def test_core_unit_runs_forbidden_names_scan_immediately_after_stale_naming():
     guard = steps[stale + 1]
     assert guard.get("run", "").strip() == f"python3 {SCRIPT} --allow-unset"
     assert guard.get("env", {}).get("FORBIDDEN_NAMES") == "${{ secrets.FORBIDDEN_NAMES }}"
+
+
+def test_scanner_treats_metacharacters_as_literal_names(checkout, monkeypatch, load_ci_script, capsys):
+    scanner = load_ci_script("check_forbidden_names.py")
+    path = checkout / "tracked notes.txt"
+    monkeypatch.setenv("FORBIDDEN_NAMES", "Example.Name")
+    monkeypatch.setattr(sys, "argv", [SCRIPT, str(checkout)])
+    path.write_text("exampleXname\n")
+    assert scanner.main() == 0
+    path.write_text("exampleXname\nEXAMPLE.NAME\n")
+    assert scanner.main() == 1
+    assert capsys.readouterr().out.splitlines() == ["tracked notes.txt:2 (pattern 1)"]

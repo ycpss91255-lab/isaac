@@ -35,6 +35,19 @@ while (( $# > 0 )); do
   esac
   shift
 done
+case "${HOSTED_COVERAGE:-}" in
+  "") ;;
+  off)
+    if [[ -z "${GROUP}" ]]; then
+      echo "error: HOSTED_COVERAGE=off is only for --group probe runs" >&2
+      exit 2
+    fi
+    ;;
+  *)
+    echo "error: HOSTED_COVERAGE must be empty or off" >&2
+    exit 2
+    ;;
+esac
 if [[ -n "${BADGE_VERSION}" && ( -n "${GROUP}" || "${MODE}" == "gpu" ) ]]; then
   echo "error: --coverage-badge requires the full hosted suite" >&2
   exit 2
@@ -166,10 +179,12 @@ echo "hosted-unit baseline = ${baseline}"
 
 RUN_AS="$(id -u):$(id -g)"
 PYTEST_SELECT=""
-PYTEST_COV="--cov=isaac_devkit --cov-report=term-missing --cov-fail-under=80"
+PYTEST_COV="--cov=isaac_devkit --cov=/w/script/ci --cov-report=term-missing --cov-fail-under=80"
 if [[ -n "${GROUP}" ]]; then
   PYTEST_SELECT="-m ${GROUP}"
-  [[ "${GROUP}" == "core" ]] || PYTEST_COV=""
+  if [[ "${GROUP}" != "core" || "${HOSTED_COVERAGE:-}" == "off" ]]; then
+    PYTEST_COV=""
+  fi
 fi
 badge_env=()
 if [[ -n "${BADGE_VERSION}" ]]; then

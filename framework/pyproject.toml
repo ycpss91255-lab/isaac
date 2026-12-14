@@ -29,6 +29,7 @@ banned-module-level-imports = ["omni", "pxr", "isaacsim"]
 source = ["isaac_devkit"]
 
 [tool.coverage.report]
+include_namespace_packages = true
 exclude_also = [
     "if __name__ == .__main__.:",
     "def build_scene\\(",

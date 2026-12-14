@@ -400,3 +400,18 @@ def test_cli_pr_compares_baseline_at_both_revisions(tmp_path, head, expected):
     assert result.returncode == 0, result.stderr
     lines = dict(line.split("=", 1) for line in result.stdout.splitlines())
     assert lines["groups"] == expected
+
+
+@pytest.mark.parametrize(("ref", "lane", "promotion", "cold_cache"), [
+    ("refs/tags/v1.2.0", "formal", "true", "0"),
+    ("refs/tags/v1.2.0-rc1", "full", "false", "1"),
+])
+def test_release_scope_emits_lane_and_cache_policy(cg, monkeypatch, capsys, ref, lane, promotion, cold_cache):
+    monkeypatch.setenv("EVENT_NAME", "push")
+    monkeypatch.setenv("GITHUB_REF", ref)
+    assert cg.main() == 0
+    outputs = dict(line.split("=", 1) for line in capsys.readouterr().out.splitlines())
+    assert outputs["release_lane"] == lane
+    assert outputs["promotion"] == promotion
+    assert outputs["cold_cache"] == cold_cache
+    assert outputs["groups"] == ("" if lane == "formal" else ",".join(ALL))
