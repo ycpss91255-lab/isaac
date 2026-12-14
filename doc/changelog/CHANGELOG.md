@@ -7,6 +7,10 @@
 - 新增 GPU 驗收工作 `stream-readme-acceptance`，依 README 建置並啟動 WebRTC 串流，驗證印出的網址回傳 HTTP 200、瀏覽器收到非全黑的影格、5173 被占用時改用可開啟的備用埠，以及 `just docker stop` 移除檢視器與串流容器。閒置影格的判定不再依賴地面格線，全新主機上只顯示 HUD 文字的影格也能通過。成功與失敗時均上傳執行紀錄與已產生的瀏覽器截圖（isaac#830）。
 - 新增 `script/ci/upstream_watch.py` 與 `bot-upstream-watch.yaml`：每天（UTC 00:00）掃描帶 `upstream` 標籤的開啟中 issue，對照內文 `Upstream:` 行指向的 NVIDIA 官方 issue，有新留言、狀態或標籤變化、連到 PR 或 commit 時，在本地 issue 留一則 zh-TW 摘要。只需 `issues: write` 權限，不會回覆官方、不會關閉或編輯 issue，也可用 `dry_run` 手動預覽。說明見 `doc/upstream-watch.md`。Hosted 基準由 1444 增至 1494，core 由 1171 增至 1221（isaac#838）。
 
+### Changed
+
+- PR 與合併佇列略過 12 個 GPU 作業，`gate` 會逐項列出略過原因，並繼續檢查 hosted 作業。推送至 main 或推送版本標籤時，CI 依範圍執行 GPU 作業。完整發布驗證仍要求所有作業成功（isaac#858）。
+
 ## [1.0.0] - TBD
 
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。

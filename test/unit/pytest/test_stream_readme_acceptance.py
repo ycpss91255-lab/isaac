@@ -35,7 +35,7 @@ def test_gpu_job_runs_the_acceptance_script_and_keeps_success_evidence(jobs):
     )
 
 
-def test_job_runs_for_same_repo_stream_prs_and_full_releases(jobs):
+def test_job_runs_on_stream_pushes_and_full_releases_but_not_prs(jobs):
     job = jobs[_JOB]
     expected = jobs["headless-readme-acceptance"]["if"].replace(
         "outputs.headless", "outputs.stream"

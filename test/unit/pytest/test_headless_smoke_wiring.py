@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from gpu_pin import GPU_EVENT_GUARD
 
 pytestmark = pytest.mark.headless
 
@@ -34,12 +35,11 @@ def test_the_smoke_workflow_is_callable_and_manually_dispatchable():
     assert "schedule" not in triggers
 
 
-def test_main_runs_the_smoke_for_the_headless_group_with_the_fork_guard():
+def test_main_runs_the_scoped_headless_smoke_outside_pr_and_merge_group():
     cfg = _load("main.yaml")["jobs"]["headless-smoke"]
     assert cfg["uses"] == "./.github/workflows/ci-headless-smoke.yaml"
-    assert "needs.changes.outputs.headless == 'true'" in str(cfg["if"])
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in str(
-        cfg["if"]
+    assert " ".join(cfg["if"].split()) == (
+        f"needs.changes.outputs.headless == 'true' && {GPU_EVENT_GUARD}"
     )
 
 
@@ -73,7 +73,7 @@ def test_full_release_gate_requires_readme_runtime_acceptance():
     acceptance = jobs.get("headless-readme-acceptance")
     assert acceptance is not None, "RC CI must exercise the README from an extracted release archive"
     assert "headless-readme-acceptance" in jobs["gate"]["needs"]
-    assert "release_lane == 'full'" in acceptance["if"]
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in acceptance["if"]
-    gate = (_ROOT / "script/ci/gate_result.py").read_text()
-    assert '"headless-readme-acceptance"' in gate, "A skipped RC acceptance job must fail the gate"
+    assert " ".join(acceptance["if"].split()) == (
+        "needs.changes.outputs.release_lane == 'full' || "
+        f"({GPU_EVENT_GUARD} && needs.changes.outputs.headless == 'true')"
+    )
