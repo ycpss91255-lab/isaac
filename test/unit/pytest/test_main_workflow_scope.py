@@ -1,9 +1,10 @@
 import re
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import pytest
 import yaml
-from gpu_pin import CORE_GPU_PARTS
+from gpu_pin import CORE_GPU_PARTS, GPU_EVENT_GUARD, GPU_JOBS, GPU_REUSABLE_PATH
 
 pytestmark = pytest.mark.core
 
@@ -129,11 +130,12 @@ def test_gate_needs_every_other_job_and_runs_always(jobs):
     assert _condition(gate) == "always()"
 
 
-def test_gate_runs_the_gate_script_with_needs_json(jobs):
-    steps = jobs["gate"]["steps"]
-    text = yaml.safe_dump(steps)
-    assert "script/ci/gate_result.py" in text
-    assert "toJSON(needs)" in text
+def test_gate_passes_needs_and_event_to_gate_script(jobs):
+    gate = jobs["gate"]
+    step = next(step for step in gate["steps"] if "script/ci/gate_result.py" in step.get("run", ""))
+    env = {**gate.get("env", {}), **step.get("env", {})}
+    assert env["NEEDS_JSON"] == "${{ toJSON(needs) }}"
+    assert env.get("EVENT_NAME") == "${{ github.event_name }}"
 
 
 @pytest.mark.parametrize("job", sorted(SCOPED))
@@ -142,15 +144,22 @@ def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
     needs = cfg["needs"] if isinstance(cfg["needs"], list) else [cfg["needs"]]
     assert "changes" in needs
     expected = f"needs.changes.outputs.{SCOPED[job]} == 'true'"
-    if job in {
-        *CORE_GPU_PARTS, "core-official-nativepython", "stream-smoke",
-        "stream-visual-e2e", "headless-smoke", "gui-runtime",
-    }:
-        expected += (
-            " && (github.event_name != 'pull_request' || "
-            "github.event.pull_request.head.repo.full_name == github.repository)"
-        )
+    if job in GPU_JOBS:
+        expected += f" && {GPU_EVENT_GUARD}"
     assert _condition(cfg) == expected
+
+
+def test_only_gpu_workflow_callers_have_the_event_guard(jobs):
+    gpu_callers = {
+        name for name, job in jobs.items()
+        if job.get("uses", "").partition("@")[0] == GPU_REUSABLE_PATH
+        or fnmatchcase(job.get("uses", ""), "./.github/workflows/ci-*.yaml")
+    }
+    assert gpu_callers == GPU_JOBS
+    for name in sorted(gpu_callers):
+        assert GPU_EVENT_GUARD in _condition(jobs[name]), name
+    for name in SCOPED.keys() - gpu_callers:
+        assert "github.event" not in _condition(jobs[name]), name
 
 
 def test_headless_unit_runs_the_hosted_group_before_smoke(jobs):
@@ -167,18 +176,12 @@ def test_stream_smoke_is_a_stream_group_job_that_waits_for_stream_unit(jobs):
     cfg = jobs["stream-smoke"]
     assert "stream-unit" in cfg["needs"]
     assert cfg["uses"] == "./.github/workflows/ci-stream-smoke.yaml"
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in str(
-        cfg["if"]
-    )
 
 
 @pytest.mark.parametrize("job", CORE_GPU_PARTS)
-def test_gpu_job_waits_for_core_unit_and_keeps_the_fork_guard(jobs, job):
+def test_gpu_job_waits_for_core_unit(jobs, job):
     cfg = jobs[job]
     assert sorted(cfg["needs"]) == ["changes", "core-unit"]
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in str(
-        cfg["if"]
-    )
 
 
 def test_build_receives_the_selected_stages_and_bats_skip(jobs):
