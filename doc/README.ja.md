@@ -179,7 +179,7 @@ just test hosted
 
 GPU CI では `just run stream` を実行し、表示されたビューアーの URL が HTTP 200 を返し、真っ黒ではない映像フレームが届くことを確認します。次にポート 5173 を使用中にして再起動し、代替 URL でも HTTP 200 が返ることを確認します。各起動後に `just docker stop` を実行し、ビューアーとストリームの両コンテナが削除されたことを確認します。
 
-[テストと GPU 検証](test/TEST.md) · [運用とドライバーのリファレンス](operations.ja.md)
+[テストと GPU 検証](test/TEST.md) · [ユーザーコマンドと CI の検証状況](test/COMMANDS.md) · [運用とドライバーのリファレンス](operations.ja.md)
 
 ## NVIDIA 公式コンテナとの違い
 

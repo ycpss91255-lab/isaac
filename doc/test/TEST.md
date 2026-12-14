@@ -1,12 +1,14 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1580 tests**.
+**260 tests** total (bats). Hosted pytest collects **1598 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
 In the test container, run `/isaac-sim/python.sh -m pytest --fixtures -v test/unit/pytest/` to find the file and line where each hosted fixture is defined.
+
+The [user command table](COMMANDS.md) links each covered command to its CI workflow and records known gaps. Edit `doc/test/commands.toml` and run `python3 script/ci/commands_table.py --write` to regenerate it.
 
 ## Tests by group (isaac#434)
 
@@ -20,7 +22,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 | gui | 0 | 8 | 1 | 9 |
 | stream | 126 | 100 | 0 | 226 |
 | headless | 13 | 7 | 0 | 20 |
-| docs | 0 | 194 | 0 | 194 |
+| docs | 0 | 212 | 0 | 212 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the seven wiring tests by node ID. Both the GPU boot check (#461) and `gate` depend on this hosted job.
 
@@ -633,6 +635,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_install_plugins.py` | 7 | `core`. Checks empty plugin configurations, tagged installs from local Git repositories and cleanup after installation failures. |
 | `test_first_launch_just.py` | 2 | `core`. Checks that the recipe calls the slug helper and contains no `sha256sum`. Runs the recipe and its `isolate` alias twice each and checks both persisted names, the absence of the isolation comment and preservation of unrelated settings. Checks that stream uses the generated Compose project before starting the installed Kit launcher. |
+| `test_commands_table.py` | 18 | `docs`. Checks command and hook coverage, rejects unknown local recipes, and checks public Dockerfile stage coverage. Also checks CI job resolution, deterministic regeneration, drift detection, contributor guidance and links from all four READMEs and this guide (#836). |
 | `test_first_launch_docs.py` | 44 | `docs`. Checks that all four READMEs list `python3` in the host prerequisites when a just recipe invokes it. Also checks that each README lists `curl`, explains `--force` for a mismatched just, names the NGC base image, and describes the no-`DISPLAY` GUI, busy port 5173, `just test` default and Ctrl+C exit 130 behavior (#775). Also checks four-language parity, just recipe expansion and launch order, scenario navigation and repository links, badges and EULA defaults. Checks each README against consent defaults in `setup.toml` and requires it to mention `PRIVACY_CONSENT` when unset. Synthetic cases verify that adding a consent default requires documenting its exact value (isaac#794). Checks the clone and cd instructions, the Nova Carter section and its contents link, the identical headless commands with the official USD URL and all six output kinds, and the absence of tracked Nova Carter assets (isaac#810). |
 | `test_coverage_badge.py` | 3 | `core`. Verifies the visible release version and measured percentage against a pytest-cov report, and rejects GPU and group-only badge runs. |
 | `test_readme_container_permissions.py` | 4 | `docs`. Checks that each operations guide explains the local privilege override in its container permissions section (isaac#549). |
