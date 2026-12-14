@@ -22,6 +22,7 @@ SCOPED = {
     "stream-smoke": "stream",
     "stream-visual-e2e": "stream",
     "headless-smoke": "headless",
+    "headless-just-commands": "headless",
 }
 
 
@@ -144,7 +145,7 @@ def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
     expected = f"needs.changes.outputs.{SCOPED[job]} == 'true'"
     if job in {
         *CORE_GPU_PARTS, "core-official-nativepython", "stream-smoke",
-        "stream-visual-e2e", "headless-smoke", "gui-runtime",
+        "stream-visual-e2e", "headless-smoke", "headless-just-commands", "gui-runtime",
     }:
         expected += (
             " && (github.event_name != 'pull_request' || "

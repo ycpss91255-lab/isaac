@@ -1,6 +1,6 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1498 tests**.
+**260 tests** total (bats). Hosted pytest collects **1516 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,13 +16,13 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 121 | 1224 | 57 | 1402 |
+| core | 121 | 1227 | 57 | 1405 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 126 | 65 | 0 | 191 |
-| headless | 13 | 7 | 0 | 20 |
+| headless | 13 | 22 | 0 | 35 |
 | docs | 0 | 194 | 0 | 194 |
 
-The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the seven wiring tests by node ID. Both the GPU boot check (#461) and `gate` depend on this hosted job.
+The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 22 wiring tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
 
 Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k scene_summary` in the hosted test container to check the single startup line against a stage with two articulation roots and a stage without a default prim. The cases check the USD path, prim counts and timeline state after warm-up.
 
@@ -37,6 +37,37 @@ Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k physics_variant_w
 Run `python -m pytest test/unit/pytest/test_run_scene.py -k ground` in the hosted test container to check the CLI with and without `--ground`, collider paths, placement in stage units, and preservation of the source USD.
 
 The core hosted shell startup test applies both configuration layers to a temporary home and starts interactive Bash. It checks that a drop-in sets a shell variable and that the legacy `swc` function is absent.
+
+## Headless just command acceptance (#834)
+
+The GPU job runs the commands below in a fresh release tree. It checks the missing-container error, playback of the percent-encoded HTTP fixture, the stage-open error for a missing URL, and the USD passed to the custom driver. The stream lifecycle checks `-vv` hook traces and verifies that the viewer shares the run-scoped Compose project label. A failed run uses the plain stop command for cleanup.
+
+```bash
+just setup slug
+just docker setup set --local project.name "$project"
+just docker setup set --local deploy.gpu_mode force
+just docker setup apply
+just run scene "$usd"
+just docker build -t headless
+just docker run -t headless -d
+just docker exec -T -t headless env PYTHONUNBUFFERED=1 bash -s >"$artifacts/http.log" 2>&1 <<'HTTP' &
+python3 -m http.server --bind 127.0.0.1 --directory test/fixtures/readme-models 0
+HTTP
+just run scene "$remote_url"
+just run scene "$unreachable_url"
+just run scene "$usd" --driver test/fixtures/headless_just_driver.py
+just docker build -t stream -vv
+just docker exec -T -t headless python3 - >"$scratch/viewer-port" <<'PY'
+import socket
+
+with socket.socket() as sock:
+    sock.bind(("0.0.0.0", 0))
+    print(sock.getsockname()[1])
+PY
+just docker run -t stream -d -vv
+just docker stop -vv
+just docker stop
+```
 
 ## Local pre-push timing (#672)
 
@@ -61,7 +92,7 @@ worktree creation, Docker startup, dependency installation and cleanup.
 On a tag push such as `v1.2.0-rc1` or `v1.2.3`, inspect the following results before release:
 
 - `changes` selects all five groups. The docs, core, GUI, stream and headless hosted jobs and the full stage build with Bats succeed.
-- GUI runtime, headless smoke, GPU pytest and the UID matrix succeed. The official startup, asset/deprecated, core, sensors and native Python suites succeed.
+- GUI runtime, headless smoke, headless just command acceptance, GPU pytest and the UID matrix succeed. The official startup, asset/deprecated, core, sensors and native Python suites succeed.
 - Both `stream-smoke` and `stream-visual-e2e` succeed. Each GPU caller receives `ISAAC_CI_COLD_CACHE=1`. Jobs using the shared cache helper log `cache mode: cold`, start empty and preserve the seed. GUI already uses disposable container state.
 - `gate` reports success for every required result before `release` can run. A missing, skipped, cancelled or failed job blocks publication.
 
@@ -628,7 +659,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_local_checks.py` | 7 | `core` (#672). Local Git fixtures check docs, stream and shared changes, full hosted selection, and the receiving ref after successful or rejected pushes from a different checked-out branch. |
 | `test_gui_readiness.py` | 4 | `gui`. Waits for the Cube menu and both windows, and classifies each missing prerequisite as a readiness timeout. |
 | `test_gui_runtime_cleanup.py` | 4 | `gui`. Checks that success, run failure, SIGINT and SIGTERM preserve the expected exit status and remove only the two tags built by that run. |
-| `test_gpu_vram_labels.py` | 25 | `core`. Checks the eleven expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, `headless-readme-acceptance`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). Each caller must carry the VRAM tier expected from its measured peak, and only tiers the runner parses are allowed (isaac#818). |
+| `test_gpu_vram_labels.py` | 27 | `core`. Checks the 12 expected GPU workflow callers, including `headless-just-commands`, their runner labels and run-attempt cleanup filters, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). The new job uses the README acceptance tier pending a peak measurement (isaac#834). Only tiers the runner parses are allowed (isaac#818). |
 | `test_kit_timing.py` | 4 | `core`. Checks that every Kit runner in `test/integration/pytest/` times its boot, each boot counts once, file durations add up to the suite total, and the JSON report matches the terminal rows (isaac#527). |
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_install_plugins.py` | 7 | `core`. Checks empty plugin configurations, tagged installs from local Git repositories and cleanup after installation failures. |
@@ -694,7 +725,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_stream_visual_probe.py` | 11 | Browser frame sampling, Chromium flags, session and timeout limits, Tier B alignment, and failure diagnostics. |
 | `test_stream_visual_verdict.py` | 12 | Pixel statistics, known-colour thresholds and WebRTC requirements. |
 | `test_stream_visual_wiring.py` | 5 | 驗證 stream 組觸發條件、GPU 工作流程、失敗時的產物上傳、必要檢查，以及容器清理篩選器只命中同一次執行與嘗試的容器。 |
-| `test_main_workflow_scope.py` | 41 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and calls `gate_result.py` with `toJSON(needs)`; the ten job outputs forward their matching scope-step values; each scoped job needs `changes` and checks its own flag; `docs-unit` checks the docs flag; all five core GPU jobs keep the fork guard and need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml`, needs `stream-unit` and has the same fork guard; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks, and the job conditions admit every job through `gate` while reserving `release` for tags (isaac#453). |
+| `test_main_workflow_scope.py` | 42 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and calls `gate_result.py` with `toJSON(needs)`; the ten job outputs forward their matching scope-step values; each scoped job, including `headless-just-commands`, needs `changes` and checks its own flag; `docs-unit` checks the docs flag; all five core GPU jobs keep the fork guard and need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml`, needs `stream-unit` and has the same fork guard; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks, and the job conditions admit every job through `gate` while reserving `release` for tags (isaac#453). |
 | `test_official_nativepython.py` | 16 | `core`. Scoped and manual GPU workflow, required CI gate, artifact upload, Docker network and mounts, the complete NVIDIA bucket, and failure propagation for JUnit, both examples and the driver launch probe (#437). Checks the step timeout and verifies that a timed-out case and its children are killed while the next case completes. Pins the 1500 s watchdog default in code and the test guide. Observes case output before allowing the case to exit and checks that both success and failure reach the runner (#558). |
 | `test_official_pythontests.py` | 24 | `core`. Checks per-part GPU workflow and artifact wiring, sequential bucket execution within a job, bucket selection by argument, and failure on Docker errors or failed, skipped, missing, malformed, or incomplete JUnit results. Also checks retained Kit logs, RTX regression coverage, and the actuator skip allowlist (isaac#438, #440). Exercises timeouts for a single requested bucket and for a bucket in a sequence, including container removal, cleanup warnings, and completion of later buckets. Checks that an empty or truncated JUnit report is replaced and that a valid failing report retains its cases when the timeout failure is appended. Verifies the documented bucket timeouts in this guide and the 600-second build and cleanup allowance for each job (#611). Checks all 14 sensor launchers to verify that only experimental RTX receives the tiled-data exclusion (isaac#637). Verifies that the sensors launcher sees the patched camera tests and that a source mismatch aborts the launch with an upstream reference (isaac#648). Checks that the core bucket runs when an official camera test file is missing. Checks that the sensors camera patch overlay is mounted from under the job working directory, not the system temporary directory or the uploaded report directory, and is removed afterwards (isaac#807). |
 | `test_camera_readiness_patch.py` | 6 | `core`. The CI prepare script rejects either modified upstream file before writing the overlay. The prepared tests stop polling when data arrives, exhaust 30 updates if point clouds or RGB/depth frames stay empty, enforce the original assertions and destroy the camera before stage closure. |
@@ -725,6 +756,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_repo_config.py` | 6 | `core`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. Verifies default EULA acceptance, the absence of telemetry consent from the default environment, and the absence of an SSH port declaration in the Dockerfile. |
 | `test_test_assets.py` | 15 | Checks the Isaac Sim 4.2 Jetbot and NVIDIA cube asset pins, adapter use of the fetch helper, hits, misses, offline errors and unknown names. Interrupted downloads leave the cache empty on both attempts. A corrupt cache triggers one download, and only a replacement with the expected digest takes its place. |
 | `test_headless_smoke_wiring.py` | 7 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. |
+| `test_headless_just_commands_wiring.py` | 15 | `headless`. Checks the literal scene and stream lifecycle commands, runtime evidence, workflow scope and gate, Compose cleanup label, and verbatim command list. |
 | `test_producer_stage_removed.py` | 25 | `docs`. Checks the retired stream producer across build stages, CI, tracked files and the four workspace guides. |
 
 ## test/integration/ — GPU integration
