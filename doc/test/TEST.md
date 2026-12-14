@@ -1,6 +1,6 @@
 # TEST.md
 
-**262 tests** total (bats). Hosted pytest collects **1788 tests**.
+**262 tests** total (bats). Hosted pytest collects **1954 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -22,7 +22,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 123 | 1364 | 57 | 1544 |
+| core | 123 | 1530 | 57 | 1710 |
 | gui | 0 | 26 | 1 | 27 |
 | stream | 126 | 103 | 0 | 229 |
 | headless | 13 | 48 | 0 | 61 |
@@ -772,6 +772,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_ci_gate.py` | 57 | `core`. The required-check summary job (isaac#434), `script/ci/gate_result.py`: success and skipped jobs pass; failure or cancelled fails; `changes` not succeeding fails even when everything else is skipped (nothing was checked); empty needs fails; CLI exit codes 0 / 1 / 2. Checks that the CLI reads `EVENT_NAME`, PR and merge queue runs report all 15 GPU jobs as skipped by policy even when results are missing or failed, and hosted failures still fail the gate. Pushes evaluate scoped GPU results, and a full release requires GPU success on every event (isaac#858). |
 | `test_release_promotion.py` | 14 | `core`. Checks which refs trigger promotion and whether the release tree matches the latest validated RC. |
 | `test_release_gate.py` | 33 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility and follow the cold-cache input through all direct and nested GPU calls. The gate CLI receives `EVENT_NAME=push` (isaac#858) and requires successful results from every job on a full release, including exclusive GPU timing, stream visual E2E (#673) and the headless hosted tests (#716). |
+| `test_release_gate_structure.py` | 166 | `core` (isaac#861). Parses `main.yaml` with a YAML parser and runs `script/ci/check_release_gates.py`: `release` must need `gate`, require `needs.gate.result == 'success'`, and carry no `continue-on-error` or `always()`; `gate` must need every other job (each of the 15 GPU jobs, including `core-gpu-perf`) and run `gate_result.py` as a single unconditional command (no extra lines, `||`, `;`, shell override or `exit`) with `NEEDS_JSON` and `EVENT_NAME` forwarded. The gate must be a top-level `&&` factor of `release.if` (`|| true`, `|| failure()`, negation and parenthesised alternatives all fail), and no upstream job may use `continue-on-error` or a job-level `failure()` condition. Each mutated workflow copy (dependency removed, bypass added) must fail the check, and the CLI exits 1 on a mutated file. |
 | `test_physics_engine.py` | 22 | `core`. Parses the loopback-only host sample and checks the default engine, Kit arguments for `physx` and `newton`, caller-over-file precedence, invalid choices, and active engine verification at startup. |
 | `test_host_config_docs.py` | 8 | `docs`. Parses the YAML examples in each localized operations guide and checks the Newton and UI overrides and all four port settings. Each guide also shows how to opt in to telemetry in the setup configuration. |
 | `test_stream_ui.py` | 17 | `stream`. Covers both picture modes, caller precedence, host-file fallback and invalid settings. Launches the smoke script against a Kit stand-in to check the picture selection, advertised endpoint and browser URL for default and per-host settings. |
