@@ -60,14 +60,15 @@ ci_needle = 'command.extend(("--ground", "--outputs", ",".join(OUTPUTS)))'
 [[command]]
 cmd = "just run scene https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d"
 provider = "isaac"
-triggers = "script/local/run/justfile.run 載入 README 的遠端 Nova Carter 模型"
-gap = ["#834"]
+triggers = "script/local/run/justfile.run 載入 README 的遠端 Nova Carter 模型（只驗證場景載入與 playing=True，不驗證六種輸出）"
+ci_needle = '-- "${readme_remote_command[@]}"'
+unverified = ["#834"]
 
 [[command]]
 cmd = "just run scene <usd> --driver <file.py>"
 provider = "isaac"
 triggers = "script/local/run/justfile.run 從指定的 Python 檔載入 IsaacDriver"
-gap = ["#834"]
+ci_needle = 'just run scene "$usd" --driver test/fixtures/headless_just_driver.py 2>&1'
 
 [[command]]
 cmd = "just docker build -t gui"
@@ -88,7 +89,7 @@ cmd = "just docker exec -t gui /isaac-sim/isaac-sim.sh"
 provider = "base"
 triggers = "Dockerfile stage gui 內啟動 Isaac Sim"
 base_ci = "base#3015"
-gap = ["#829"]
+ci_needle = 'bash -c "${desktop[2]}"'
 
 [[command]]
 cmd = "just docker build -t stream"
@@ -100,15 +101,15 @@ gap = ["#830"]
 [[command]]
 cmd = "just docker run -t stream -d"
 provider = "base"
-triggers = "script/hooks/pre/run.sh、Dockerfile stage stream、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer"
+triggers = "script/hooks/pre/run.sh、Dockerfile stage stream、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer（CI 實跑帶 -vv）"
 base_ci = "base#3015"
-gap = ["#830"]
+ci_needle = "just docker run -t stream -d -vv"
 
 [[command]]
 cmd = "just run stream"
 provider = "isaac"
 triggers = "script/local/run/justfile.run、script/hooks/pre/run.sh、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer"
-gap = ["#830"]
+ci_needle = "just run stream' /dev/null"
 
 [[command]]
 cmd = "just docker stop"
@@ -134,7 +135,8 @@ cmd = "just docker setup set --local environment.env_11 \"OMNICLIENT_HUB_MODE=di
 provider = "base"
 triggers = "在 setup.local.toml 關閉 OmniHub 快取"
 base_ci = "base#3014"
-gap = ["#833"]
+ci_needle = 'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"'
+unverified = ["#834"]
 
 [[command]]
 cmd = "just docker build"
@@ -147,7 +149,7 @@ cmd = "just docker build -t test"
 provider = "base"
 triggers = "script/hooks/pre/build.sh、Dockerfile stage devel-test"
 base_ci = "base acceptance.sh (self-test)"
-gap = ["#833"]
+ci_needle = 'just docker build -t "$STAGE"'
 
 [[command]]
 cmd = "just docker run -d"
@@ -166,7 +168,6 @@ ci_needle = "just docker exec bash -lc true"
 cmd = "just test"
 provider = "isaac"
 triggers = "script/local/test/justfile.test 預設執行 hosted"
-gap = ["#831"]
 
 [[command]]
 cmd = "just test hosted"
@@ -197,7 +198,6 @@ cmd = "just --list --list-submodules"
 provider = "base"
 triggers = "script/local/justfile.local 註冊的模組與指令"
 base_ci = "base mock/stub only, base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just docker"
@@ -218,14 +218,12 @@ cmd = "just docker start"
 provider = "base"
 triggers = "script/hooks/pre/build.sh、script/hooks/pre/run.sh、Dockerfile stage devel"
 base_ci = "base acceptance.sh (self-test)"
-gap = ["#834"]
 
 [[command]]
 cmd = "just docker run"
 provider = "base"
 triggers = "script/hooks/pre/run.sh、Dockerfile stage devel 前景容器"
 base_ci = "base acceptance.sh (self-test)"
-gap = ["#834"]
 
 [[command]]
 cmd = "just docker exec -T bash"

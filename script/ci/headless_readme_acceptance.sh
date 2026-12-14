@@ -59,7 +59,10 @@ stop_checkout
 fixture="$bundle/test/fixtures/readme-models"
 just docker setup add --local volumes.mount "$fixture:/models:ro"
 just docker setup set --local environment.env_10 "MODEL_PATH=/models"
+just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"
 just docker setup apply
+docker compose --env-file .env.generated --profile headless config --format json |
+  jq -e '.services.headless.environment | to_entries | any(.key=="OMNICLIENT_HUB_MODE" and .value=="disabled")'
 docker compose --env-file .env.generated --profile headless config --format json |
   jq -e --arg source "$fixture" '.services.headless.volumes | any(.source == $source and .target == "/models" and .read_only == true)'
 started=true

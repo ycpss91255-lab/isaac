@@ -17,18 +17,24 @@ BADGE = Path("doc/badge/coverage.svg")
 EXISTING_BADGE = "existing release badge\n"
 
 COMMANDS_BEFORE_BADGE = [
+    ["--list", "--list-submodules"],
     ["setup", "slug"],
     ["docker", "setup", "apply"],
     ["docker", "build"],
     ["docker", "run", "-d"],
     ["docker", "exec", "bash", "-lc", "true"],
     ["docker", "stop"],
+    ["test"],
     ["test", "hosted"],
 ]
 
 # These recipes let real just run in hosted pytest without a Docker daemon.
 JUSTFILES = {
-    "justfile": "mod setup 'setup.just'\nmod docker 'docker.just'\nmod test 'test.just'\n",
+    "justfile": ("mod setup 'setup.just'\nmod docker 'docker.just'\nmod test 'test.just'\n"
+                 "mod run 'run.just'\nmod base 'base.just'\nmod template 'template.just'\n"),
+    "run.just": "scene:\n    @true\nstream:\n    @true\n",
+    "base.just": "help:\n    @true\n",
+    "template.just": "help:\n    @true\n",
     "setup.just": "slug:\n    @true\n",
     "docker.just": """\
 setup +args:
@@ -43,6 +49,8 @@ stop:
     @true
 """,
     "test.just": """\
+default:
+    @printf '%s\\n' "$README_CI_DEFAULT_LOG"
 hosted:
     @printf '%s\\n' "$README_CI_HOSTED_LOG"; exit "$README_CI_HOSTED_EXIT"
 coverage-badge version:
@@ -122,7 +130,7 @@ def test_test_guide_documents_the_readme_ci_job():
 
 
 def _run_acceptance(
-    tmp_path, *, readme=None, baseline=17, hosted_log=None, hosted_exit=0, write_badge=True,
+    tmp_path, *, readme=None, baseline=17, hosted_log=None, hosted_exit=0, default_log=None, write_badge=True,
 ):
     assert (ROOT / SCRIPT).is_file(), f"CI entry point is missing: {SCRIPT}"
     just = shutil.which("just")
@@ -162,6 +170,9 @@ def _run_acceptance(
             "DOCKER_HOST": f"unix://{tmp_path / 'no-docker.sock'}",
             "README_CI_REAL_JUST": str(Path(just).absolute()),
             "README_CI_CALLS": str(calls_file),
+            "README_CI_DEFAULT_LOG": (
+                f"hosted-unit collected = {baseline}" if default_log is None else default_log
+            ),
             "README_CI_HOSTED_LOG": (
                 f"hosted-unit baseline = {baseline}\n"
                 + (f"hosted-unit collected = {baseline}" if hosted_log is None else hosted_log)
@@ -192,7 +203,7 @@ def test_acceptance_invokes_the_exact_commands_in_order_and_isolates_the_badge(t
 
 @pytest.mark.parametrize("missing", [
     "just docker build", "just docker run -d", "just docker exec bash",
-    "just test hosted", "just test coverage-badge",
+    "`just test`", "just test hosted", "just test coverage-badge",
 ])
 def test_acceptance_detects_commands_missing_from_development_section(tmp_path, missing):
     readme = (ROOT / "README.md").read_text()
@@ -204,7 +215,7 @@ def test_acceptance_detects_commands_missing_from_development_section(tmp_path, 
     changed += f"\n```bash\n{missing}\n```\n"
     result, _, _ = _run_acceptance(tmp_path, readme=changed)
     assert result.returncode != 0
-    assert missing in result.stdout + result.stderr
+    assert missing.strip("`") in result.stdout + result.stderr
 
 
 @pytest.mark.parametrize(("log", "exit_code"), [
@@ -224,3 +235,17 @@ def test_acceptance_rejects_successful_badge_command_without_new_file(tmp_path):
     assert calls[-1][1][:2] == ["test", "coverage-badge"]
     assert result.returncode != 0, result.stdout + result.stderr
     assert (checkout / BADGE).read_text() == EXISTING_BADGE
+
+
+def test_acceptance_rejects_wrong_default_collection_count(tmp_path):
+    result, _, calls = _run_acceptance(tmp_path, default_log="hosted-unit collected = 16")
+    assert [args for _, args in calls] == COMMANDS_BEFORE_BADGE
+    assert result.returncode != 0
+    assert "got 16" in result.stderr
+
+
+def test_acceptance_rejects_missing_recipe_in_listing(tmp_path, monkeypatch):
+    monkeypatch.setitem(JUSTFILES, "run.just", "stream:\n    @true\n")
+    result, _, calls = _run_acceptance(tmp_path)
+    assert [args for _, args in calls] == [["--list", "--list-submodules"]]
+    assert result.returncode != 0

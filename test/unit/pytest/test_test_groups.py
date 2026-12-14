@@ -306,3 +306,34 @@ def test_test_md_has_one_hosted_count_summary(tg):
     ]
     assert "Live collected = 299" not in document
     assert "ratchets to **513**" not in document
+
+
+def _collected_per_file():
+    """Count the tests pytest really collects in each hosted unit file."""
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", str(_PYTEST_DIRS[0]), "--collect-only", "-q",
+         "-p", "no:cacheprovider"],
+        capture_output=True, text=True, cwd=_REPO_ROOT, check=False,
+    )
+    counts = {}
+    for line in result.stdout.splitlines():
+        if "::" in line:
+            name = Path(line.split("::", 1)[0]).name
+            counts[name] = counts.get(name, 0) + 1
+    return counts
+
+
+def _test_md_hosted_rows():
+    document = _TEST_MD.read_text(encoding="utf-8")
+    section = document.split("## test/unit/pytest/", 1)[1].split("\n## ", 1)[0]
+    return {
+        m.group(1): int(m.group(2))
+        for m in re.finditer(r"^\| `(test_[^`]+\.py)` \| (\d+) \|", section, re.M)
+    }
+
+
+def test_test_md_per_file_counts_match_what_pytest_collects():
+    collected = _collected_per_file()
+    rows = _test_md_hosted_rows()
+    assert rows == collected
+    assert sum(rows.values()) == sum(collected.values())

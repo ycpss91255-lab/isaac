@@ -160,6 +160,23 @@ def test_base_command_inventory_includes_stage_and_setup_variants():
         assert any(cmd == prefix or cmd.startswith(prefix + " ") for cmd in rows), prefix
 
 
+def test_previously_missing_commands_have_ci_jobs():
+    nova_scene, = re.findall(r"^just run scene https://\S+/nova_carter\.usd .+$",
+                             (ROOT / "README.md").read_text(), re.MULTILINE)
+    rows = {row["cmd"]: row for row in commands()}
+    module = generator()
+    for cmd in (
+        nova_scene, "just run scene <usd> --driver <file.py>",
+        "just docker exec -t gui /isaac-sim/isaac-sim.sh", "just docker run -t stream -d",
+        "just run stream", "just docker start", "just docker build -t test",
+        'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"',
+        "just docker run", "just test", "just --list --list-submodules",
+    ):
+        row = rows[cmd]
+        assert "gap" not in row and "manual" not in row, cmd
+        assert module.ci_jobs_for(row.get("ci_needle", cmd)), cmd
+
+
 def write(root, path, content):
     path = root / path
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -283,6 +300,19 @@ def test_ci_matches_complete_command_tokens_in_the_owning_job(repo):
     assert status == "已實跑"
 
 
+@pytest.mark.parametrize("ending", [" >file", " <file", " &"])
+def test_ci_finds_redirected_and_background_commands(repo, ending):
+    write(repo, ".github/workflows/direct.yaml",
+          f"jobs:\n  demo:\n    steps:\n      - run: just demo build{ending}\n")
+    assert generator(repo).ci_jobs_for("just demo build") == ["[demo](../../.github/workflows/direct.yaml)"]
+
+
+def test_ci_rejects_a_word_prefix_before_redirection(repo):
+    write(repo, ".github/workflows/direct.yaml",
+          "jobs:\n  demo:\n    steps:\n      - run: just demo builder >file\n")
+    assert not generator(repo).ci_jobs_for("just demo build")
+
+
 def test_ci_follows_script_and_workflow_references_to_each_job(repo):
     write(repo, "script/ci/sub/shared.sh", "just demo build\n")
     write(repo, "script/ci/wrapper.sh", ". ./script/ci/sub/shared.sh\n")
@@ -385,3 +415,56 @@ def test_contributing_explains_recipe_coverage_under_ci_maintenance():
         and re.search(r"(?<!!)\[[^\]]+\]\(doc/test/COMMANDS\.md\)", section)
         for section in sections
     ), "維護 CI needs a subsection on running CI and updating the command table for new recipes"
+
+
+def test_nova_row_states_it_only_checks_scene_loading_and_ci_needle_lines_match_readme():
+    rows = {row["cmd"]: row for row in commands()}
+    nova, = [row for cmd, row in rows.items() if "nova_carter.usd" in cmd]
+    assert "不驗證六種輸出" in nova["triggers"]
+    assert "-vv" in rows["just docker run -t stream -d"]["triggers"]
+    script = (ROOT / "script/ci/stream_readme_acceptance.sh").read_text()
+    needle = rows["just run stream"]["ci_needle"].removesuffix(" /dev/null")
+    line, = [ln for ln in script.splitlines() if needle in ln]
+    assert f"script -qefc '{rows['just run stream']['cmd']}'" in line
+    assert rows["just run stream"]["cmd"] in (ROOT / "README.md").read_text().splitlines()
+
+
+def test_build_test_row_is_backed_by_a_test_stage_in_the_build_matrix():
+    import yaml
+
+    row, = [r for r in commands() if r["cmd"] == "just docker build -t test"]
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/ci-just-build-stages.yaml").read_text())
+    job, = [j for j in workflow["jobs"].values()
+            if any(step.get("run") == row["ci_needle"] for step in j["steps"])
+            and "stage" in j.get("strategy", {}).get("matrix", {})]
+    assert "test" in job["strategy"]["matrix"]["stage"]
+    assert any(step.get("env", {}).get("STAGE") == "${{ matrix.stage }}"
+               for step in job["steps"] if step.get("run") == row["ci_needle"])
+
+
+def test_rows_without_gpu_evidence_render_as_pending_not_as_run(repo):
+    write(repo, ".github/workflows/gpu.yaml", """
+        jobs:
+          gpu:
+            steps:
+              - run: just demo build
+    """)
+    module = generator(repo)
+    row = {"cmd": "just demo build", "provider": "isaac", "triggers": "x"}
+    assert module.coverage(row, module.CiIndex())[1] == "已實跑"
+    row["unverified"] = ["#834"]
+    jobs, status = module.coverage(row, module.CiIndex())
+    assert status == "已接線，待 GPU CI 驗證（#834）"
+    assert "gpu.yaml" in jobs
+
+
+def test_nova_and_env_11_rows_are_pending_until_gpu_ci_runs_them():
+    rows = {row["cmd"]: row for row in commands()}
+    pending = [row for cmd, row in rows.items()
+               if "nova_carter.usd" in cmd or "environment.env_11" in cmd]
+    assert len(pending) == 2
+    for row in pending:
+        assert row["unverified"] == ["#834"]
+    table = (ROOT / TABLE).read_text()
+    assert table.count("已接線，待 GPU CI 驗證（#834）") == 2
