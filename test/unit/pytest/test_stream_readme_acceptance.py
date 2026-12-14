@@ -156,6 +156,9 @@ if [[ "$CASE" == "http-201-${url##*:}" && ! -e "$STATE/replied-201" ]]; then
 fi
 echo "http $status $url" >> "$CALLS"
 kill -0 "$(cat "$STATE/session")"
+if [[ "$CASE" == session-dies-after-http && ! -e "$STATE/second" ]]; then
+  end-session
+fi
 # curl -f also succeeds for 201. Only a caller requesting the status sees it.
 case "$*" in *'%{http_code}'*|*'%{response_code}'*) echo "$status" ;; esac
 """
@@ -213,7 +216,9 @@ case "$1" in
     require_reap_label "$@"
     case "$*" in
       *" mcr.microsoft.com/playwright:"*)
+        echo "start playwright" >> "$CALLS"
         kill -0 "$(cat "$STATE/session")"
+        if [[ "$CASE" == session-dies-before-stop ]]; then end-session; fi
         while [[ "$1" != mcr.microsoft.com/playwright:* ]]; do
           case "$1" in
             -e) shift; export "$1" ;;
@@ -251,6 +256,20 @@ esac
 """
 
 
+# The driver checks the PID of script(1), which exits after the foreground just
+# command dies. Wait for both events before returning control to the driver.
+_RECORD_TERMINAL = r"""
+echo "$$" > "$STATE/terminal"
+exec "$REAL_SCRIPT" "$@"
+"""
+
+_END_SESSION = r"""
+kill "$(cat "$STATE/session")"
+terminal=$(cat "$STATE/terminal")
+while kill -0 "$terminal" 2>/dev/null; do sleep 0.01; done
+"""
+
+
 @pytest.fixture
 def run_acceptance(tmp_path):
     root = tmp_path / "checkout"
@@ -281,7 +300,8 @@ def bind(sock, address):
 socket.socket.bind = bind
 """)
     for name, body in (("just", _JUST), ("docker", _DOCKER), ("curl", _CURL),
-                       ("npm", "exit 0"), ("node", _NODE)):
+                       ("npm", "exit 0"), ("node", _NODE), ("script", _RECORD_TERMINAL),
+                       ("end-session", _END_SESSION)):
         path = bin_dir / name
         path.write_text("#!/usr/bin/env bash\nset -eu\n" + body)
         path.chmod(0o755)
@@ -295,6 +315,7 @@ socket.socket.bind = bind
             env=dict(PATH=f"{bin_dir}:{os.environ['PATH']}", HOME=str(tmp_path),
                      GITHUB_WORKSPACE=str(root), GITHUB_RUN_ID="428", GITHUB_RUN_ATTEMPT="3",
                      CALLS=str(calls), STATE=str(tmp_path), CASE=case, PYTHONPATH=str(bin_dir),
+                     REAL_SCRIPT=shutil.which("script"),
                      DOCKER_HOST="unix:///nonexistent-stream-readme-test.sock"),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
@@ -356,6 +377,20 @@ def test_probe_container_failure_fails_acceptance(run_acceptance):
     result, calls, _ = run_acceptance("probe-error")
     assert result.returncode != 0, result.stdout
     assert "node probe.mjs exit 37" in calls
+
+
+@pytest.mark.parametrize("case", ["session-dies-after-http", "session-dies-before-stop"])
+def test_acceptance_rejects_a_dead_session(run_acceptance, case):
+    result, calls, _ = run_acceptance(case)
+    assert "HTTP 200 http://192.0.2.17:5173" in result.stdout
+    if case == "session-dies-after-http":
+        assert "start playwright" not in calls, calls
+    else:
+        assert "node probe.mjs exit 0" in calls, calls
+    assert result.returncode != 0, result.stdout
+    # The EXIT trap still stops the project. stop_session must not reach its stop.
+    assert calls[-1] == "just docker stop", calls
+    assert "just docker stop" not in calls[:-1], calls
 
 
 @pytest.mark.parametrize("case,event", [
