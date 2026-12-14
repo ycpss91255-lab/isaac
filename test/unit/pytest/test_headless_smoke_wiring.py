@@ -66,3 +66,14 @@ def test_a_change_to_the_smoke_selects_the_headless_group():
         ".github/workflows/ci-headless-smoke.yaml",
     ):
         assert "headless" in module.classify(path), path
+
+
+def test_full_release_gate_requires_readme_runtime_acceptance():
+    jobs = _load("main.yaml")["jobs"]
+    acceptance = jobs.get("headless-readme-acceptance")
+    assert acceptance is not None, "RC CI must exercise the README from an extracted release archive"
+    assert "headless-readme-acceptance" in jobs["gate"]["needs"]
+    assert "release_lane == 'full'" in acceptance["if"]
+    assert "github.event.pull_request.head.repo.full_name == github.repository" in acceptance["if"]
+    gate = (_ROOT / "script/ci/gate_result.py").read_text()
+    assert '"headless-readme-acceptance"' in gate, "A skipped RC acceptance job must fail the gate"

@@ -12,6 +12,7 @@ _WORKFLOWS = _ROOT / ".github" / "workflows"
 _EXPECTED_CALLERS = {
     ("main.yaml", "core-gpu"),
     ("main.yaml", "gui-runtime"),
+    ("main.yaml", "headless-readme-acceptance"),
     ("main.yaml", "core-gpu-startuptests"),
     ("main.yaml", "core-gpu-pythontests-asset"),
     ("main.yaml", "core-gpu-pythontests-core"),
@@ -36,6 +37,8 @@ _EXPECTED_VRAM = {
     ("main.yaml", "core-gpu-pythontests-asset"): "vram-gb-2",
     ("main.yaml", "core-gpu-pythontests-core"): "vram-gb-8",
     ("main.yaml", "core-gpu-pythontests-sensors"): "vram-gb-16",
+    # isaac#823: declared before measurement (headless scene with an RGB camera); re-measure per isaac#818.
+    ("main.yaml", "headless-readme-acceptance"): "vram-gb-8",
     ("ci-stream-smoke.yaml", "stream-smoke"): "vram-gb-8",
     ("ci-stream-visual-e2e.yaml", "stream-visual-e2e"): "vram-gb-8",
     ("ci-headless-smoke.yaml", "headless-smoke"): "vram-gb-1",
