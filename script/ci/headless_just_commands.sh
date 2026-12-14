@@ -170,7 +170,7 @@ if just run scene "$unreachable_url" >"$artifacts/unreachable.log" 2>&1; then
   echo 'Expected the scene command to fail for the missing remote USD.' >&2
   exit 1
 fi
-grep -F "open_stage failed for $unreachable_url" "$artifacts/unreachable.log"
+grep -rF "open_stage failed for $unreachable_url" "$artifacts/unreachable.log" "$bundle/isaac-sim/kit/logs"
 
 timeout -k 30s 5m just run scene "$usd" --driver test/fixtures/headless_just_driver.py 2>&1 | tee "$artifacts/driver.log"
 grep -Fx "[headless_just_driver] usd=$usd" "$artifacts/driver.log"
