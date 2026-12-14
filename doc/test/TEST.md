@@ -1,6 +1,6 @@
 # TEST.md
 
-**264 tests** total (bats). Hosted pytest collects **1840 tests**.
+**264 tests** total (bats). Hosted pytest collects **1841 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -22,7 +22,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 125 | 1416 | 57 | 1598 |
+| core | 125 | 1417 | 57 | 1599 |
 | gui | 0 | 26 | 1 | 27 |
 | stream | 126 | 103 | 0 | 229 |
 | headless | 13 | 48 | 0 | 61 |
@@ -677,7 +677,7 @@ Sources base `_report_config_components` with stubbed loggers (no Docker needed)
 | Test | Description |
 |------|-------------|
 | `hosted pytest measures CI scripts and enforces 80 percent coverage` | Captures the full hosted command with a Docker stub and checks its CI source and threshold flags. |
-| `removing the coverage threshold from the hosted script breaks the wiring check` | Runs a temporary copy with the threshold removed and confirms the stub still records the CI source flag and the threshold check fails. |
+| `threshold detector rejects a script without --cov-fail-under` | Self-check of the `has_threshold` detector: runs a temporary copy with the threshold removed and confirms the detector reports no threshold. The real script losing its threshold is caught by the first test. |
 
 ## test/bats/smoke/uid_matrix_spec.bats (6)
 
@@ -732,7 +732,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_tui_drive.py` | 4 | `core`. Uses a controlling terminal to check menu cancellation, exit status before the menu appears, and timeout handling. |
 | `test_visual_e2e_helpers.py` | 9 | `core`. Checks TCP and UDP availability, repeatable port selection, explicit reservations, invalid or occupied ports, and exhausted candidates. Rejects truncated RGBA frames. |
 | `test_visual_e2e_scene.py` | 1 | `core`. Builds the visual acceptance scene on an in-memory USD stage and checks its geometry, bound colors, lighting, active camera and readiness message. |
-| `test_coverage_badge.py` | 5 | `core`. Verifies the visible release version and measured percentage against a pytest-cov report, and rejects GPU and group-only badge runs. Checks the badge color at the 90% boundary before rounding. |
+| `test_coverage_badge.py` | 6 | `core`. Asserts `framework/pyproject.toml` keeps `include_namespace_packages = true` so untested scripts in directories without `__init__.py` (such as `script/ci/visual_e2e/`) count at 0%. Verifies the visible release version and measured percentage against a pytest-cov report, and rejects GPU and group-only badge runs. Checks the badge color at the 90% boundary before rounding. |
 | `test_readme_container_permissions.py` | 4 | `docs`. Checks that each operations guide explains the local privilege override in its container permissions section (isaac#549). |
 | `test_readme_dev_commands_ci.py` | 19 | `docs`. Checks the README development-commands CI job runs the exact README commands in order, isolates the badge run, rejects missing commands, failed or wrongly counted collections and a missing recipe listing, and that the Nova Carter and stream needle lines match the README (#832). |
 | `test_upstream_watch.py` | 45 | `core`. Checks the upstream issue watcher's comment classification and state transitions on fixture API responses. Also checks paginated API responses and CLI diagnostics on API failure. |

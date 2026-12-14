@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -45,3 +46,10 @@ def test_badge_color_uses_unrounded_total(tmp_path, load_ci_script, rate, color)
     svg = ET.parse(badge).getroot()
     assert svg.find("{*}title").text == "coverage: 90.00% (v2.0)"
     assert svg.findall("{*}rect")[1].get("fill") == color
+
+
+def test_coverage_report_counts_namespace_packages():
+    """Without it, untested scripts in __init__-less dirs (script/ci/visual_e2e/) vanish from the denominator."""
+    text = (ROOT / "framework/pyproject.toml").read_text()
+    report = text.split("[tool.coverage.report]", 1)[1].split("\n[", 1)[0]
+    assert re.search(r"^include_namespace_packages\s*=\s*true\s*$", report, re.M)

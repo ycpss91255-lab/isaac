@@ -40,7 +40,7 @@ has_threshold() {
   has_threshold
 }
 
-@test "removing the coverage threshold from the hosted script breaks the wiring check" {
+@test "threshold detector rejects a script without --cov-fail-under" {
   sed -i 's/--cov-fail-under=80//g' "${script}"
   run bash "${script}"
   [ "${status}" -eq 0 ]
