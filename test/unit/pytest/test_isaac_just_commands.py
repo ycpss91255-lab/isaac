@@ -11,7 +11,6 @@ import fnmatch
 import json
 import re
 import shlex
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -73,25 +72,6 @@ def test_recipe_argument_errors(args, status, diagnostic):
     assert diagnostic in result.stderr
 
 
-@pytest.fixture
-def configured_checkout(tmp_path, monkeypatch, native_toml_bridge):
-    root = tmp_path / "checkout"
-    root.mkdir()
-    shutil.copytree(ROOT / "script", root / "script", symlinks=True)
-    (root / ".base").symlink_to(ROOT / ".base")
-    for name in ("Dockerfile", "justfile", "setup.toml"):
-        shutil.copy(ROOT / name, root / name, follow_symlinks=False)
-
-    # The preview prints a Compose command without reading its service graph.
-    # Seed only the state needed to operate on this temporary checkout.
-    (root / "compose.yaml").write_text("services: {}\n")
-    (root / ".env.generated").write_text(
-        f"IMAGE_NAME=isaac\nPROJECT_NAME=local-isaac\nWS_PATH={root}\n"
-    )
-    monkeypatch.setenv("HOME", str(tmp_path))
-    return root
-
-
 @pytest.mark.parametrize("stage", STAGES)
 def test_build_preview_selects_stage(configured_checkout, stage):
     result = just(configured_checkout, "docker", "build", "-t", stage, "--dry-run")
@@ -101,21 +81,6 @@ def test_build_preview_selects_stage(configured_checkout, stage):
         if line.startswith("[dry-run] docker compose ") and " build " in line
     ]
     assert [cmd[-1] for cmd in builds] == [stage], result.stdout
-
-
-@pytest.fixture
-def docker_calls(native_toml_bridge, tmp_path):
-    """Record Docker argv without replacing just, a recipe, a wrapper or a hook."""
-    log = tmp_path / "calls.jsonl"
-    docker = native_toml_bridge / "docker"
-    docker.write_text(
-        "#!/usr/bin/env python3\n"
-        "import json, sys\n"
-        f"with open({str(log)!r}, 'a') as calls:\n"
-        "    print(json.dumps(sys.argv[1:]), file=calls)\n"
-    )
-    docker.chmod(0o755)
-    return log
 
 
 @pytest.mark.parametrize("verb", ["build", "run", "stop"])

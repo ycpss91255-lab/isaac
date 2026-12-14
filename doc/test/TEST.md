@@ -1,6 +1,6 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1516 tests**.
+**260 tests** total (bats). Hosted pytest collects **1539 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,7 +16,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 121 | 1242 | 57 | 1420 |
+| core | 121 | 1265 | 57 | 1443 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 126 | 65 | 0 | 191 |
 | headless | 13 | 7 | 0 | 20 |
@@ -29,6 +29,8 @@ Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k scene_summary` in
 Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k 'TestAlignStageTimeCodes or test_run_walks_lifecycle_in_order'` in the hosted test container to check session-layer timing and Kit timeline synchronization before playback. The cases cover the first physics scene, the 60 Hz fallback, and matching or mismatched authored rates.
 
 The hosted core tests in `test_run_scene_just.py` launch a scene driver in a separate process session. They send Ctrl+C to the foreground group or SIGTERM to `just` alone and verify that the driver handles shutdown and the scene PID exits.
+
+`test_base_just_commands.py` exercises the vendored commands through Isaac's root justfile. Its 23 core cases cover English and Traditional Chinese help, Docker setup help and lifecycle previews, base init help, Bash completion installation and removal, template scaffolding, and the version helper used by both README installers.
 
 The scene output checks exercise `just run scene` argument forwarding, articulation discovery and the output callback through to terminal JSON. In the test container, run `/isaac-sim/python.sh -m pytest test/integration/no_ros/test_scene_default_driver.py::test_scene_outputs_inspect_authored_sensors` to verify the RGB, depth, IMU and lidar summaries against a generated USD sensor rig.
 
