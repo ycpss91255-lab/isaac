@@ -415,3 +415,15 @@ def test_contributing_explains_recipe_coverage_under_ci_maintenance():
         and re.search(r"(?<!!)\[[^\]]+\]\(doc/test/COMMANDS\.md\)", section)
         for section in sections
     ), "維護 CI needs a subsection on running CI and updating the command table for new recipes"
+
+
+def test_nova_row_states_it_only_checks_scene_loading_and_ci_needle_lines_match_readme():
+    rows = {row["cmd"]: row for row in commands()}
+    nova, = [row for cmd, row in rows.items() if "nova_carter.usd" in cmd]
+    assert "不驗證六種輸出" in nova["triggers"]
+    assert "-vv" in rows["just docker run -t stream -d"]["triggers"]
+    script = (ROOT / "script/ci/stream_readme_acceptance.sh").read_text()
+    needle = rows["just run stream"]["ci_needle"].removesuffix(" /dev/null")
+    line, = [ln for ln in script.splitlines() if needle in ln]
+    assert f"script -qefc '{rows['just run stream']['cmd']}'" in line
+    assert rows["just run stream"]["cmd"] in (ROOT / "README.md").read_text().splitlines()

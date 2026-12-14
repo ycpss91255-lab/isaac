@@ -60,7 +60,7 @@ ci_needle = 'command.extend(("--ground", "--outputs", ",".join(OUTPUTS)))'
 [[command]]
 cmd = "just run scene https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d"
 provider = "isaac"
-triggers = "script/local/run/justfile.run 載入 README 的遠端 Nova Carter 模型"
+triggers = "script/local/run/justfile.run 載入 README 的遠端 Nova Carter 模型（只驗證場景載入與 playing=True，不驗證六種輸出）"
 ci_needle = '-- "${readme_remote_command[@]}"'
 
 [[command]]
@@ -100,7 +100,7 @@ gap = ["#830"]
 [[command]]
 cmd = "just docker run -t stream -d"
 provider = "base"
-triggers = "script/hooks/pre/run.sh、Dockerfile stage stream、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer"
+triggers = "script/hooks/pre/run.sh、Dockerfile stage stream、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer（CI 實跑帶 -vv）"
 base_ci = "base#3015"
 ci_needle = "just docker run -t stream -d -vv"
 
