@@ -101,7 +101,7 @@ class CiIndex:
                     self.callers[call[1]].add(node)
 
     def jobs_for(self, needle):
-        pattern = re.compile(r"(?:^|[\s(;&|])" + re.escape(needle) + r"(?=\s*(?:$|\)|&&|[;|]))")
+        pattern = re.compile(r"""(?:^|[\s(;&|'"])""" + re.escape(needle) + r"""(?=['"]?\s*(?:$|\)|&&|[;|\\]))""")
         queue = deque(
             node for node, lines in self.lines.items()
             if any(pattern.search(line) for line in lines)

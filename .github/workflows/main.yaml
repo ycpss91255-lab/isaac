@@ -98,6 +98,29 @@ jobs:
       - name: Install pinned just and apply README setup
         run: bash script/ci/readme_setup.sh
 
+  docs-readme-dev-commands:
+    needs: changes
+    permissions:
+      contents: read
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Free hosted runner disk space for the Isaac image
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache
+      - name: Install pinned just
+        shell: bash
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          version=$(./.base/dist/script/base/just-version.sh)
+          curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh |
+            bash -s -- --to "$bin" --tag "$version"
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Run the README development commands
+        run: bash script/ci/readme_dev_commands.sh
+
   core-unit:
     needs: changes
     if: needs.changes.outputs.core == 'true'
@@ -361,6 +384,7 @@ jobs:
     needs:
       - changes
       - docs-unit
+      - docs-readme-dev-commands
       - core-unit
       - gui-unit
       - gui-runtime

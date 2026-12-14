@@ -4,6 +4,7 @@
 
 ### Added
 
+- 新增 `docs-readme-dev-commands`，在 CPU runner 執行 README 的開發容器指令，核對 `just test hosted` 的收集數與基準，並在暫存 checkout 驗證覆蓋率徽章可重新產生。完整發布須通過此檢查（isaac#831）。
 - 完整發布檢查新增 `gui-readme-acceptance`，從解開的發布套件照 README 建置並啟動桌面 GUI，在 Xvfb 上驗證視窗與新增 Cube 的操作，並確認取消設定 `DISPLAY` 後啟動失敗且出現 `GLFW initialization failed`。Hosted 基準由 1498 增至 1520（GUI 8 → 26，core 1224 → 1228）（#829）。
 - 新增 Isaac 與 base 的 just 指令 hosted CPU 測試，核對 recipe 清單、四語說明與參數錯誤，並逐行確認 build、run、exec、stop 預覽中的 Compose 專案名稱與檔案路徑。測試也涵蓋 Docker 本機設定的讀寫與變更偵測、重複執行 `just base init` 的修復結果、Bash／Zsh／Fish 補全腳本的安裝與移除、範本建立與名稱檢查，以及 checkout 身分防護與串流檢視器的啟停。獨立的 hosted CI 工作流程在建置相關 PR 或手動觸發時，依 README 安裝指定版本的 just，逐一建置 devel、test、headless、gui、stream，並以獨立 job 加上 `--no-cache` 重建 devel；這些 job 不列入 gate（#833）。
 

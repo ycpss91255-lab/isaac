@@ -141,7 +141,6 @@ cmd = "just docker build"
 provider = "base"
 triggers = "script/hooks/pre/build.sh、Dockerfile stage devel"
 base_ci = "base acceptance.sh (self-test)"
-gap = ["#831"]
 
 [[command]]
 cmd = "just docker build -t test"
@@ -155,14 +154,13 @@ cmd = "just docker run -d"
 provider = "base"
 triggers = "script/hooks/pre/run.sh、Dockerfile stage devel"
 base_ci = "base acceptance.sh (self-test)"
-gap = ["#831"]
 
 [[command]]
 cmd = "just docker exec bash"
 provider = "base"
 triggers = "Dockerfile stage devel 的開發環境"
 base_ci = "base acceptance.sh (self-test)"
-gap = ["#831"]
+ci_needle = "just docker exec bash -lc true"
 
 [[command]]
 cmd = "just test"
@@ -174,14 +172,12 @@ gap = ["#831"]
 cmd = "just test hosted"
 provider = "isaac"
 triggers = "script/local/test/justfile.test 執行 hosted pytest 與基準檢查"
-gap = ["#831"]
 
 [[command]]
 cmd = "just test coverage-badge <version>"
 provider = "isaac"
 triggers = "script/local/test/justfile.test 產生指定版本的覆蓋率徽章"
-ci_needle = "just test coverage-badge v1.0.0"
-gap = ["#831"]
+ci_needle = "just test coverage-badge [^[:space:]]+"
 
 [[command]]
 cmd = "python3 script/docker/install_plugins.py fixture.toml /opt/isaac/plugins"

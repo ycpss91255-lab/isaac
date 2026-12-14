@@ -13,7 +13,8 @@ _GPU_JOBS = {
 }
 
 _RELEASE_JOBS = _GPU_JOBS | {
-    "changes", "docs-unit", "core-unit", "gui-unit", "stream-unit", "headless-unit",
+    "changes", "docs-unit", "docs-readme-dev-commands", "core-unit", "gui-unit",
+    "stream-unit", "headless-unit",
     "core-build",
 }
 
