@@ -1,4 +1,5 @@
 import errno
+import json
 import os
 import re
 import runpy
@@ -42,6 +43,7 @@ case "$1" in
     logs) cat "$KIT" ;;
     run)
         if [[ " $* " == *" --entrypoint python3 "* && "${!#}" == /probe/ports.py ]]; then
+            if [[ "$CASE" == preflight-failure ]]; then exit 23; fi
             probe_env=()
             while (( $# )); do
                 case "$1" in
@@ -119,7 +121,7 @@ test "$WS_PATH" = "$GITHUB_WORKSPACE" && test -w isaac-sim/kit/logs
         env = dict(PATH=f"{bin_dir}:{os.environ['PATH']}", HOME=str(root),
                    DOCKER_HOST="unix:///nonexistent-visual-test.sock",
                    CALLS=str(calls), CASE=case, KIT=str(kit), REAL_PYTHON=sys.executable, GITHUB_WORKSPACE=str(root),
-                   GITHUB_RUN_ID=str(run_id), GITHUB_RUN_ATTEMPT=str(attempt),
+                   GITHUB_SHA="a" * 40, GITHUB_RUN_ID=str(run_id), GITHUB_RUN_ATTEMPT=str(attempt),
                    SMOKE_TIMEOUT="1", SMOKE_POLL="1", **overrides)
         result = subprocess.run(["bash", str(_JOB)], cwd=root, env=env, timeout=12, start_new_session=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -213,6 +215,15 @@ def test_ports_and_resource_names_are_per_run(run_job):
     assert len(prefixes) == 1 and prefixes.pop().startswith("isaac-")
     assert ports[0][0] != ports[1][0], "signal port cannot be a fixed 49100"
     assert ports[0][1] != ports[1][1], "viewer port must also change between runs"
+
+
+def test_attestation_exists_even_when_port_preflight_fails_before_probe(run_job):
+    result, lines, artifacts = run_job(86201, 2, case="preflight-failure")
+    assert result.returncode == 23, result.stdout
+    assert not any(_BROWSER in line for line in lines)
+    assert json.loads((artifacts / "attestation.json").read_text()) == {
+        "sha": "a" * 40, "run_id": "86201", "run_attempt": "2",
+    }
 
 
 def test_browser_failure_reaches_ci_with_all_evidence_and_teardown(run_job):

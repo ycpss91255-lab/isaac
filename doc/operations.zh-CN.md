@@ -255,6 +255,8 @@ Kit 将运行状态写入 `${WS_PATH}/isaac-sim/`。请在 `.env.generated` 确�
 
 推送 RC 标签（`vX.Y.Z-rcN`）或补丁标签（`vX.Y.Z`，Z > 0）会执行所有 CI 分组，并将 `ISAAC_CI_COLD_CACHE=1` 传给 GPU 作业。`gate` 中每个作业都须成功，包括 `stream-visual-e2e`；缺少结果或跳过作业都会阻止发布。
 
+`stream-visual-e2e` 在成功或失败时都会上传证据。发布前，发布作业下载本次运行的产物，核对其中记录的提交 SHA、运行 ID 和尝试次数，并使用保存的视频帧及最后一个通过的 WebRTC 样本重新检查红色方块。
+
 Pull request 与合并队列不执行 GPU 作业，`gate` 在这些事件只判定 hosted 作业，并逐项列出 GPU 作业为依策略跳过。推送到 main 与版本标签会执行 GPU 作业，`gate` 要求它们成功。修改到 GPU 路径的 PR 须附上本机 GPU 实跑结果（isaac#858）。
 
 当 `isaac-sim/documents/Kit/shared/screenshots` 尚不存在时，Kit 会以 mode 000 创建它。`init_isaac_dirs.sh` 会预先以 0755 创建，并修复已是 mode 000 的目录。
@@ -297,6 +299,8 @@ Setup 默认通过 `ACCEPT_EULA=Y` 接受许可条款。遥测需要单独同意
 ## 将候选版升为正式版
 
 发布主版本或次版本（`vX.Y.0`）时，CI 会比较正式标签与同版本编号最大的 `vX.Y.0-rcN`。只有两者的 Git tree 相同，且该 RC 标签与提交最近一次 push 的 `main.yaml` 运行成功，才会发布。正式版跳过测试与镜像构建。本地可先获取所有标签，使用具有 Actions 读取权限的身份登录 `gh`，再运行 `script/ci/check_release_tree.sh v1.2.0`，将版本号替换为要发布的版本。
+
+创建正式版的 GitHub Release 前，发布作业从该 RC 的运行下载串流画面证据，并按 RC 的提交与运行尝试次数重新验证。产物缺失或过期都会阻止发布。
 
 发布正式版前，请按[候选版与补丁版本检查项](test/TEST.md#rc-and-patch-release-checks-673)确认 RC 的 CI 结果。
 

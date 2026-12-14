@@ -1,0 +1,24 @@
+{
+  "pass": true,
+  "attemptCount": 1,
+  "attempts": [
+    {
+      "samples": [
+        {
+          "frames": 69,
+          "connected": true,
+          "tracks": 1,
+          "video_width": 1920,
+          "height": 1080,
+          "stats": {
+            "meanLuma": 170.65334794020987,
+            "maxLuma": 243,
+            "brightFraction": 0.9998784785514643,
+            "redFraction": 0.34824652777777776
+          },
+          "pass": true
+        }
+      ]
+    }
+  ]
+}

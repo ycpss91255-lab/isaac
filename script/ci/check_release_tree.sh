@@ -7,17 +7,7 @@ if [[ $# != 1 || ! $1 =~ ^v[0-9]+\.[0-9]+\.0$ ]]; then
 fi
 final=$1
 final_tree=$(git rev-parse --verify "refs/tags/${final}^{tree}")
-rc_number=$(
-  git tag --list "${final}-rc[0-9]*" |
-    sed -nE 's/^[^-]+-rc([0-9]+)$/\1/p' |
-    LC_ALL=C sort -n |
-    tail -n 1
-)
-if [[ -z $rc_number ]]; then
-  echo "No RC tag found for ${final}" >&2
-  exit 1
-fi
-rc="${final}-rc${rc_number}"
+rc=$(bash "$(dirname "${BASH_SOURCE[0]}")/latest_release_rc.sh" "$final")
 
 rc_commit=$(git rev-parse --verify "refs/tags/${rc}^{commit}")
 rc_tree=$(git rev-parse --verify "${rc_commit}^{tree}")

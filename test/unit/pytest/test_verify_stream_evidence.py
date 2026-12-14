@@ -1,0 +1,153 @@
+import json
+import runpy
+import shutil
+import struct
+import subprocess
+import sys
+import zlib
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.stream
+
+ROOT = Path(__file__).resolve().parents[3]
+VERIFY = ROOT / "script/ci/verify_stream_evidence.py"
+IDENTITY = {"sha": "a" * 40, "run_id": "86201", "run_attempt": "2"}
+
+
+@pytest.fixture
+def evidence(tmp_path):
+    directory = tmp_path / "evidence"
+    directory.mkdir()
+    for name in ("result.json", "video_frame.png"):
+        shutil.copyfile(ROOT / "test/fixtures/stream_visual_evidence" / name, directory / name)
+    (directory / "attestation.json").write_text(json.dumps(IDENTITY))
+    return directory
+
+
+def verify(directory):
+    return runpy.run_path(str(VERIFY))["verify"](directory, **IDENTITY)
+
+
+def test_good_evidence(evidence):
+    assert verify(evidence) == []
+
+
+@pytest.mark.parametrize("field", IDENTITY)
+def test_wrong_run(evidence, field):
+    (evidence / "attestation.json").write_text(json.dumps({**IDENTITY, field: "stale"}))
+    problems = verify(evidence)
+    assert len(problems) == 1 and field in problems[0]
+
+
+@pytest.mark.parametrize("name", ["attestation.json", "result.json", "video_frame.png"])
+def test_missing_file(evidence, name):
+    (evidence / name).rename(evidence / "withheld")
+    assert any(name in problem for problem in verify(evidence))
+
+
+@pytest.mark.parametrize("value", [False, 1])
+def test_result_must_pass(evidence, value):
+    path = evidence / "result.json"
+    result = json.loads(path.read_text())
+    result["pass"] = value
+    path.write_text(json.dumps(result))
+    assert any("pass" in problem for problem in verify(evidence))
+
+
+def test_empty_result(evidence):
+    (evidence / "result.json").write_bytes(b"")
+    assert any("result.json" in problem for problem in verify(evidence))
+
+
+def test_invalid_json_number(evidence):
+    path = evidence / "result.json"
+    result = json.loads(path.read_text())
+    result["attemptCount"] = float("nan")
+    path.write_text(json.dumps(result))
+    assert any("result.json" in problem for problem in verify(evidence))
+
+
+def test_no_passing_sample(evidence):
+    path = evidence / "result.json"
+    result = json.loads(path.read_text())
+    for attempt in result["attempts"]:
+        for sample in attempt["samples"]:
+            sample["pass"] = False
+    path.write_text(json.dumps(result))
+    assert any("passing sample" in problem for problem in verify(evidence))
+
+
+@pytest.mark.parametrize("data", [b"", b"not a PNG", b"\x89PNG\r\n\x1a\n"])
+def test_invalid_png(evidence, data):
+    (evidence / "video_frame.png").write_bytes(data)
+    assert any("video_frame.png" in problem for problem in verify(evidence))
+
+
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+def png(width, height, color, rows):
+    header = struct.pack(">IIBBBBB", width, height, 8, color, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def test_black_frame_despite_passing_result(evidence):
+    path = evidence / "video_frame.png"
+    width, height = struct.unpack_from(">II", path.read_bytes(), 16)
+    path.write_bytes(png(width, height, 0, bytes((width + 1) * height)))
+    assert any("threshold" in problem for problem in verify(evidence))
+
+
+@pytest.mark.parametrize(("field", "bad"), [("connected", False), ("tracks", 0), ("video_width", 0)])
+def test_uses_last_passing_samples_rtc(evidence, field, bad):
+    path = evidence / "result.json"
+    result = json.loads(path.read_text())
+    sample = next(sample for attempt in result["attempts"] for sample in attempt["samples"] if sample["pass"])
+    result["attempts"].append({"samples": [{**sample, field: bad}, {**sample, "pass": False}]})
+    path.write_text(json.dumps(result))
+    assert any("threshold" in problem for problem in verify(evidence))
+
+
+@pytest.mark.parametrize(("color", "channels"), [(0, 1), (2, 3), (6, 4)])
+def test_png_filters_reconstruct_pixels(evidence, color, channels):
+    # Re-encode 35 pixels from across the real frame, with a different filter on each row.
+    decode = runpy.run_path(str(VERIFY))["decode_png"]
+    source = decode((evidence / "video_frame.png").read_bytes())
+    width, height = 7, 5
+    stride = width * channels
+    pixels = bytearray()
+    for i in range(width * height):
+        start = 4 * (i * (len(source) // 4) // (width * height))
+        pixels.extend(source[start:start + channels])
+    rows = bytearray()
+    for y in range(height):
+        rows.append(y)
+        for x in range(stride):
+            i = y * stride + x
+            left = pixels[i - channels] if x >= channels else 0
+            above = pixels[i - stride] if y else 0
+            corner = pixels[i - stride - channels] if y and x >= channels else 0
+            paeth = min((left, above, corner), key=lambda n: abs(left + above - corner - n))
+            predictor = (0, left, above, (left + above) // 2, paeth)[y]
+            rows.append((pixels[i] - predictor) % 256)
+    expected = bytearray()
+    for i in range(0, len(pixels), channels):
+        pixel = pixels[i:i + channels]
+        expected.extend(pixel * 3 if channels == 1 else pixel)
+        if channels != 4:
+            expected.append(255)
+    assert decode(png(width, height, color, rows)) == expected
+
+
+def test_cli_reports_each_missing_file(tmp_path):
+    result = subprocess.run([sys.executable, VERIFY, tmp_path, "--sha", IDENTITY["sha"],
+                             "--run-id", IDENTITY["run_id"], "--run-attempt", IDENTITY["run_attempt"]],
+                            capture_output=True, text=True)
+    assert result.returncode == 1
+    lines = result.stderr.splitlines()
+    assert len(lines) == 3
+    assert all(any(name in line for line in lines) for name in ("result.json", "attestation.json", "video_frame.png"))

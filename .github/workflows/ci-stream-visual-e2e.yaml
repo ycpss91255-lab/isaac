@@ -24,4 +24,4 @@ jobs:
       reap-container-filter: name=^/isaac-visual-${{ github.run_id }}-${{ github.run_attempt }}-
       artifact-name: stream-visual-e2e
       artifact-path: artifacts/stream-visual-e2e
-      artifact-when: failure
+      artifact-when: always

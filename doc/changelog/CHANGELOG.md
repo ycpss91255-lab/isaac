@@ -4,6 +4,8 @@
 
 ### Added
 
+- 發布前驗證 `stream-visual-e2e` 每次執行都上傳的畫面證據。RC 與修補版使用本次執行的產物，正式版使用編號最高的 RC 最近一次成功通過驗證的 push 執行。發布工作核對 commit SHA、run ID 與嘗試次數，再用最後一筆通過的 WebRTC 樣本與 PNG 實際像素重驗紅色方塊。缺少產物或驗證失敗會阻止發布（isaac#862）。
+
 - 新增 `docs-base-commands`，在 GitHub 託管 CPU runner 的暫存複本驗證 isaac 所用的 base 指令，涵蓋設定讀寫、變更偵測、重設、TUI 取消、部署確認、base 維護與本地模組範本。僅在 GitHub 託管的臨時 runner 實際清理網路，並確認使用中的網路受到保留。既有 `headless-just-commands` GPU 作業另驗證 Bash 的 `exec -T` 與 `exec -i`。指令覆蓋表的 26 列均連到對應的 isaac CI 作業（isaac#832）。
 
 - 新增 GPU 驗收工作 `stream-readme-acceptance`，依 README 建置並啟動 WebRTC 串流，驗證印出的網址回傳 HTTP 200、瀏覽器收到非全黑的影格、5173 被占用時改用可開啟的備用埠，以及 `just docker stop` 移除檢視器與串流容器。閒置影格的判定不再依賴地面格線，全新主機上只顯示 HUD 文字的影格也能通過。成功與失敗時均上傳執行紀錄與已產生的瀏覽器截圖（isaac#830）。
