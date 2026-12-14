@@ -1,6 +1,6 @@
 # TEST.md
 
-**262 tests** total (bats). Hosted pytest collects **1837 tests**.
+**262 tests** total (bats). Hosted pytest collects **2004 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -22,9 +22,9 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 123 | 1377 | 57 | 1557 |
+| core | 123 | 1543 | 57 | 1723 |
 | gui | 0 | 26 | 1 | 27 |
-| stream | 126 | 139 | 0 | 265 |
+| stream | 126 | 140 | 0 | 266 |
 | headless | 13 | 48 | 0 | 61 |
 | docs | 0 | 247 | 0 | 247 |
 
@@ -776,11 +776,12 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_release_promotion.py` | 14 | `core`. Checks which refs trigger promotion and whether the release tree matches the latest validated RC. |
 | `test_release_stream_evidence_wiring.py` | 13 | `core`. Checks release step order, token permissions and artifact upload. Removing the verification step breaks the wiring assertion. A GitHub CLI stub exercises full and formal downloads, a release-only re-run whose artifact attests an earlier attempt in both lanes (full and formal pin only SHA and run ID, and a wrong SHA or run ID still blocks), missing RC validation, bad evidence and an invalid lane. |
 | `test_release_gate.py` | 33 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility and follow the cold-cache input through all direct and nested GPU calls. The gate CLI receives `EVENT_NAME=push` (isaac#858) and requires successful results from every job on a full release, including exclusive GPU timing, stream visual E2E (#673) and the headless hosted tests (#716). |
+| `test_release_gate_structure.py` | 166 | `core` (isaac#861). Parses `main.yaml` with a YAML parser and runs `script/ci/check_release_gates.py`: `release` must need `gate`, require `needs.gate.result == 'success'`, and carry no `continue-on-error` or `always()`; `gate` must need every other job (each of the 15 GPU jobs, including `core-gpu-perf`) and run `gate_result.py` as a single unconditional command (no extra lines, `||`, `;`, shell override or `exit`) with `NEEDS_JSON` and `EVENT_NAME` forwarded. The gate must be a top-level `&&` factor of `release.if` (`|| true`, `|| failure()`, negation and parenthesised alternatives all fail), and no upstream job may use `continue-on-error` or a job-level `failure()` condition. Each mutated workflow copy (dependency removed, bypass added) must fail the check, and the CLI exits 1 on a mutated file. |
 | `test_physics_engine.py` | 22 | `core`. Parses the loopback-only host sample and checks the default engine, Kit arguments for `physx` and `newton`, caller-over-file precedence, invalid choices, and active engine verification at startup. |
 | `test_host_config_docs.py` | 8 | `docs`. Parses the YAML examples in each localized operations guide and checks the Newton and UI overrides and all four port settings. Each guide also shows how to opt in to telemetry in the setup configuration. |
 | `test_stream_ui.py` | 17 | `stream`. Covers both picture modes, caller precedence, host-file fallback and invalid settings. Launches the smoke script against a Kit stand-in to check the picture selection, advertised endpoint and browser URL for default and per-host settings. |
 | `test_verify_stream_evidence.py` | 34 | `stream`. Verifies the real GPU frame and result, run identity, WebRTC sample selection, PNG decoding and verdict thresholds. Covers missing, malformed and black evidence, a lit frame without red and a HUD-only frame (both fine for idle mode, rejected for release), and CLI error reporting. An unpinned attempt accepts any valid attested attempt but still pins SHA and run ID, and the GPU job must not set `VISUAL_E2E_REQUIRE_RED`, which the verifier assumes. |
-| `test_stream_visual_job.py` | 15 | Checks that a preflight failure preserves this attempt’s attestation and that the real attestation passes the verifier. Checks that port selection and the viewer HTTP readiness probe run in the host network namespace. Verifies that the producer receives the viewer's signal and media ports through the wrapper environment and that the E2E script omits direct Kit port arguments. Also covers per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
+| `test_stream_visual_job.py` | 16 | Checks that a preflight failure preserves this attempt’s attestation, that stale output from an earlier attempt is cleared before it is written, and that the real attestation passes the verifier. Checks that port selection and the viewer HTTP readiness probe run in the host network namespace. Verifies that the producer receives the viewer's signal and media ports through the wrapper environment and that the E2E script omits direct Kit port arguments. Also covers per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
 | `test_stream_visual_scene.py` | 3 | Kit startup, known scene content and recovery after a stage replacement. |
 | `test_stream_visual_probe.py` | 11 | Browser frame sampling, Chromium flags, session and timeout limits, Tier B alignment, and failure diagnostics. |
 | `test_stream_visual_verdict.py` | 25 | Checks pixel statistics, red-cube thresholds and WebRTC requirements. The README idle-stage probe accepts a clean-host HUD-only frame or a warm-host grid frame at mean luma ≥ 0.2, peak luma ≥ 32 and bright fraction ≥ 0.005. The HUD-only frame fails when red is required. All-black frames and uniform grey frames below the peak threshold fail even without the red requirement. |

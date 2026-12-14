@@ -90,7 +90,7 @@ def _stub(path, body):
 
 @pytest.fixture
 def run_job(tmp_path):
-    def run(run_id=17301, attempt=1, case="good", **overrides):
+    def run(run_id=17301, attempt=1, case="good", stale=(), **overrides):
         assert (_ROOT / _JOB).is_file(), "missing stream visual GPU job entry point"
         root = tmp_path / f"{run_id}-{attempt}-{case}"
         shutil.copytree(_ROOT / "script/ci", root / "script/ci")
@@ -116,6 +116,9 @@ test "$WS_PATH" = "$GITHUB_WORKSPACE" && test -w isaac-sim/kit/logs
         if case != "timeout":
             markers.append("[SBF] scene ready")
         kit.write_text("\n".join(markers) + "\n")
+        for name in stale:
+            (root / _ARTIFACTS / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / _ARTIFACTS / name).write_text("stale from an earlier attempt\n")
         calls = root / "calls"
         calls.touch()
         env = dict(PATH=f"{bin_dir}:{os.environ['PATH']}", HOME=str(root),
@@ -224,6 +227,13 @@ def test_attestation_exists_even_when_port_preflight_fails_before_probe(run_job)
     assert json.loads((artifacts / "attestation.json").read_text()) == {
         "sha": "a" * 40, "run_id": "86201", "run_attempt": "2",
     }
+
+
+def test_stale_output_from_an_earlier_attempt_is_cleared_before_attestation(run_job):
+    stale = ("result.json", "video_frame.png", ".hidden", "sub/old.log")
+    result, _, artifacts = run_job(86201, 2, case="preflight-failure", stale=stale)
+    assert result.returncode == 23, result.stdout
+    assert [p.name for p in artifacts.iterdir() if p.name != "kit.log"] == ["attestation.json"]
 
 
 def test_real_attestation_round_trips_through_the_verifier(run_job, tmp_path):
