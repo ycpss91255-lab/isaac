@@ -138,6 +138,15 @@ def test_command_rows_document_provider_and_evidence():
             ), cmd
 
 
+def test_every_base_row_has_isaac_ci_evidence():
+    index = generator().CiIndex()
+    for row in commands():
+        if row["provider"] == "base":
+            assert row["triggers"] != "-", row["cmd"]
+            assert "gap" not in row, row["cmd"]
+            assert index.jobs_for(row.get("ci_needle", row["cmd"])), row["cmd"]
+
+
 def test_base_command_inventory_includes_stage_and_setup_variants():
     rows = [row["cmd"] for row in commands() if row["provider"] == "base"]
     required = {

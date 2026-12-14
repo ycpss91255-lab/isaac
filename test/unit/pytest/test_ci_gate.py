@@ -12,7 +12,10 @@ from gpu_pin import GPU_JOBS
 pytestmark = pytest.mark.core
 
 _SCRIPT = Path(__file__).resolve().parents[3] / "script" / "ci" / "gate_result.py"
-_HOSTED_JOBS = ("docs-unit", "docs-readme-dev-commands", "core-unit", "gui-unit", "stream-unit", "core-build", "headless-unit")
+_HOSTED_JOBS = (
+    "docs-unit", "docs-readme-dev-commands", "docs-base-commands", "core-unit",
+    "gui-unit", "stream-unit", "core-build", "headless-unit",
+)
 _HOSTED_ONLY_EVENTS = ("pull_request", "merge_group")
 
 
@@ -41,8 +44,9 @@ def test_skipped_jobs_pass(gate):
     assert ok
 
 
-def test_gate_gpu_jobs_match_workflow_policy(gate):
+def test_gate_job_sets_match_workflow_policy(gate):
     assert gate._GPU_JOBS == GPU_JOBS
+    assert gate._RELEASE_JOBS == {"changes", *_HOSTED_JOBS, *GPU_JOBS}
 
 
 def test_docs_only_pr_passes_with_all_gpu_jobs_skipped(gate):

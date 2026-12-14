@@ -75,14 +75,12 @@ cmd = "just docker build -t gui"
 provider = "base"
 triggers = "script/hooks/pre/build.sh、Dockerfile stage gui"
 base_ci = "base#3015"
-gap = ["#829"]
 
 [[command]]
 cmd = "just docker run -t gui -d"
 provider = "base"
 triggers = "script/hooks/pre/run.sh、Dockerfile stage gui"
 base_ci = "base#3015"
-gap = ["#829"]
 
 [[command]]
 cmd = "just docker exec -t gui /isaac-sim/isaac-sim.sh"
@@ -96,7 +94,6 @@ cmd = "just docker build -t stream"
 provider = "base"
 triggers = "script/hooks/pre/build.sh、Dockerfile stage stream"
 base_ci = "base#3015"
-gap = ["#830"]
 
 [[command]]
 cmd = "just docker run -t stream -d"
@@ -189,9 +186,9 @@ gap = ["#669"]
 [[command]]
 cmd = "just"
 provider = "base"
-triggers = "-"
+triggers = "列出 isaac 的 docker、base、template 與本地 run、setup、test 模組"
+ci_needle = 'just >"$scratch/just-list"'
 base_ci = "base mock/stub only, base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just --list --list-submodules"
@@ -202,16 +199,16 @@ base_ci = "base mock/stub only, base#3014"
 [[command]]
 cmd = "just docker"
 provider = "base"
-triggers = "-"
+triggers = "列出 isaac 可用的容器生命週期與設定指令"
+ci_needle = 'just docker >"$scratch/docker-list"'
 base_ci = "base mock/stub only, base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just docker help"
 provider = "base"
-triggers = "-"
+triggers = "顯示 isaac 容器指令的英文說明"
+ci_needle = 'just docker help >"$scratch/docker-help"'
 base_ci = "base mock/stub only, base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just docker start"
@@ -228,153 +225,160 @@ base_ci = "base acceptance.sh (self-test)"
 [[command]]
 cmd = "just docker exec -T bash"
 provider = "base"
-triggers = "-"
+triggers = "在 isaac headless 服務中以非 TTY 模式執行 Bash"
+ci_needle = "just docker exec -T -t headless bash -lc true"
 base_ci = "base#3015"
-gap = ["#834"]
 
 [[command]]
 cmd = "just docker exec -i bash"
 provider = "base"
-triggers = "-"
+triggers = "將標準輸入送入 isaac headless 服務的 Bash 並核對輸出"
+ci_needle = "printf 'echo isaac-exec-i-ok\\n' | just docker exec -i -t headless bash"
 base_ci = "base#3015"
-gap = ["#834"]
 
 [[command]]
 cmd = "just docker prune"
 provider = "base"
-triggers = "-"
+triggers = "驗證 isaac 的 prune 入口拒絕未選清理目標的呼叫"
+ci_needle = "just docker prune"
 base_ci = "base#3016"
 
 [[command]]
 cmd = "just docker prune --networks"
 provider = "base"
-triggers = "-"
+triggers = "核對網路清理預覽；在 GitHub 託管 runner 清除閒置測試網路並保留使用中的網路"
+ci_needle = "just docker prune --networks --until 1s"
 base_ci = "base acceptance.sh (self-test)"
 
 [[command]]
 cmd = "just docker setup"
 provider = "base"
-triggers = "-"
+triggers = "顯示 isaac 容器設定入口的子指令用法"
+ci_needle = 'just docker setup >"$scratch/setup-usage" 2>&1'
 base_ci = "base mock/stub only, base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just docker setup show"
 provider = "base"
-triggers = "-"
+triggers = "核對缺少參數時的用法，並讀取 setup.toml 的 isaac 映像命名規則"
+ci_needle = "just docker setup show image.rule_1"
 base_ci = "base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just docker setup list"
 provider = "base"
-triggers = "-"
+triggers = "列出 isaac 的有效設定並核對 environment 的 EULA 設定"
+ci_needle = 'just docker setup list >"$scratch/setup-list"'
 base_ci = "base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just docker setup set <section>.<key> <value>"
 provider = "base"
-triggers = "-"
+triggers = "修改 setup.toml 的映像命名規則，並驗證 --local 將環境變數寫入 setup.local.toml"
+ci_needle = "just docker setup set image.rule_1 string:x"
 base_ci = "base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just docker setup add <section>.<list> <value>"
 provider = "base"
-triggers = "-"
+triggers = "在 isaac 的專案與本機設定檔新增唯讀掛載並核對來源與目標"
+ci_needle = "just docker setup add volumes.mount /a:/b:ro"
 base_ci = "base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just docker setup remove <section>.<key>"
 provider = "base"
-triggers = "-"
+triggers = "移除 isaac 專案與本機設定中已存在的環境變數"
+ci_needle = "just docker setup remove environment.env_10"
 base_ci = "base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just docker setup check-drift"
 provider = "base"
-triggers = "-"
+triggers = "比對 isaac 設定與產生的環境檔，驗證修改後偵測到差異、重新套用後恢復同步"
+ci_needle = "just docker setup check-drift"
 base_ci = "base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just docker setup reset"
 provider = "base"
-triggers = "-"
+triggers = "驗證非互動確認、備份並清除 isaac 專案設定後讀取範本預設值"
+ci_needle = "just docker setup reset --yes"
 base_ci = "base#3014"
 
 [[command]]
 cmd = "just docker setup deploy"
 provider = "base"
-triggers = "-"
+triggers = "驗證 isaac 的部署計畫在非互動模式下要求 -y 確認"
+ci_needle = "just docker setup deploy"
 base_ci = "base mock/stub only, base#3014"
 
 [[command]]
 cmd = "just docker setup-tui"
 provider = "base"
-triggers = "-"
+triggers = "在終端機開啟 isaac 設定主選單並取消，核對 setup.toml 內容"
+ci_needle = 'python3 "$root/script/ci/tui_drive.py" just docker setup-tui'
 base_ci = "base mock/stub only, base#3016"
 
 [[command]]
 cmd = "just base"
 provider = "base"
-triggers = "-"
+triggers = "列出 isaac 固定版本的 base 管理指令"
+ci_needle = 'just base >"$scratch/base-list"'
 base_ci = "base mock/stub only, base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just base help"
 provider = "base"
-triggers = "-"
+triggers = "顯示 isaac 所用 base 管理指令的英文說明"
+ci_needle = 'just base help >"$scratch/base-help"'
 base_ci = "base mock/stub only, base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just base init"
 provider = "base"
-triggers = "-"
+triggers = "在 isaac 複本初始化連結與本地腳本，核對再次初始化後的 Git 狀態"
+ci_needle = "just base init"
 base_ci = "base mock/stub only, base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just base update"
 provider = "base"
-triggers = "-"
+triggers = "查詢 isaac 固定的 base 版本及上游最新版本"
+ci_needle = "just base update 2>&1"
 base_ci = "base acceptance.sh (self-test)"
 
 [[command]]
 cmd = "just base upgrade"
 provider = "base"
-triggers = "-"
+triggers = "以 isaac 固定版本執行升級，核對版本檔與 Git 狀態"
+ci_needle = 'just base upgrade "$(cat .base/.version)" 2>&1'
 base_ci = "base mock/stub only, base#3016"
 
 [[command]]
 cmd = "just base completions install --shell bash"
 provider = "base"
-triggers = "-"
+triggers = "在暫存家目錄安裝 isaac 的 just Bash 補全腳本"
+ci_needle = 'HOME="$scratch/home" just base completions install --shell bash'
 base_ci = "base acceptance.sh (self-test)"
-gap = ["#833"]
 
 [[command]]
 cmd = "just template"
 provider = "base"
-triggers = "-"
+triggers = "列出 isaac 本地模組的範本建立指令"
+ci_needle = 'just template >"$scratch/template-list"'
 base_ci = "base mock/stub only, base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just template help"
 provider = "base"
-triggers = "-"
+triggers = "顯示建立 isaac 本地指令模組的英文說明"
+ci_needle = 'just template help >"$scratch/template-help"'
 base_ci = "base mock/stub only, base#3014"
-gap = ["#833"]
 
 [[command]]
 cmd = "just template new <name>"
 provider = "base"
-triggers = "-"
+triggers = "在 script/local 註冊並執行 foo 模組，驗證重複與無效名稱會遭拒"
+ci_needle = "just template new foo"
 base_ci = "base acceptance.sh (self-test)"
-gap = ["#833"]

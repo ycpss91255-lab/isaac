@@ -181,6 +181,8 @@ Ctrl+D でシェルを終了します。シェルでコマンドを実行でき�
 just test hosted
 ```
 
+`docs-base-commands` CPU ジョブは isaac の一時クローンで、設定の変更、TUI のキャンセル、テンプレートからのローカルコマンドグループ作成など、同梱の base コマンドを検証します。
+
 GPU CI では `just run stream` を実行し、表示されたビューアーの URL が HTTP 200 を返し、真っ黒ではない映像フレームが届くことを確認します。次にポート 5173 を使用中にして再起動し、代替 URL でも HTTP 200 が返ることを確認します。各起動後に `just docker stop` を実行し、ビューアーとストリームの両コンテナが削除されたことを確認します。
 
 [テストと GPU 検証](test/TEST.md) · [ユーザーコマンドと CI の検証状況](test/COMMANDS.md) · [運用とドライバーのリファレンス](operations.ja.md)

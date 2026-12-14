@@ -181,6 +181,8 @@ just docker exec bash
 just test hosted
 ```
 
+`docs-base-commands` CPU 作业在临时的 isaac 克隆中验证项目自带的 base 命令，包括修改配置、取消 TUI 及从模板创建本地命令模块。
+
 GPU CI 运行 `just run stream`，确认输出的查看器网址返回 HTTP 200，且浏览器收到非全黑的视频帧。随后占用端口 5173 再次启动，确认备用网址也返回 HTTP 200。每次启动后都会运行 `just docker stop`，确认查看器和串流容器都已移除。
 
 [测试与 GPU 验证](test/TEST.md) · [用户命令与 CI 覆盖](test/COMMANDS.md) · [运维与驱动程序参考](operations.zh-CN.md)
