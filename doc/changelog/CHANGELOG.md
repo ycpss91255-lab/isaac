@@ -4,6 +4,7 @@
 
 ### Added
 
+- 新增 `headless-just-commands` GPU 作業（isaac#834）。透過 `just run scene` 驗證 HTTP USD 播放、找不到遠端 USD、傳入自訂 driver 的 USD，以及無容器時的錯誤訊息。透過 `just docker build/run/stop -vv` 核對 hook 執行與串流 viewer 的 Compose 專案標籤。另確認 `run --build -d` 啟動專案的 headless 服務，並在前景測試前停止服務。因專案根目錄沒有 `build.sh`，略過 test 階段的建置報告檢查（ycpss91255-lab/base#1549）。作業也驗證前景執行收到 SIGINT 後清除容器與網路、`--no-rm` 保留容器、`start -h` 前後專案容器清單與 headless 映像 ID 一致、`start` 先建置再啟動 devel 容器、`start --no-cache` 將旗標傳給 Compose 建置、`exec` 的 TTY 與 `--` 參數轉送，以及 `run` 與 `exec` 回傳結束碼 7。作業失敗時，會在清理前將專案內各容器的 Docker 日誌保存到 `artifacts/headless-just-commands/<container-name>.log`。自訂 driver 限時五分鐘。只有設定 `ISAAC_CI_DAEMON_PRUNE=1` 才會執行 daemon 範圍的 `stop --prune` 驗證，確認超過 10 分鐘的孤立網路與超過 24 小時的懸空映像均已移除，並保留其他 Compose 專案的測試容器。作業納入 `gate`，但在專案負責人核准前，閘門會略過這項清理及等待步驟。hosted 基準由 1498 增至 1538，core 由 1224 增至 1227，headless 由 7 增至 44。
 - 新增 `docs-readme-dev-commands`，在 CPU runner 執行 README 的開發容器指令，核對 `just test hosted` 的收集數與基準，並在暫存 checkout 驗證覆蓋率徽章可重新產生。完整發布須通過此檢查（isaac#831）。
 - 完整發布檢查新增 `gui-readme-acceptance`，從解開的發布套件照 README 建置並啟動桌面 GUI，在 Xvfb 上驗證視窗與新增 Cube 的操作，並確認取消設定 `DISPLAY` 後啟動失敗且出現 `GLFW initialization failed`。Hosted 基準由 1498 增至 1520（GUI 8 → 26，core 1224 → 1228）（#829）。
 - 新增 Isaac 與 base 的 just 指令 hosted CPU 測試，核對 recipe 清單、四語說明與參數錯誤，並逐行確認 build、run、exec、stop 預覽中的 Compose 專案名稱與檔案路徑。測試也涵蓋 Docker 本機設定的讀寫與變更偵測、重複執行 `just base init` 的修復結果、Bash／Zsh／Fish 補全腳本的安裝與移除、範本建立與名稱檢查，以及 checkout 身分防護與串流檢視器的啟停。獨立的 hosted CI 工作流程在建置相關 PR 或手動觸發時，依 README 安裝指定版本的 just，逐一建置 devel、test、headless、gui、stream，並以獨立 job 加上 `--no-cache` 重建 devel；這些 job 不列入 gate（#833）。

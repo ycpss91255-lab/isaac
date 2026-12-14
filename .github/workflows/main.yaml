@@ -380,6 +380,21 @@ jobs:
       artifact-when: always
       reap-container-filter: label=com.docker.compose.project=isaac-readme-${{ github.run_id }}-${{ github.run_attempt }}
 
+  headless-just-commands:
+    needs: [changes, headless-unit]
+    if: >-
+      needs.changes.outputs.headless == 'true' &&
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
+      run-script: bash script/ci/headless_just_commands.sh
+      timeout-minutes: 45
+      artifact-name: headless-just-commands
+      artifact-path: artifacts/headless-just-commands
+      artifact-when: always
+      reap-container-filter: label=com.docker.compose.project=isaac-readme-just-${{ github.run_id }}-${{ github.run_attempt }}
+
   gate:
     needs:
       - changes
@@ -401,6 +416,7 @@ jobs:
       - headless-unit
       - headless-smoke
       - headless-readme-acceptance
+      - headless-just-commands
       - core-official-nativepython
     if: ${{ always() }}
     runs-on: ubuntu-latest

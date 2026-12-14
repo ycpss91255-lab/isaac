@@ -25,6 +25,7 @@ SCOPED = {
     "stream-smoke": "stream",
     "stream-visual-e2e": "stream",
     "headless-smoke": "headless",
+    "headless-just-commands": "headless",
 }
 
 

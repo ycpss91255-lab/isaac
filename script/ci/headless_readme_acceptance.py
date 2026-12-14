@@ -12,10 +12,11 @@ from pathlib import Path
 OUTPUTS = ("joint_state", "rgb", "depth", "imu", "lidar_3d", "lidar_2d")
 
 
-def observe(log, usd, mounted):
-    command = ["just", "run", "scene", usd]
-    if mounted:
-        command.extend(("--ground", "--outputs", ",".join(OUTPUTS)))
+def observe(log, usd, mounted, command=None):
+    if command is None:
+        command = ["just", "run", "scene", usd]
+        if mounted:
+            command.extend(("--ground", "--outputs", ",".join(OUTPUTS)))
     missing = set(OUTPUTS) if mounted else set()
     playing = False
     deadline = time.monotonic() + 300
@@ -63,9 +64,10 @@ if __name__ == "__main__":
     parser.add_argument("log", type=Path)
     parser.add_argument("usd")
     parser.add_argument("--mounted", action="store_true")
+    parser.add_argument("command", nargs="*", help="Scene command after --")
     args = parser.parse_args()
     try:
-        observe(args.log, args.usd, args.mounted)
+        observe(args.log, args.usd, args.mounted, args.command or None)
     finally:
         if args.log.exists():
             print(args.log.read_text(encoding="utf-8", errors="replace")[-8000:])
