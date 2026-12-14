@@ -111,6 +111,16 @@ def test_unreachable_remote_scene_reports_the_url_it_could_not_open():
     assert re.search(r"(?m)^[ \t]*grep\b[^\n]*open_stage failed for \$unreachable_url", source)
 
 
+def test_unreachable_remote_scene_searches_console_and_kit_logs():
+    step = _command_step(_script(), 'just run scene "$unreachable_url"')
+    assert re.search(
+        r'(?m)^[ \t]*grep[ \t]+(?:-rF|-Fr|-r[ \t]+-F|-F[ \t]+-r)[ \t]+'
+        r'"open_stage failed for \$unreachable_url"[ \t]+'
+        r'"\$artifacts/unreachable\.log"[ \t]+"\$bundle/isaac-sim/kit/logs"',
+        step,
+    ), "Search both the console log and the Kit log tree with recursive fixed-string grep"
+
+
 def test_custom_driver_reports_the_usd_it_receives():
     source = _script()
     assert f'just run scene "$usd" --driver {_DRIVER}' in _commands(source)
