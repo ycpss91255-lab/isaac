@@ -29,6 +29,19 @@ def just(cwd, *args):
     )
 
 
+def checked_compose_previews(checkout, stdout):
+    env = (checkout / ".env.generated").read_text()
+    [project] = re.findall(r"^PROJECT_NAME=(.+)$", env, re.MULTILINE)
+    previews = [shlex.split(line) for line in stdout.splitlines()
+                if line.startswith("[dry-run] docker compose ")]
+    assert previews, stdout
+    for cmd in previews:
+        pairs = list(zip(cmd, cmd[1:]))
+        assert ("-p", project) in pairs, cmd
+        assert ("-f", str(checkout / "compose.yaml")) in pairs, cmd
+    return previews
+
+
 def listed_recipes(cwd):
     result = just(cwd, "--list", "--list-submodules")
     assert result.returncode == 0, result.stderr
@@ -74,10 +87,8 @@ def test_recipe_argument_errors(args, status, diagnostic):
 def test_build_preview_selects_stage(configured_checkout, stage):
     result = just(configured_checkout, "docker", "build", "-t", stage, "--dry-run")
     assert result.returncode == 0, result.stderr
-    builds = [
-        shlex.split(line) for line in result.stdout.splitlines()
-        if line.startswith("[dry-run] docker compose ") and " build " in line
-    ]
+    previews = checked_compose_previews(configured_checkout, result.stdout)
+    builds = [cmd for cmd in previews if "build" in cmd]
     assert [cmd[-1] for cmd in builds] == [stage], result.stdout
 
 

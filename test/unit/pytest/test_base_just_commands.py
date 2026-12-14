@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from test_first_launch_docs import JUST_INSTALL_CURL, JUST_INSTALL_WGET, shell_lines
-from test_isaac_just_commands import ROOT, STAGES, just, listed_recipes
+from test_isaac_just_commands import ROOT, STAGES, checked_compose_previews, just, listed_recipes
 
 pytestmark = pytest.mark.core
 
@@ -147,8 +147,7 @@ def test_short_help(configured_checkout, module, verb, monkeypatch):
 def test_docker_dry_run(configured_checkout, docker_calls, args, compose_args):
     result = just(configured_checkout, "docker", *args)
     assert result.returncode == 0, result.stderr
-    previews = [shlex.split(line) for line in result.stdout.splitlines()
-                if line.startswith("[dry-run] docker compose ")]
+    previews = checked_compose_previews(configured_checkout, result.stdout)
     assert any(cmd[-len(compose_args):] == compose_args for cmd in previews), result.stdout
     # Reclaim may query Docker during a stop preview. The previewed Compose
     # operation itself must never reach the executable.
