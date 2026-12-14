@@ -1,0 +1,41 @@
+name: "CI: Just Build Stages"
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - setup.toml
+      - script/checkout_identity.sh
+      - script/local/setup/**
+      - script/hooks/pre/build.sh
+      - .github/workflows/ci-just-build-stages.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-just-build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [devel, test, headless, gui, stream]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Free hosted runner disk space for the Isaac image
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache
+      - name: Install the README-pinned just
+        shell: bash
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Configure the checkout
+        run: |
+          just setup slug
+          just docker setup apply
+      - name: Build the stage
+        env:
+          STAGE: ${{ matrix.stage }}
+        run: just docker build -t "$STAGE"

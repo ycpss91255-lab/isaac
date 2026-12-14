@@ -4,6 +4,8 @@
 
 ### Added
 
+- Add CPU tests for Isaac's just recipes, argument errors, build previews and checkout and viewer hooks. A separate hosted CI workflow installs just from the README and runs `just docker build -t <stage>` for devel, test, headless, gui and stream on build-related pull requests or manual dispatch (#833).
+
 - 新增 `script/ci/upstream_watch.py` 與 `bot-upstream-watch.yaml`：每天（UTC 00:00）掃描帶 `upstream` 標籤的開啟中 issue，對照內文 `Upstream:` 行指向的 NVIDIA 官方 issue，有新留言、狀態或標籤變化、連到 PR 或 commit 時，在本地 issue 留一則 zh-TW 摘要。只需 `issues: write` 權限，不會回覆官方、不會關閉或編輯 issue，也可用 `dry_run` 手動預覽。說明見 `doc/upstream-watch.md`。Hosted 基準由 1444 增至 1494，core 由 1171 增至 1221（isaac#838）。
 
 ## [1.0.0] - TBD

@@ -1,4 +1,6 @@
 import importlib.util
+import os
+import shutil
 import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -13,6 +15,18 @@ _spec.loader.exec_module(_markers)
 
 pytest_configure = _markers.pytest_configure
 pytest_collection_modifyitems = _markers.pytest_collection_modifyitems
+
+
+@pytest.fixture
+def native_toml_bridge(tmp_path, monkeypatch):
+    """Make the shipped parser available in the daemon-free hosted image."""
+    root = Path(__file__).resolve().parents[3]
+    bridge = tmp_path / "bin/toml-bridge"
+    bridge.parent.mkdir()
+    shutil.copy(root / ".base/dockerfile/toml_bridge.py", bridge)
+    bridge.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bridge.parent}:{os.environ['PATH']}")
+    return bridge.parent
 
 
 @pytest.fixture
