@@ -15,8 +15,14 @@ _SCRIPT = "script/ci/headless_just_commands.sh"
 _DRIVER = "test/fixtures/headless_just_driver.py"
 _HTTP_FIXTURE = Path("test/fixtures/readme-models/sample rig.usda")
 _PROJECT_LABEL = "label=com.docker.compose.project="
+_TIMEOUT = (
+    r"timeout[ \t]+(?:(?:--foreground|--preserve-status|"
+    r"(?:-k[ \t]+|--kill-after=)\d+[smhd]?|(?:-s[ \t]+|--signal=)\w+)[ \t]+)*"
+    r"[1-9][0-9]*[smhd]?[ \t]+"
+)
 _JUST_LINE = re.compile(
-    r"^(?:[ \t]*(?:if[ \t]+(?:![ \t]+)?)?|[^#\n]*?[ \t]--[ \t]+)"
+    r"^[ \t]*(?:if[ \t]+(?:![ \t]+)?)?"
+    rf"(?:(?:{_TIMEOUT})|setsid[ \t]+|(?!docker\b|echo\b|printf\b)[^\s#][^#\n]*?[ \t]--[ \t]+)?"
     r'''(just(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|[^\s#;|&<>"']+))*?)'''
     r"(?=[ \t]*(?:[0-9]*[<>]|[#;|&]|$))",
     re.MULTILINE,
@@ -35,6 +41,28 @@ def _script():
 def _commands(source):
     """Read shell commands directly or after a runner's `--` separator."""
     return set(_JUST_LINE.findall(source.replace("\\\n", " ")))
+
+
+def _configured_script():
+    """The new lifecycle checks must use the job's configured Compose project."""
+    source = _script().replace("\\\n", " ")
+    for match in _JUST_LINE.finditer(source):
+        if match[1] == "just docker setup apply":
+            previous = _commands(source[:match.start()])
+            assert 'just docker setup set --local project.name "$project"' in previous
+            return source[match.end():]
+    pytest.fail("Apply the per-run project settings before the lifecycle checks")
+
+
+def _command_step(source, command):
+    """Include the invocation and its checks up to the next user command."""
+    source = source.replace("\\\n", " ")
+    matches = list(_JUST_LINE.finditer(source))
+    for index, match in enumerate(matches):
+        if match[1] == command:
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(source)
+            return source[match.start():end]
+    pytest.fail(f"Missing user command: {command}")
 
 
 def _job_for_script():
@@ -91,6 +119,107 @@ def test_custom_driver_reports_the_usd_it_receives():
     driver = _read(_DRIVER)
     assert "[headless_just_driver]" in driver and "self.USD" in driver
     assert "[headless_just_driver] usd=$usd" in source
+
+
+def test_custom_driver_command_has_a_timeout():
+    command = f'just run scene "$usd" --driver {_DRIVER}'
+    step = _command_step(_script(), command)
+    assert re.match(rf"[ \t]*{_TIMEOUT}{re.escape(command)}\b", step), (
+        "Bound the custom driver invocation with timeout"
+    )
+
+
+@pytest.mark.parametrize("command", [
+    "just docker run -t headless -- bash -c 'exit 7'",
+    "just docker exec -T -t headless -- bash -c 'exit 7'",
+], ids=["foreground-run", "non-tty-exec"])
+def test_user_command_forwards_exit_seven(command):
+    step = _command_step(_configured_script(), command)
+    status = re.search(r"\b(\w+)=\$\?", step)
+    assert status, "Capture the exit status of the user command"
+    assert re.search(rf'\b{status[1]}\b\}}?"?\s+(?:-eq|==)\s+7\b', step[status.end():]), (
+        "Require the exact exit status from bash"
+    )
+
+
+def _assert_project_resources(step, listing, predicate):
+    """Accept an inline command substitution or a saved Docker listing."""
+    query = (
+        rf"\$\({listing}\b(?=[^)\n]*{re.escape(_PROJECT_LABEL)}"
+        r'(?:\$project|\$\{project\})(?=["\s)]))[^)\n]*\)'
+    )
+    if re.search(rf'{predicate}\s+"?{query}', step):
+        return
+    capture = re.search(rf'\b(\w+)="?{query}', step)
+    assert capture, f"Query {listing} with the CI project's label"
+    assert re.search(rf'{predicate}\s+"?\$\{{?{capture[1]}\b', step[capture.end():]), (
+        f"Check {predicate} on the project-scoped {listing} result"
+    )
+
+
+def test_foreground_sigint_removes_the_project_container_and_network():
+    step = _command_step(_configured_script(), "just docker run -t headless")
+    signal = re.search(r"(?:\bkill\s+-s?\s*|\btimeout\s+(?:-s\s+|--signal=))(?:SIG)?INT\b", step)
+    assert signal, "Interrupt the foreground invocation with SIGINT"
+    after_int = step[signal.end():]
+    all_containers = r"docker ps(?=[^)\n]*\s(?:-[a-z]*a[a-z]*|--all)\b)"
+    _assert_project_resources(after_int, all_containers, "-z")
+    _assert_project_resources(after_int, "docker network ls", "-z")
+
+
+def test_foreground_no_rm_keeps_the_project_container():
+    step = _command_step(_configured_script(), "just docker run -t headless --no-rm")
+    _assert_project_resources(step, "docker ps", "-n")
+
+
+@pytest.mark.parametrize("command", [
+    "just docker start",
+    "just docker start -h",
+    "just docker start --no-cache",
+], ids=["build-then-run", "help", "no-cache"])
+def test_ci_invokes_docker_start_verbatim(command):
+    assert command in _commands(_configured_script())
+
+
+def test_exec_requests_a_tty():
+    assert any(command.startswith("just docker exec -i -t headless ")
+               for command in _commands(_configured_script()))
+
+
+def test_exec_passes_a_dash_leading_command_after_the_separator():
+    assert any(re.match(r"just docker exec (?:-T )?-t headless -- -\S+", command)
+               for command in _commands(_configured_script()))
+
+
+def test_stop_prune_preserves_the_other_projects_container():
+    source = _script().replace("\\\n", " ")
+    command = "just docker stop --prune"
+    step = _command_step(_configured_script(), command)
+    before = source[:source.index(step)]
+    create = re.search(
+        r"(?m)^[ \t]*(?:\w+=\$\()?docker (?:container )?(?:create|run)\b"
+        r"(?=[^\n]*com\.docker\.compose\.project=)[^\n]*", before
+    )
+    assert create, "Create a decoy container before pruning"
+    args = shlex.split(create[0])
+    assert "--name" in args and "--label" in args
+    name = args[args.index("--name") + 1]
+    if name.startswith("$"):
+        variable = name.lstrip("$").strip("{}")
+        assert re.search(rf"""(?m)^[ \t]*{re.escape(variable)}=["']?cc-""", before)
+    else:
+        assert name.startswith("cc-")
+    label = "com.docker.compose.project="
+    projects = [arg.removeprefix(label) for flag, arg in zip(args, args[1:])
+                if flag == "--label" and arg.startswith(label)]
+    assert len(projects) == 1 and projects[0] not in ("", "$project", "${project}")
+    target = re.escape(name)
+    assert re.search(rf'(?m)^[ \t]*docker (?:container )?inspect\s+"?{target}"?(?:\s|$)', step), (
+        "Inspect the same decoy after just docker stop --prune"
+    )
+    assert re.search(rf'(?m)^[ \t]*docker (?:container )?rm\s+(?:-f\s+)?"?{target}"?(?:\s|$)', source), (
+        "Remove the named decoy during cleanup"
+    )
 
 
 def test_scene_without_a_headless_container_reports_the_service_is_not_running():
