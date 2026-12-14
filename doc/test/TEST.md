@@ -1,6 +1,6 @@
 # TEST.md
 
-**262 tests** total (bats). Hosted pytest collects **1832 tests**.
+**262 tests** total (bats). Hosted pytest collects **1834 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -24,7 +24,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 |-------|-----:|--------------:|-----------:|------:|
 | core | 123 | 1374 | 57 | 1554 |
 | gui | 0 | 26 | 1 | 27 |
-| stream | 126 | 137 | 0 | 263 |
+| stream | 126 | 139 | 0 | 265 |
 | headless | 13 | 48 | 0 | 61 |
 | docs | 0 | 247 | 0 | 247 |
 
@@ -779,7 +779,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_physics_engine.py` | 22 | `core`. Parses the loopback-only host sample and checks the default engine, Kit arguments for `physx` and `newton`, caller-over-file precedence, invalid choices, and active engine verification at startup. |
 | `test_host_config_docs.py` | 8 | `docs`. Parses the YAML examples in each localized operations guide and checks the Newton and UI overrides and all four port settings. Each guide also shows how to opt in to telemetry in the setup configuration. |
 | `test_stream_ui.py` | 17 | `stream`. Covers both picture modes, caller precedence, host-file fallback and invalid settings. Launches the smoke script against a Kit stand-in to check the picture selection, advertised endpoint and browser URL for default and per-host settings. |
-| `test_verify_stream_evidence.py` | 32 | `stream`. Verifies the real GPU frame and result, run identity, WebRTC sample selection, PNG decoding and verdict thresholds. Covers missing, malformed and black evidence and CLI error reporting. An unpinned attempt accepts any valid attested attempt but still pins SHA and run ID, and the GPU job must not set `VISUAL_E2E_REQUIRE_RED`, which the verifier assumes. |
+| `test_verify_stream_evidence.py` | 34 | `stream`. Verifies the real GPU frame and result, run identity, WebRTC sample selection, PNG decoding and verdict thresholds. Covers missing, malformed and black evidence, a lit frame without red and a HUD-only frame (both fine for idle mode, rejected for release), and CLI error reporting. An unpinned attempt accepts any valid attested attempt but still pins SHA and run ID, and the GPU job must not set `VISUAL_E2E_REQUIRE_RED`, which the verifier assumes. |
 | `test_stream_visual_job.py` | 15 | Checks that a preflight failure preserves this attempt’s attestation and that the real attestation passes the verifier. Checks that port selection and the viewer HTTP readiness probe run in the host network namespace. Verifies that the producer receives the viewer's signal and media ports through the wrapper environment and that the E2E script omits direct Kit port arguments. Also covers per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
 | `test_stream_visual_scene.py` | 3 | Kit startup, known scene content and recovery after a stage replacement. |
 | `test_stream_visual_probe.py` | 11 | Browser frame sampling, Chromium flags, session and timeout limits, Tier B alignment, and failure diagnostics. |

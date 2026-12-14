@@ -102,6 +102,36 @@ def test_black_frame_despite_passing_result(evidence):
     assert any("threshold" in problem for problem in verify(evidence))
 
 
+def rgb_frame(pixel_at, width=64, height=64):
+    rows = bytearray()
+    for y in range(height):
+        rows.append(0)
+        for x in range(width):
+            rows.extend(pixel_at(y * width + x))
+    return png(width, height, 2, rows)
+
+
+def lit_without_red(index):
+    return (200, 200, 200)
+
+
+def hud_only(index):
+    # Sparse dim text pixels on black, as a clean host draws: passes idle, not release.
+    return (40, 40, 40) if index % 140 == 0 else (0, 0, 0)
+
+
+@pytest.mark.parametrize("pixel_at", [lit_without_red, hud_only], ids=["no_red", "hud_only"])
+def test_release_requires_a_red_cube_frame(evidence, pixel_at):
+    data = rgb_frame(pixel_at)
+    (evidence / "video_frame.png").write_bytes(data)
+    namespace = runpy.run_path(str(VERIFY))
+    stats = namespace["verdict"].pixel_stats(namespace["decode_png"](data))
+    rtc = {"connected": True, "tracks": 1, "video_width": 64}
+    # The frame is good enough for idle mode, so only the stricter release check can reject it.
+    assert namespace["verdict"].frame_passes(stats, **rtc, require_red=False)
+    assert any("threshold" in problem for problem in verify(evidence))
+
+
 @pytest.mark.parametrize(("field", "bad"), [("connected", False), ("tracks", 0), ("video_width", 0)])
 def test_uses_last_passing_samples_rtc(evidence, field, bad):
     path = evidence / "result.json"
