@@ -191,10 +191,16 @@ def test_ci_invokes_docker_start_verbatim(command):
     assert command in _commands(_configured_script())
 
 
-def test_run_build_checks_the_completed_test_stage():
-    step = _command_step(_configured_script(), "just docker run -t headless --build -d")
+def test_run_build_checks_the_running_headless_service_before_stopping_it():
+    source = _configured_script()
+    step = _command_step(source, "just docker run -t headless --build -d")
     assert '>"$artifacts/run-build.log" 2>&1' in step.splitlines()[0]
-    assert re.search(r'''(?m)^grep .*verification: .*target 'test'.*"\$artifacts/run-build.log"''', step)
+    running_headless = r"docker ps -q(?=[^()\n]*--filter label=com\.docker\.compose\.service=headless\b)"
+    _assert_project_resources(step, running_headless, "-n")
+    assert re.search(r"(?m)^\s*#.*base#1549\b", step)
+    assert not re.search(r"(?m)^\s*grep\b.*verification:", source)
+    following = source.split(step, 1)[1]
+    assert following.startswith("just docker stop\n")
 
 
 def test_start_help_preserves_project_containers_and_headless_image():

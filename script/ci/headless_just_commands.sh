@@ -69,8 +69,12 @@ grep -F "Service 'headless'" "$artifacts/no-container.log" | grep -F 'is not run
 just docker build -t headless
 started=true
 just docker run -t headless --build -d >"$artifacts/run-build.log" 2>&1
-# build.sh emits this report only after the test build succeeds, including cache hits.
-grep -E "verification: .*target 'test'" "$artifacts/run-build.log"
+# ycpss91255-lab/base#1549: --build is a silent no-op without a root build.sh,
+# so skip the test-stage report and check the detached service directly.
+headless=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=headless)
+[[ -n "$headless" ]]
+just docker stop
+
 status=0
 just docker run -t headless -- bash -c 'exit 7' || status=$?
 [[ "$status" -eq 7 ]]
