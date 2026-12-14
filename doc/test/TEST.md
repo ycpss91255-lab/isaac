@@ -1,8 +1,10 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1498 tests**.
+**260 tests** total (bats). Hosted pytest collects **1515 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
+
+`docs-readme-dev-commands` runs the README development commands on a GitHub-hosted CPU runner. It requires `just test hosted` to succeed and report the exact hosted baseline, then verifies badge generation in a temporary checkout.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -16,11 +18,11 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 121 | 1224 | 57 | 1402 |
+| core | 121 | 1225 | 57 | 1403 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 126 | 65 | 0 | 191 |
 | headless | 13 | 7 | 0 | 20 |
-| docs | 0 | 194 | 0 | 194 |
+| docs | 0 | 210 | 0 | 210 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the seven wiring tests by node ID. Both the GPU boot check (#461) and `gate` depend on this hosted job.
 

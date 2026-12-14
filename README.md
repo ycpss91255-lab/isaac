@@ -163,15 +163,19 @@ For PhysX and Newton experiments, use [isaac_physics_test](https://github.com/yc
 
 ## Development and tests
 
-Open a development shell with the default image.
+Configure the checkout and open a development shell with the default image.
 
 ```bash
+just setup slug
+just docker setup apply
 just docker build
 just docker run -d
 just docker exec bash
 ```
 
-Leave the shell with Ctrl+D. `just test` without arguments runs the full hosted pytest suite, which takes about 2 minutes (118 to 131 seconds measured on CPU-only hosts, including the container `pip install` step; pytest itself is about 83 seconds). From the host, run the hosted pytest suite in Docker. At release time, regenerate the badge with `just test coverage-badge v1.0.0` using the version being measured.
+Leave the shell with Ctrl+D. For a one-shot shell check, run `just docker exec bash -lc true`. Stop the development container with `just docker stop`.
+
+`just test` without arguments runs the full hosted pytest suite, which takes about 2 minutes (118 to 131 seconds measured on CPU-only hosts, including the container `pip install` step; pytest itself is about 83 seconds). From the host, run the hosted pytest suite in Docker. At release time, regenerate the badge with `just test coverage-badge v1.0.0` using the version being measured.
 
 ```bash
 just test hosted
