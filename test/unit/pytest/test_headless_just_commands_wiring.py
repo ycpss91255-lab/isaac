@@ -111,6 +111,22 @@ def test_remote_scene_loads_the_http_fixture_and_plays():
     assert "playing=True" in source
 
 
+def test_nova_carter_scene_plays_the_command_extracted_from_the_readme():
+    source = _script().replace("\\\n", " ")
+    extract = re.search(r"^readme_remote_scene=\$\(grep -Ex '([^']+)' README\.md\)$", source, re.M)
+    assert extract
+    command, = [line for line in _read("README.md").splitlines() if re.fullmatch(extract[1], line)]
+    assert command.startswith("just run scene https://") and "/nova_carter.usd --ground --outputs " in command
+    assert command.split()[3] not in source
+    after = source[extract.end():]
+    split = 'read -r -a readme_remote_command <<<"$readme_remote_scene"'
+    run = ('python3 "$root/script/ci/headless_readme_acceptance.py" "$artifacts/nova-carter.log" '
+           '"${readme_remote_command[3]}" -- "${readme_remote_command[@]}"')
+    check = ('grep -F "usd=${readme_remote_command[3]} " "$artifacts/nova-carter.log"'
+             " | grep -F 'playing=True'")
+    assert after.index(split) < after.index(run) < after.index(check)
+
+
 def test_unreachable_remote_scene_reports_the_url_it_could_not_open():
     source = _script().replace("\\\n", " ")
     assert re.search(
@@ -230,11 +246,24 @@ def test_start_help_preserves_project_containers_and_headless_image():
 def test_start_checks_devel_build_before_run_and_observes_live_container():
     step = _command_step(_configured_script(), "just docker start")
     assert '>"$artifacts/start.log" 2>&1 &' in step.splitlines()[0]
-    _assert_project_resources(step, "docker ps -q", "-n")
-    assert "label=com.docker.compose.service=devel" in step
     assert re.search(r'awk .*:devel".*?naming to .*?built = 1.*?built && .*?run.*?'
                      r'END \{ exit !ran \}.*?"\$artifacts/start.log"', step, re.S)
-    assert step.index("docker ps -q") < step.index('wait "$foreground_pid"')
+    assert step.index("wait_for_devel") < step.index('wait "$foreground_pid"')
+
+
+def test_foreground_run_observes_live_devel_and_removes_project_containers_on_exit():
+    source = _configured_script()
+    poll = source.split("wait_for_devel() {", 1)[1].split("\n}", 1)[0]
+    _assert_project_resources(poll, r"docker ps -q(?=[^)\n]*label=com\.docker\.compose\.service=devel\b)", "-n")
+    assert re.search(r'if ! kill -0 "\$foreground_pid".*?return 1', poll, re.S)
+    step = _command_step(source, "just docker run")
+    before = source[:source.index(step)]
+    assert 'mkfifo "$scratch/run-input"\nexec 4<>"$scratch/run-input"\nset -m' in before
+    assert step.startswith('just docker run <"$scratch/run-input" 4>&- >"$artifacts/run-foreground.log" 2>&1 &\n')
+    assert ('foreground_pid=$!\nwait_for_devel\n'
+            "printf 'exit\\n' >&4\nexec 4>&-\n"
+            'wait "$foreground_pid"') in step
+    _assert_project_resources(step.split("set +m", 1)[1], "docker ps -aq", "-z")
 
 
 def test_start_no_cache_checks_the_compose_build_trace():

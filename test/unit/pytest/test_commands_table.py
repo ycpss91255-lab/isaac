@@ -160,6 +160,23 @@ def test_base_command_inventory_includes_stage_and_setup_variants():
         assert any(cmd == prefix or cmd.startswith(prefix + " ") for cmd in rows), prefix
 
 
+def test_previously_missing_commands_have_ci_jobs():
+    nova_scene, = re.findall(r"^just run scene https://\S+/nova_carter\.usd .+$",
+                             (ROOT / "README.md").read_text(), re.MULTILINE)
+    rows = {row["cmd"]: row for row in commands()}
+    module = generator()
+    for cmd in (
+        nova_scene, "just run scene <usd> --driver <file.py>",
+        "just docker exec -t gui /isaac-sim/isaac-sim.sh", "just docker run -t stream -d",
+        "just run stream", "just docker start", "just docker build -t test",
+        'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"',
+        "just docker run", "just test", "just --list --list-submodules",
+    ):
+        row = rows[cmd]
+        assert "gap" not in row and "manual" not in row, cmd
+        assert module.ci_jobs_for(row.get("ci_needle", cmd)), cmd
+
+
 def write(root, path, content):
     path = root / path
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -281,6 +298,19 @@ def test_ci_matches_complete_command_tokens_in_the_owning_job(repo):
     expected = {"exact", "substitution", "fallback", "sequence", "pipe", "and", "quoted"}
     assert sorted(JOB_LINK.findall(jobs)) == sorted((job, "direct.yaml") for job in expected)
     assert status == "已實跑"
+
+
+@pytest.mark.parametrize("ending", [" >file", " <file", " &"])
+def test_ci_finds_redirected_and_background_commands(repo, ending):
+    write(repo, ".github/workflows/direct.yaml",
+          f"jobs:\n  demo:\n    steps:\n      - run: just demo build{ending}\n")
+    assert generator(repo).ci_jobs_for("just demo build") == ["[demo](../../.github/workflows/direct.yaml)"]
+
+
+def test_ci_rejects_a_word_prefix_before_redirection(repo):
+    write(repo, ".github/workflows/direct.yaml",
+          "jobs:\n  demo:\n    steps:\n      - run: just demo builder >file\n")
+    assert not generator(repo).ci_jobs_for("just demo build")
 
 
 def test_ci_follows_script_and_workflow_references_to_each_job(repo):

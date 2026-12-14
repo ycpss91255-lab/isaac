@@ -1,10 +1,10 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1743 tests**.
+**260 tests** total (bats). Hosted pytest collects **1754 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
-`docs-readme-dev-commands` runs the README development commands on a GitHub-hosted CPU runner. It requires `just test hosted` to succeed and report the exact hosted baseline, then verifies badge generation in a temporary checkout.
+`docs-readme-dev-commands` runs the README development commands on a GitHub-hosted CPU runner. It checks that `just --list --list-submodules` lists the expected recipes and modules, requires both `just test` and `just test hosted` to report the exact hosted baseline, then verifies badge generation in a temporary checkout.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -23,10 +23,10 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 | core | 121 | 1345 | 57 | 1523 |
 | gui | 0 | 26 | 1 | 27 |
 | stream | 126 | 100 | 0 | 226 |
-| headless | 13 | 44 | 0 | 57 |
-| docs | 0 | 228 | 0 | 228 |
+| headless | 13 | 47 | 0 | 60 |
+| docs | 0 | 236 | 0 | 236 |
 
-The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 44 wiring tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
+The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 47 wiring tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
 
 Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k scene_summary` in the hosted test container to check the single startup line against a stage with two articulation roots and a stage without a default prim. The cases check the USD path, prim counts and timeline state after warm-up.
 
@@ -50,9 +50,9 @@ The GPU job runs the commands below in a fresh release tree. After `just docker 
 
 Set `ISAAC_CI_DAEMON_PRUNE=1` to exercise `just docker stop --prune`. The gate skips this check and its fixture wait pending owner approval. The command removes the project container and prunes unused networks older than 10 minutes and dangling images older than 24 hours across the Docker daemon. When enabled, the job waits for a labelled orphan network to reach the cutoff and loads an untagged scratch image with an older creation timestamp. It verifies that both fixtures disappear and that another project's decoy container survives.
 
-The job restores host networking for the `start`, scene and stream commands. It compares project container IDs and the headless image ID across `start -h`. For plain `start`, it checks that the devel image build precedes the run and observes the running project container before exiting its shell. For `start --no-cache`, it checks the actual Compose build arguments. Both run and exec must forward exit code 7. From a pseudo-terminal, the job checks that `-T` disables the container TTY and `-i` enables it. The container runtime must report the missing executable named after `--`.
+The job restores host networking for the `start`, scene and stream commands. It compares project container IDs and the headless image ID across `start -h`. For plain `start`, it checks that the devel image build precedes the run and observes the running project container before exiting its shell. For `start --no-cache`, it checks the actual Compose build arguments. For bare `just docker run`, it observes the devel service, exits its shell and checks that the project has no remaining containers. Both run and exec must forward exit code 7. From a pseudo-terminal, the job checks that `-T` disables the container TTY and `-i` enables it. The container runtime must report the missing executable named after `--`.
 
-Scene checks cover the missing-container error, playback of the percent-encoded HTTP fixture, the stage-open error for a missing URL and the USD passed to the custom driver. The driver has a five-minute timeout. On failure, cleanup saves stdout and stderr from each remaining project container to `artifacts/headless-just-commands/<container-name>.log` before removing containers. The stream lifecycle checks `-vv` hook traces and verifies that the viewer shares the run-scoped Compose project label.
+Scene checks cover the missing-container error, playback of the percent-encoded HTTP fixture and the README’s Nova Carter scene, the stage-open error for a missing URL and the USD passed to the custom driver. The driver has a five-minute timeout. On failure, cleanup saves stdout and stderr from each remaining project container to `artifacts/headless-just-commands/<container-name>.log` before removing containers. The stream lifecycle checks `-vv` hook traces and verifies that the viewer shares the run-scoped Compose project label.
 
 ```bash
 just setup slug
@@ -79,6 +79,7 @@ just docker setup apply
 just docker start -h
 just docker start <"$scratch/start-input" 3>&- >"$artifacts/start.log" 2>&1 &
 just docker start --no-cache -vv </dev/null
+just docker run <"$scratch/run-input" 4>&- >"$artifacts/run-foreground.log" 2>&1 &
 just docker run -t headless -d
 just docker exec -T -t headless -- bash -c 'exit 7'
 just docker exec -T -t headless test ! -t 1
@@ -88,6 +89,9 @@ just docker exec -T -t headless env PYTHONUNBUFFERED=1 bash -s >"$artifacts/http
 python3 -m http.server --bind 127.0.0.1 --directory test/fixtures/readme-models 0
 HTTP
 just run scene "$remote_url"
+readme_remote_scene=$(grep -Ex 'just run scene https://[^ ]+/nova_carter\.usd --ground --outputs [a-z0-9_,]+' README.md)
+read -r -a readme_remote_command <<<"$readme_remote_scene"
+python3 "$root/script/ci/headless_readme_acceptance.py" "$artifacts/nova-carter.log" "${readme_remote_command[3]}" -- "${readme_remote_command[@]}"
 just run scene "$unreachable_url"
 timeout -k 30s 5m just run scene "$usd" --driver test/fixtures/headless_just_driver.py
 just docker build -t stream -vv

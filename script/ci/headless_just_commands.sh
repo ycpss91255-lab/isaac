@@ -187,6 +187,19 @@ if grep -E '^\[(build|run)\]' "$artifacts/start-help.log"; then
   exit 1
 fi
 
+wait_for_devel() {
+  local running
+  while :; do
+    running=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=devel)
+    [[ -n "$running" ]] && return 0
+    if ! kill -0 "$foreground_pid" 2>/dev/null; then
+      echo 'Foreground command exited before the devel container was observed.' >&2
+      return 1
+    fi
+    sleep 1
+  done
+}
+
 # Keep the attached devel shell open until docker ps observes it. On EOF
 # run.sh brings the project down, so inspecting it after start exits is too late.
 export BUILDKIT_PROGRESS=plain COMPOSE_PROGRESS=plain
@@ -195,15 +208,7 @@ exec 3<>"$scratch/start-input"
 set -m
 just docker start <"$scratch/start-input" 3>&- >"$artifacts/start.log" 2>&1 &
 foreground_pid=$!
-while :; do
-  running=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=devel)
-  [[ -n "$running" ]] && break
-  if ! kill -0 "$foreground_pid" 2>/dev/null; then
-    echo 'Start exited before the devel container was observed.' >&2
-    exit 1
-  fi
-  sleep 1
-done
+wait_for_devel
 printf 'exit\n' >&3
 exec 3>&-
 wait "$foreground_pid"
@@ -217,6 +222,21 @@ awk -v tag="${headless_ref%:*}:devel" '
 
 just docker start --no-cache -vv </dev/null >"$artifacts/start-no-cache.log" 2>&1
 grep -E '^\++ docker compose .* build (.* )?--no-cache (.* )?devel$' "$artifacts/start-no-cache.log"
+
+mkfifo "$scratch/run-input"
+exec 4<>"$scratch/run-input"
+set -m
+just docker run <"$scratch/run-input" 4>&- >"$artifacts/run-foreground.log" 2>&1 &
+foreground_pid=$!
+wait_for_devel
+printf 'exit\n' >&4
+exec 4>&-
+wait "$foreground_pid"
+foreground_pid=''
+set +m
+remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
+[[ -z "$remaining" ]]
+
 just docker run -t headless -d
 
 status=0
@@ -253,6 +273,11 @@ done
 remote_url="http://127.0.0.1:$http_port/sample%20rig.usda"
 python3 "$root/script/ci/headless_readme_acceptance.py" "$artifacts/remote.log" "$remote_url" -- just run scene "$remote_url"
 grep -F "usd=$remote_url defaultPrim=/MountedFixture " "$artifacts/remote.log" | grep -F 'playing=True'
+
+readme_remote_scene=$(grep -Ex 'just run scene https://[^ ]+/nova_carter\.usd --ground --outputs [a-z0-9_,]+' README.md)
+read -r -a readme_remote_command <<<"$readme_remote_scene"
+python3 "$root/script/ci/headless_readme_acceptance.py" "$artifacts/nova-carter.log" "${readme_remote_command[3]}" -- "${readme_remote_command[@]}"
+grep -F "usd=${readme_remote_command[3]} " "$artifacts/nova-carter.log" | grep -F 'playing=True'
 
 unreachable_url="${remote_url%.usda}-missing.usda"
 if just run scene "$unreachable_url" >"$artifacts/unreachable.log" 2>&1; then
