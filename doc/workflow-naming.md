@@ -17,7 +17,7 @@ protection, badges and docs refer to those names.
 | Category | Meaning | Examples |
 |---|---|---|
 | `ci` | Checks a change. Runs per scope group (core, gui, stream, headless, docs; isaac#434). | `ci-stream-smoke.yaml` |
-| `release` | Cuts or publishes a release. | `release-...yaml` (today the release job lives in `main.yaml`) |
+| `release` | Cuts or publishes a release. | `release-...yaml` (the release job in `main.yaml` verifies stream visual evidence before publication) |
 | `bot` | Tracks something upstream and opens an issue or PR (base version, official Isaac Sim, dependabot) or comments on a local issue (official issue follow-ups). Runs no tests. | `bot-isaac-sim-version.yaml`, `bot-upstream-watch.yaml` |
 | `tool` | A utility started by hand. | `tool-...yaml` |
 

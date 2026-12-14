@@ -519,6 +519,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -528,6 +529,12 @@ jobs:
       - name: Resolve the release version
         id: version
         run: bash .base/script/ci/release-version.sh >> "$GITHUB_OUTPUT"
+      - name: Verify stream visual E2E evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_LANE: ${{ needs.changes.outputs.release_lane }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash script/ci/release_stream_evidence.sh "$RELEASE_LANE" "$VERSION"
       - name: Free hosted runner disk space for the Isaac image
         if: needs.changes.outputs.release_lane == 'full'
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache

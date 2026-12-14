@@ -32,7 +32,7 @@ def test_visual_workflow_triggers_and_gpu_job():
     assert inputs["run-script"] == "./script/ci/stream_visual_e2e_job.sh"
     assert inputs["artifact-name"]
     assert inputs["artifact-path"].rstrip("/") == "artifacts/stream-visual-e2e"
-    assert inputs.get("artifact-when", "failure") in {"failure", "always"}
+    assert inputs["artifact-when"] == "always"
 
 
 def test_reap_filter_matches_only_containers_from_same_run_and_attempt(run_job):
@@ -76,6 +76,9 @@ def test_visual_paths_select_stream_for_prs():
         f".github/workflows/{_WORKFLOW}",
         "script/ci/stream_visual_e2e_job.sh",
         "script/ci/stream_visual_e2e.sh",
+        "script/ci/verify_stream_evidence.py",
+        "test/fixtures/stream_visual_evidence/video_frame.png",
+        "test/fixtures/stream_visual_evidence/result.json",
         "script/ci/visual_e2e/ports.py",
         "script/ci/visual_e2e/probe.mjs",
         "script/ci/visual_e2e/verdict.py",

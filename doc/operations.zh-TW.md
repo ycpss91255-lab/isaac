@@ -255,6 +255,8 @@ Kit 將執行狀態寫入 `${WS_PATH}/isaac-sim/`。請在 `.env.generated` 確�
 
 推送 RC 標籤（`vX.Y.Z-rcN`）或修補標籤（`vX.Y.Z`，Z > 0）會執行所有 CI 群組，並將 `ISAAC_CI_COLD_CACHE=1` 傳給 GPU 工作。`gate` 中每個工作都須成功，包括 `stream-visual-e2e`；缺少結果或略過工作都會擋下發布。
 
+`stream-visual-e2e` 成功或失敗時都會上傳證據。發布前，發布工作會下載本次執行的產物，核對記錄的 commit SHA 與執行 ID（嘗試次數以產物記錄為準，因此只重跑失敗的發布工作也能通過），再用儲存的影格與最後一筆通過的 WebRTC 樣本重新檢查紅色方塊。
+
 Pull request 與合併佇列不執行 GPU 工作，`gate` 在這些事件只判定 hosted 工作，並逐項列出 GPU 工作為依政策略過。推送到 main 與版本標籤會執行 GPU 工作，`gate` 要求它們成功。修改到 GPU 路徑的 PR 須附上本機 GPU 實跑結果（isaac#858）。
 
 `isaac-sim/documents/Kit/shared/screenshots` 不存在時，Kit 會以 mode 000 建立它。`init_isaac_dirs.sh` 會預先以 0755 建立，並修復 mode 000 的目錄。
@@ -297,6 +299,8 @@ Setup 預設以 `ACCEPT_EULA=Y` 接受授權條款。遙測須另外同意。若
 ## 將候選版升為正式版
 
 發布主要或次要版本（`vX.Y.0`）時，CI 會比對正式標籤與同版本編號最大的 `vX.Y.0-rcN`。兩者的 Git tree 相同，且該 RC 標籤與 commit 最近一次 push 的 `main.yaml` 執行成功，才會發布。正式版略過測試與映像建置。本機可先取得所有標籤，用有 Actions 讀取權限的身分登入 `gh`，再執行 `script/ci/check_release_tree.sh v1.2.0`，將版號換成要發布的版本。
+
+建立正式版的 GitHub Release 前，發布工作會從該 RC 的執行下載串流畫面證據，依 RC 的 commit 與執行編號重新驗證（嘗試次數以產物記錄為準，因此只重跑 RC 的發布工作也能通過）。產物遺失或過期都會擋下發布。
 
 升版前，請依[候選版與修補版檢查項目](test/TEST.md#rc-and-patch-release-checks-673)確認 RC 的 CI 結果。
 

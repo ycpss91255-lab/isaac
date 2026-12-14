@@ -1,4 +1,5 @@
 import errno
+import json
 import os
 import re
 import runpy
@@ -42,6 +43,7 @@ case "$1" in
     logs) cat "$KIT" ;;
     run)
         if [[ " $* " == *" --entrypoint python3 "* && "${!#}" == /probe/ports.py ]]; then
+            if [[ "$CASE" == preflight-failure ]]; then exit 23; fi
             probe_env=()
             while (( $# )); do
                 case "$1" in
@@ -88,7 +90,7 @@ def _stub(path, body):
 
 @pytest.fixture
 def run_job(tmp_path):
-    def run(run_id=17301, attempt=1, case="good", **overrides):
+    def run(run_id=17301, attempt=1, case="good", stale=(), **overrides):
         assert (_ROOT / _JOB).is_file(), "missing stream visual GPU job entry point"
         root = tmp_path / f"{run_id}-{attempt}-{case}"
         shutil.copytree(_ROOT / "script/ci", root / "script/ci")
@@ -114,12 +116,15 @@ test "$WS_PATH" = "$GITHUB_WORKSPACE" && test -w isaac-sim/kit/logs
         if case != "timeout":
             markers.append("[SBF] scene ready")
         kit.write_text("\n".join(markers) + "\n")
+        for name in stale:
+            (root / _ARTIFACTS / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / _ARTIFACTS / name).write_text("stale from an earlier attempt\n")
         calls = root / "calls"
         calls.touch()
         env = dict(PATH=f"{bin_dir}:{os.environ['PATH']}", HOME=str(root),
                    DOCKER_HOST="unix:///nonexistent-visual-test.sock",
                    CALLS=str(calls), CASE=case, KIT=str(kit), REAL_PYTHON=sys.executable, GITHUB_WORKSPACE=str(root),
-                   GITHUB_RUN_ID=str(run_id), GITHUB_RUN_ATTEMPT=str(attempt),
+                   GITHUB_SHA="a" * 40, GITHUB_RUN_ID=str(run_id), GITHUB_RUN_ATTEMPT=str(attempt),
                    SMOKE_TIMEOUT="1", SMOKE_POLL="1", **overrides)
         result = subprocess.run(["bash", str(_JOB)], cwd=root, env=env, timeout=12, start_new_session=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -213,6 +218,35 @@ def test_ports_and_resource_names_are_per_run(run_job):
     assert len(prefixes) == 1 and prefixes.pop().startswith("isaac-")
     assert ports[0][0] != ports[1][0], "signal port cannot be a fixed 49100"
     assert ports[0][1] != ports[1][1], "viewer port must also change between runs"
+
+
+def test_attestation_exists_even_when_port_preflight_fails_before_probe(run_job):
+    result, lines, artifacts = run_job(86201, 2, case="preflight-failure")
+    assert result.returncode == 23, result.stdout
+    assert not any(_BROWSER in line for line in lines)
+    assert json.loads((artifacts / "attestation.json").read_text()) == {
+        "sha": "a" * 40, "run_id": "86201", "run_attempt": "2",
+    }
+
+
+def test_stale_output_from_an_earlier_attempt_is_cleared_before_attestation(run_job):
+    stale = ("result.json", "video_frame.png", ".hidden", "sub/old.log")
+    result, _, artifacts = run_job(86201, 2, case="preflight-failure", stale=stale)
+    assert result.returncode == 23, result.stdout
+    assert [p.name for p in artifacts.iterdir() if p.name != "kit.log"] == ["attestation.json"]
+
+
+def test_real_attestation_round_trips_through_the_verifier(run_job, tmp_path):
+    _, _, artifacts = run_job(86201, 2, case="preflight-failure")
+    fixture = _ROOT / "test/fixtures/stream_visual_evidence"
+    evidence = tmp_path / "round-trip"
+    evidence.mkdir()
+    shutil.copy(artifacts / "attestation.json", evidence)
+    for name in ("result.json", "video_frame.png"):
+        shutil.copy(fixture / name, evidence)
+    verify = runpy.run_path(str(_ROOT / "script/ci/verify_stream_evidence.py"))["verify"]
+    assert verify(evidence, "a" * 40, "86201", "2") == []
+    assert verify(evidence, "a" * 40, "86201") == []
 
 
 def test_browser_failure_reaches_ci_with_all_evidence_and_teardown(run_job):
