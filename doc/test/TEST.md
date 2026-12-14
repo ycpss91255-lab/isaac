@@ -1,12 +1,14 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1565 tests**.
+**260 tests** total (bats). Hosted pytest collects **1647 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
 In the test container, run `/isaac-sim/python.sh -m pytest --fixtures -v test/unit/pytest/` to find the file and line where each hosted fixture is defined.
+
+The [user command table](COMMANDS.md) links each covered command to its CI workflow and records known gaps. Edit `doc/test/commands.toml` and run `python3 script/ci/commands_table.py --write` to regenerate it.
 
 ## Tests by group (isaac#434)
 
@@ -16,11 +18,11 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 121 | 1273 | 57 | 1451 |
+| core | 121 | 1337 | 57 | 1515 |
 | gui | 0 | 26 | 1 | 27 |
 | stream | 126 | 65 | 0 | 191 |
 | headless | 13 | 7 | 0 | 20 |
-| docs | 0 | 194 | 0 | 194 |
+| docs | 0 | 212 | 0 | 212 |
 
 The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the seven wiring tests by node ID. Both the GPU boot check (#461) and `gate` depend on this hosted job.
 
@@ -29,6 +31,8 @@ Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k scene_summary` in
 Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k 'TestAlignStageTimeCodes or test_run_walks_lifecycle_in_order'` in the hosted test container to check session-layer timing and Kit timeline synchronization before playback. The cases cover the first physics scene, the 60 Hz fallback, and matching or mismatched authored rates.
 
 The hosted core tests in `test_run_scene_just.py` launch a scene driver in a separate process session. They send Ctrl+C to the foreground group or SIGTERM to `just` alone and verify that the driver handles shutdown and the scene PID exits.
+
+To check the vendored commands and Isaac recipes together, run `python -m pytest test/unit/pytest/test_base_just_commands.py test/unit/pytest/test_isaac_just_commands.py` in the hosted test container.
 
 The scene output checks exercise `just run scene` argument forwarding, articulation discovery and the output callback through to terminal JSON. In the test container, run `/isaac-sim/python.sh -m pytest test/integration/no_ros/test_scene_default_driver.py::test_scene_outputs_inspect_authored_sensors` to verify the RGB, depth, IMU and lidar summaries against a generated USD sensor rig.
 
@@ -626,6 +630,8 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 
 | File | Collected | Scope |
 |------|:---------:|-------|
+| `test_base_just_commands.py` | 45 | `core`. Checks help for the Docker, base and template modules in four languages, Docker setup overrides, configuration reads and drift detection, and Docker lifecycle previews. Covers repeated base init repairs, completion install and removal for Bash, Zsh, Fish and all three together, template argument errors and scaffolding, and the version pin used by both README installers. |
+| `test_isaac_just_commands.py` | 19 | `core`. Checks the root recipe inventory, argument errors, build previews for all five stages, rejection of a shared checkout identity, and stream viewer startup and removal. Verifies the hosted build matrix, the no-cache devel build, installation of the README-pinned just before each build, workflow path filters and independence from the CI gate. |
 | `test_documentation_policy.py` | 2 | `docs`. Checks the contribution guide’s no-comment rule, both exception paths and the camera preparation script’s SHA-256 check. Scans tracked tests and their documentation for obsolete source paths. |
 | `test_local_checks.py` | 7 | `core` (#672). Local Git fixtures check docs, stream and shared changes, full hosted selection, and the receiving ref after successful or rejected pushes from a different checked-out branch. |
 | `test_gui_readme_acceptance_wiring.py` | 18 | `gui`. Checks the release bundle commands, workflow and gate, no-display control, and cleanup on success, failure and signals. |
@@ -636,6 +642,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_install_plugins.py` | 7 | `core`. Checks empty plugin configurations, tagged installs from local Git repositories and cleanup after installation failures. |
 | `test_first_launch_just.py` | 2 | `core`. Checks that the recipe calls the slug helper and contains no `sha256sum`. Runs the recipe and its `isolate` alias twice each and checks both persisted names, the absence of the isolation comment and preservation of unrelated settings. Checks that stream uses the generated Compose project before starting the installed Kit launcher. |
+| `test_commands_table.py` | 18 | `docs`. Checks command and hook coverage, rejects unknown local recipes, and checks public Dockerfile stage coverage. Also checks CI job resolution, deterministic regeneration, drift detection, contributor guidance and links from all four READMEs and this guide (#836). |
 | `test_first_launch_docs.py` | 44 | `docs`. Checks that all four READMEs list `python3` in the host prerequisites when a just recipe invokes it. Also checks that each README lists `curl`, explains `--force` for a mismatched just, names the NGC base image, and describes the no-`DISPLAY` GUI, busy port 5173, `just test` default and Ctrl+C exit 130 behavior (#775). Also checks four-language parity, just recipe expansion and launch order, scenario navigation and repository links, badges and EULA defaults. Checks each README against consent defaults in `setup.toml` and requires it to mention `PRIVACY_CONSENT` when unset. Synthetic cases verify that adding a consent default requires documenting its exact value (isaac#794). Checks the clone and cd instructions, the Nova Carter section and its contents link, the identical headless commands with the official USD URL and all six output kinds, and the absence of tracked Nova Carter assets (isaac#810). |
 | `test_coverage_badge.py` | 3 | `core`. Verifies the visible release version and measured percentage against a pytest-cov report, and rejects GPU and group-only badge runs. |
 | `test_readme_container_permissions.py` | 4 | `docs`. Checks that each operations guide explains the local privilege override in its container permissions section (isaac#549). |
