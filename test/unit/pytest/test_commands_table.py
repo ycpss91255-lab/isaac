@@ -271,12 +271,14 @@ def test_ci_matches_complete_command_tokens_in_the_owning_job(repo):
         "substitution": "result=$(just demo build)", "fallback": "just demo build || exit 1",
         "sequence": "just demo build; echo done", "pipe": "just demo build | cat",
         "and": "just demo build && echo done",
+        "quoted": "for c in 'just demo build'; do $c; done",
+        "quoted-longer": "for c in 'just demo build -t headless'; do $c; done",
     }
     for job, line in lines.items():
         workflow += f"  {job}:\n    steps:\n      - run: {line}\n"
     write(repo, ".github/workflows/direct.yaml", workflow)
     jobs, status = render_rows(repo)["just demo sample"]
-    expected = {"exact", "substitution", "fallback", "sequence", "pipe", "and"}
+    expected = {"exact", "substitution", "fallback", "sequence", "pipe", "and", "quoted"}
     assert sorted(JOB_LINK.findall(jobs)) == sorted((job, "direct.yaml") for job in expected)
     assert status == "已實跑"
 

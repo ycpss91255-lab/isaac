@@ -163,15 +163,19 @@ PhysX 與 Newton 的實驗收錄於 [isaac_physics_test](https://github.com/ycps
 
 ## 開發與測試
 
-使用預設映像開啟開發用 shell。
+設定目前的 checkout，並使用預設映像開啟開發用 shell。
 
 ```bash
+just setup slug
+just docker setup apply
 just docker build
 just docker run -d
 just docker exec bash
 ```
 
-按 Ctrl+D 離開 shell。不帶參數的 `just test` 會執行完整的 hosted pytest，約需 2 分鐘（CPU 主機實測 118 到 131 秒，含容器內 `pip install`，其中 pytest 約 83 秒）。回到主機執行 Docker 內的 hosted pytest。發布時以 `just test coverage-badge v1.0.0` 重新量測並產生 badge，版本參數填入本次量測的版本。
+按 Ctrl+D 離開 shell。若要快速確認 shell 可執行指令，請執行 `just docker exec bash -lc true`。以 `just docker stop` 停止開發容器。
+
+不帶參數的 `just test` 會執行完整的 hosted pytest，約需 2 分鐘（CPU 主機實測 118 到 131 秒，含容器內 `pip install`，其中 pytest 約 83 秒）。回到主機執行 Docker 內的 hosted pytest。發布時以 `just test coverage-badge v1.0.0` 重新量測並產生 badge，版本參數填入本次量測的版本。
 
 ```bash
 just test hosted

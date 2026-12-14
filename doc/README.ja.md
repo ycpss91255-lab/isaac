@@ -163,15 +163,19 @@ PhysX と Newton の実験は [isaac_physics_test](https://github.com/ycpss91255
 
 ## 開発とテスト
 
-既定のイメージで開発用シェルを開きます。
+チェックアウトを設定し、既定のイメージで開発用シェルを開きます。
 
 ```bash
+just setup slug
+just docker setup apply
 just docker build
 just docker run -d
 just docker exec bash
 ```
 
-Ctrl+D でシェルを終了します。引数なしの `just test` は hosted pytest をすべて実行し、約 2 分かかります（CPU ホストでの実測は 118 から 131 秒で、コンテナ内の `pip install` を含み、pytest 自体は約 83 秒です）。ホストから Docker 内の hosted pytest を実行します。リリース時は `just test coverage-badge v1.0.0` の引数に計測対象のバージョンを指定し、バッジを再生成してください。
+Ctrl+D でシェルを終了します。シェルでコマンドを実行できることを確認するには、`just docker exec bash -lc true` を実行します。開発用コンテナは `just docker stop` で停止します。
+
+引数なしの `just test` は hosted pytest をすべて実行し、約 2 分かかります（CPU ホストでの実測は 118 から 131 秒で、コンテナ内の `pip install` を含み、pytest 自体は約 83 秒です）。ホストから Docker 内の hosted pytest を実行します。リリース時は `just test coverage-badge v1.0.0` の引数に計測対象のバージョンを指定し、バッジを再生成してください。
 
 ```bash
 just test hosted

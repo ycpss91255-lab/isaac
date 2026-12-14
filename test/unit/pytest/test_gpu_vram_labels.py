@@ -12,8 +12,10 @@ _WORKFLOWS = _ROOT / ".github" / "workflows"
 _EXPECTED_CALLERS = {
     ("main.yaml", "core-gpu"),
     ("main.yaml", "gui-runtime"),
+    ("main.yaml", "gui-readme-acceptance"),
     ("main.yaml", "headless-readme-acceptance"),
     ("main.yaml", "stream-readme-acceptance"),
+    ("main.yaml", "headless-just-commands"),
     ("main.yaml", "core-gpu-startuptests"),
     ("main.yaml", "core-gpu-pythontests-asset"),
     ("main.yaml", "core-gpu-pythontests-core"),
@@ -34,6 +36,7 @@ _EXPECTED_CALLERS = {
 _EXPECTED_VRAM = {
     ("main.yaml", "core-gpu"): "vram-gb-8",
     ("main.yaml", "gui-runtime"): "vram-gb-4",
+    ("main.yaml", "gui-readme-acceptance"): "vram-gb-4",
     ("main.yaml", "core-gpu-startuptests"): "vram-gb-4",
     ("main.yaml", "core-gpu-pythontests-asset"): "vram-gb-2",
     ("main.yaml", "core-gpu-pythontests-core"): "vram-gb-8",
@@ -41,6 +44,8 @@ _EXPECTED_VRAM = {
     # isaac#823: declared before measurement (headless scene with an RGB camera); re-measure per isaac#818.
     ("main.yaml", "headless-readme-acceptance"): "vram-gb-8",
     ("main.yaml", "stream-readme-acceptance"): "vram-gb-8",
+    # isaac#834: use the README acceptance tier pending a peak measurement.
+    ("main.yaml", "headless-just-commands"): "vram-gb-8",
     ("ci-stream-smoke.yaml", "stream-smoke"): "vram-gb-8",
     ("ci-stream-visual-e2e.yaml", "stream-visual-e2e"): "vram-gb-8",
     ("ci-headless-smoke.yaml", "headless-smoke"): "vram-gb-1",

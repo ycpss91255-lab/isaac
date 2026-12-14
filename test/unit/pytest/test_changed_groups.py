@@ -139,8 +139,8 @@ def test_image_and_runtime_changes_enable_the_selected_jobs(cg, path, expected):
 def test_stream_script_change_is_stream(cg):
     assert _pr(cg, "script/ci/stream_smoke.sh") == ["stream", "docs"]
     assert _pr(cg, "script/runheadless-host-config.sh") == ["stream", "docs"]
-    assert _pr(cg, "script/hooks/post/run.sh") == ["stream", "docs"]
-    assert _pr(cg, "script/host_yaml.sh") == ["stream", "docs"]
+    assert _pr(cg, "script/hooks/post/run.sh") == ["stream", "headless", "docs"]
+    assert _pr(cg, "script/host_yaml.sh") == ["stream", "headless", "docs"]
 
 
 @pytest.mark.parametrize(
@@ -149,7 +149,7 @@ def test_stream_script_change_is_stream(cg):
         ("script/standalone_livestream_smoke.py", {"stream"}),
         ("script/entrypoint.sh", set(ALL)),
         ("script/hooks/pre/run.sh", set(ALL)),
-        ("script/hooks/post/run.sh", {"stream"}),
+        ("script/hooks/post/run.sh", {"stream", "headless"}),
         ("script/runheadless-host-config.sh", {"stream"}),
     ],
 )

@@ -1,8 +1,10 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1598 tests**.
+**260 tests** total (bats). Hosted pytest collects **1743 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
+
+`docs-readme-dev-commands` runs the README development commands on a GitHub-hosted CPU runner. It requires `just test hosted` to succeed and report the exact hosted baseline, then verifies badge generation in a temporary checkout.
 
 To check the Python CLI descriptions with docstrings stripped, run `python -m pytest test/unit/pytest/test_cli_help.py` in the hosted test container. Each case runs a CLI with `python -OO` and `--help`, checks that it succeeds, and looks for the command description in stdout.
 
@@ -18,19 +20,21 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 121 | 1271 | 57 | 1449 |
-| gui | 0 | 8 | 1 | 9 |
+| core | 121 | 1345 | 57 | 1523 |
+| gui | 0 | 26 | 1 | 27 |
 | stream | 126 | 100 | 0 | 226 |
-| headless | 13 | 7 | 0 | 20 |
-| docs | 0 | 212 | 0 | 212 |
+| headless | 13 | 44 | 0 | 57 |
+| docs | 0 | 228 | 0 | 228 |
 
-The total above counts Bats tests. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the seven wiring tests by node ID. Both the GPU boot check (#461) and `gate` depend on this hosted job.
+The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 44 wiring tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
 
 Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k scene_summary` in the hosted test container to check the single startup line against a stage with two articulation roots and a stage without a default prim. The cases check the USD path, prim counts and timeline state after warm-up.
 
 Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k 'TestAlignStageTimeCodes or test_run_walks_lifecycle_in_order'` in the hosted test container to check session-layer timing and Kit timeline synchronization before playback. The cases cover the first physics scene, the 60 Hz fallback, and matching or mismatched authored rates.
 
 The hosted core tests in `test_run_scene_just.py` launch a scene driver in a separate process session. They send Ctrl+C to the foreground group or SIGTERM to `just` alone and verify that the driver handles shutdown and the scene PID exits.
+
+To check the vendored commands and Isaac recipes together, run `python -m pytest test/unit/pytest/test_base_just_commands.py test/unit/pytest/test_isaac_just_commands.py` in the hosted test container.
 
 The scene output checks exercise `just run scene` argument forwarding, articulation discovery and the output callback through to terminal JSON. In the test container, run `/isaac-sim/python.sh -m pytest test/integration/no_ros/test_scene_default_driver.py::test_scene_outputs_inspect_authored_sensors` to verify the RGB, depth, IMU and lidar summaries against a generated USD sensor rig.
 
@@ -39,6 +43,64 @@ Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k physics_variant_w
 Run `python -m pytest test/unit/pytest/test_run_scene.py -k ground` in the hosted test container to check the CLI with and without `--ground`, collider paths, placement in stage units, and preservation of the source USD.
 
 The core hosted shell startup test applies both configuration layers to a temporary home and starts interactive Bash. It checks that a drop-in sets a shell variable and that the legacy `swc` function is absent.
+
+## Headless just command acceptance (#834)
+
+The GPU job runs the commands below in a fresh release tree. After `just docker run -t headless --build -d`, it checks that the project’s headless service is running and stops it before the foreground exit-code check. The job skips the test-stage build report because `--build` silently skips that build when the repository has no root `build.sh` (ycpss91255-lab/base#1549). It sends SIGINT after the foreground headless service starts on a project-owned bridge and checks that the container and network disappear. With `--no-rm` the container survives. By default, the job then runs `just docker stop` to tear down the project.
+
+Set `ISAAC_CI_DAEMON_PRUNE=1` to exercise `just docker stop --prune`. The gate skips this check and its fixture wait pending owner approval. The command removes the project container and prunes unused networks older than 10 minutes and dangling images older than 24 hours across the Docker daemon. When enabled, the job waits for a labelled orphan network to reach the cutoff and loads an untagged scratch image with an older creation timestamp. It verifies that both fixtures disappear and that another project's decoy container survives.
+
+The job restores host networking for the `start`, scene and stream commands. It compares project container IDs and the headless image ID across `start -h`. For plain `start`, it checks that the devel image build precedes the run and observes the running project container before exiting its shell. For `start --no-cache`, it checks the actual Compose build arguments. Both run and exec must forward exit code 7. From a pseudo-terminal, the job checks that `-T` disables the container TTY and `-i` enables it. The container runtime must report the missing executable named after `--`.
+
+Scene checks cover the missing-container error, playback of the percent-encoded HTTP fixture, the stage-open error for a missing URL and the USD passed to the custom driver. The driver has a five-minute timeout. On failure, cleanup saves stdout and stderr from each remaining project container to `artifacts/headless-just-commands/<container-name>.log` before removing containers. The stream lifecycle checks `-vv` hook traces and verifies that the viewer shares the run-scoped Compose project label.
+
+```bash
+just setup slug
+just docker setup set --local project.name "$project"
+just docker setup set --local deploy.gpu_mode force
+just docker setup set --local network.mode bridge
+just docker setup set --local network.network_name acceptance
+just docker setup apply
+just run scene "$usd"
+just docker build -t headless
+just docker run -t headless --build -d
+just docker stop
+just docker run -t headless -- bash -c 'exit 7'
+just docker run -t headless
+just docker run -t headless --no-rm
+if [[ "${ISAAC_CI_DAEMON_PRUNE:-}" == 1 ]]; then  # Gate skips this branch pending owner approval.
+  just docker stop --prune
+else
+  just docker stop
+fi
+just docker setup remove --local network.network_name
+just docker setup remove --local network.mode
+just docker setup apply
+just docker start -h
+just docker start <"$scratch/start-input" 3>&- >"$artifacts/start.log" 2>&1 &
+just docker start --no-cache -vv </dev/null
+just docker run -t headless -d
+just docker exec -T -t headless -- bash -c 'exit 7'
+just docker exec -T -t headless test ! -t 1
+just docker exec -i -t headless bash -c "test -t 0 && test -t 1"
+just docker exec -T -t headless -- --version
+just docker exec -T -t headless env PYTHONUNBUFFERED=1 bash -s >"$artifacts/http.log" 2>&1 <<'HTTP' &
+python3 -m http.server --bind 127.0.0.1 --directory test/fixtures/readme-models 0
+HTTP
+just run scene "$remote_url"
+just run scene "$unreachable_url"
+timeout -k 30s 5m just run scene "$usd" --driver test/fixtures/headless_just_driver.py
+just docker build -t stream -vv
+just docker exec -T -t headless python3 - >"$scratch/viewer-port" <<'PY'
+import socket
+
+with socket.socket() as sock:
+    sock.bind(("0.0.0.0", 0))
+    print(sock.getsockname()[1])
+PY
+just docker run -t stream -d -vv
+just docker stop -vv
+```
 
 ## Local pre-push timing (#672)
 
@@ -63,7 +125,7 @@ worktree creation, Docker startup, dependency installation and cleanup.
 On a tag push such as `v1.2.0-rc1` or `v1.2.3`, inspect the following results before release:
 
 - `changes` selects all five groups. The docs, core, GUI, stream and headless hosted jobs and the full stage build with Bats succeed.
-- GUI runtime, headless smoke, GPU pytest and the UID matrix succeed. The official startup, asset/deprecated, core, sensors and native Python suites succeed.
+- GUI runtime, headless smoke, headless just command acceptance, GPU pytest and the UID matrix succeed. The official startup, asset/deprecated, core, sensors and native Python suites succeed.
 - Both `stream-smoke` and `stream-visual-e2e` succeed. Each GPU caller receives `ISAAC_CI_COLD_CACHE=1`. Jobs using the shared cache helper log `cache mode: cold`, start empty and preserve the seed. GUI already uses disposable container state.
 - `gate` reports success for every required result before `release` can run. A missing, skipped, cancelled or failed job blocks publication.
 
@@ -87,6 +149,8 @@ the plugin and leave the destination free of partial installs.
 ./test/assert_pytest_baseline.sh --group gui
 ./script/ci/gui_runtime.sh
 ```
+
+The GPU job `gui-readme-acceptance` extracts the release bundle and runs its README Desktop GUI commands against Xvfb. It checks that the desktop opens and the GUI probe creates a Cube. A second pass unsets `DISPLAY` and requires both a failed launch and the documented `GLFW initialization failed` message. The full release gate requires this job. Setup, launch, probe and Kit logs are uploaded to `artifacts/gui-readme-acceptance`.
 
 Run one GUI container at a time per GPU host. The private Xvfb must advertise GLX. Kit starts the full desktop experience with `--no-window` and visible UI. The probe polls the Cube menu and both windows, rebuilding missing menus for up to 600 seconds after startup. A 900-second external watchdog also covers a blocked Kit update or startup. A readiness timeout reports `就緒逾時`. The test invokes the registered menu action with `trigger_menu_item` and compares the USD prim paths before the action and for up to 30 seconds afterward. It prints the new Cube paths and the time from Kit startup to readiness.
 
@@ -626,11 +690,14 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 
 | File | Collected | Scope |
 |------|:---------:|-------|
+| `test_base_just_commands.py` | 45 | `core`. Checks help for the Docker, base and template modules in four languages, Docker setup overrides, configuration reads and drift detection, and Docker lifecycle previews. Covers repeated base init repairs, completion install and removal for Bash, Zsh, Fish and all three together, template argument errors and scaffolding, and the version pin used by both README installers. |
+| `test_isaac_just_commands.py` | 19 | `core`. Checks the root recipe inventory, argument errors, build previews for all five stages, rejection of a shared checkout identity, and stream viewer startup and removal. Verifies the hosted build matrix, the no-cache devel build, installation of the README-pinned just before each build, workflow path filters and independence from the CI gate. |
 | `test_documentation_policy.py` | 2 | `docs`. Checks the contribution guide’s no-comment rule, both exception paths and the camera preparation script’s SHA-256 check. Scans tracked tests and their documentation for obsolete source paths. |
 | `test_local_checks.py` | 7 | `core` (#672). Local Git fixtures check docs, stream and shared changes, full hosted selection, and the receiving ref after successful or rejected pushes from a different checked-out branch. |
+| `test_gui_readme_acceptance_wiring.py` | 18 | `gui`. Checks the release bundle commands, workflow and gate, no-display control, and cleanup on success, failure and signals. |
 | `test_gui_readiness.py` | 4 | `gui`. Waits for the Cube menu and both windows, and classifies each missing prerequisite as a readiness timeout. |
 | `test_gui_runtime_cleanup.py` | 4 | `gui`. Checks that success, run failure, SIGINT and SIGTERM preserve the expected exit status and remove only the two tags built by that run. |
-| `test_gpu_vram_labels.py` | 27 | `core`. Checks the twelve expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, `headless-readme-acceptance`, `stream-readme-acceptance`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). Each caller must carry the VRAM tier expected from its measured peak, and only tiers the runner parses are allowed (isaac#818). |
+| `test_gpu_vram_labels.py` | 28 | `core`. Checks the fourteen expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `gui-readme-acceptance`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, `headless-readme-acceptance`, `headless-just-commands`, `stream-readme-acceptance`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). Each caller must carry the VRAM tier expected from its measured peak, and only tiers the runner parses are allowed (isaac#818). |
 | `test_kit_timing.py` | 4 | `core`. Checks that every Kit runner in `test/integration/pytest/` times its boot, each boot counts once, file durations add up to the suite total, and the JSON report matches the terminal rows (isaac#527). |
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_install_plugins.py` | 7 | `core`. Checks empty plugin configurations, tagged installs from local Git repositories and cleanup after installation failures. |
@@ -698,7 +765,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_stream_visual_verdict.py` | 25 | Checks pixel statistics, red-cube thresholds and WebRTC requirements. The README idle-stage probe accepts a clean-host HUD-only frame or a warm-host grid frame at mean luma ≥ 0.2, peak luma ≥ 32 and bright fraction ≥ 0.005. The HUD-only frame fails when red is required. All-black frames and uniform grey frames below the peak threshold fail even without the red requirement. |
 | `test_stream_readme_acceptance.py` | 22 | `stream` (isaac#830). Checks CI scope, release gating and evidence upload for `stream-readme-acceptance`. The driver sets `deploy.gpu_mode` to `force` locally before applying setup. Stubbed README launches verify HTTP 200 at the advertised viewer URL, a non-black video frame, and project cleanup. The Playwright shell runs the mounted probe through a Node stub, and a probe error fails acceptance. A session that dies as HTTP 200 is returned fails acceptance before Playwright starts. A session that dies during a successful probe fails at the start of `stop_session`. In both cases the exit trap stops the project. When the host already holds 5173, both launches must use alternate ports and the driver skips listener creation and removal. When 5173 starts free, the driver reserves it for the fallback check and removes its listener afterward. |
 | `test_stream_visual_wiring.py` | 5 | 驗證 stream 組觸發條件、GPU 工作流程、失敗時的產物上傳、必要檢查，以及容器清理篩選器只命中同一次執行與嘗試的容器。 |
-| `test_main_workflow_scope.py` | 42 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and passes `toJSON(needs)` and the event name to `gate_result.py`; the ten job outputs forward their matching scope-step values; each scoped job needs `changes` and checks its own flag; `docs-unit` checks the docs flag; all five core GPU jobs need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml` and needs `stream-unit`; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks (isaac#453). All 12 GPU callers carry the PR and merge queue guard, and hosted jobs follow their scope flags (isaac#858). |
+| `test_main_workflow_scope.py` | 43 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and passes `toJSON(needs)` and the event name to `gate_result.py`; the ten job outputs forward their matching scope-step values; each scoped job needs `changes` and checks its own flag; `docs-unit` checks the docs flag; all five core GPU jobs need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml` and needs `stream-unit`; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks (isaac#453). All 12 GPU callers carry the PR and merge queue guard, and hosted jobs follow their scope flags (isaac#858). |
 | `test_official_nativepython.py` | 16 | `core`. Scoped and manual GPU workflow, PR and merge queue exclusion (isaac#858), required CI gate, artifact upload, Docker network and mounts, the complete NVIDIA bucket, and failure propagation for JUnit, both examples and the driver launch probe (#437). Checks the step timeout and verifies that a timed-out case and its children are killed while the next case completes. Pins the 1500 s watchdog default in code and the test guide. Observes case output before allowing the case to exit and checks that both success and failure reach the runner (#558). |
 | `test_official_pythontests.py` | 24 | `core`. Checks per-part GPU workflow and artifact wiring, sequential bucket execution within a job, bucket selection by argument, and failure on Docker errors or failed, skipped, missing, malformed, or incomplete JUnit results. Also checks retained Kit logs, RTX regression coverage, and the actuator skip allowlist (isaac#438, #440). Exercises timeouts for a single requested bucket and for a bucket in a sequence, including container removal, cleanup warnings, and completion of later buckets. Checks that an empty or truncated JUnit report is replaced and that a valid failing report retains its cases when the timeout failure is appended. Verifies the documented bucket timeouts in this guide and the 600-second build and cleanup allowance for each job (#611). Checks all 14 sensor launchers to verify that only experimental RTX receives the tiled-data exclusion (isaac#637). Verifies that the sensors launcher sees the patched camera tests and that a source mismatch aborts the launch with an upstream reference (isaac#648). Checks that the core bucket runs when an official camera test file is missing. Checks that the sensors camera patch overlay is mounted from under the job working directory, not the system temporary directory or the uploaded report directory, and is removed afterwards (isaac#807). |
 | `test_camera_readiness_patch.py` | 6 | `core`. The CI prepare script rejects either modified upstream file before writing the overlay. The prepared tests stop polling when data arrives, exhaust 30 updates if point clouds or RGB/depth frames stay empty, enforce the original assertions and destroy the camera before stage closure. |
@@ -729,6 +796,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_repo_config.py` | 6 | `core`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. Verifies default EULA acceptance, the absence of telemetry consent from the default environment, and the absence of an SSH port declaration in the Dockerfile. |
 | `test_test_assets.py` | 15 | Checks the Isaac Sim 4.2 Jetbot and NVIDIA cube asset pins, adapter use of the fetch helper, hits, misses, offline errors and unknown names. Interrupted downloads leave the cache empty on both attempts. A corrupt cache triggers one download, and only a replacement with the expected digest takes its place. |
 | `test_headless_smoke_wiring.py` | 7 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. Smoke and README acceptance run for the headless scope outside PRs and the merge queue. A full release always selects README acceptance (isaac#858). |
+| `test_headless_just_commands_wiring.py` | 37 | `headless`. Checks detached headless startup with `--build`, foreground teardown and retention, start help and build/run behavior, no-cache forwarding, exec arguments and status, the opt-in guard for daemon-wide pruning and its fixtures, decoy survival, the driver timeout, the missing-URL diagnostic in the console or Kit logs, scene and stream hook evidence, failure logs for project containers, workflow scope and gate, Compose cleanup label, and verbatim command list. |
 | `test_producer_stage_removed.py` | 25 | `docs`. Checks the retired stream producer across build stages, CI, tracked files and the four workspace guides. |
 
 ## test/integration/ — GPU integration

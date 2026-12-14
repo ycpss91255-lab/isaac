@@ -54,20 +54,29 @@ _DOCS = (
 _PATH_RULES = (
     (("core", "headless", "stream"), ("script/local/run/*",)),
     (("docs",), _DOCS),
+    (("stream", "headless"), (
+        "script/hooks/post/run.sh",
+        "script/hooks/post/stop.sh",
+        "script/host_yaml.sh",
+    )),
     (("stream",), (
         "script/ci/stream_smoke*",
         "script/ci/stream_readme_acceptance.*",
         "script/ci/stream_visual_e2e*.sh",
         "script/ci/visual_e2e/*",
         "script/runheadless-host-config.sh",
-        "script/host_yaml.sh",
         "script/host.yaml.example",
         "script/hooks/post/*",
         "script/standalone_livestream_smoke.py",
         ".github/workflows/ci-stream-*",
     )),
     (("gui",), ("script/ci/gui_*", "test/gui/*", ".github/workflows/ci-gui-*")),
-    (("headless",), ("script/ci/headless_*", ".github/workflows/ci-headless-*")),
+    (("headless",), (
+        "script/ci/headless_*",
+        ".github/workflows/ci-headless-*",
+        "test/fixtures/headless_just_driver.py",
+        "test/fixtures/readme-models/*",
+    )),
 )
 
 
