@@ -22,7 +22,8 @@ _TIMEOUT = (
 )
 _JUST_LINE = re.compile(
     r"^[ \t]*(?:if[ \t]+(?:![ \t]+)?)?"
-    rf"(?:(?:{_TIMEOUT})|setsid[ \t]+|(?!docker\b|echo\b|printf\b)[^\s#][^#\n]*?[ \t]--[ \t]+)?"
+    rf"(?:(?:{_TIMEOUT})|setsid[ \t]+|printf[ \t]+[^|\n]+\|[ \t]+|"
+    r"(?!docker\b|echo\b|printf\b)[^\s#][^#\n]*?[ \t]--[ \t]+)?"
     r'''(just(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|[^\s#;|&<>"']+))*?)'''
     r"(?=[ \t]*(?:[0-9]*[<>]|[#;|&]|$))",
     re.MULTILINE,
@@ -39,7 +40,7 @@ def _script():
 
 
 def _commands(source):
-    """Read shell commands directly or after a runner's `--` separator."""
+    """Read standalone, piped and wrapped just invocations."""
     return set(_JUST_LINE.findall(source.replace("\\\n", " ")))
 
 
@@ -337,9 +338,17 @@ def test_stop_prune_removes_the_eligible_dangling_image():
             in before.split("trap cleanup EXIT")[0])
 
 
+def test_documented_exec_commands_use_the_running_headless_service():
+    started = _configured_script().split("just docker run -t headless -d\n", 1)[1]
+    block = started.split("just docker exec -T -t headless -- bash -c 'exit 7'", 1)[0]
+    assert "just docker exec -T -t headless bash -lc true" in block.splitlines()
+    assert (r"printf 'echo isaac-exec-i-ok\n' | just docker exec -i -t headless bash"
+            ' >"$artifacts/exec-i.log"') in block.splitlines()
+    assert "grep -Fx 'isaac-exec-i-ok'" in block
+
+
 def test_exec_requests_a_tty():
-    assert any(command.startswith("just docker exec -i -t headless ")
-               for command in _commands(_configured_script()))
+    assert 'just docker exec -i -t headless bash -c "test -t 0 && test -t 1"' in _commands(_configured_script())
 
 
 def test_exec_passes_a_dash_leading_command_after_the_separator():

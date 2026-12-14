@@ -181,6 +181,8 @@ just docker exec bash
 just test hosted
 ```
 
+`docs-base-commands` CPU 作業在暫存的 isaac 複本驗證隨專案提供的 base 指令，包括修改設定、取消 TUI 及從範本建立本地指令模組。
+
 GPU CI 執行 `just run stream`，確認印出的檢視器網址回傳 HTTP 200，且瀏覽器收到非全黑的影格。接著占用連接埠 5173 再次啟動，確認備用網址也回傳 HTTP 200。每次啟動後都會執行 `just docker stop`，確認檢視器與串流容器都已移除。
 
 [測試與 GPU 驗證](test/TEST.md) · [使用者指令與 CI 覆蓋](test/COMMANDS.md) · [維運與 driver 參考](operations.zh-TW.md)

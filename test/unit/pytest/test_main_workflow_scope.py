@@ -13,6 +13,7 @@ _MAIN = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "main.ya
 SCOPED = {
     "docs-unit": "docs",
     "docs-readme-dev-commands": "docs",
+    "docs-base-commands": "docs",
     "core-unit": "core",
     "stream-unit": "stream",
     "gui-unit": "gui",
@@ -149,7 +150,7 @@ def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
     cfg = jobs[job]
     needs = cfg["needs"] if isinstance(cfg["needs"], list) else [cfg["needs"]]
     assert "changes" in needs
-    if job == "docs-readme-dev-commands":
+    if job in {"docs-readme-dev-commands", "docs-base-commands"}:
         assert needs == ["changes"]
     expected = f"needs.changes.outputs.{SCOPED[job]} == 'true'"
     if job in GPU_JOBS:

@@ -238,6 +238,9 @@ remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
 [[ -z "$remaining" ]]
 
 just docker run -t headless -d
+just docker exec -T -t headless bash -lc true
+printf 'echo isaac-exec-i-ok\n' | just docker exec -i -t headless bash >"$artifacts/exec-i.log"
+tr -d '\r' <"$artifacts/exec-i.log" | grep -Fx 'isaac-exec-i-ok'
 
 status=0
 just docker exec -T -t headless -- bash -c 'exit 7' || status=$?

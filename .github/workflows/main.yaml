@@ -121,6 +121,33 @@ jobs:
       - name: Run the README development commands
         run: bash script/ci/readme_dev_commands.sh
 
+  docs-base-commands:
+    needs: changes
+    permissions:
+      contents: read
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install pinned just
+        shell: bash
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          version=$(./.base/dist/script/base/just-version.sh)
+          curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh |
+            bash -s -- --to "$bin" --tag "$version"
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Install whiptail
+        run: |
+          if ! command -v whiptail >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y whiptail
+          fi
+      - name: Verify base commands in an Isaac clone
+        run: bash script/ci/base_commands.sh
+
   core-unit:
     needs: changes
     if: needs.changes.outputs.core == 'true'
@@ -416,6 +443,7 @@ jobs:
       - changes
       - docs-unit
       - docs-readme-dev-commands
+      - docs-base-commands
       - core-unit
       - gui-unit
       - gui-runtime
