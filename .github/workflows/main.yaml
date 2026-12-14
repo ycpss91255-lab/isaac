@@ -337,6 +337,22 @@ jobs:
     with:
       cold_cache: ${{ needs.changes.outputs.cold_cache }}
 
+  stream-readme-acceptance:
+    needs: [changes, stream-unit]
+    if: >-
+      needs.changes.outputs.release_lane == 'full' ||
+      (github.event_name != 'pull_request' && github.event_name != 'merge_group' &&
+       needs.changes.outputs.stream == 'true')
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
+      run-script: bash script/ci/stream_readme_acceptance.sh
+      timeout-minutes: 45
+      artifact-name: stream-readme-acceptance
+      artifact-path: evidence/830
+      artifact-when: always
+      reap-container-filter: label=com.docker.compose.project=isaac-streamreadme-${{ github.run_id }}-${{ github.run_attempt }}
+
   headless-unit:
     needs: changes
     if: needs.changes.outputs.headless == 'true'
@@ -413,6 +429,7 @@ jobs:
       - core-gpu-pythontests-sensors
       - stream-smoke
       - stream-visual-e2e
+      - stream-readme-acceptance
       - headless-unit
       - headless-smoke
       - headless-readme-acceptance

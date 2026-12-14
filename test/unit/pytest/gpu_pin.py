@@ -25,9 +25,8 @@ CORE_GPU_PARTS = {
 
 GPU_JOBS = {
     *CORE_GPU_PARTS, "gui-runtime", "core-official-nativepython", "stream-smoke",
-    "stream-visual-e2e", "headless-smoke", "headless-readme-acceptance",
-    "headless-just-commands",
-    "gui-readme-acceptance",
+    "stream-visual-e2e", "stream-readme-acceptance", "headless-smoke",
+    "headless-readme-acceptance", "headless-just-commands", "gui-readme-acceptance",
 }
 GPU_EVENT_GUARD = "github.event_name != 'pull_request' && github.event_name != 'merge_group'"
 

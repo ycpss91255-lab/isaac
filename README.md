@@ -181,6 +181,8 @@ Leave the shell with Ctrl+D. For a one-shot shell check, run `just docker exec b
 just test hosted
 ```
 
+GPU CI runs `just run stream` and checks that the printed viewer URL returns HTTP 200 and the browser receives a non-black video frame. It launches the stream again with port 5173 occupied and checks that the fallback URL also returns HTTP 200. After each launch, it verifies that `just docker stop` removes the viewer and stream containers.
+
 [Test suites and GPU checks](doc/test/TEST.md) · [User commands and CI coverage](doc/test/COMMANDS.md) · [Operations and driver reference](doc/operations.md)
 
 ## Differences from the NVIDIA container

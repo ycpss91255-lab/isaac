@@ -14,6 +14,7 @@ _EXPECTED_CALLERS = {
     ("main.yaml", "gui-runtime"),
     ("main.yaml", "gui-readme-acceptance"),
     ("main.yaml", "headless-readme-acceptance"),
+    ("main.yaml", "stream-readme-acceptance"),
     ("main.yaml", "headless-just-commands"),
     ("main.yaml", "core-gpu-startuptests"),
     ("main.yaml", "core-gpu-pythontests-asset"),
@@ -42,6 +43,7 @@ _EXPECTED_VRAM = {
     ("main.yaml", "core-gpu-pythontests-sensors"): "vram-gb-16",
     # isaac#823: declared before measurement (headless scene with an RGB camera); re-measure per isaac#818.
     ("main.yaml", "headless-readme-acceptance"): "vram-gb-8",
+    ("main.yaml", "stream-readme-acceptance"): "vram-gb-8",
     # isaac#834: use the README acceptance tier pending a peak measurement.
     ("main.yaml", "headless-just-commands"): "vram-gb-8",
     ("ci-stream-smoke.yaml", "stream-smoke"): "vram-gb-8",
