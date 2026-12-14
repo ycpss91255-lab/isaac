@@ -1,0 +1,313 @@
+import os
+import re
+import runpy
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+pytestmark = pytest.mark.stream
+
+_ROOT = Path(__file__).resolve().parents[3]
+_JOB = "stream-readme-acceptance"
+_SCRIPT = _ROOT / "script/ci/stream_readme_acceptance.sh"
+_HELPER = _SCRIPT.with_suffix(".py")
+
+
+@pytest.fixture(scope="module")
+def jobs():
+    return yaml.safe_load((_ROOT / ".github/workflows/main.yaml").read_text())["jobs"]
+
+
+def test_gpu_job_runs_the_acceptance_script_and_keeps_success_evidence(jobs):
+    job = jobs[_JOB]
+    assert job["uses"] == jobs["headless-readme-acceptance"]["uses"]
+    inputs = job["with"]
+    assert inputs["run-script"] == "bash script/ci/stream_readme_acceptance.sh"
+    assert inputs["artifact-name"]
+    assert inputs["artifact-path"].strip()
+    assert inputs["artifact-when"] == "always"
+    assert inputs["reap-container-filter"] == (
+        "label=com.docker.compose.project=isaac-streamreadme-"
+        "${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+
+
+def test_job_runs_for_same_repo_stream_prs_and_full_releases(jobs):
+    job = jobs[_JOB]
+    expected = jobs["headless-readme-acceptance"]["if"].replace(
+        "outputs.headless", "outputs.stream"
+    )
+    assert " ".join(job["if"].split()) == " ".join(expected.split())
+    assert set(job["needs"]) == {"changes", "stream-unit"}
+    assert _JOB in jobs["gate"]["needs"]
+
+
+def test_full_release_gate_detects_missing_acceptance_result(jobs):
+    evaluate = runpy.run_path(str(_ROOT / "script/ci/gate_result.py"))["evaluate"]
+    needs = {name: {"result": "success"} for name in jobs["gate"]["needs"]}
+    needs["changes"]["outputs"] = {"release_lane": "full"}
+    needs[_JOB] = {"result": "success"}
+    assert evaluate(needs)[0]
+    del needs[_JOB]
+    ok, lines = evaluate(needs)
+    assert not ok and any(_JOB in line for line in lines)
+
+
+@pytest.mark.parametrize("path", [_SCRIPT, _HELPER], ids=["driver", "helper"])
+def test_acceptance_changes_select_only_stream_and_docs(path):
+    select = runpy.run_path(str(_ROOT / "script/ci/changed_groups.py"))["select"]
+    assert select("pull_request", [path.relative_to(_ROOT).as_posix()]) == ["stream", "docs"]
+
+
+def test_acceptance_driver_and_helper_keep_the_public_launch_path():
+    for path in (_SCRIPT, _HELPER):
+        code = "\n".join(line for line in path.read_text().splitlines()
+                         if not line.lstrip().startswith("#"))
+        for bypass in ("script/run.sh", "docker compose", "ISAAC_SKIP_STREAM_POST_RUN"):
+            assert bypass not in code, path
+
+
+def _readme_commands():
+    readme = (_ROOT / "README.md").read_text()
+
+    def commands(heading):
+        section = readme.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
+        return [line for block in re.findall(r"```bash\n(.*?)```", section, re.S)
+                for line in block.splitlines() if line.startswith("just ")]
+
+    setup = commands("Quick start (headless)")[:2]
+    stream = commands("WebRTC streaming")
+    assert setup == ["just setup slug", "just docker setup apply"]
+    assert stream == ["just docker build -t stream", "just run stream"]
+    return setup + stream
+
+
+# Emulate the external programs so hosted tests can observe both launches without
+# a daemon, a GPU, a network request, or reserving the runner's port 5173.
+_JUST = r"""
+echo "just $*" >> "$CALLS"
+case "$*" in
+  "setup slug") echo checkout-slug > "$STATE/project" ;;
+  "docker setup set --local project.name "*) echo "${!#}" > "$STATE/project" ;;
+  "docker setup apply") echo "PROJECT_NAME=$(cat "$STATE/project")" > .env.generated ;;
+  "run stream")
+    source .env.generated
+    echo "launch $PROJECT_NAME" >> "$CALLS"
+    port=5173
+    host=192.0.2.17
+    if [[ -e "$STATE/busy" ]]; then
+      touch "$STATE/second"
+      # Even a different URL is stale if its port is still 5173.
+      host=192.0.2.18
+      [[ "$CASE" == stale-port ]] || port=49123
+    fi
+    echo "$$" > "$STATE/session"
+    echo "advertised $port" >> "$CALLS"
+    echo "Accepting connections at http://localhost:5173"
+    if [[ "$CASE" == missing-url ]]; then
+      echo "Viewer: unavailable"
+      exit 0
+    fi
+    echo "Viewer: http://$host:$port"
+    echo "Kit listening at http://localhost:8000"
+    # The README launch stays in the foreground until stopped.
+    for ((i=0; i<200; i++)); do
+      [[ "$(cat "$STATE/session")" == "$$" ]] || exit 0
+      sleep 0.05
+    done
+    exit 1 ;;
+  "docker stop")
+    echo stopped > "$STATE/session"
+    if [[ -e "$STATE/second" ]]; then touch "$STATE/final-stop"; fi ;;
+esac
+"""
+
+_CURL = r"""
+case "$*" in
+  *just.systems/install.sh*) exit 0 ;;  # The pinned just stand-in is already on PATH.
+esac
+url=
+for arg do
+  case "$arg" in http://*) url="$arg" ;; esac
+done
+test -n "$url"
+status=200
+if [[ "$CASE" == "http-201-${url##*:}" && ! -e "$STATE/replied-201" ]]; then
+  touch "$STATE/replied-201"
+  status=201
+fi
+echo "http $status $url" >> "$CALLS"
+kill -0 "$(cat "$STATE/session")"
+# curl -f also succeeds for 201. Only a caller requesting the status sees it.
+case "$*" in *'%{http_code}'*|*'%{response_code}'*) echo "$status" ;; esac
+"""
+
+_DOCKER = r"""
+require_reap_label() {
+  local label="com.docker.compose.project=isaac-streamreadme-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+  case " $* " in
+    *" --label $label "*|*" --label=$label "*|*" -l $label "*) ;;
+    *) echo "Container missing the runner's reap label: $*" >&2; exit 1 ;;
+  esac
+}
+case "$1" in
+  ps)
+    echo "docker $*" >> "$CALLS"
+    if [[ "$CASE" == ps-failed && -e "$STATE/final-stop" ]]; then
+      echo "project inspection failed" >> "$CALLS"
+      exit 1
+    fi
+    if [[ -e "$STATE/busy" ]]; then echo fake-listener; fi
+    if [[ "$CASE" == leftover && -e "$STATE/final-stop" ]]; then
+      echo "remaining project container" >> "$CALLS"
+      echo deadbeef
+    fi ;;
+  rm|stop|kill)
+    if [[ -f "$STATE/busy" ]]; then
+      for arg do
+        if [[ "$arg" == fake-listener || "$arg" == "$(cat "$STATE/busy")" ]]; then
+          rm "$STATE/busy"
+          break
+        fi
+      done
+    fi ;;
+  run)
+    require_reap_label "$@"
+    case "$*" in
+      *probe.mjs*)
+        kill -0 "$(cat "$STATE/session")"
+        url=
+        mode=
+        for arg do
+          case "$arg" in
+            BASE_URL) url="${BASE_URL:-}" ;;
+            BASE_URL=*) url="${arg#*=}" ;;
+            VISUAL_E2E_REQUIRE_RED) mode="${VISUAL_E2E_REQUIRE_RED:-}" ;;
+            VISUAL_E2E_REQUIRE_RED=*) mode="${arg#*=}" ;;
+            *:/probe:ro) probe="${arg%:/probe:ro}" ;;
+            *:/out|*:/out:rw) out="${arg%:/out*}" ;;
+          esac
+        done
+        cmp "$probe/probe.mjs" "$GITHUB_WORKSPACE/script/ci/visual_e2e/probe.mjs"
+        echo "browser $mode $url" >> "$CALLS"
+        mkdir -p "${out:?missing browser output mount}"
+        echo captured-video > "$out/video_frame.png"
+        if [[ "$CASE" == black-frame ]]; then
+          echo '{"pass":false}' > "$out/result.json"
+          exit 1
+        fi
+        echo '{"pass":true}' > "$out/result.json" ;;
+      *curl*) exec curl "$@" ;;
+      *5173*)
+        case " $* " in
+          *" --network host "*|*" --network=host "*)
+            case "$*" in *http.server*|*listen*|*"nc -l"*) ;; *) exit 1 ;; esac ;;
+          *"5173:"*) ;;  # Publishing the port reserves it on the daemon host.
+          *) exit 1 ;;
+        esac
+        echo "occupy 5173" >> "$CALLS"
+        name=fake-listener
+        while (( $# )); do
+          case "$1" in --name) shift; name="$1" ;; --name=*) name="${1#*=}" ;; esac
+          shift
+        done
+        echo "$name" > "$STATE/busy"
+        echo fake-listener ;;
+    esac ;;
+esac
+"""
+
+
+@pytest.fixture
+def run_acceptance(tmp_path):
+    root = tmp_path / "checkout"
+    ci = root / "script/ci"
+    shutil.copytree(_SCRIPT.parent, ci)
+    shutil.copy(_ROOT / "README.md", root)
+    version = root / ".base/dist/script/base/just-version.sh"
+    version.parent.mkdir(parents=True)
+    version.write_text("#!/bin/sh\necho 1.0.0\n")
+    version.chmod(0o755)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, body in (("just", _JUST), ("docker", _DOCKER), ("curl", _CURL)):
+        path = bin_dir / name
+        path.write_text("#!/usr/bin/env bash\nset -eu\n" + body)
+        path.chmod(0o755)
+    calls = tmp_path / "calls"
+    calls.touch()
+
+    def run(case):
+        assert (ci / _SCRIPT.name).is_file(), "missing stream README acceptance driver"
+        result = subprocess.run(
+            ["bash", str(ci / _SCRIPT.name)], cwd=root, timeout=20,
+            env=dict(PATH=f"{bin_dir}:{os.environ['PATH']}", HOME=str(tmp_path),
+                     GITHUB_WORKSPACE=str(root), GITHUB_RUN_ID="428", GITHUB_RUN_ATTEMPT="3",
+                     CALLS=str(calls), STATE=str(tmp_path), CASE=case,
+                     DOCKER_HOST="unix:///nonexistent-stream-readme-test.sock"),
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        return result, calls.read_text().splitlines(), root
+
+    return run
+
+
+def test_readme_sessions_open_the_advertised_urls_and_stop_the_reapable_project(run_acceptance, jobs):
+    result, calls, root = run_acceptance("good")
+    assert result.returncode == 0, result.stdout
+    setup, apply, build, launch = _readme_commands()
+    project = "isaac-streamreadme-428-3"
+    first = "http://192.0.2.17:5173"
+    second = "http://192.0.2.18:49123"
+    stop = "just docker stop"
+    expected = [
+        setup, apply, build, launch, f"launch {project}", f"http 200 {first}",
+        f"browser 0 {first}", stop, "occupy 5173", launch, f"launch {project}",
+        f"http 200 {second}", stop, f"docker ps -aq --filter label=com.docker.compose.project={project}",
+    ]
+    pos = 0
+    for event in expected:
+        assert event in calls[pos:], (event, calls)
+        pos = calls.index(event, pos) + 1
+    assert calls.count(launch) == 2
+    frames = [p for p in root.rglob("video_frame.png") if p.read_bytes() == b"captured-video\n"]
+    assert any("evidence" in p.relative_to(root).parts for p in frames), frames
+    upload_paths = jobs[_JOB]["with"]["artifact-path"].splitlines()
+    uploaded = [path for pattern in upload_paths for path in root.glob(pattern.strip())]
+    assert any(path == frame or path in frame.parents for frame in frames for path in uploaded), (
+        frames, upload_paths
+    )
+
+
+@pytest.mark.parametrize("case,event", [
+    ("stale-port", "advertised 5173"),
+    ("black-frame", "browser 0 http://192.0.2.17:5173"),
+    ("leftover", "remaining project container"),
+    ("ps-failed", "project inspection failed"),
+])
+def test_acceptance_fails_on_a_broken_session(run_acceptance, case, event):
+    result, calls, _ = run_acceptance(case)
+    if case == "stale-port":
+        calls = calls[calls.index("occupy 5173") + 1:]
+    assert event in calls, calls
+    assert result.returncode != 0, result.stdout
+
+
+def test_unrelated_log_url_cannot_replace_a_missing_viewer_url(run_acceptance):
+    result, calls, _ = run_acceptance("missing-url")
+    assert "just run stream" in calls
+    assert not any(call.startswith(("http ", "browser ")) for call in calls), calls
+    assert result.returncode != 0, result.stdout
+
+
+@pytest.mark.parametrize(("host", "port"), [("192.0.2.17", 5173), ("192.0.2.18", 49123)],
+                         ids=["normal", "fallback"])
+def test_http_201_cannot_count_as_a_successful_open(run_acceptance, host, port):
+    result, calls, _ = run_acceptance(f"http-201-{port}")
+    url = f"http://{host}:{port}"
+    rejected = calls.index(f"http 201 {url}")
+    if result.returncode == 0:
+        assert f"http 200 {url}" in calls[rejected + 1:], calls

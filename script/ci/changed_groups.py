@@ -56,6 +56,7 @@ _PATH_RULES = (
     (("docs",), _DOCS),
     (("stream",), (
         "script/ci/stream_smoke*",
+        "script/ci/stream_readme_acceptance.*",
         "script/ci/stream_visual_e2e*.sh",
         "script/ci/visual_e2e/*",
         "script/runheadless-host-config.sh",

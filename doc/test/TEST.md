@@ -1,6 +1,6 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1498 tests**.
+**260 tests** total (bats). Hosted pytest collects **1515 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -16,9 +16,9 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 121 | 1224 | 57 | 1402 |
+| core | 121 | 1226 | 57 | 1404 |
 | gui | 0 | 8 | 1 | 9 |
-| stream | 126 | 65 | 0 | 191 |
+| stream | 126 | 80 | 0 | 206 |
 | headless | 13 | 7 | 0 | 20 |
 | docs | 0 | 194 | 0 | 194 |
 
@@ -628,7 +628,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_local_checks.py` | 7 | `core` (#672). Local Git fixtures check docs, stream and shared changes, full hosted selection, and the receiving ref after successful or rejected pushes from a different checked-out branch. |
 | `test_gui_readiness.py` | 4 | `gui`. Waits for the Cube menu and both windows, and classifies each missing prerequisite as a readiness timeout. |
 | `test_gui_runtime_cleanup.py` | 4 | `gui`. Checks that success, run failure, SIGINT and SIGTERM preserve the expected exit status and remove only the two tags built by that run. |
-| `test_gpu_vram_labels.py` | 25 | `core`. Checks the eleven expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, `headless-readme-acceptance`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). Each caller must carry the VRAM tier expected from its measured peak, and only tiers the runner parses are allowed (isaac#818). |
+| `test_gpu_vram_labels.py` | 27 | `core`. Checks the twelve expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, `headless-readme-acceptance`, `stream-readme-acceptance`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). Each caller must carry the VRAM tier expected from its measured peak, and only tiers the runner parses are allowed (isaac#818). |
 | `test_kit_timing.py` | 4 | `core`. Checks that every Kit runner in `test/integration/pytest/` times its boot, each boot counts once, file durations add up to the suite total, and the JSON report matches the terminal rows (isaac#527). |
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_install_plugins.py` | 7 | `core`. Checks empty plugin configurations, tagged installs from local Git repositories and cleanup after installation failures. |
@@ -692,7 +692,8 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_stream_visual_job.py` | 13 | Checks that port selection and the viewer HTTP readiness probe run in the host network namespace. Verifies that the producer receives the viewer's signal and media ports through the wrapper environment and that the E2E script omits direct Kit port arguments. Also covers per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
 | `test_stream_visual_scene.py` | 3 | Kit startup, known scene content and recovery after a stage replacement. |
 | `test_stream_visual_probe.py` | 11 | Browser frame sampling, Chromium flags, session and timeout limits, Tier B alignment, and failure diagnostics. |
-| `test_stream_visual_verdict.py` | 12 | Pixel statistics, known-colour thresholds and WebRTC requirements. |
+| `test_stream_visual_verdict.py` | 13 | Checks pixel statistics, known-colour thresholds and WebRTC requirements. The README probe accepts a non-black frame without a red cube. |
+| `test_stream_readme_acceptance.py` | 14 | `stream` (isaac#830). Checks CI scope, release gating and evidence upload for `stream-readme-acceptance`. Stubbed README launches verify HTTP 200 at the advertised viewer URL, a non-black video frame, port fallback when 5173 is occupied, and project cleanup. |
 | `test_stream_visual_wiring.py` | 5 | 驗證 stream 組觸發條件、GPU 工作流程、失敗時的產物上傳、必要檢查，以及容器清理篩選器只命中同一次執行與嘗試的容器。 |
 | `test_main_workflow_scope.py` | 41 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and calls `gate_result.py` with `toJSON(needs)`; the ten job outputs forward their matching scope-step values; each scoped job needs `changes` and checks its own flag; `docs-unit` checks the docs flag; all five core GPU jobs keep the fork guard and need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml`, needs `stream-unit` and has the same fork guard; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks, and the job conditions admit every job through `gate` while reserving `release` for tags (isaac#453). |
 | `test_official_nativepython.py` | 16 | `core`. Scoped and manual GPU workflow, required CI gate, artifact upload, Docker network and mounts, the complete NVIDIA bucket, and failure propagation for JUnit, both examples and the driver launch probe (#437). Checks the step timeout and verifies that a timed-out case and its children are killed while the next case completes. Pins the 1500 s watchdog default in code and the test guide. Observes case output before allowing the case to exit and checks that both success and failure reach the runner (#558). |

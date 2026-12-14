@@ -1,4 +1,7 @@
+import json
 import runpy
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -67,3 +70,26 @@ def test_pixel_classifiers_use_strict_cutoffs():
 def test_each_gate_is_required(stats_change, rtc_change, passes):
     stats = dict(meanLuma=8, maxLuma=32, brightFraction=0.1, redFraction=0.01)
     assert _passes(_verdict(), {**stats, **stats_change}, **rtc_change) is passes
+
+
+def test_browser_verdict_can_require_a_non_black_frame_without_requiring_red(monkeypatch):
+    def passes(rgb=(40, 40, 40), **rtc_changes):
+        rtc = {"connected": True, "tracks": 1, "video_width": 320, **rtc_changes}
+        # Match the Playwright probe's argv, RGBA stdin, and JSON response.
+        result = subprocess.run(
+            [sys.executable, _VERDICT, json.dumps(rtc)], input=bytes((*rgb, 255)) * 100,
+            capture_output=True, check=True,
+        )
+        return json.loads(result.stdout)["pass"]
+
+    monkeypatch.setenv("VISUAL_E2E_REQUIRE_RED", "0")
+    assert passes()
+    assert not passes(rgb=(0, 0, 0))
+    assert not passes(connected=False)
+    assert not passes(tracks=0)
+    assert not passes(video_width=0)
+
+    monkeypatch.setenv("VISUAL_E2E_REQUIRE_RED", "1")
+    assert not passes()
+    monkeypatch.delenv("VISUAL_E2E_REQUIRE_RED")
+    assert not passes()

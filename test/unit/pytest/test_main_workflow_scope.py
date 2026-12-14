@@ -47,7 +47,10 @@ def _condition(job):
 
 
 def test_job_set_is_exactly_the_scoped_jobs_plus_changes_gate_release(jobs):
-    assert set(jobs) == {"changes", "gate", "release", "headless-readme-acceptance", *SCOPED}
+    assert set(jobs) == {
+        "changes", "gate", "release", "headless-readme-acceptance",
+        "stream-readme-acceptance", *SCOPED,
+    }
 
 
 def test_only_changes_runs_unconditionally_before_gate(jobs):
