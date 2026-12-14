@@ -50,6 +50,18 @@ def configured_checkout(tmp_path, monkeypatch, native_toml_bridge):
 
 
 @pytest.fixture
+def setup_checkout(configured_checkout):
+    # setup and init locate the checkout from the physical path of their
+    # vendored scripts. Give them a private tree before they write anything.
+    root = configured_checkout
+    subtree = root / ".base"
+    source = subtree.resolve()
+    subtree.unlink()
+    shutil.copytree(source, subtree, symlinks=True)
+    return root
+
+
+@pytest.fixture
 def docker_calls(native_toml_bridge, tmp_path):
     """Record Docker argv without replacing just, a recipe, a wrapper or a hook."""
     log = tmp_path / "calls.jsonl"

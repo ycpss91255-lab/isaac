@@ -43,15 +43,13 @@ def listed_recipes(cwd):
     return entries
 
 
-def test_isaac_recipe_inventory(tmp_path):
-    # Ask just to resolve the vendored entry point with no Isaac registry.
-    # This also follows optional imports added by future subtree upgrades.
-    (tmp_path / ".base").symlink_to(ROOT / ".base")
-    (tmp_path / "script").symlink_to(ROOT / ".base/dist/script")
-    (tmp_path / "justfile").symlink_to("script/justfile")
-    base = listed_recipes(tmp_path)
-    actual = listed_recipes(ROOT)
-    assert {name: recipes for name, recipes in actual.items() if name not in base} == {
+def test_isaac_recipe_inventory():
+    assert listed_recipes(ROOT) == {
+        "default": set(),
+        "base": {"completions", "default", "help", "init", "update", "upgrade"},
+        "docker": {"build", "default", "exec", "help", "prune", "run", "setup", "setup-tui",
+                   "start", "stop"},
+        "template": {"default", "help", "new"},
         "run": {"scene", "stream"},
         "setup": {"slug"},
         "test": {"hosted", "coverage-badge"},
@@ -119,21 +117,14 @@ def stage_workflow():
     return yaml.safe_load(path.read_text())
 
 
-def matrix_build_commands(env):
-    stage = "${{ matrix.stage }}"
-    arguments = {stage, f'"{stage}"', f"'{stage}'"}
-    for name, value in env.items():
-        if value == stage:
-            for variable in (f"${name}", "${" + name + "}"):
-                arguments.update((variable, f'"{variable}"'))
-    return {f"just docker build -t {argument}" for argument in arguments}
-
-
-def test_hosted_stage_matrix_builds_with_readme_just():
+@pytest.mark.parametrize(("job_name", "stages", "command"), [
+    ("core-just-build", STAGES, 'just docker build -t "$STAGE"'),
+    ("core-just-build-no-cache", ("devel",), 'just docker build -t "$STAGE" --no-cache'),
+], ids=["stage-builds", "no-cache"])
+def test_hosted_stage_matrix_builds_with_readme_just(job_name, stages, command):
     workflow = stage_workflow()
-    jobs = workflow["jobs"]
-    [job] = [job for job in jobs.values() if "stage" in job.get("strategy", {}).get("matrix", {})]
-    assert sorted(job["strategy"]["matrix"]["stage"]) == sorted(STAGES)
+    job = workflow["jobs"][job_name]
+    assert sorted(job["strategy"]["matrix"]["stage"]) == sorted(stages)
     assert job["runs-on"].startswith("ubuntu-")
     assert not job.get("continue-on-error")
 
@@ -148,35 +139,42 @@ def test_hosted_stage_matrix_builds_with_readme_just():
     built = False
     for step in steps:
         env = {**workflow.get("env", {}), **job.get("env", {}), **step.get("env", {})}
-        commands = matrix_build_commands(env)
         for line in step.get("run", "").splitlines():
             line = line.strip()
             if line in installers:
                 installed = True
-            if line in commands:
+            if line == command:
+                assert env["STAGE"] == "${{ matrix.stage }}"
                 assert installed, "Install the README-pinned just before building"
                 assert not step.get("continue-on-error")
                 built = True
-    assert built, "Expected just docker build -t <matrix stage>"
-    for job in jobs.values():
+    assert built, command
+
+
+def test_stage_build_workflow_is_scoped_and_outside_gate():
+    workflow = stage_workflow()
+    for job in workflow["jobs"].values():
         for step in job.get("steps", []):
             assert not re.search(
                 r"(?:^|[;&|]\s*)\s*(?:just (?:run|docker (?:run|start|exec))|docker run)\b",
                 step.get("run", ""), re.MULTILINE,
             )
-
-
-def test_stage_build_workflow_is_scoped_and_outside_gate():
-    workflow = stage_workflow()
     triggers = workflow.get("on", workflow.get(True))
-    if "pull_request" in triggers:
-        paths = (triggers["pull_request"] or {}).get("paths", [])
-        for relevant in ("Dockerfile", "setup.toml", str(WORKFLOW)):
-            assert any(fnmatch.fnmatchcase(relevant, pattern) for pattern in paths), relevant
-        for unrelated in ("doc/test/TEST.md", "script/ci/stream_smoke_job.sh", "test/gui/test_gui.py"):
-            assert not any(fnmatch.fnmatchcase(unrelated, pattern) for pattern in paths), unrelated
-    else:
-        assert "workflow_dispatch" in triggers or "push" in triggers
+    paths = triggers["pull_request"]["paths"]
+    for relevant in ("Dockerfile", "setup.toml", str(WORKFLOW)):
+        assert any(fnmatch.fnmatchcase(relevant, pattern) for pattern in paths), relevant
+    for unrelated in ("doc/test/TEST.md", "script/ci/stream_smoke_job.sh", "test/gui/test_gui.py"):
+        assert not any(fnmatch.fnmatchcase(unrelated, pattern) for pattern in paths), unrelated
     main = yaml.safe_load((ROOT / WORKFLOW.parent / "main.yaml").read_text())
-    for name in main["jobs"]["gate"]["needs"]:
-        assert main["jobs"][name].get("uses") != f"./{WORKFLOW}"
+    pending = list(main["jobs"]["gate"]["needs"])
+    seen = set()
+    while pending:
+        name = pending.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        assert name not in {"core-just-build", "core-just-build-no-cache"}
+        dependency = main["jobs"][name]
+        assert dependency.get("uses") != f"./{WORKFLOW}"
+        needs = dependency.get("needs", [])
+        pending.extend([needs] if isinstance(needs, str) else needs)

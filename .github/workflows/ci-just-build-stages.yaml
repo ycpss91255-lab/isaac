@@ -24,14 +24,17 @@ jobs:
         stage: [devel, test, headless, gui, stream]
     steps:
       - uses: actions/checkout@v7
-      - name: Free hosted runner disk space for the Isaac image
+      - &free-disk-space
+        name: Free hosted runner disk space for the Isaac image
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache
-      - name: Install the README-pinned just
+      - &install-just
+        name: Install the README-pinned just
         shell: bash
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Configure the checkout
+      - &configure-checkout
+        name: Configure the checkout
         run: |
           just setup slug
           just docker setup apply
@@ -39,3 +42,18 @@ jobs:
         env:
           STAGE: ${{ matrix.stage }}
         run: just docker build -t "$STAGE"
+
+  core-just-build-no-cache:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        stage: [devel]
+    steps:
+      - uses: actions/checkout@v7
+      - *free-disk-space
+      - *install-just
+      - *configure-checkout
+      - name: Build the stage without cache
+        env:
+          STAGE: ${{ matrix.stage }}
+        run: just docker build -t "$STAGE" --no-cache
