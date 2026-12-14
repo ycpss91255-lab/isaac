@@ -4,6 +4,8 @@
 
 ### Added
 
+- 新增 `script/ci/check_release_gates.py` 與 `test_release_gate_structure.py`（41 項），以 YAML 解析器斷言 `release` 依賴 `gate` 且要求 `needs.gate.result == 'success'`、`gate` 涵蓋其餘所有作業（含 15 個 GPU 作業與 `core-gpu-perf`），並禁止 `continue-on-error` 與 `always()` 繞過；hosted 基準由 1788 增至 1829，core 由 1364 增至 1405（isaac#861）。
+
 - 新增 `docs-base-commands`，在 GitHub 託管 CPU runner 的暫存複本驗證 isaac 所用的 base 指令，涵蓋設定讀寫、變更偵測、重設、TUI 取消、部署確認、base 維護與本地模組範本。僅在 GitHub 託管的臨時 runner 實際清理網路，並確認使用中的網路受到保留。既有 `headless-just-commands` GPU 作業另驗證 Bash 的 `exec -T` 與 `exec -i`。指令覆蓋表的 26 列均連到對應的 isaac CI 作業（isaac#832）。
 
 - 新增 GPU 驗收工作 `stream-readme-acceptance`，依 README 建置並啟動 WebRTC 串流，驗證印出的網址回傳 HTTP 200、瀏覽器收到非全黑的影格、5173 被占用時改用可開啟的備用埠，以及 `just docker stop` 移除檢視器與串流容器。閒置影格的判定不再依賴地面格線，全新主機上只顯示 HUD 文字的影格也能通過。成功與失敗時均上傳執行紀錄與已產生的瀏覽器截圖（isaac#830）。
