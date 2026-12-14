@@ -37,6 +37,11 @@ smoke_alive() {
 }
 
 mkdir -p "${out}"
+# A re-run on a reused runner workspace must not upload the previous attempt's
+# frames next to this attempt's attestation.
+find "${out}" -mindepth 1 -delete
+printf '{"sha":"%s","run_id":"%s","run_attempt":"%s"}\n' \
+  "${GITHUB_SHA:?}" "${GITHUB_RUN_ID}" "${GITHUB_RUN_ATTEMPT}" > "${out}/attestation.json"
 chmod a+rwx "${out}"
 ports="$(smoke_host_run -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
   -e ISAAC_SIGNAL_PORT -e ISAAC_MEDIA_PORT -e ISAAC_API_PORT -e SERVE_PORT \
