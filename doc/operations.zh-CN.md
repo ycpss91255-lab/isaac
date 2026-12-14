@@ -255,6 +255,8 @@ Kit 将运行状态写入 `${WS_PATH}/isaac-sim/`。请在 `.env.generated` 确�
 
 推送 RC 标签（`vX.Y.Z-rcN`）或补丁标签（`vX.Y.Z`，Z > 0）会执行所有 CI 分组，并将 `ISAAC_CI_COLD_CACHE=1` 传给 GPU 作业。`gate` 中每个作业都须成功，包括 `stream-visual-e2e`；缺少结果或跳过作业都会阻止发布。
 
+Pull request 与合并队列不执行 GPU 作业，`gate` 在这些事件只判定 hosted 作业，并逐项列出 GPU 作业为依策略跳过。推送到 main 与版本标签会执行 GPU 作业，`gate` 要求它们成功。修改到 GPU 路径的 PR 须附上本机 GPU 实跑结果（isaac#858）。
+
 当 `isaac-sim/documents/Kit/shared/screenshots` 尚不存在时，Kit 会以 mode 000 创建它。`init_isaac_dirs.sh` 会预先以 0755 创建，并修复已是 mode 000 的目录。
 
 容器不回报 health status（`HEALTHCHECK NONE`）。NGC base image 的 check 会在 Kit log 里 grep `App is loaded`，但这些容器按设计是没有 Kit 的 idle 状态，所以每一个都会被标成 `unhealthy`。

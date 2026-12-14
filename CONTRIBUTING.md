@@ -17,6 +17,10 @@
 
 ## 維護 CI
 
+### 新增 recipe 時更新 CI 覆蓋表
+
+自行新增 recipe 或升級上游帶入新 recipe 時，必須在同一個 PR 補上實際執行該 recipe 的 CI 步驟，並在 `doc/test/commands.toml` 登錄指令、提供者與觸發的功能。接著從儲存庫根目錄執行 `python3 script/ci/commands_table.py --write`，確認新指令列出實跑的 CI job，再一併提交更新後的[使用者指令與 CI 覆蓋表](doc/test/COMMANDS.md)。
+
 ### Isaac Sim 版本 bot
 
 在儲存庫的 Settings → Actions → General → Workflow permissions 啟用 **Allow GitHub Actions to create and approve pull requests**。若設定受組織政策管理，須先在組織層級允許。版本 bot 使用內建 token 推送更新分支、建立 PR，並在官方測試清單變動時建立 issue。建立 PR 後，它會對該分支執行 `main.yaml` 的 `workflow_dispatch`，選取所有測試群組。可在 Actions 的 **Bot: Isaac Sim Version** 手動選擇 `dry_run` 預覽更新。

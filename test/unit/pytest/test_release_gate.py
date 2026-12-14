@@ -64,7 +64,7 @@ def test_invalid_release_tag_stops_selection():
 def test_release_reads_the_selected_lane_and_waits_for_a_green_gate(jobs):
     assert jobs["changes"]["outputs"].get("release_lane") == "${{ steps.scope.outputs.release_lane }}"
     assert set(jobs["release"]["needs"]) == {"changes", "gate"}
-    assert jobs["release"]["if"] == (
+    assert " ".join(jobs["release"]["if"].split()) == (
         "!cancelled() && needs.gate.result == 'success' && "
         "(needs.changes.outputs.release_lane == 'full' || needs.changes.outputs.release_lane == 'formal')"
     )
@@ -111,6 +111,7 @@ def test_cold_flag_reaches_gpu_script_env(jobs, name):
     ("stream-visual-e2e", "skipped", 1),
     ("stream-visual-e2e", None, 1),
     ("core-gpu", None, 1),
+    ("headless-readme-acceptance", "skipped", 1),
     ("headless-unit", None, 1),
     ("core-build", "skipped", 1),
 ])
@@ -123,7 +124,8 @@ def test_full_release_requires_results_from_the_whole_gate(jobs, job, result, ex
         needs[job]["result"] = result
     proc = subprocess.run(
         [sys.executable, ROOT / "script/ci/gate_result.py"],
-        env={"NEEDS_JSON": json.dumps(needs)}, capture_output=True, text=True, check=False,
+        env={"NEEDS_JSON": json.dumps(needs), "EVENT_NAME": "push"},
+        capture_output=True, text=True, check=False,
     )
     assert proc.returncode == expected_rc, proc.stdout
     if expected_rc:

@@ -31,6 +31,7 @@ permissions:
   contents: write
 
 jobs:
+  # isaac#858: PRs and the merge queue skip GPU jobs. Pushes to main and tags run the selected GPU jobs.
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -148,8 +149,7 @@ jobs:
     needs: [changes, gui-unit]
     if: >-
       needs.changes.outputs.gui == 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       # isaac#818 RTX 5090 peak 2832 MiB x 1.25 = 3540 MiB; runner accepts only 1/2/4/8/16/32 tiers, so request 4 GiB.
@@ -187,8 +187,7 @@ jobs:
     needs: [changes, core-unit]
     if: >-
       needs.changes.outputs.core == 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
@@ -205,8 +204,7 @@ jobs:
     needs: [changes, core-unit]
     if: >-
       needs.changes.outputs.core == 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
@@ -226,8 +224,7 @@ jobs:
     needs: [changes, core-unit]
     if: >-
       needs.changes.outputs.core == 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
@@ -247,8 +244,7 @@ jobs:
     needs: [changes, core-unit]
     if: >-
       needs.changes.outputs.core == 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
@@ -268,8 +264,7 @@ jobs:
     needs: [changes, core-unit]
     if: >-
       needs.changes.outputs.core == 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
@@ -289,8 +284,7 @@ jobs:
     needs: [changes, stream-unit]
     if: >-
       needs.changes.outputs.stream == 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
     uses: ./.github/workflows/ci-stream-smoke.yaml
     with:
       cold_cache: ${{ needs.changes.outputs.cold_cache }}
@@ -299,8 +293,7 @@ jobs:
     needs: [changes, stream-unit]
     if: >-
       needs.changes.outputs.stream == 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
     uses: ./.github/workflows/ci-stream-visual-e2e.yaml
     with:
       cold_cache: ${{ needs.changes.outputs.cold_cache }}
@@ -318,8 +311,7 @@ jobs:
     needs: [changes, headless-unit]
     if: >-
       needs.changes.outputs.headless == 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
     uses: ./.github/workflows/ci-headless-smoke.yaml
     with:
       cold_cache: ${{ needs.changes.outputs.cold_cache }}
@@ -328,8 +320,7 @@ jobs:
     needs: [changes, core-unit]
     if: >-
       needs.changes.outputs.core == 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
     uses: ./.github/workflows/ci-official-native-python.yaml
     with:
       cold_cache: ${{ needs.changes.outputs.cold_cache }}
@@ -338,8 +329,7 @@ jobs:
     needs: [changes, headless-unit]
     if: >-
       needs.changes.outputs.release_lane == 'full' ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event_name != 'pull_request' && github.event_name != 'merge_group' &&
        needs.changes.outputs.headless == 'true')
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
@@ -378,6 +368,7 @@ jobs:
         uses: actions/checkout@v7
       - name: Every selected job succeeded
         env:
+          EVENT_NAME: ${{ github.event_name }}
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: python3 script/ci/gate_result.py
 
