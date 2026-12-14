@@ -62,6 +62,7 @@ cmd = "just run scene https://omniverse-content-production.s3-us-west-2.amazonaw
 provider = "isaac"
 triggers = "script/local/run/justfile.run 載入 README 的遠端 Nova Carter 模型（只驗證場景載入與 playing=True，不驗證六種輸出）"
 ci_needle = '-- "${readme_remote_command[@]}"'
+unverified = ["#834"]
 
 [[command]]
 cmd = "just run scene <usd> --driver <file.py>"
@@ -135,6 +136,7 @@ provider = "base"
 triggers = "在 setup.local.toml 關閉 OmniHub 快取"
 base_ci = "base#3014"
 ci_needle = 'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"'
+unverified = ["#834"]
 
 [[command]]
 cmd = "just docker build"

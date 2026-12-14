@@ -126,7 +126,9 @@ def coverage(row, index):
         return row["base_ci"], "base 負責"
 
     jobs = index.jobs_for(row.get("ci_needle", row["cmd"]))
-    if jobs:
+    if jobs and row.get("unverified"):
+        status = "已接線，待 GPU CI 驗證（" + ", ".join(row["unverified"]) + "）"
+    elif jobs:
         status = "已實跑（isaac 部分）" if base else "已實跑"
     elif "manual" in row:
         status = "無法 CI：" + row["manual"]
@@ -150,7 +152,7 @@ def render():
         "",
         "CI job 欄掃描工作流程與 CI 腳本，沿呼叫關係找出執行指令的 job。"
         "連結指向 isaac 的工作流程，base 指令另列上游測試或追蹤議題。"
-        "「缺」指 isaac 尚待補上的驗證。",
+        "「缺」指 isaac 尚待補上的驗證；「已接線，待 GPU CI 驗證」指 CI 步驟已加入，但 GPU 作業尚未實際跑過。",
         "",
         "| 指令 | 提供者 | 觸發的 isaac 內容 | CI job | 狀態 |",
         "| --- | --- | --- | --- | --- |",

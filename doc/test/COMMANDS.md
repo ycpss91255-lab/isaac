@@ -2,7 +2,7 @@
 
 指令、提供者與已知缺口記錄在 [doc/test/commands.toml](commands.toml)。修改後，在儲存庫根目錄執行 `python3 script/ci/commands_table.py --write` 重新產生此表。
 
-CI job 欄掃描工作流程與 CI 腳本，沿呼叫關係找出執行指令的 job。連結指向 isaac 的工作流程，base 指令另列上游測試或追蹤議題。「缺」指 isaac 尚待補上的驗證。
+CI job 欄掃描工作流程與 CI 腳本，沿呼叫關係找出執行指令的 job。連結指向 isaac 的工作流程，base 指令另列上游測試或追蹤議題。「缺」指 isaac 尚待補上的驗證；「已接線，待 GPU CI 驗證」指 CI 步驟已加入，但 GPU 作業尚未實際跑過。
 
 | 指令 | 提供者 | 觸發的 isaac 內容 | CI job | 狀態 |
 | --- | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ CI job 欄掃描工作流程與 CI 腳本，沿呼叫關係找出執行指令的
 | `just docker run -t headless -d` | base | script/hooks/pre/run.sh、Dockerfile stage headless | [headless-just-commands](../../.github/workflows/main.yaml), [headless-readme-acceptance](../../.github/workflows/main.yaml), base#3015 | 已實跑（isaac 部分） |
 | `just run scene <usd>` | isaac | script/local/run/justfile.run 在 headless 容器播放 USD | [headless-readme-acceptance](../../.github/workflows/main.yaml) | 已實跑 |
 | `just run scene <usd> --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d` | isaac | script/local/run/justfile.run 播放掛載的 USD、建立地面並讀取六種輸出 | [headless-readme-acceptance](../../.github/workflows/main.yaml) | 已實跑 |
-| `just run scene https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d` | isaac | script/local/run/justfile.run 載入 README 的遠端 Nova Carter 模型（只驗證場景載入與 playing=True，不驗證六種輸出） | [headless-just-commands](../../.github/workflows/main.yaml) | 已實跑 |
+| `just run scene https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d` | isaac | script/local/run/justfile.run 載入 README 的遠端 Nova Carter 模型（只驗證場景載入與 playing=True，不驗證六種輸出） | [headless-just-commands](../../.github/workflows/main.yaml) | 已接線，待 GPU CI 驗證（#834） |
 | `just run scene <usd> --driver <file.py>` | isaac | script/local/run/justfile.run 從指定的 Python 檔載入 IsaacDriver | [headless-just-commands](../../.github/workflows/main.yaml) | 已實跑 |
 | `just docker build -t gui` | base | script/hooks/pre/build.sh、Dockerfile stage gui | [gui-readme-acceptance](../../.github/workflows/main.yaml), base#3015 | 已實跑（isaac 部分） |
 | `just docker run -t gui -d` | base | script/hooks/pre/run.sh、Dockerfile stage gui | [gui-readme-acceptance](../../.github/workflows/main.yaml), base#3015 | 已實跑（isaac 部分） |
@@ -27,7 +27,7 @@ CI job 欄掃描工作流程與 CI 腳本，沿呼叫關係找出執行指令的
 | `just docker stop` | base | script/hooks/pre/stop.sh、script/hooks/post/stop.sh 清理對應的 viewer | [docs-readme-dev-commands](../../.github/workflows/main.yaml), [gui-readme-acceptance](../../.github/workflows/main.yaml), [headless-just-commands](../../.github/workflows/main.yaml), [headless-readme-acceptance](../../.github/workflows/main.yaml), [stream-readme-acceptance](../../.github/workflows/main.yaml), base acceptance.sh (self-test) | 已實跑（isaac 部分） |
 | `just docker setup add --local volumes.mount "/path/to/models:/models:ro"` | base | 在 setup.local.toml 加入本機模型的唯讀掛載 | [headless-readme-acceptance](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
 | `just docker setup set --local environment.env_10 "MODEL_PATH=/models"` | base | 在 setup.local.toml 設定容器內的模型目錄 | [headless-readme-acceptance](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
-| `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` | base | 在 setup.local.toml 關閉 OmniHub 快取 | [headless-readme-acceptance](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
+| `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` | base | 在 setup.local.toml 關閉 OmniHub 快取 | [headless-readme-acceptance](../../.github/workflows/main.yaml), base#3014 | 已接線，待 GPU CI 驗證（#834） |
 | `just docker build` | base | script/hooks/pre/build.sh、Dockerfile stage devel | [docs-readme-dev-commands](../../.github/workflows/main.yaml), base acceptance.sh (self-test) | 已實跑（isaac 部分） |
 | `just docker build -t test` | base | script/hooks/pre/build.sh、Dockerfile stage devel-test | [core-just-build](../../.github/workflows/ci-just-build-stages.yaml), base acceptance.sh (self-test) | 已實跑（isaac 部分） |
 | `just docker run -d` | base | script/hooks/pre/run.sh、Dockerfile stage devel | [docs-readme-dev-commands](../../.github/workflows/main.yaml), base acceptance.sh (self-test) | 已實跑（isaac 部分） |
