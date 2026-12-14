@@ -98,6 +98,29 @@ jobs:
       - name: Install pinned just and apply README setup
         run: bash script/ci/readme_setup.sh
 
+  docs-readme-dev-commands:
+    needs: changes
+    permissions:
+      contents: read
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Free hosted runner disk space for the Isaac image
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache
+      - name: Install pinned just
+        shell: bash
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          version=$(./.base/dist/script/base/just-version.sh)
+          curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh |
+            bash -s -- --to "$bin" --tag "$version"
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Run the README development commands
+        run: bash script/ci/readme_dev_commands.sh
+
   core-unit:
     needs: changes
     if: needs.changes.outputs.core == 'true'
@@ -159,6 +182,22 @@ jobs:
       timeout-minutes: 40
       step-timeout-minutes: 35
       reap-container-filter: label=com.docker.compose.project=cc-gui-${{ github.run_id }}-${{ github.run_attempt }}
+
+  gui-readme-acceptance:
+    needs: [changes, gui-unit]
+    if: >-
+      needs.changes.outputs.gui == 'true' &&
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      runner-labels: '["self-hosted", "gpu", "vram-gb-4"]'
+      run-script: bash script/ci/gui_readme_acceptance.sh
+      script-env: ${{ needs.changes.outputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
+      timeout-minutes: 45
+      artifact-name: gui-readme-acceptance
+      artifact-path: artifacts/gui-readme-acceptance
+      artifact-when: always
+      reap-container-filter: label=com.docker.compose.project=isaac-gui-readme-${{ github.run_id }}-${{ github.run_attempt }}
 
   stream-unit:
     needs: changes
@@ -360,9 +399,11 @@ jobs:
     needs:
       - changes
       - docs-unit
+      - docs-readme-dev-commands
       - core-unit
       - gui-unit
       - gui-runtime
+      - gui-readme-acceptance
       - stream-unit
       - core-build
       - core-gpu

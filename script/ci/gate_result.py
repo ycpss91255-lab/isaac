@@ -9,11 +9,13 @@ _GPU_JOBS = {
     "gui-runtime", "core-gpu", "core-gpu-startuptests", "core-gpu-pythontests-asset",
     "core-gpu-pythontests-core", "core-gpu-pythontests-sensors",
     "core-official-nativepython", "headless-smoke", "stream-smoke",
-    "stream-visual-e2e", "headless-readme-acceptance", "headless-just-commands",
+    "stream-visual-e2e", "headless-readme-acceptance", "gui-readme-acceptance",
+    "headless-just-commands",
 }
 
 _RELEASE_JOBS = _GPU_JOBS | {
-    "changes", "docs-unit", "core-unit", "gui-unit", "stream-unit", "headless-unit",
+    "changes", "docs-unit", "docs-readme-dev-commands", "core-unit", "gui-unit",
+    "stream-unit", "headless-unit",
     "core-build",
 }
 

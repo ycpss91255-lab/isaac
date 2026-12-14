@@ -12,7 +12,7 @@ from gpu_pin import GPU_JOBS
 pytestmark = pytest.mark.core
 
 _SCRIPT = Path(__file__).resolve().parents[3] / "script" / "ci" / "gate_result.py"
-_HOSTED_JOBS = ("docs-unit", "core-unit", "gui-unit", "stream-unit", "core-build", "headless-unit")
+_HOSTED_JOBS = ("docs-unit", "docs-readme-dev-commands", "core-unit", "gui-unit", "stream-unit", "core-build", "headless-unit")
 _HOSTED_ONLY_EVENTS = ("pull_request", "merge_group")
 
 
