@@ -101,3 +101,18 @@ def simulation_clock(monkeypatch):
     monkeypatch.setitem(sys.modules, "isaacsim.core.simulation_manager",
                         SimpleNamespace(SimulationManager=manager))
     return manager
+
+
+@pytest.fixture
+def load_ci_script(monkeypatch):
+    ci = Path(__file__).resolve().parents[3] / "script/ci"
+    monkeypatch.syspath_prepend(str(ci))
+
+    def load(relative_path):
+        path = ci / relative_path
+        spec = importlib.util.spec_from_file_location(path.stem, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    return load

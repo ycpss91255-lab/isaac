@@ -34,3 +34,14 @@ def test_badge_requires_full_hosted_measurement(selector):
     )
     assert result.returncode == 2
     assert "requires the full hosted suite" in result.stderr
+
+
+@pytest.mark.parametrize(("rate", "color"), [(89.999, "#97ca00"), (90, "#4c1")])
+def test_badge_color_uses_unrounded_total(tmp_path, load_ci_script, rate, color):
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({"totals": {"percent_covered": rate}}))
+    badge = tmp_path / "badges" / "coverage.svg"
+    load_ci_script("coverage_badge.py").write_badge(report, "v2.0", badge)
+    svg = ET.parse(badge).getroot()
+    assert svg.find("{*}title").text == "coverage: 90.00% (v2.0)"
+    assert svg.findall("{*}rect")[1].get("fill") == color

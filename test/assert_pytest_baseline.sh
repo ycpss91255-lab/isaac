@@ -166,7 +166,7 @@ echo "hosted-unit baseline = ${baseline}"
 
 RUN_AS="$(id -u):$(id -g)"
 PYTEST_SELECT=""
-PYTEST_COV="--cov=isaac_devkit --cov-report=term-missing --cov-fail-under=80"
+PYTEST_COV="--cov=isaac_devkit --cov=/w/script/ci --cov-report=term-missing --cov-fail-under=80"
 if [[ -n "${GROUP}" ]]; then
   PYTEST_SELECT="-m ${GROUP}"
   [[ "${GROUP}" == "core" ]] || PYTEST_COV=""

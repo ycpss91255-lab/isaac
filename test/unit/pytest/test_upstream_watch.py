@@ -286,3 +286,23 @@ def test_common_requests_and_raw_diff_flagged(monkeypatch, text):
 
 def test_repo_case_variants_deduplicated():
     assert uw.parse_upstreams("Upstream: isaac-sim/IsaacSim#977\nUpstream: isaac-sim/isaacsim#977\n") == [UP]
+
+
+def test_gh_api_collects_multiple_json_pages(monkeypatch):
+    from subprocess import CompletedProcess
+
+    def gh(cmd, **kwargs):
+        assert cmd == ["gh", "api", UP_API + "/comments", "--paginate"]
+        return CompletedProcess(cmd, 0, '[{"id":1}]\n[]\n[{"id":2}]\n')
+
+    monkeypatch.setattr(uw.subprocess, "run", gh)
+    assert uw.gh_api(UP_API + "/comments", paginate=True) == [{"id": 1}, {"id": 2}]
+
+
+def test_main_reports_gh_error(monkeypatch, capsys):
+    def unavailable(*args, **kwargs):
+        raise uw.subprocess.CalledProcessError(1, "gh", stderr="API unavailable")
+
+    monkeypatch.setattr(uw.subprocess, "run", unavailable)
+    assert uw.main(["--repo", REPO]) == 1
+    assert "API unavailable" in capsys.readouterr().err
