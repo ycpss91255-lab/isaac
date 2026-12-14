@@ -5,7 +5,6 @@
 ### Added
 
 - 完整發布檢查新增 `gui-readme-acceptance`，從解開的發布套件照 README 建置並啟動桌面 GUI，在 Xvfb 上驗證視窗與新增 Cube 的操作，並確認取消設定 `DISPLAY` 後啟動失敗且出現 `GLFW initialization failed`。Hosted 基準由 1498 增至 1520（GUI 8 → 26，core 1224 → 1228）（#829）。
-
 - 新增 `script/ci/upstream_watch.py` 與 `bot-upstream-watch.yaml`：每天（UTC 00:00）掃描帶 `upstream` 標籤的開啟中 issue，對照內文 `Upstream:` 行指向的 NVIDIA 官方 issue，有新留言、狀態或標籤變化、連到 PR 或 commit 時，在本地 issue 留一則 zh-TW 摘要。只需 `issues: write` 權限，不會回覆官方、不會關閉或編輯 issue，也可用 `dry_run` 手動預覽。說明見 `doc/upstream-watch.md`。Hosted 基準由 1444 增至 1494，core 由 1171 增至 1221（isaac#838）。
 
 ## [1.0.0] - TBD
