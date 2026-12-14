@@ -6,7 +6,7 @@ import sys
 _PASS = ("success", "skipped")
 
 _GPU_JOBS = {
-    "gui-runtime", "core-gpu", "core-gpu-startuptests", "core-gpu-pythontests-asset",
+    "gui-runtime", "core-gpu", "core-gpu-perf", "core-gpu-startuptests", "core-gpu-pythontests-asset",
     "core-gpu-pythontests-core", "core-gpu-pythontests-sensors",
     "core-official-nativepython", "headless-smoke", "stream-smoke",
     "stream-visual-e2e", "stream-readme-acceptance", "headless-readme-acceptance",

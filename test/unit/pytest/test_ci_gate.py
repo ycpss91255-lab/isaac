@@ -45,6 +45,7 @@ def test_skipped_jobs_pass(gate):
 
 
 def test_gate_job_sets_match_workflow_policy(gate):
+    assert "core-gpu-perf" in GPU_JOBS
     assert gate._GPU_JOBS == GPU_JOBS
     assert gate._RELEASE_JOBS == {"changes", *_HOSTED_JOBS, *GPU_JOBS}
 

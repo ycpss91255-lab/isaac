@@ -62,11 +62,25 @@ _baseline_val() {
 }
 
 if [[ "${MODE}" == "gpu" ]]; then
-  gpu_baseline="$(_baseline_val GPU_INTEGRATION_BASELINE || true)"
-  if [[ -z "${gpu_baseline}" ]]; then
-    echo "error: GPU_INTEGRATION_BASELINE not found in ${BASELINE_FILE}" >&2
-    exit 1
+  mark_expr="${GPU_PYTEST_MARK_EXPR:-}"
+  mark_args=()
+  if [[ -n "${mark_expr}" ]]; then
+    mark_args=(-m "${mark_expr}")
   fi
+  case "${mark_expr}" in
+    "")   baseline_keys=(GPU_INTEGRATION_BASELINE GPU_PERF_BASELINE) ;;
+    perf) baseline_keys=(GPU_PERF_BASELINE) ;;
+    *)    baseline_keys=(GPU_INTEGRATION_BASELINE) ;;
+  esac
+  gpu_baseline=0
+  for key in "${baseline_keys[@]}"; do
+    floor="$(_baseline_val "${key}" || true)"
+    if [[ -z "${floor}" ]]; then
+      echo "error: ${key} not found in ${BASELINE_FILE}" >&2
+      exit 1
+    fi
+    gpu_baseline=$((gpu_baseline + floor))
+  done
   echo "gpu-integration baseline = ${gpu_baseline}"
 
   GPU_PYTEST="${GPU_PYTEST_PATH:-test/integration/}"
@@ -92,7 +106,7 @@ if [[ "${MODE}" == "gpu" ]]; then
   "${REPO_ROOT}/script/run.sh" -t test -- \
     env PYTHONDONTWRITEBYTECODE=1 PYTHONPYCACHEPREFIX=/tmp/gpu-pycache \
     /isaac-sim/python.sh -m pytest \
-    "${GPU_PYTEST}" \
+    "${GPU_PYTEST}" "${mark_args[@]}" \
     -p no:cacheprovider \
     --junitxml="${GPU_JUNIT}"
 

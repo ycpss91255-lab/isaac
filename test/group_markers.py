@@ -14,6 +14,7 @@ _DESCRIPTIONS = {
 def pytest_configure(config):
     for group in GROUPS:
         config.addinivalue_line("markers", f"{group}: {_DESCRIPTIONS[group]}")
+    config.addinivalue_line("markers", "perf: GPU timing assertions that require exclusive use")
 
 
 def pytest_collection_modifyitems(config, items):

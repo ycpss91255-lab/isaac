@@ -68,6 +68,7 @@ def test_no_ros2_bridge_nodes(runner_output):
 
 
 @requires_isaac
+@pytest.mark.perf
 def test_step_time_after_warmup(runner_output):
     match = re.search(
         r"^\[MODE STEP\] warmup=(\d+) steps=300 mean_ms=(\S+) p95_ms=(\S+)$",

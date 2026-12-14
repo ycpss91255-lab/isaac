@@ -257,7 +257,7 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      # isaac#818 RTX 5090 peak 3507 MiB x 1.25 = 4384 MiB; runner accepts only 1/2/4/8/16/32 tiers, so request 8 GiB.
+      # isaac#849 exclusive measurement, own-PID peak of the pytest part 3651 MiB x 1.25 = 4564 MiB, so request the 8 GiB tier.
       runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       timeout-minutes: 60
       step-timeout-minutes: 50
@@ -438,6 +438,41 @@ jobs:
       artifact-when: always
       reap-container-filter: label=com.docker.compose.project=isaac-readme-just-${{ github.run_id }}-${{ github.run_attempt }}
 
+  core-gpu-perf:
+    # Queue the whole-GPU reservation last so it does not affect admission of smaller jobs.
+    needs:
+      - changes
+      - core-unit
+      - gui-runtime
+      - gui-readme-acceptance
+      - core-gpu
+      - core-gpu-startuptests
+      - core-gpu-pythontests-asset
+      - core-gpu-pythontests-core
+      - core-gpu-pythontests-sensors
+      - stream-smoke
+      - stream-visual-e2e
+      - stream-readme-acceptance
+      - headless-smoke
+      - headless-readme-acceptance
+      - headless-just-commands
+      - core-official-nativepython
+    if: >-
+      !cancelled() && needs.changes.outputs.core == 'true' &&
+      needs.core-unit.result == 'success' && !contains(needs.*.result, 'failure') &&
+      github.event_name != 'pull_request' && github.event_name != 'merge_group'
+    uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
+    with:
+      run-script: ./script/ci/gpu_integration_job.sh
+      # isaac#849: timeline and step-time measurements require exclusive GPU use.
+      runner-labels: '["self-hosted", "gpu", "vram-gb-all"]'
+      timeout-minutes: 40
+      step-timeout-minutes: 30
+      script-env: |
+        ISAAC_GPU_PART=perf
+        ${{ needs.changes.outputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
+      reap-container-filter: label=com.docker.compose.project=isaac-baseline-${{ github.run_id }}-${{ github.run_attempt }}-perf
+
   gate:
     needs:
       - changes
@@ -463,6 +498,7 @@ jobs:
       - headless-readme-acceptance
       - headless-just-commands
       - core-official-nativepython
+      - core-gpu-perf
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:

@@ -155,7 +155,10 @@ def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
     expected = f"needs.changes.outputs.{SCOPED[job]} == 'true'"
     if job in GPU_JOBS:
         expected += f" && {GPU_EVENT_GUARD}"
-    assert _condition(cfg) == expected
+    if job == "core-gpu-perf":  # Its full scheduling condition is pinned in test_gpu_vram_labels.
+        assert f"needs.changes.outputs.{SCOPED[job]} == 'true'" in _condition(cfg)
+    else:
+        assert _condition(cfg) == expected
 
 
 def test_only_gpu_workflow_callers_have_the_event_guard(jobs):
@@ -190,7 +193,10 @@ def test_stream_smoke_is_a_stream_group_job_that_waits_for_stream_unit(jobs):
 @pytest.mark.parametrize("job", CORE_GPU_PARTS)
 def test_gpu_job_waits_for_core_unit(jobs, job):
     cfg = jobs[job]
-    assert sorted(cfg["needs"]) == ["changes", "core-unit"]
+    if job == "core-gpu-perf":
+        assert {"changes", "core-unit"} <= set(cfg["needs"])
+    else:
+        assert sorted(cfg["needs"]) == ["changes", "core-unit"]
 
 
 def test_build_receives_the_selected_stages_and_bats_skip(jobs):

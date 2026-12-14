@@ -245,6 +245,7 @@ def test_shared_layer_change_runs_every_group(cg, path):
         ("HOSTED_UNIT_BASELINE = 9\nHOSTED_UNIT_BASELINE_DOCS = 2",
          "HOSTED_UNIT_BASELINE = 10\nHOSTED_UNIT_BASELINE_DOCS = 3", ["docs"]),
         ("GPU_INTEGRATION_BASELINE=5", "GPU_INTEGRATION_BASELINE=4", ["core", "docs"]),
+        ("GPU_PERF_BASELINE=2", "GPU_PERF_BASELINE=3", ["core", "docs"]),
         ("BATS_BASELINE_STREAM=1", "BATS_BASELINE_STREAM=2", ["stream", "docs"]),
         ("GUI_GPU_BASELINE=0", "GUI_GPU_BASELINE=1", ["gui", "docs"]),
         ("BATS_BASELINE_CORE=01", "\nBATS_BASELINE_CORE = 1\n", ["docs"]),

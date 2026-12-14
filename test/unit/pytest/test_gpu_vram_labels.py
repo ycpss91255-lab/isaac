@@ -3,7 +3,7 @@ import pathlib
 import re
 
 import pytest
-from gpu_pin import gpu_reusable_jobs
+from gpu_pin import GPU_EVENT_GUARD, GPU_JOBS, gpu_reusable_jobs
 
 pytestmark = pytest.mark.core
 
@@ -11,6 +11,7 @@ _ROOT = pathlib.Path(__file__).resolve().parents[3]
 _WORKFLOWS = _ROOT / ".github" / "workflows"
 _EXPECTED_CALLERS = {
     ("main.yaml", "core-gpu"),
+    ("main.yaml", "core-gpu-perf"),
     ("main.yaml", "gui-runtime"),
     ("main.yaml", "gui-readme-acceptance"),
     ("main.yaml", "headless-readme-acceptance"),
@@ -31,10 +32,12 @@ _EXPECTED_CALLERS = {
 # The runner (github_runner listener, ADR-0007) parses only 1/2/4/8/16/32/64/128/all, so an
 # arbitrary N (e.g. 12) would be ignored and charged as a whole GPU.
 # Peaks measured per container on RTX 5090 at a9ae3d43 (MiB): headless-smoke 0, stream-smoke 3434,
-# stream-visual-e2e 3500, gui-runtime 2832, core-gpu 3507, startuptests 2825,
+# stream-visual-e2e 3500, gui-runtime 2832, startuptests 2825,
 # pythontests-asset 823, pythontests-core 6348, pythontests-sensors 9297, nativepython 9151.
 _EXPECTED_VRAM = {
+    # isaac#849: the clean exclusive pytest measurement peaked at 3651 MiB.
     ("main.yaml", "core-gpu"): "vram-gb-8",
+    ("main.yaml", "core-gpu-perf"): "vram-gb-all",
     ("main.yaml", "gui-runtime"): "vram-gb-4",
     ("main.yaml", "gui-readme-acceptance"): "vram-gb-4",
     ("main.yaml", "core-gpu-startuptests"): "vram-gb-4",
@@ -80,6 +83,24 @@ def test_gpu_runner_labels(caller):
 
 def test_expected_vram_covers_expected_callers():
     assert set(_EXPECTED_VRAM) == _EXPECTED_CALLERS
+
+
+def test_only_core_gpu_perf_reserves_the_whole_gpu():
+    exclusive = {
+        caller for caller, job in _CALLERS.items()
+        if "vram-gb-all" in json.loads(job["with"]["runner-labels"])
+    }
+    assert exclusive == {("main.yaml", "core-gpu-perf")}
+
+
+def test_core_gpu_perf_queues_after_every_other_gpu_job():
+    perf = _CALLERS[("main.yaml", "core-gpu-perf")]
+    assert set(perf["needs"]) == {"changes", "core-unit"} | (GPU_JOBS - {"core-gpu-perf"})
+    assert " ".join(perf["if"].split()) == (
+        "!cancelled() && needs.changes.outputs.core == 'true' && "
+        "needs.core-unit.result == 'success' && !contains(needs.*.result, 'failure') && "
+        + GPU_EVENT_GUARD
+    )
 
 
 @_caller_cases

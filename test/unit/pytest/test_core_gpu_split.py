@@ -20,7 +20,8 @@ def jobs():
     return yaml.safe_load(MAIN.read_text())["jobs"]
 
 
-def test_gate_waits_for_all_five_core_gpu_jobs(jobs):
+def test_gate_waits_for_all_six_core_gpu_jobs(jobs):
+    assert CORE_GPU_PARTS["core-gpu-perf"] == "perf"
     assert CORE_GPU_PARTS.keys() <= jobs.keys()
     assert CORE_GPU_PARTS.keys() <= set(jobs["gate"]["needs"])
 
@@ -54,7 +55,6 @@ def test_artifacts_and_teardown_are_isolated_within_one_run(jobs):
     for job_id in CORE_GPU_PARTS:
         inputs = jobs[job_id]["with"]
         assert bool(inputs.get("artifact-name")) == bool(inputs.get("artifact-path", "").strip()), job_id
-    assert "artifact-name" not in jobs["core-gpu"]["with"]
     filters = []
     names = []
     for job_id, part in CORE_GPU_PARTS.items():
@@ -65,17 +65,19 @@ def test_artifacts_and_teardown_are_isolated_within_one_run(jobs):
             "${{ github.run_id }}-${{ github.run_attempt }}-" + part
         )
         filters.append(reap_filter)
-        if part == "pytest":
+        if part in {"pytest", "perf"}:
+            assert "artifact-name" not in inputs
             continue
         assert inputs["artifact-when"] == "always"
         assert inputs["artifact-name"] == f"official-tests-{part}"
         names.append(inputs["artifact-name"])
     assert len(set(filters)) == len(CORE_GPU_PARTS)
-    assert len(set(names)) == len(CORE_GPU_PARTS) - 1
+    assert len(set(names)) == len(CORE_GPU_PARTS) - 2
 
 
 @pytest.mark.parametrize(("part", "suite_calls"), [
     ("pytest", [["uid_matrix.sh"], ["assert_pytest_baseline.sh", "--gpu"]]),
+    ("perf", [["assert_pytest_baseline.sh", "--gpu"]]),
     ("startuptests", [["official_startuptests.sh"]]),
     ("pythontests-asset", [["official_pythontests.sh", "asset", "deprecated"]]),
     ("pythontests-core", [["official_pythontests.sh", "core"]]),
@@ -90,6 +92,9 @@ def test_part_builds_test_and_runs_only_its_suite(tmp_path, part, suite_calls):
         *suite_calls,
     ]
     assert project == f"isaac-baseline-{_RUN_ID}-{_RUN_ATTEMPT}-{part}"
+    if part in {"pytest", "perf"}:
+        expected = "perf" if part == "perf" else "not perf"
+        assert (tmp_path / "mark-expr").read_text().splitlines() == [expected]
     targets = (tmp_path / "cache-targets").read_text().splitlines()
     run_dir = f"run-{_RUN_ID}-{_RUN_ATTEMPT}-{part}"
     assert [Path(target).parent.name for target in targets] == [run_dir, run_dir]

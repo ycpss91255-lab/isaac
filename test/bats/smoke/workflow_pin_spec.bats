@@ -51,6 +51,7 @@ _yaml_python() {
 
 CORE_GPU_JOBS=(
   "core-gpu:pytest"
+  "core-gpu-perf:perf"
   "core-gpu-startuptests:startuptests"
   "core-gpu-pythontests-asset:pythontests-asset"
   "core-gpu-pythontests-core:pythontests-core"

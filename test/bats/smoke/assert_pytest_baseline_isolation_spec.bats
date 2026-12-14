@@ -19,6 +19,7 @@ PROJECT_NAME=alice-isaac
 ENV
 
   echo 'GPU_INTEGRATION_BASELINE = 1' > "${FAKE}/test/pytest-baseline.txt"
+  echo 'GPU_PERF_BASELINE = 0' >> "${FAKE}/test/pytest-baseline.txt"
 
   export RUN_ARGS_FILE="${FAKE}/run-args.txt"
   cat > "${FAKE}/script/run.sh" <<'STUB'
