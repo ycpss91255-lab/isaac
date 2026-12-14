@@ -54,6 +54,16 @@ def test_checked_in_table_matches_generator():
     assert (ROOT / TABLE).read_bytes() == generator().render().encode("utf-8"), REGENERATE
 
 
+def assert_isaac_rows_reference_recipes(rows, recipes):
+    modules = {recipe.split()[1] for recipe in recipes}
+    for row in rows:
+        prefix = row["cmd"].split(maxsplit=3)[:3]
+        if (row["provider"] == "isaac" and len(prefix) == 3
+                and prefix[0] == "just" and prefix[1] in modules):
+            recipe = " ".join(prefix)
+            assert recipe in recipes, recipe
+
+
 def test_local_recipes_have_isaac_rows_and_exclude_external_modules():
     module = generator()
     recipes = module.isaac_recipes()
@@ -63,10 +73,26 @@ def test_local_recipes_have_isaac_rows_and_exclude_external_modules():
         (ROOT / "justfile").read_text(), re.MULTILINE,
     )
     external = {name for name, path in registrations if not path.startswith("script/local/")}
-    rows = [row["cmd"] for row in module.load_commands() if row["provider"] == "isaac"]
+    rows = module.load_commands()
+    assert_isaac_rows_reference_recipes(rows, recipes)
+    isaac_commands = [row["cmd"] for row in rows if row["provider"] == "isaac"]
     for recipe in recipes:
         assert recipe.split()[1] not in external, recipe
-        assert any(cmd == recipe or cmd.startswith(recipe + " ") for cmd in rows), recipe
+        assert any(cmd == recipe or cmd.startswith(recipe + " ") for cmd in isaac_commands), recipe
+
+
+def test_user_buildable_dockerfile_stages_have_command_rows():
+    stages = set(re.findall(
+        r"^[ \t]*FROM[ \t]+[^\n]+?[ \t]+AS[ \t]+([\w.-]+)[ \t]*$",
+        (ROOT / "Dockerfile").read_text(), re.IGNORECASE | re.MULTILINE,
+    ))
+    public = stages - {"base", "sys", "devel-base", "test-tools-stage"}
+    assert public, "No user-buildable stages found in Dockerfile"
+    documented = set()
+    for row in commands():
+        documented.update(re.findall(r"(?:^|\s)-t\s+([\w.-]+)(?=\s|$)", row["cmd"]))
+        documented.update(re.findall(r"\bDockerfile stage ([a-zA-Z0-9_.-]+)", row["triggers"]))
+    assert public <= documented
 
 
 def test_substantive_hooks_have_documented_coverage():
@@ -222,6 +248,21 @@ def test_recipe_discovery_reads_registered_modules_and_skips_private_recipes(rep
     assert generator(repo).isaac_recipes() == {"just sample launch"}
 
 
+def test_unknown_recipe_in_isaac_command_row_is_rejected(repo):
+    module = generator(repo)
+    recipes = module.isaac_recipes()
+    assert_isaac_rows_reference_recipes(module.load_commands(), recipes)
+    with (repo / SOURCE).open("a") as source:
+        source.write(dedent("""
+            [[command]]
+            cmd = "just sample launch-missing --verbose"
+            provider = "isaac"
+            triggers = "sample recipe"
+        """))
+    with pytest.raises(AssertionError, match="just sample launch-missing"):
+        assert_isaac_rows_reference_recipes(module.load_commands(), recipes)
+
+
 def test_ci_matches_complete_command_tokens_in_the_owning_job(repo):
     workflow = "jobs:\n"
     lines = {
@@ -329,3 +370,16 @@ def test_documentation_links_to_command_table(filename, heading):
         not Path(link).is_absolute() and (doc.parent / link).resolve() == ROOT / TABLE
         for link in links
     ), f"{filename} needs a relative link to {TABLE}"
+
+
+def test_contributing_explains_recipe_coverage_under_ci_maintenance():
+    content = (ROOT / "CONTRIBUTING.md").read_text()
+    maintenance = content.split("\n## 維護 CI\n", 1)[1].split("\n## ", 1)[0]
+    sections = maintenance.split("\n### ")[1:]
+    assert any(
+        all(term in section for term in (
+            "新增", "升級", "recipe", "CI", str(SOURCE), "python3 script/ci/commands_table.py --write",
+        ))
+        and re.search(r"(?<!!)\[[^\]]+\]\(doc/test/COMMANDS\.md\)", section)
+        for section in sections
+    ), "維護 CI needs a subsection on running CI and updating the command table for new recipes"
