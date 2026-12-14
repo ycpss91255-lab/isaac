@@ -1,6 +1,6 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1527 tests**.
+**260 tests** total (bats). Hosted pytest collects **1531 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -18,7 +18,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 |-------|-----:|--------------:|-----------:|------:|
 | core | 121 | 1226 | 57 | 1404 |
 | gui | 0 | 8 | 1 | 9 |
-| stream | 126 | 92 | 0 | 218 |
+| stream | 126 | 96 | 0 | 222 |
 | headless | 13 | 7 | 0 | 20 |
 | docs | 0 | 194 | 0 | 194 |
 
@@ -692,8 +692,8 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_stream_visual_job.py` | 13 | Checks that port selection and the viewer HTTP readiness probe run in the host network namespace. Verifies that the producer receives the viewer's signal and media ports through the wrapper environment and that the E2E script omits direct Kit port arguments. Also covers per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
 | `test_stream_visual_scene.py` | 3 | Kit startup, known scene content and recovery after a stage replacement. |
 | `test_stream_visual_probe.py` | 11 | Browser frame sampling, Chromium flags, session and timeout limits, Tier B alignment, and failure diagnostics. |
-| `test_stream_visual_verdict.py` | 21 | Checks pixel statistics, red-cube thresholds and WebRTC requirements. The README idle-stage probe accepts a sparse grid at mean luma ≥ 1, peak luma ≥ 32 and bright fraction ≥ 0.01. Black and nearly black frames fail. |
-| `test_stream_readme_acceptance.py` | 18 | `stream` (isaac#830). Checks CI scope, release gating and evidence upload for `stream-readme-acceptance`. Stubbed README launches verify HTTP 200 at the advertised viewer URL, a non-black video frame, and project cleanup. When the host already holds 5173, both launches must use alternate ports and the driver skips listener creation and removal. When 5173 starts free, the driver reserves it for the fallback check and removes its listener afterward. |
+| `test_stream_visual_verdict.py` | 23 | Checks pixel statistics, red-cube thresholds and WebRTC requirements. The README idle-stage probe accepts a sparse grid at mean luma ≥ 1, peak luma ≥ 32 and bright fraction ≥ 0.01. All-black frames and uniform grey frames below the peak threshold fail even without the red requirement. |
+| `test_stream_readme_acceptance.py` | 20 | `stream` (isaac#830). Checks CI scope, release gating and evidence upload for `stream-readme-acceptance`. Stubbed README launches verify HTTP 200 at the advertised viewer URL, a non-black video frame, and project cleanup. The Playwright shell runs the mounted probe through a Node stub, and a probe error fails acceptance. When the host already holds 5173, both launches must use alternate ports and the driver skips listener creation and removal. When 5173 starts free, the driver reserves it for the fallback check and removes its listener afterward. |
 | `test_stream_visual_wiring.py` | 5 | 驗證 stream 組觸發條件、GPU 工作流程、失敗時的產物上傳、必要檢查，以及容器清理篩選器只命中同一次執行與嘗試的容器。 |
 | `test_main_workflow_scope.py` | 41 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and calls `gate_result.py` with `toJSON(needs)`; the ten job outputs forward their matching scope-step values; each scoped job needs `changes` and checks its own flag; `docs-unit` checks the docs flag; all five core GPU jobs keep the fork guard and need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml`, needs `stream-unit` and has the same fork guard; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks, and the job conditions admit every job through `gate` while reserving `release` for tags (isaac#453). |
 | `test_official_nativepython.py` | 16 | `core`. Scoped and manual GPU workflow, required CI gate, artifact upload, Docker network and mounts, the complete NVIDIA bucket, and failure propagation for JUnit, both examples and the driver launch probe (#437). Checks the step timeout and verifies that a timed-out case and its children are killed while the next case completes. Pins the 1500 s watchdog default in code and the test guide. Observes case output before allowing the case to exit and checks that both success and failure reach the runner (#558). |

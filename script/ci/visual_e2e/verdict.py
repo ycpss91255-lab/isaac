@@ -23,6 +23,8 @@ def pixel_stats(rgba):
 
 
 def frame_passes(stats, *, connected, tracks, video_width, require_red=True):
+    # The idle Isaac stage has dark grid lines and axes on black (meanLuma ~1.5),
+    # so the non-red probe accepts a lower mean and fewer bright pixels.
     min_mean_luma = 8 if require_red else 1
     min_bright_fraction = 0.1 if require_red else 0.01
     return (connected and tracks > 0 and video_width > 0

@@ -160,6 +160,25 @@ kill -0 "$(cat "$STATE/session")"
 case "$*" in *'%{http_code}'*|*'%{response_code}'*) echo "$status" ;; esac
 """
 
+_NODE = r"""
+[[ "$#" == 1 ]]
+cmp -- "$1" "$GITHUB_WORKSPACE/script/ci/visual_e2e/probe.mjs"
+echo "browser $VISUAL_E2E_REQUIRE_RED $BASE_URL" >> "$CALLS"
+status=0
+case "$CASE" in
+  probe-error) status=37 ;;
+  black-frame)
+    echo captured-video > "$OUT_DIR/video_frame.png"
+    echo '{"pass":false}' > "$OUT_DIR/result.json"
+    status=1 ;;
+  *)
+    echo captured-video > "$OUT_DIR/video_frame.png"
+    echo '{"pass":true}' > "$OUT_DIR/result.json" ;;
+esac
+echo "node $1 exit $status" >> "$CALLS"
+exit "$status"
+"""
+
 _DOCKER = r"""
 require_reap_label() {
   local label="com.docker.compose.project=isaac-streamreadme-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -193,29 +212,23 @@ case "$1" in
   run)
     require_reap_label "$@"
     case "$*" in
-      *probe.mjs*)
+      *" mcr.microsoft.com/playwright:"*)
         kill -0 "$(cat "$STATE/session")"
-        url=
-        mode=
-        for arg do
-          case "$arg" in
-            BASE_URL) url="${BASE_URL:-}" ;;
-            BASE_URL=*) url="${arg#*=}" ;;
-            VISUAL_E2E_REQUIRE_RED) mode="${VISUAL_E2E_REQUIRE_RED:-}" ;;
-            VISUAL_E2E_REQUIRE_RED=*) mode="${arg#*=}" ;;
-            *:/probe:ro) probe="${arg%:/probe:ro}" ;;
-            *:/out|*:/out:rw) out="${arg%:/out*}" ;;
+        while [[ "$1" != mcr.microsoft.com/playwright:* ]]; do
+          case "$1" in
+            -e) shift; export "$1" ;;
+            *:/probe:ro) probe="${1%:/probe:ro}" ;;
+            *:/out|*:/out:rw) out="${1%:/out*}" ;;
           esac
+          shift
         done
-        cmp "$probe/probe.mjs" "$GITHUB_WORKSPACE/script/ci/visual_e2e/probe.mjs"
-        echo "browser $mode $url" >> "$CALLS"
-        mkdir -p "${out:?missing browser output mount}"
-        echo captured-video > "$out/video_frame.png"
-        if [[ "$CASE" == black-frame ]]; then
-          echo '{"pass":false}' > "$out/result.json"
-          exit 1
-        fi
-        echo '{"pass":true}' > "$out/result.json" ;;
+        shift  # image
+        [[ "$#" == 3 && "$1" == sh && "$2" == -ec && "$OUT_DIR" == /out ]]
+        export OUT_DIR="${out:?missing browser output mount}"
+        mkdir "$STATE/playwright"
+        cd "$STATE/playwright"
+        # Map the read-only mount into this process and run the driver's shell body.
+        exec "$1" "$2" "${3//\/probe\//"$probe/"}" ;;
       *curl*) exec curl "$@" ;;
       *5173*)
         case " $* " in
@@ -267,7 +280,8 @@ def bind(sock, address):
 
 socket.socket.bind = bind
 """)
-    for name, body in (("just", _JUST), ("docker", _DOCKER), ("curl", _CURL)):
+    for name, body in (("just", _JUST), ("docker", _DOCKER), ("curl", _CURL),
+                       ("npm", "exit 0"), ("node", _NODE)):
         path = bin_dir / name
         path.write_text("#!/usr/bin/env bash\nset -eu\n" + body)
         path.chmod(0o755)
@@ -330,6 +344,18 @@ def test_readme_sessions_open_the_advertised_urls_and_stop_the_reapable_project(
     assert any(path == frame or path in frame.parents for frame in frames for path in uploaded), (
         frames, upload_paths
     )
+
+
+def test_playwright_runs_the_mounted_probe(run_acceptance):
+    result, calls, _ = run_acceptance("good")
+    assert result.returncode == 0, result.stdout
+    assert calls.count("node probe.mjs exit 0") == 1
+
+
+def test_probe_container_failure_fails_acceptance(run_acceptance):
+    result, calls, _ = run_acceptance("probe-error")
+    assert result.returncode != 0, result.stdout
+    assert "node probe.mjs exit 37" in calls
 
 
 @pytest.mark.parametrize("case,event", [

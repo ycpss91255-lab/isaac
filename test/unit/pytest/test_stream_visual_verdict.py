@@ -108,6 +108,15 @@ def test_idle_stage_thresholds(stats_change, passes):
     assert _passes(_verdict(), {**stats, **stats_change}, require_red=False) is passes
 
 
+@pytest.mark.parametrize("grey", [0, 24], ids=["all-black", "below-peak"])
+def test_idle_frame_rejects_black_or_dim_pixels(grey):
+    module = _verdict()
+    stats = module["pixel_stats"](bytes([grey, grey, grey, 255]) * 100)
+    assert stats["maxLuma"] < 32
+    assert stats["brightFraction"] == (0 if grey == 0 else 1)
+    assert _passes(module, stats, require_red=False) is False
+
+
 def test_browser_verdict_can_require_a_non_black_frame_without_requiring_red(monkeypatch):
     def passes(rgb=(40, 40, 40), **rtc_changes):
         rtc = {"connected": True, "tracks": 1, "video_width": 320, **rtc_changes}
