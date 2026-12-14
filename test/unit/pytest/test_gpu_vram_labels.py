@@ -12,6 +12,7 @@ _WORKFLOWS = _ROOT / ".github" / "workflows"
 _EXPECTED_CALLERS = {
     ("main.yaml", "core-gpu"),
     ("main.yaml", "gui-runtime"),
+    ("main.yaml", "gui-readme-acceptance"),
     ("main.yaml", "headless-readme-acceptance"),
     ("main.yaml", "core-gpu-startuptests"),
     ("main.yaml", "core-gpu-pythontests-asset"),
@@ -33,6 +34,7 @@ _EXPECTED_CALLERS = {
 _EXPECTED_VRAM = {
     ("main.yaml", "core-gpu"): "vram-gb-8",
     ("main.yaml", "gui-runtime"): "vram-gb-4",
+    ("main.yaml", "gui-readme-acceptance"): "vram-gb-4",
     ("main.yaml", "core-gpu-startuptests"): "vram-gb-4",
     ("main.yaml", "core-gpu-pythontests-asset"): "vram-gb-2",
     ("main.yaml", "core-gpu-pythontests-core"): "vram-gb-8",
