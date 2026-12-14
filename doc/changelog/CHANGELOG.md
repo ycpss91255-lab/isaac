@@ -25,7 +25,7 @@
 
 ### Fixed
 
-- `stream-readme-acceptance`：normal 啟動時 viewer 宣告非預期埠即視為競態並接受（不再依重探測結果丟 ValueError），重探測結果寫到 stderr；驅動腳本把解析出的 serve port 與 `config/host.yaml` 狀態寫入 `serve-port.log`，並保存每次啟動的容器日誌至 evidence；備用埠提示改用實際 serve port（isaac#871）。
+- `stream-readme-acceptance`：normal 啟動時 viewer 宣告非預期埠，會重新探測預期埠；已被占用才視為競態並接受（重探測結果寫到 stderr），仍空閒則判定 viewer 忽略設定而失敗。驅動腳本把解析出的 serve port 與 `config/host.yaml` 狀態寫入 `serve-port.log`，並保存每次啟動的容器日誌至 evidence；備用埠提示改用實際 serve port（isaac#871）。
 - 修正 `stream-readme-acceptance` 對自訂 viewer 連接埠的驗收。啟動前探測、Viewer URL 檢查與備用埠測試的監聽器均採用 `config/host.yaml` 的 `livestream.ports.serve`，未設定時使用 5173（isaac#871）。
 - 修正 `stream-readme-acceptance` 在共用 runner 上偶發的失敗。若啟動前 5173 可用，但 `just run stream` 印出其他埠號，驗收會再次檢查 5173。確認已被占用才接受備用埠，並略過第二次啟動前的 5173 監聽器。新增 3 項回歸測試，stream 基準由 100 增至 103，hosted 總數由 1770 增至 1773（isaac#865）。
 

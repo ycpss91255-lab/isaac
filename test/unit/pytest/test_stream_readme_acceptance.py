@@ -100,14 +100,13 @@ def test_normal_launch_accepts_the_configured_serve_port(tmp_path, monkeypatch):
     probe.assert_not_called()
 
 
-@pytest.mark.parametrize("current_mode", ["normal-busy", "normal"], ids=["busy-now", "still-free"])
-def test_normal_launch_accepts_an_advertised_dynamic_port_and_records_the_recheck(
-    tmp_path, monkeypatch, capsys, current_mode
+def test_normal_launch_accepts_an_advertised_dynamic_port_when_the_configured_port_is_busy(
+    tmp_path, monkeypatch, capsys
 ):
     monkeypatch.syspath_prepend(str(_HELPER.parent))
     import stream_readme_acceptance as helper
 
-    probe = Mock(return_value=current_mode)
+    probe = Mock(return_value="normal-busy")
     monkeypatch.setattr(helper, "normal_launch_mode", probe)
     url = "http://localhost:39783"
     log = tmp_path / "normal.log"
@@ -115,7 +114,25 @@ def test_normal_launch_accepts_an_advertised_dynamic_port_and_records_the_rechec
     # The viewer may pick its own port when serve cannot bind the configured one.
     assert helper.viewer_url(log, os.getpid(), "normal", 43795) == url
     probe.assert_called_once_with(43795)
-    assert f"recheck: {current_mode}" in capsys.readouterr().err
+    assert "recheck: normal-busy" in capsys.readouterr().err
+
+
+def test_normal_launch_rejects_an_advertised_port_when_the_configured_port_is_free(
+    tmp_path, monkeypatch, capsys
+):
+    # host.yaml says serve is 43795 and nothing holds it, yet the viewer announced 5173:
+    # the configured port was ignored, so the acceptance must not pass.
+    monkeypatch.syspath_prepend(str(_HELPER.parent))
+    import stream_readme_acceptance as helper
+
+    probe = Mock(return_value="normal")
+    monkeypatch.setattr(helper, "normal_launch_mode", probe)
+    log = tmp_path / "normal.log"
+    log.write_text("Viewer: http://localhost:5173\n")
+    with pytest.raises(ValueError, match="Unexpected viewer port for normal launch"):
+        helper.viewer_url(log, os.getpid(), "normal", 43795)
+    probe.assert_called_once_with(43795)
+    assert "recheck: normal" in capsys.readouterr().err
 
 
 def _readme_commands():
@@ -146,7 +163,7 @@ case "$*" in
     echo "launch $PROJECT_NAME" >> "$CALLS"
     port="$EXPECTED_PORT"
     host=192.0.2.17
-    if [[ "$CASE" == busy-* ]]; then port=49122; fi
+    if [[ "$CASE" == busy-* || "$CASE" == ignored-config ]]; then port=49122; fi
     if [[ -e "$STATE/busy" || ( "$CASE" == busy-* && -e "$STATE/session" ) ]]; then
       touch "$STATE/second"
       # Even a different URL is stale if it still advertises the configured port.
@@ -472,6 +489,15 @@ def test_busy_host_rejects_5173_on_the_fallback_launch(run_acceptance):
     assert "advertised 5173" in calls
     assert "Unexpected viewer port for fallback launch" in result.stdout
     assert result.returncode != 0
+
+
+def test_viewer_ignoring_a_free_configured_port_fails_acceptance(run_acceptance):
+    # The configured port 43795 is free but the viewer advertises another one.
+    result, calls, _ = run_acceptance("ignored-config", 43795)
+    assert "advertised 49122" in calls
+    assert "Unexpected viewer port for normal launch" in result.stdout
+    assert result.returncode != 0
+    assert not any(call.startswith(("http ", "browser ")) for call in calls), calls
 
 
 def test_unrelated_log_url_cannot_replace_a_missing_viewer_url(run_acceptance):
