@@ -59,10 +59,11 @@ stop_session() {
 }
 
 normal_mode=$(python3 script/ci/stream_readme_acceptance.py --normal-launch-mode)
-if [[ "$normal_mode" == normal-busy ]]; then
+open_viewer normal "$normal_mode"
+normal_port=$(python3 -c 'import sys; from urllib.parse import urlsplit; print(urlsplit(sys.argv[1]).port)' "$url")
+if [[ "$normal_port" != 5173 ]]; then
   echo "port 5173 busy on host; normal launch expected to fall back"
 fi
-open_viewer normal "$normal_mode"
 docker run --rm --network host --ipc host --label "$label" --user pwuser -w /tmp \
   -e "BASE_URL=$url" -e OUT_DIR=/out -e VISUAL_E2E_REQUIRE_RED=0 \
   -e "PLAYWRIGHT_VERSION=$playwright_version" -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
@@ -72,7 +73,7 @@ docker run --rm --network host --ipc host --label "$label" --user pwuser -w /tmp
     exec node probe.mjs'
 stop_session
 
-if [[ "$normal_mode" != normal-busy ]]; then
+if [[ "$normal_port" == 5173 ]]; then
   listener=$(docker run -d --rm --label "$label" -p 127.0.0.1:5173:5173 \
     --entrypoint sleep "$viewer_image" infinity)
 fi

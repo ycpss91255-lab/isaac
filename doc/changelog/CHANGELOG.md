@@ -21,6 +21,10 @@
 - test(ci): 補齊指令覆蓋表的 11 項 CI 驗證，涵蓋 README 的 Nova Carter 場景、OmniHub 設定、前景 devel 容器退出後的清理，以及預設測試與子模組清單（Nova Carter 一列只驗證場景載入與 playing，不驗證六種輸出；Nova Carter 與 OmniHub 兩列在 GPU CI 實跑前標為「已接線，待 GPU CI 驗證」）。另新增比對 TEST.md 逐檔數量與 pytest 實際收集數的測試，並修正既有的數量偏差（isaac#832）。
 - PR 與合併佇列略過 12 個 GPU 作業，`gate` 會逐項列出略過原因，並繼續檢查 hosted 作業。推送至 main 或推送版本標籤時，CI 依範圍執行 GPU 作業。完整發布驗證仍要求所有作業成功（isaac#858）。
 
+### Fixed
+
+- 修正 `stream-readme-acceptance` 在共用 runner 上偶發的失敗。若啟動前 5173 可用，但 `just run stream` 印出其他埠號，驗收會再次檢查 5173。確認已被占用才接受備用埠，並略過第二次啟動前的 5173 監聽器。新增 3 項回歸測試，stream 基準由 100 增至 103，hosted 總數由 1770 增至 1773（isaac#865）。
+
 ## [1.0.0] - TBD
 
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。

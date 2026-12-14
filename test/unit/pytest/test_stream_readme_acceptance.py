@@ -4,6 +4,7 @@ import runpy
 import shutil
 import subprocess
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 import yaml
@@ -83,6 +84,26 @@ def test_normal_busy_mode_requires_a_fallback_port(tmp_path, port):
         assert viewer_url(log, os.getpid(), "normal-busy") == url
 
 
+@pytest.mark.parametrize("current_mode", ["normal-busy", "normal"], ids=["busy-now", "still-free"])
+def test_normal_launch_rechecks_5173_for_an_advertised_dynamic_port(
+    tmp_path, monkeypatch, current_mode
+):
+    monkeypatch.syspath_prepend(str(_HELPER.parent))
+    import stream_readme_acceptance as helper
+
+    probe = Mock(return_value=current_mode)
+    monkeypatch.setattr(helper, "normal_launch_mode", probe)
+    url = "http://localhost:39783"
+    log = tmp_path / "normal.log"
+    log.write_text(f"Viewer: {url}\n")
+    if current_mode == "normal-busy":
+        assert helper.viewer_url(log, os.getpid(), "normal") == url
+    else:
+        with pytest.raises(ValueError, match="Unexpected viewer port for normal launch"):
+            helper.viewer_url(log, os.getpid(), "normal")
+    probe.assert_called_once_with()
+
+
 def _readme_commands():
     readme = (_ROOT / "README.md").read_text()
 
@@ -111,8 +132,8 @@ case "$*" in
     echo "launch $PROJECT_NAME" >> "$CALLS"
     port=5173
     host=192.0.2.17
-    if [[ "$CASE" == busy-at-start* ]]; then port=49122; fi
-    if [[ -e "$STATE/busy" || ( "$CASE" == busy-at-start* && -e "$STATE/session" ) ]]; then
+    if [[ "$CASE" == busy-* ]]; then port=49122; fi
+    if [[ -e "$STATE/busy" || ( "$CASE" == busy-* && -e "$STATE/session" ) ]]; then
       touch "$STATE/second"
       # Even a different URL is stale if its port is still 5173.
       host=192.0.2.18
@@ -243,7 +264,7 @@ case "$1" in
           *) exit 1 ;;
         esac
         echo "occupy 5173" >> "$CALLS"
-        if [[ "$CASE" == busy-at-start* ]]; then exit 1; fi
+        if [[ "$CASE" == busy-* ]]; then exit 1; fi
         name=fake-listener
         while (( $# )); do
           case "$1" in --name) shift; name="$1" ;; --name=*) name="${1#*=}" ;; esac
@@ -287,17 +308,18 @@ def run_acceptance(tmp_path):
 import errno
 import os
 import socket
+from pathlib import Path
+from unittest.mock import MagicMock
 
-real_bind = socket.socket.bind
+def bind(address):
+    assert address == ("0.0.0.0", 5173)
+    case = os.environ["CASE"]
+    launched = (Path(os.environ["STATE"]) / "session").exists()
+    if case.startswith("busy-at-start") or (case == "busy-after-probe" and launched):
+        raise OSError(errno.EADDRINUSE, "Address already in use")
 
-def bind(sock, address):
-    if address[1] == 5173:
-        if os.environ["CASE"].startswith("busy-at-start"):
-            raise OSError(errno.EADDRINUSE, "Address already in use")
-        return
-    return real_bind(sock, address)
-
-socket.socket.bind = bind
+socket.socket = MagicMock()
+socket.socket.return_value.__enter__.return_value.bind.side_effect = bind
 """)
     for name, body in (("just", _JUST), ("docker", _DOCKER), ("curl", _CURL),
                        ("npm", "exit 0"), ("node", _NODE), ("script", _RECORD_TERMINAL),
@@ -324,17 +346,19 @@ socket.socket.bind = bind
     return run
 
 
-@pytest.mark.parametrize("case,first_port", [("good", 5173), ("busy-at-start", 49122)])
+@pytest.mark.parametrize("case,first_port", [
+    ("good", 5173), ("busy-at-start", 49122), ("busy-after-probe", 49122),
+])
 def test_readme_sessions_open_the_advertised_urls_and_stop_the_reapable_project(
     run_acceptance, jobs, case, first_port
 ):
     result, calls, root = run_acceptance(case)
-    if case == "busy-at-start":
+    if first_port != 5173:
         assert "occupy 5173" not in calls
         assert not any(call.startswith("docker rm ") for call in calls)
     assert result.returncode == 0, result.stdout
     notice = "port 5173 busy on host; normal launch expected to fall back"
-    assert (notice in result.stdout.splitlines()) == (case == "busy-at-start")
+    assert result.stdout.splitlines().count(notice) == (first_port != 5173)
     setup, apply, build, launch = _readme_commands()
     project = "isaac-streamreadme-428-3"
     first = (root / "evidence/830/normal.log").read_text().split("Viewer: ")[1].split()[0]
