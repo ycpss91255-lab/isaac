@@ -1,6 +1,6 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1625 tests**.
+**260 tests** total (bats). Hosted pytest collects **1647 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -18,8 +18,8 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 121 | 1333 | 57 | 1511 |
-| gui | 0 | 8 | 1 | 9 |
+| core | 121 | 1337 | 57 | 1515 |
+| gui | 0 | 26 | 1 | 27 |
 | stream | 126 | 65 | 0 | 191 |
 | headless | 13 | 7 | 0 | 20 |
 | docs | 0 | 212 | 0 | 212 |
@@ -89,6 +89,8 @@ the plugin and leave the destination free of partial installs.
 ./test/assert_pytest_baseline.sh --group gui
 ./script/ci/gui_runtime.sh
 ```
+
+The GPU job `gui-readme-acceptance` extracts the release bundle and runs its README Desktop GUI commands against Xvfb. It checks that the desktop opens and the GUI probe creates a Cube. A second pass unsets `DISPLAY` and requires both a failed launch and the documented `GLFW initialization failed` message. The full release gate requires this job. Setup, launch, probe and Kit logs are uploaded to `artifacts/gui-readme-acceptance`.
 
 Run one GUI container at a time per GPU host. The private Xvfb must advertise GLX. Kit starts the full desktop experience with `--no-window` and visible UI. The probe polls the Cube menu and both windows, rebuilding missing menus for up to 600 seconds after startup. A 900-second external watchdog also covers a blocked Kit update or startup. A readiness timeout reports `就緒逾時`. The test invokes the registered menu action with `trigger_menu_item` and compares the USD prim paths before the action and for up to 30 seconds afterward. It prints the new Cube paths and the time from Kit startup to readiness.
 
@@ -632,9 +634,10 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_isaac_just_commands.py` | 19 | `core`. Checks the root recipe inventory, argument errors, build previews for all five stages, rejection of a shared checkout identity, and stream viewer startup and removal. Verifies the hosted build matrix, the no-cache devel build, installation of the README-pinned just before each build, workflow path filters and independence from the CI gate. |
 | `test_documentation_policy.py` | 2 | `docs`. Checks the contribution guide’s no-comment rule, both exception paths and the camera preparation script’s SHA-256 check. Scans tracked tests and their documentation for obsolete source paths. |
 | `test_local_checks.py` | 7 | `core` (#672). Local Git fixtures check docs, stream and shared changes, full hosted selection, and the receiving ref after successful or rejected pushes from a different checked-out branch. |
+| `test_gui_readme_acceptance_wiring.py` | 18 | `gui`. Checks the release bundle commands, workflow and gate, no-display control, and cleanup on success, failure and signals. |
 | `test_gui_readiness.py` | 4 | `gui`. Waits for the Cube menu and both windows, and classifies each missing prerequisite as a readiness timeout. |
 | `test_gui_runtime_cleanup.py` | 4 | `gui`. Checks that success, run failure, SIGINT and SIGTERM preserve the expected exit status and remove only the two tags built by that run. |
-| `test_gpu_vram_labels.py` | 25 | `core`. Checks the eleven expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, `headless-readme-acceptance`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). Each caller must carry the VRAM tier expected from its measured peak, and only tiers the runner parses are allowed (isaac#818). |
+| `test_gpu_vram_labels.py` | 27 | `core`. Checks the twelve expected GPU workflow callers (the five core GPU jobs in `main.yaml`, plus `gui-runtime`, `gui-readme-acceptance`, `stream-smoke`, `stream-visual-e2e`, `headless-smoke`, `headless-readme-acceptance`, and `core-official-nativepython`), each caller’s runner labels and run-attempt cleanup filter, and the use of the run attempt in CI scripts’ Compose project names (isaac#625). Each caller must carry the VRAM tier expected from its measured peak, and only tiers the runner parses are allowed (isaac#818). |
 | `test_kit_timing.py` | 4 | `core`. Checks that every Kit runner in `test/integration/pytest/` times its boot, each boot counts once, file durations add up to the suite total, and the JSON report matches the terminal rows (isaac#527). |
 | `test_container_min_privilege.py` | 14 | `core`. Checks privileged mode, host device bindings, three added capabilities, seccomp, PID and IPC isolation, shared memory size and host networking. Checks all four READMEs for stale claims about using the host PID namespace (isaac#549). |
 | `test_install_plugins.py` | 7 | `core`. Checks empty plugin configurations, tagged installs from local Git repositories and cleanup after installation failures. |
