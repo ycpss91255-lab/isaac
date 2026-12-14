@@ -7,9 +7,7 @@ project="isaac-readme-just-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 artifacts="$root/artifacts/headless-just-commands"
 scratch=$(mktemp -d "$root/.just-acceptance.XXXXXXXX")
 bundle="$scratch/isaac"
-decoy="cc-${project}-${scratch##*.}"
-orphan_network="cc-${project}-${scratch##*.}-orphan"
-fixture_label="ci.headless-just.fixture=$decoy"
+fixture_label=''
 started=false
 foreground_pid=''
 http_pid=''
@@ -27,8 +25,10 @@ cleanup() {
   if [[ -s "$scratch/decoy.cid" ]]; then
     docker rm -f "$(cat "$scratch/decoy.cid")" || result=1
   fi
-  docker network ls -q --filter "label=$fixture_label" | xargs -r docker network rm || result=1
-  docker image ls -aq --filter "label=$fixture_label" | xargs -r docker image rm || result=1
+  if [[ -n "$fixture_label" ]]; then
+    docker network ls -q --filter "label=$fixture_label" | xargs -r docker network rm || result=1
+    docker image ls -aq --filter "label=$fixture_label" | xargs -r docker image rm || result=1
+  fi
   if [[ -n "$http_pid" ]]; then
     kill "$http_pid" 2>/dev/null || true
     wait "$http_pid" || true
@@ -56,12 +56,6 @@ just docker setup set --local deploy.gpu_mode force
 just docker setup set --local network.mode bridge
 just docker setup set --local network.network_name acceptance
 just docker setup apply
-
-# stop --prune is daemon-wide. Its unused-network cutoff is 10 minutes.
-# Let the fixture age during the builds and foreground checks.
-docker network create --label "com.docker.compose.project=$project-orphan" \
-  --label "$fixture_label" "$orphan_network"
-network_prunable_at=$((SECONDS + 601))
 
 usd=$(sed -n 's|^just run scene \(/isaac-sim/[^ ]*\.usda\)$|\1|p' README.md)
 [[ -n "$usd" ]]
@@ -125,35 +119,47 @@ set +m
 remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
 [[ -n "$remaining" && "$remaining" == "$headless" ]]
 
-image=$(docker inspect --format '{{.Image}}' "$headless")
 headless_ref=$(docker inspect --format '{{.Config.Image}}' "$headless")
-docker create --cidfile "$scratch/decoy.cid" --name "$decoy" --label "com.docker.compose.project=$project-decoy" "$image"
+if [[ "${ISAAC_CI_DAEMON_PRUNE:-}" == 1 ]]; then
+  decoy="cc-${project}-${scratch##*.}"
+  orphan_network="cc-${project}-${scratch##*.}-orphan"
+  fixture_label="ci.headless-just.fixture=$decoy"
+  # stop --prune is daemon-wide. Its unused-network cutoff is 10 minutes.
+  docker network create --label "com.docker.compose.project=$project-orphan" \
+    --label "$fixture_label" "$orphan_network"
+  network_prunable_at=$((SECONDS + 601))
 
-# The daemon-wide image prune selects dangling images older than 24 hours.
-# COPY gives the scratch image a real layer. Load it untagged with an old
-# creation timestamp so the fixture is eligible without a day-long wait.
-mkdir "$scratch/prune-image"
-touch "$scratch/prune-image/marker"
-printf 'FROM scratch\nCOPY marker /marker\n' >"$scratch/prune-image/Dockerfile"
-network_wait=$((network_prunable_at - SECONDS))
-if (( network_wait > 0 )); then
-  sleep "$network_wait"
+  image=$(docker inspect --format '{{.Image}}' "$headless")
+  docker create --cidfile "$scratch/decoy.cid" --name "$decoy" --label "com.docker.compose.project=$project-decoy" "$image"
+
+  # The daemon-wide image prune selects dangling images older than 24 hours.
+  # COPY gives the scratch image a real layer. Load it untagged with an old
+  # creation timestamp so the fixture is eligible without a day-long wait.
+  mkdir "$scratch/prune-image"
+  touch "$scratch/prune-image/marker"
+  printf 'FROM scratch\nCOPY marker /marker\n' >"$scratch/prune-image/Dockerfile"
+  network_wait=$((network_prunable_at - SECONDS))
+  if (( network_wait > 0 )); then
+    sleep "$network_wait"
+  fi
+  fixture_image=$(docker build -q --load --provenance=false --build-arg SOURCE_DATE_EPOCH=946684800 \
+    --label "$fixture_label" "$scratch/prune-image")
+  dangling_image=$(docker image ls -q --no-trunc --filter dangling=true --filter "label=$fixture_label")
+  [[ "$dangling_image" == "$fixture_image" ]]
+  docker network inspect "$orphan_network" >/dev/null
+  just docker stop --prune
+  networks_after=$(docker network ls -q --filter "label=$fixture_label")
+  [[ -z "$networks_after" ]]
+  images_after=$(docker image ls -aq --no-trunc --filter "label=$fixture_label")
+  [[ -z "$images_after" ]]
+  docker container inspect "$decoy" >/dev/null
+  remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
+  [[ -z "$remaining" ]]
+  docker rm "$decoy"
+  rm -- "$scratch/decoy.cid"
+else
+  just docker stop
 fi
-fixture_image=$(docker build -q --load --provenance=false --build-arg SOURCE_DATE_EPOCH=946684800 \
-  --label "$fixture_label" "$scratch/prune-image")
-dangling_image=$(docker image ls -q --no-trunc --filter dangling=true --filter "label=$fixture_label")
-[[ "$dangling_image" == "$fixture_image" ]]
-docker network inspect "$orphan_network" >/dev/null
-just docker stop --prune
-networks_after=$(docker network ls -q --filter "label=$fixture_label")
-[[ -z "$networks_after" ]]
-images_after=$(docker image ls -aq --no-trunc --filter "label=$fixture_label")
-[[ -z "$images_after" ]]
-docker container inspect "$decoy" >/dev/null
-remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
-[[ -z "$remaining" ]]
-docker rm "$decoy"
-rm -- "$scratch/decoy.cid"
 
 just docker setup remove --local network.network_name
 just docker setup remove --local network.mode
