@@ -228,11 +228,48 @@ def test_start_no_cache_checks_the_compose_build_trace():
                      r'''.*"\$artifacts/start-no-cache.log"''', step)
 
 
+def _daemon_prune_section():
+    """Find the opt-in branch containing the prune command, including nested ifs."""
+    source = _script().replace("\\\n", " ")
+    guard = re.compile(
+        r'(?m)^[ \t]*if \[\[ "\$\{ISAAC_CI_DAEMON_PRUNE:-\}" == (?:1|"1") \]\]; then[ \t]*$'
+    )
+    for match in guard.finditer(source):
+        depth = 1
+        for token in re.finditer(r"(?m)^[ \t]*(if|fi|else|elif)\b", source[match.end():]):
+            if token[1] == "if":
+                depth += 1
+            elif token[1] == "fi":
+                depth -= 1
+            if depth == 0 or (depth == 1 and token[1] in ("else", "elif")):
+                end = match.end() + token.start()
+                branch = source[match.end():end]
+                if "just docker stop --prune" in _commands(branch):
+                    return branch, source[:match.start()] + source[end:]
+                break
+    pytest.fail("Run just docker stop --prune inside the ISAAC_CI_DAEMON_PRUNE=1 branch")
+
+
+def test_stop_prune_requires_explicit_opt_in():
+    _, outside = _daemon_prune_section()
+    assert "just docker stop --prune" not in _commands(outside)
+
+
+def test_prune_fixtures_and_wait_share_the_stop_prune_guard():
+    branch, outside = _daemon_prune_section()
+    for marker in (
+        "docker network create", "network_prunable_at", 'sleep "$network_wait"',
+        "$scratch/prune-image", "dangling=true", "networks_after", "images_after",
+    ):
+        assert marker in branch, f"Expected {marker} inside the daemon prune branch"
+        assert marker not in outside, f"Found {marker} outside the daemon prune branch"
+
+
 def test_stop_prune_removes_the_eligible_orphan_network():
     source = _script().replace("\\\n", " ")
     step = _command_step(source, "just docker stop --prune")
     before = source[:source.index(step)]
-    assert re.search(r'^orphan_network="cc-', before, re.M)
+    assert re.search(r'^[ \t]*orphan_network="cc-', before, re.M)
     assert re.search(r'docker network create .*com.docker.compose.project=\$project-orphan.*'
                      r'--label "\$fixture_label".*"\$orphan_network"', before)
     assert 'docker network inspect "$orphan_network"' in before
@@ -349,6 +386,10 @@ def test_stream_viewer_can_be_selected_by_the_project_label():
 def test_acceptance_job_is_required_by_the_gate():
     jobs, name, _ = _job_for_script()
     assert name in jobs["gate"]["needs"]
+
+
+def test_main_workflow_does_not_mention_daemon_prune():
+    assert "ISAAC_CI_DAEMON_PRUNE" not in _read(".github/workflows/main.yaml")
 
 
 def test_acceptance_job_runs_on_headless_changes():
