@@ -61,6 +61,7 @@ def test_driver_timeline_settings(driver_run):
     assert looping == "False", match.group()
 
 
+@pytest.mark.perf
 def test_driver_timeline_clock(driver_run):
     _, output = driver_run
     match = re.search(

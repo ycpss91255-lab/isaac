@@ -290,7 +290,8 @@
     </figcaption>
   </figure>
   <p>Hosted 的 <code>docs-unit</code> 每次執行；<code>core-unit</code> 與 <code>stream-unit</code> 依範圍執行。<code>core-build</code> 建置選定的 stage 並執行對應 Bats。<code>gui</code> 的 <code>gui-runtime</code> 在私有 Xvfb 下觸發 Cube 選單動作，並驗證場景中新增的 Cube prim。</p>
-  <p>來自同一儲存庫的 PR 可依範圍觸發 GPU 工作。核心 GPU 驗證拆成五個可並行的工作（<code>core-gpu</code> 的 pytest 與 UID 矩陣、<code>core-gpu-startuptests</code>、<code>core-gpu-pythontests-asset</code>、<code>core-gpu-pythontests-core</code>、<code>core-gpu-pythontests-sensors</code>），各自依實測宣告 <code>vram-gb</code> 標籤；<code>core-official-nativepython</code> 驗證 standalone Python；這些都先等 <code>core-unit</code>。<code>stream-smoke</code> 與 <code>stream-visual-e2e</code> 在 <code>stream-unit</code> 後檢查連線與畫面；<code>headless-smoke</code> 確認容器能持續執行。</p>
+  <p>PR 與合併佇列略過 GPU 工作。選取 core 範圍時，<code>core-unit</code> 通過後可並行執行五個工作：<code>core-gpu</code> 以 8 GiB 級距執行 54 項功能測試與 UID 矩陣，<code>core-gpu-startuptests</code>、<code>core-gpu-pythontests-asset</code>、<code>core-gpu-pythontests-core</code> 與 <code>core-gpu-pythontests-sensors</code> 執行官方套件。第六個工作 <code>core-gpu-perf</code> 等待其他 GPU 工作結束後，以 <code>vram-gb-all</code> 獨占 GPU 執行三項時間測試。<code>gate</code> 彙整六個工作的結果。</p>
+  <p><code>core-official-nativepython</code> 在 <code>core-unit</code> 後驗證 standalone Python。<code>stream-smoke</code> 與 <code>stream-visual-e2e</code> 在 <code>stream-unit</code> 後檢查連線與畫面。<code>headless-smoke</code> 確認容器能持續執行。</p>
 </section>
 
 <section id="decisions">

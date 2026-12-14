@@ -15,6 +15,7 @@ _BASELINE_PATH = "test/pytest-baseline.txt"
 _BASELINE_GROUPS = {
     "HOSTED_UNIT_BASELINE": None,
     "GPU_INTEGRATION_BASELINE": "core",
+    "GPU_PERF_BASELINE": "core",
     "GUI_GPU_BASELINE": "gui",
     **{f"HOSTED_UNIT_BASELINE_{g.upper()}": g for g in GROUPS},
     **{f"BATS_BASELINE_{g.upper()}": g for g in GROUPS},

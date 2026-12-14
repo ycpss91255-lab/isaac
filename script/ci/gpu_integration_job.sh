@@ -8,14 +8,17 @@ cd "${repo_root}"
 
 part="${ISAAC_GPU_PART:-all}"
 part_suffix="-${part}"
+mark_expr=""
 buckets=()
 case "${part}" in
   all) part_suffix="" ;;
-  pytest|startuptests) ;;
+  pytest) mark_expr="not perf" ;;
+  perf) mark_expr="perf" ;;
+  startuptests) ;;
   pythontests-asset) buckets=(asset deprecated) ;;
   pythontests-core|pythontests-sensors) buckets=("${part#pythontests-}") ;;
   *)
-    echo "Unknown ISAAC_GPU_PART '${part}'. Expected all, pytest, startuptests, pythontests-asset, pythontests-core or pythontests-sensors." >&2
+    echo "Unknown ISAAC_GPU_PART '${part}'. Expected all, pytest, perf, startuptests, pythontests-asset, pythontests-core or pythontests-sensors." >&2
     exit 1
     ;;
 esac
@@ -30,9 +33,9 @@ fi
 gpu_job_cache_dirs "${part_suffix}"
 
 export BASELINE_PROJECT="isaac-baseline-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}${part_suffix}"
-if [[ "${part}" == all || "${part}" == pytest ]]; then
-  gpu_job_group "GPU integration pytest"
-  ./test/assert_pytest_baseline.sh --gpu
+if [[ "${part}" == all || "${part}" == pytest || "${part}" == perf ]]; then
+  gpu_job_group "GPU integration pytest (${part})"
+  GPU_PYTEST_MARK_EXPR="${mark_expr}" ./test/assert_pytest_baseline.sh --gpu
   gpu_job_endgroup
 fi
 

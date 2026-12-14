@@ -17,6 +17,7 @@ GPU_CALLER_FILES = {
 
 CORE_GPU_PARTS = {
     "core-gpu": "pytest",
+    "core-gpu-perf": "perf",
     "core-gpu-startuptests": "startuptests",
     "core-gpu-pythontests-asset": "pythontests-asset",
     "core-gpu-pythontests-core": "pythontests-core",

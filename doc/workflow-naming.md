@@ -68,6 +68,10 @@ and 4); each file is owned by base's `init.sh`:
 The required checks changed once, with isaac#434, from
 `call-docker-build / docker-build` and `gpu-integration / gpu` to `gate`.
 
+`core-gpu` runs functional pytest and the UID matrix. Its sibling
+`core-gpu-perf` runs timing assertions on an exclusive GPU after the other GPU
+jobs finish. Both report to `gate` (isaac#849).
+
 ## Adding a workflow
 
 Pick the category, name the file `<category>-<feature>.yaml`, set `name:` to

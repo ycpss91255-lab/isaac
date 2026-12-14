@@ -238,7 +238,7 @@ echo "$BASELINE_PROJECT" >> "$OBSERVED"
         ("script/ci/uid_matrix.sh", ""),
         ("script/ci/official_startuptests.sh", observe_suite),
         ("script/ci/official_pythontests.sh", observe_suite),
-        ("test/assert_pytest_baseline.sh", observe_suite),
+        ("test/assert_pytest_baseline.sh", observe_suite + 'echo "${GPU_PYTEST_MARK_EXPR:-}" >> mark-expr\n'),
     ):
         _write_stub(tmp_path / rel, record_call + body)
 
@@ -300,6 +300,7 @@ def test_reap_filter_matches_script_baseline_project(tmp_path, job_id):
 @pytest.mark.parametrize("script_env", ["", "ISAAC_GPU_PART=all"], ids=["unset", "all"])
 def test_gpu_job_calls_all_stubs_in_order(tmp_path, script_env):
     project, calls = _run_gpu_job(tmp_path, script_env)
+    assert (tmp_path / "mark-expr").read_text().splitlines() == [""]
     assert project == f"isaac-baseline-{_RUN_ID}-{_RUN_ATTEMPT}"
     assert calls[:6] == [
         ["setup.sh", "set", "deploy.gpu_mode", "force", "--local"],

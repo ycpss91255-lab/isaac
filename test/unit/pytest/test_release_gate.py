@@ -111,6 +111,7 @@ def test_cold_flag_reaches_gpu_script_env(jobs, name):
     ("stream-visual-e2e", "skipped", 1),
     ("stream-visual-e2e", None, 1),
     ("core-gpu", None, 1),
+    ("core-gpu-perf", "skipped", 1),
     ("headless-readme-acceptance", "skipped", 1),
     ("headless-unit", None, 1),
     ("core-build", "skipped", 1),

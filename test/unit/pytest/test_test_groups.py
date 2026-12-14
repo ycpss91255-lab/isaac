@@ -237,6 +237,20 @@ def test_marker_expression_selects_only_that_group(tmp_path):
     assert "PytestUnknownMarkWarning" not in result.stdout + result.stderr
 
 
+def test_perf_collects_only_the_three_gpu_timing_cases():
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "--rootdir=.", "--collect-only", "--strict-markers",
+         "-q", "-p", "no:cacheprovider", "-m", "perf", "test/integration/"],
+        cwd=_REPO_ROOT, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert {line for line in result.stdout.splitlines() if "::" in line} == {
+        "test/integration/pytest/test_driver_joint_motion.py::test_driver_timeline_clock[physx]",
+        "test/integration/pytest/test_driver_joint_motion.py::test_driver_timeline_clock[newton]",
+        "test/integration/no_ros/test_output_python_gpu.py::test_step_time_after_warmup",
+    }
+
+
 def test_baseline_has_a_floor_for_every_group(tg):
     baseline = tg.read_baseline(_BASELINE)
     for group in tg.GROUPS:
@@ -271,7 +285,7 @@ def test_test_md_pytest_counts_match_the_baseline(tg):
         assert table[group]["hosted"] == baseline[
             f"HOSTED_UNIT_BASELINE_{group.upper()}"
         ], group
-    assert table["core"]["gpu"] == baseline["GPU_INTEGRATION_BASELINE"]
+    assert table["core"]["gpu"] == baseline["GPU_INTEGRATION_BASELINE"] + baseline["GPU_PERF_BASELINE"]
     assert table["gui"]["gpu"] == baseline["GUI_GPU_BASELINE"]
     assert all(table[g]["gpu"] == 0 for g in ("stream", "headless", "docs"))
 
