@@ -32,6 +32,9 @@ just setup slug
 just docker setup set --local project.name "$project"
 just docker setup set --local deploy.gpu_mode force
 just docker setup apply
+source script/host_yaml.sh
+serve_port=$(resolve_port config/host.yaml serve) || exit 1
+serve_port=${serve_port:-5173}
 just docker build -t stream
 
 open_viewer() {
@@ -39,7 +42,7 @@ open_viewer() {
   # Give the foreground README command a terminal even on a non-interactive runner.
   script -qefc 'just run stream' /dev/null > "$log" 2>&1 &
   session=$!
-  url=$(python3 script/ci/stream_readme_acceptance.py "$log" "$session" "$mode")
+  url=$(python3 script/ci/stream_readme_acceptance.py "$log" "$session" "$mode" "$serve_port")
   echo "Viewer: $url"
   status=$(docker run --rm --network host --label "$label" --entrypoint curl "$viewer_image" \
     -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url")
@@ -58,10 +61,10 @@ stop_session() {
   session=
 }
 
-normal_mode=$(python3 script/ci/stream_readme_acceptance.py --normal-launch-mode)
+normal_mode=$(python3 script/ci/stream_readme_acceptance.py --normal-launch-mode "$serve_port")
 open_viewer normal "$normal_mode"
 normal_port=$(python3 -c 'import sys; from urllib.parse import urlsplit; print(urlsplit(sys.argv[1]).port)' "$url")
-if [[ "$normal_port" != 5173 ]]; then
+if [[ "$normal_port" != "$serve_port" ]]; then
   echo "port 5173 busy on host; normal launch expected to fall back"
 fi
 docker run --rm --network host --ipc host --label "$label" --user pwuser -w /tmp \
@@ -73,8 +76,8 @@ docker run --rm --network host --ipc host --label "$label" --user pwuser -w /tmp
     exec node probe.mjs'
 stop_session
 
-if [[ "$normal_port" == 5173 ]]; then
-  listener=$(docker run -d --rm --label "$label" -p 127.0.0.1:5173:5173 \
+if [[ "$normal_port" == "$serve_port" ]]; then
+  listener=$(docker run -d --rm --label "$label" -p "127.0.0.1:$serve_port:$serve_port" \
     --entrypoint sleep "$viewer_image" infinity)
 fi
 open_viewer fallback

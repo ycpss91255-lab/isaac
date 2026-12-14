@@ -71,21 +71,35 @@ def test_acceptance_driver_and_helper_keep_the_public_launch_path():
             assert bypass not in code, path
 
 
-@pytest.mark.parametrize("port", [49123, 5173])
-def test_normal_busy_mode_requires_a_fallback_port(tmp_path, port):
+@pytest.mark.parametrize("mode", ["normal-busy", "fallback"])
+@pytest.mark.parametrize("port", [5173, 43795])
+def test_busy_modes_require_a_port_other_than_the_configured_port(tmp_path, mode, port):
     viewer_url = runpy.run_path(str(_HELPER))["viewer_url"]
     url = f"http://localhost:{port}"
     log = tmp_path / "normal.log"
     log.write_text(f"Viewer: {url}\n")
-    if port == 5173:
+    if port == 43795:
         with pytest.raises(ValueError, match="Unexpected viewer port"):
-            viewer_url(log, os.getpid(), "normal-busy")
+            viewer_url(log, os.getpid(), mode, 43795)
     else:
-        assert viewer_url(log, os.getpid(), "normal-busy") == url
+        assert viewer_url(log, os.getpid(), mode, 43795) == url
+
+
+def test_normal_launch_accepts_the_configured_serve_port(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(_HELPER.parent))
+    import stream_readme_acceptance as helper
+
+    probe = Mock()
+    monkeypatch.setattr(helper, "normal_launch_mode", probe)
+    url = "http://192.0.2.17:43795"
+    log = tmp_path / "normal.log"
+    log.write_text(f"Viewer: {url}\n")
+    assert helper.viewer_url(log, os.getpid(), "normal", 43795) == url
+    probe.assert_not_called()
 
 
 @pytest.mark.parametrize("current_mode", ["normal-busy", "normal"], ids=["busy-now", "still-free"])
-def test_normal_launch_rechecks_5173_for_an_advertised_dynamic_port(
+def test_normal_launch_rechecks_the_configured_port_for_an_advertised_dynamic_port(
     tmp_path, monkeypatch, current_mode
 ):
     monkeypatch.syspath_prepend(str(_HELPER.parent))
@@ -97,11 +111,11 @@ def test_normal_launch_rechecks_5173_for_an_advertised_dynamic_port(
     log = tmp_path / "normal.log"
     log.write_text(f"Viewer: {url}\n")
     if current_mode == "normal-busy":
-        assert helper.viewer_url(log, os.getpid(), "normal") == url
+        assert helper.viewer_url(log, os.getpid(), "normal", 43795) == url
     else:
         with pytest.raises(ValueError, match="Unexpected viewer port for normal launch"):
-            helper.viewer_url(log, os.getpid(), "normal")
-    probe.assert_called_once_with()
+            helper.viewer_url(log, os.getpid(), "normal", 43795)
+    probe.assert_called_once_with(43795)
 
 
 def _readme_commands():
@@ -120,7 +134,7 @@ def _readme_commands():
 
 
 # Emulate the external programs so hosted tests can observe both launches without
-# a daemon, a GPU, a network request, or reserving the runner's port 5173.
+# a daemon, a GPU, a network request, or reserving the runner's serve port.
 _JUST = r"""
 echo "just $*" >> "$CALLS"
 case "$*" in
@@ -130,19 +144,19 @@ case "$*" in
   "run stream")
     source .env.generated
     echo "launch $PROJECT_NAME" >> "$CALLS"
-    port=5173
+    port="$EXPECTED_PORT"
     host=192.0.2.17
     if [[ "$CASE" == busy-* ]]; then port=49122; fi
     if [[ -e "$STATE/busy" || ( "$CASE" == busy-* && -e "$STATE/session" ) ]]; then
       touch "$STATE/second"
-      # Even a different URL is stale if its port is still 5173.
+      # Even a different URL is stale if it still advertises the configured port.
       host=192.0.2.18
       port=49123
-      if [[ "$CASE" == *stale-port ]]; then port=5173; fi
+      if [[ "$CASE" == *stale-port ]]; then port="$EXPECTED_PORT"; fi
     fi
     echo "$$" > "$STATE/session"
     echo "advertised $port" >> "$CALLS"
-    echo "Accepting connections at http://localhost:5173"
+    echo "Accepting connections at http://localhost:$EXPECTED_PORT"
     if [[ "$CASE" == missing-url ]]; then
       echo "Viewer: unavailable"
       exit 0
@@ -256,20 +270,19 @@ case "$1" in
         # Map the read-only mount into this process and run the driver's shell body.
         exec "$1" "$2" "${3//\/probe\//"$probe/"}" ;;
       *curl*) exec curl "$@" ;;
-      *5173*)
-        case " $* " in
-          *" --network host "*|*" --network=host "*)
-            case "$*" in *http.server*|*listen*|*"nc -l"*) ;; *) exit 1 ;; esac ;;
-          *"5173:"*) ;;  # Publishing the port reserves it on the daemon host.
-          *) exit 1 ;;
-        esac
-        echo "occupy 5173" >> "$CALLS"
-        if [[ "$CASE" == busy-* ]]; then exit 1; fi
+      *)
         name=fake-listener
+        publish=
         while (( $# )); do
-          case "$1" in --name) shift; name="$1" ;; --name=*) name="${1#*=}" ;; esac
+          case "$1" in
+            -p) shift; publish="$1" ;;
+            --name) shift; name="$1" ;;
+            --name=*) name="${1#*=}" ;;
+          esac
           shift
         done
+        echo "occupy $publish" >> "$CALLS"
+        [[ "$publish" == "127.0.0.1:$EXPECTED_PORT:$EXPECTED_PORT" && "$CASE" != busy-* ]]
         echo "$name" > "$STATE/busy"
         echo fake-listener ;;
     esac ;;
@@ -296,6 +309,7 @@ def run_acceptance(tmp_path):
     root = tmp_path / "checkout"
     ci = root / "script/ci"
     shutil.copytree(_SCRIPT.parent, ci)
+    shutil.copy(_ROOT / "script/host_yaml.sh", root / "script")
     shutil.copy(_ROOT / "README.md", root)
     version = root / ".base/dist/script/base/just-version.sh"
     version.parent.mkdir(parents=True)
@@ -312,7 +326,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 def bind(address):
-    assert address == ("0.0.0.0", 5173)
+    assert address == ("0.0.0.0", int(os.environ["EXPECTED_PORT"]))
     case = os.environ["CASE"]
     launched = (Path(os.environ["STATE"]) / "session").exists()
     if case.startswith("busy-at-start") or (case == "busy-after-probe" and launched):
@@ -330,14 +344,19 @@ socket.socket.return_value.__enter__.return_value.bind.side_effect = bind
     calls = tmp_path / "calls"
     calls.touch()
 
-    def run(case):
+    def run(case, serve_port=None):
         assert (ci / _SCRIPT.name).is_file(), "missing stream README acceptance driver"
+        if serve_port is not None:
+            host_yaml = root / "config/host.yaml"
+            host_yaml.parent.mkdir(exist_ok=True)
+            host_yaml.write_text(f"livestream:\n  ports:\n    serve: {serve_port}\n")
         result = subprocess.run(
             ["bash", str(ci / _SCRIPT.name)], cwd=root, timeout=20,
             env=dict(PATH=f"{bin_dir}:{os.environ['PATH']}", HOME=str(tmp_path),
                      GITHUB_WORKSPACE=str(root), GITHUB_RUN_ID="428", GITHUB_RUN_ATTEMPT="3",
                      CALLS=str(calls), STATE=str(tmp_path), CASE=case, PYTHONPATH=str(bin_dir),
                      REAL_SCRIPT=shutil.which("script"),
+                     EXPECTED_PORT=str(5173 if serve_port is None else serve_port),
                      DOCKER_HOST="unix:///nonexistent-stream-readme-test.sock"),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
@@ -346,19 +365,21 @@ socket.socket.return_value.__enter__.return_value.bind.side_effect = bind
     return run
 
 
-@pytest.mark.parametrize("case,first_port", [
-    ("good", 5173), ("busy-at-start", 49122), ("busy-after-probe", 49122),
-])
+@pytest.mark.parametrize("serve_port", [None, 43795], ids=["default", "configured"])
+@pytest.mark.parametrize("case", ["good", "busy-at-start", "busy-after-probe"])
 def test_readme_sessions_open_the_advertised_urls_and_stop_the_reapable_project(
-    run_acceptance, jobs, case, first_port
+    run_acceptance, jobs, case, serve_port
 ):
-    result, calls, root = run_acceptance(case)
-    if first_port != 5173:
-        assert "occupy 5173" not in calls
-        assert not any(call.startswith("docker rm ") for call in calls)
+    result, calls, root = run_acceptance(case, serve_port)
     assert result.returncode == 0, result.stdout
+    configured_port = 5173 if serve_port is None else serve_port
+    first_port = configured_port if case == "good" else 49122
+    listener = f"occupy 127.0.0.1:{configured_port}:{configured_port}"
+    if case != "good":
+        assert not any(call.startswith("occupy ") for call in calls)
+        assert not any(call.startswith("docker rm ") for call in calls)
     notice = "port 5173 busy on host; normal launch expected to fall back"
-    assert result.stdout.splitlines().count(notice) == (first_port != 5173)
+    assert result.stdout.splitlines().count(notice) == (case != "good")
     setup, apply, build, launch = _readme_commands()
     project = "isaac-streamreadme-428-3"
     first = (root / "evidence/830/normal.log").read_text().split("Viewer: ")[1].split()[0]
@@ -369,7 +390,7 @@ def test_readme_sessions_open_the_advertised_urls_and_stop_the_reapable_project(
         setup, "just docker setup set --local deploy.gpu_mode force", apply, build,
         launch, f"launch {project}", f"http 200 {first}",
         f"browser 0 {first}", stop,
-        *(["occupy 5173"] if case == "good" else []),
+        *([listener] if case == "good" else []),
         launch, f"launch {project}", f"http 200 {second}",
         *(["docker rm -f fake-listener"] if case == "good" else []),
         stop, f"docker ps -aq --filter label=com.docker.compose.project={project}",
@@ -427,14 +448,14 @@ def test_acceptance_rejects_a_dead_session(run_acceptance, case):
 def test_acceptance_fails_on_a_broken_session(run_acceptance, case, event):
     result, calls, _ = run_acceptance(case)
     if case == "stale-port":
-        calls = calls[calls.index("occupy 5173") + 1:]
+        calls = calls[calls.index("occupy 127.0.0.1:5173:5173") + 1:]
     assert event in calls, calls
     assert result.returncode != 0, result.stdout
 
 
 def test_busy_host_rejects_5173_on_the_fallback_launch(run_acceptance):
     result, calls, _ = run_acceptance("busy-at-start-stale-port")
-    assert "occupy 5173" not in calls
+    assert not any(call.startswith("occupy ") for call in calls)
     assert "advertised 5173" in calls
     assert "Unexpected viewer port for fallback launch" in result.stdout
     assert result.returncode != 0

@@ -9,11 +9,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
-def normal_launch_mode():
+def normal_launch_mode(port):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
-            probe.bind(("0.0.0.0", 5173))
+            probe.bind(("0.0.0.0", port))
         except OSError as exc:
             if exc.errno != errno.EADDRINUSE:
                 raise
@@ -21,7 +21,7 @@ def normal_launch_mode():
     return "normal"
 
 
-def viewer_url(log, pid, mode):
+def viewer_url(log, pid, mode, port):
     deadline = time.monotonic() + 300
     with log.open(encoding="utf-8", errors="replace") as reader:
         while time.monotonic() < deadline:
@@ -37,17 +37,17 @@ def viewer_url(log, pid, mode):
                 address = urlsplit(url)
                 if address.scheme != "http" or not address.hostname or not address.port:
                     raise ValueError(f"Invalid viewer URL: {url}")
-                if mode == "normal" and address.port != 5173:
-                    # Another process may have taken 5173 since the pre-launch probe.
-                    mode = normal_launch_mode()
-                if (address.port == 5173) != (mode == "normal"):
+                if mode == "normal" and address.port != port:
+                    # Another process may have taken the port since the pre-launch probe.
+                    mode = normal_launch_mode(port)
+                if (address.port == port) != (mode == "normal"):
                     raise ValueError(f"Unexpected viewer port for {mode} launch: {url}")
                 return url
     raise RuntimeError(f"Timed out waiting for Viewer: in {log}")
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--normal-launch-mode"]:
-        print(normal_launch_mode())
+    if sys.argv[1] == "--normal-launch-mode":
+        print(normal_launch_mode(int(sys.argv[2])))
     else:
-        print(viewer_url(Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]))
+        print(viewer_url(Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3], int(sys.argv[4])))
