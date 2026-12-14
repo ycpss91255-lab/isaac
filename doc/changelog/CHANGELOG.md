@@ -4,6 +4,8 @@
 
 ### Added
 
+- 新增 Isaac 與 base 的 just 指令 hosted CPU 測試，核對 recipe 清單、四語說明與參數錯誤，並逐行確認 build、run、exec、stop 預覽中的 Compose 專案名稱與檔案路徑。測試也涵蓋 Docker 本機設定的讀寫與變更偵測、重複執行 `just base init` 的修復結果、Bash／Zsh／Fish 補全腳本的安裝與移除、範本建立與名稱檢查，以及 checkout 身分防護與串流檢視器的啟停。獨立的 hosted CI 工作流程在建置相關 PR 或手動觸發時，依 README 安裝指定版本的 just，逐一建置 devel、test、headless、gui、stream，並以獨立 job 加上 `--no-cache` 重建 devel；這些 job 不列入 gate（#833）。
+
 - 新增[使用者指令與 CI 覆蓋表](../test/COMMANDS.md)，附上執行指令的工作流程、base 測試與待補驗證的議題。新增 18 項 docs 測試，hosted 基準由 1498 增至 1516，docs 由 194 增至 212（#836）。
 
 - 新增 `script/ci/upstream_watch.py` 與 `bot-upstream-watch.yaml`：每天（UTC 00:00）掃描帶 `upstream` 標籤的開啟中 issue，對照內文 `Upstream:` 行指向的 NVIDIA 官方 issue，有新留言、狀態或標籤變化、連到 PR 或 commit 時，在本地 issue 留一則 zh-TW 摘要。只需 `issues: write` 權限，不會回覆官方、不會關閉或編輯 issue，也可用 `dry_run` 手動預覽。說明見 `doc/upstream-watch.md`。Hosted 基準由 1444 增至 1494，core 由 1171 增至 1221（isaac#838）。

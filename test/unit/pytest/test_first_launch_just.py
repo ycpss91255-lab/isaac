@@ -20,7 +20,7 @@ def checkout(tmp_path):
     return root
 
 
-def test_setup_slug_persists_checkout_identity(checkout, monkeypatch):
+def test_setup_slug_persists_checkout_identity(checkout, monkeypatch, native_toml_bridge):
     monkeypatch.delenv("FILE_PATH", raising=False)
     shutil.copy(ROOT / "script/checkout_identity.sh", checkout / "script")
     recipe = (checkout / "script/local/setup/justfile.setup").read_text(encoding="utf-8")
@@ -32,17 +32,13 @@ def test_setup_slug_persists_checkout_identity(checkout, monkeypatch):
     shutil.copy(ROOT / "script/docker/justfile.docker", checkout / "script/docker")
     (checkout / "script/setup.sh").symlink_to(os.readlink(ROOT / "script/setup.sh"))
     shutil.copy(ROOT / "setup.toml", checkout)
-    bridge = checkout / "toml-bridge"
-    shutil.copy(ROOT / ".base/dockerfile/toml_bridge.py", bridge)
-    bridge.chmod(0o755)
     local = checkout / "setup.local.toml"
     digest = hashlib.sha256(f"{checkout.resolve()}\n".encode()).hexdigest()
     slug = f"isaac-{digest[:12]}"
-    env = {**os.environ, "PATH": f"{checkout}:{os.environ['PATH']}"}
     for command in (["just", "setup", "slug"], ["./script/checkout_identity.sh", "isolate"]):
         local.write_text('[network]\nmode = "host"\n', encoding="utf-8")
         for _ in range(2):
-            subprocess.run(command, cwd=checkout, env=env, check=True)
+            subprocess.run(command, cwd=checkout, check=True)
             settings = local.read_text(encoding="utf-8")
             assert not re.search(r"^#.*Per-checkout", settings, re.MULTILINE)
             config = tomllib.loads(settings)

@@ -1,6 +1,6 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1561 tests**.
+**260 tests** total (bats). Hosted pytest collects **1625 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -18,7 +18,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 121 | 1269 | 57 | 1447 |
+| core | 121 | 1333 | 57 | 1511 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 126 | 65 | 0 | 191 |
 | headless | 13 | 7 | 0 | 20 |
@@ -31,6 +31,8 @@ Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k scene_summary` in
 Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k 'TestAlignStageTimeCodes or test_run_walks_lifecycle_in_order'` in the hosted test container to check session-layer timing and Kit timeline synchronization before playback. The cases cover the first physics scene, the 60 Hz fallback, and matching or mismatched authored rates.
 
 The hosted core tests in `test_run_scene_just.py` launch a scene driver in a separate process session. They send Ctrl+C to the foreground group or SIGTERM to `just` alone and verify that the driver handles shutdown and the scene PID exits.
+
+To check the vendored commands and Isaac recipes together, run `python -m pytest test/unit/pytest/test_base_just_commands.py test/unit/pytest/test_isaac_just_commands.py` in the hosted test container.
 
 The scene output checks exercise `just run scene` argument forwarding, articulation discovery and the output callback through to terminal JSON. In the test container, run `/isaac-sim/python.sh -m pytest test/integration/no_ros/test_scene_default_driver.py::test_scene_outputs_inspect_authored_sensors` to verify the RGB, depth, IMU and lidar summaries against a generated USD sensor rig.
 
@@ -626,6 +628,8 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 
 | File | Collected | Scope |
 |------|:---------:|-------|
+| `test_base_just_commands.py` | 45 | `core`. Checks help for the Docker, base and template modules in four languages, Docker setup overrides, configuration reads and drift detection, and Docker lifecycle previews. Covers repeated base init repairs, completion install and removal for Bash, Zsh, Fish and all three together, template argument errors and scaffolding, and the version pin used by both README installers. |
+| `test_isaac_just_commands.py` | 19 | `core`. Checks the root recipe inventory, argument errors, build previews for all five stages, rejection of a shared checkout identity, and stream viewer startup and removal. Verifies the hosted build matrix, the no-cache devel build, installation of the README-pinned just before each build, workflow path filters and independence from the CI gate. |
 | `test_documentation_policy.py` | 2 | `docs`. Checks the contribution guide’s no-comment rule, both exception paths and the camera preparation script’s SHA-256 check. Scans tracked tests and their documentation for obsolete source paths. |
 | `test_local_checks.py` | 7 | `core` (#672). Local Git fixtures check docs, stream and shared changes, full hosted selection, and the receiving ref after successful or rejected pushes from a different checked-out branch. |
 | `test_gui_readiness.py` | 4 | `gui`. Waits for the Cube menu and both windows, and classifies each missing prerequisite as a readiness timeout. |
