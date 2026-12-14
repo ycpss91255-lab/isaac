@@ -23,6 +23,13 @@ CORE_GPU_PARTS = {
     "core-gpu-pythontests-sensors": "pythontests-sensors",
 }
 
+GPU_JOBS = {
+    *CORE_GPU_PARTS, "gui-runtime", "core-official-nativepython", "stream-smoke",
+    "stream-visual-e2e", "headless-smoke", "headless-readme-acceptance",
+    "headless-just-commands",
+}
+GPU_EVENT_GUARD = "github.event_name != 'pull_request' && github.event_name != 'merge_group'"
+
 
 def gpu_reusable_jobs(workflows):
     for path in sorted(workflows.glob("*.y*ml")):

@@ -1,0 +1,386 @@
+[[command]]
+cmd = "curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to \"$HOME/.local/bin\" --tag \"$(./.base/dist/script/base/just-version.sh)\""
+provider = "isaac"
+triggers = "README 安裝步驟（依專案固定的 just 版本安裝）"
+ci_needle = "bash -e -o pipefail -c \"$install\""
+
+[[command]]
+cmd = "wget --https-only --secure-protocol=TLSv1_2 -qO- https://just.systems/install.sh | bash -s -- --to \"$HOME/.local/bin\" --tag \"$(./.base/dist/script/base/just-version.sh)\""
+provider = "isaac"
+triggers = "README 安裝步驟（依專案固定的 just 版本安裝）"
+ci_needle = "bash -e -o pipefail -c \"$install\""
+
+[[command]]
+cmd = "tar -xzf docker-<version>.tar.gz"
+provider = "isaac"
+triggers = "release tar.gz 解壓後執行 setup 並驗證 Compose；完整發布另建置 headless"
+ci_needle = "tar -xzf \"$scratch/$archive_name.tar.gz\" -C \"$scratch/$format\""
+
+[[command]]
+cmd = "unzip docker-<version>.zip"
+provider = "isaac"
+triggers = "release zip 解壓後執行 setup 並驗證 Compose；完整發布另建置 headless"
+ci_needle = "unzip -q \"$scratch/$archive_name.zip\" -d \"$scratch/$format\""
+
+[[command]]
+cmd = "just setup slug"
+provider = "isaac"
+triggers = "script/local/setup/justfile.setup 設定 image.rule_1 與 project.name"
+
+[[command]]
+cmd = "just docker setup apply"
+provider = "base"
+triggers = "依 setup.toml 產生環境檔與 compose.yaml"
+base_ci = "base acceptance.sh (self-test)"
+
+[[command]]
+cmd = "just docker build -t headless"
+provider = "base"
+triggers = "script/hooks/pre/build.sh、Dockerfile stage headless"
+base_ci = "base#3015"
+
+[[command]]
+cmd = "just docker run -t headless -d"
+provider = "base"
+triggers = "script/hooks/pre/run.sh、Dockerfile stage headless"
+base_ci = "base#3015"
+
+[[command]]
+cmd = "just run scene <usd>"
+provider = "isaac"
+triggers = "script/local/run/justfile.run 在 headless 容器播放 USD"
+ci_needle = '["just", "run", "scene", usd]'
+
+[[command]]
+cmd = "just run scene <usd> --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d"
+provider = "isaac"
+triggers = "script/local/run/justfile.run 播放掛載的 USD、建立地面並讀取六種輸出"
+ci_needle = 'command.extend(("--ground", "--outputs", ",".join(OUTPUTS)))'
+
+[[command]]
+cmd = "just run scene https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d"
+provider = "isaac"
+triggers = "script/local/run/justfile.run 載入 README 的遠端 Nova Carter 模型"
+gap = ["#834"]
+
+[[command]]
+cmd = "just run scene <usd> --driver <file.py>"
+provider = "isaac"
+triggers = "script/local/run/justfile.run 從指定的 Python 檔載入 IsaacDriver"
+gap = ["#834"]
+
+[[command]]
+cmd = "just docker build -t gui"
+provider = "base"
+triggers = "script/hooks/pre/build.sh、Dockerfile stage gui"
+base_ci = "base#3015"
+gap = ["#829"]
+
+[[command]]
+cmd = "just docker run -t gui -d"
+provider = "base"
+triggers = "script/hooks/pre/run.sh、Dockerfile stage gui"
+base_ci = "base#3015"
+gap = ["#829"]
+
+[[command]]
+cmd = "just docker exec -t gui /isaac-sim/isaac-sim.sh"
+provider = "base"
+triggers = "Dockerfile stage gui 內啟動 Isaac Sim"
+base_ci = "base#3015"
+gap = ["#829"]
+
+[[command]]
+cmd = "just docker build -t stream"
+provider = "base"
+triggers = "script/hooks/pre/build.sh、Dockerfile stage stream"
+base_ci = "base#3015"
+gap = ["#830"]
+
+[[command]]
+cmd = "just docker run -t stream -d"
+provider = "base"
+triggers = "script/hooks/pre/run.sh、Dockerfile stage stream、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer"
+base_ci = "base#3015"
+gap = ["#830"]
+
+[[command]]
+cmd = "just run stream"
+provider = "isaac"
+triggers = "script/local/run/justfile.run、script/hooks/pre/run.sh、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer"
+gap = ["#830"]
+
+[[command]]
+cmd = "just docker stop"
+provider = "base"
+triggers = "script/hooks/pre/stop.sh、script/hooks/post/stop.sh 清理對應的 viewer"
+base_ci = "base acceptance.sh (self-test)"
+
+[[command]]
+cmd = "just docker setup add --local volumes.mount \"/path/to/models:/models:ro\""
+provider = "base"
+triggers = "在 setup.local.toml 加入本機模型的唯讀掛載"
+base_ci = "base#3014"
+ci_needle = "just docker setup add --local volumes.mount \"$fixture:/models:ro\""
+
+[[command]]
+cmd = "just docker setup set --local environment.env_10 \"MODEL_PATH=/models\""
+provider = "base"
+triggers = "在 setup.local.toml 設定容器內的模型目錄"
+base_ci = "base#3014"
+
+[[command]]
+cmd = "just docker setup set --local environment.env_11 \"OMNICLIENT_HUB_MODE=disabled\""
+provider = "base"
+triggers = "在 setup.local.toml 關閉 OmniHub 快取"
+base_ci = "base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker build"
+provider = "base"
+triggers = "script/hooks/pre/build.sh、Dockerfile stage devel"
+base_ci = "base acceptance.sh (self-test)"
+gap = ["#831"]
+
+[[command]]
+cmd = "just docker build -t test"
+provider = "base"
+triggers = "script/hooks/pre/build.sh、Dockerfile stage devel-test"
+base_ci = "base acceptance.sh (self-test)"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker run -d"
+provider = "base"
+triggers = "script/hooks/pre/run.sh、Dockerfile stage devel"
+base_ci = "base acceptance.sh (self-test)"
+gap = ["#831"]
+
+[[command]]
+cmd = "just docker exec bash"
+provider = "base"
+triggers = "Dockerfile stage devel 的開發環境"
+base_ci = "base acceptance.sh (self-test)"
+gap = ["#831"]
+
+[[command]]
+cmd = "just test"
+provider = "isaac"
+triggers = "script/local/test/justfile.test 預設執行 hosted"
+gap = ["#831"]
+
+[[command]]
+cmd = "just test hosted"
+provider = "isaac"
+triggers = "script/local/test/justfile.test 執行 hosted pytest 與基準檢查"
+gap = ["#831"]
+
+[[command]]
+cmd = "just test coverage-badge <version>"
+provider = "isaac"
+triggers = "script/local/test/justfile.test 產生指定版本的覆蓋率徽章"
+ci_needle = "just test coverage-badge v1.0.0"
+gap = ["#831"]
+
+[[command]]
+cmd = "python3 script/docker/install_plugins.py fixture.toml /opt/isaac/plugins"
+provider = "isaac"
+triggers = "script/docker/install_plugins.py 安裝指定標籤的外掛。core 單元測試使用本機 Git 儲存庫，映像建置流程待串接。"
+gap = ["#669"]
+
+[[command]]
+cmd = "just"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just --list --list-submodules"
+provider = "base"
+triggers = "script/local/justfile.local 註冊的模組與指令"
+base_ci = "base mock/stub only, base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker help"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker start"
+provider = "base"
+triggers = "script/hooks/pre/build.sh、script/hooks/pre/run.sh、Dockerfile stage devel"
+base_ci = "base acceptance.sh (self-test)"
+gap = ["#834"]
+
+[[command]]
+cmd = "just docker run"
+provider = "base"
+triggers = "script/hooks/pre/run.sh、Dockerfile stage devel 前景容器"
+base_ci = "base acceptance.sh (self-test)"
+gap = ["#834"]
+
+[[command]]
+cmd = "just docker exec -T bash"
+provider = "base"
+triggers = "-"
+base_ci = "base#3015"
+gap = ["#834"]
+
+[[command]]
+cmd = "just docker exec -i bash"
+provider = "base"
+triggers = "-"
+base_ci = "base#3015"
+gap = ["#834"]
+
+[[command]]
+cmd = "just docker prune"
+provider = "base"
+triggers = "-"
+base_ci = "base#3016"
+
+[[command]]
+cmd = "just docker prune --networks"
+provider = "base"
+triggers = "-"
+base_ci = "base acceptance.sh (self-test)"
+
+[[command]]
+cmd = "just docker setup"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker setup show"
+provider = "base"
+triggers = "-"
+base_ci = "base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker setup list"
+provider = "base"
+triggers = "-"
+base_ci = "base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker setup set <section>.<key> <value>"
+provider = "base"
+triggers = "-"
+base_ci = "base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker setup add <section>.<list> <value>"
+provider = "base"
+triggers = "-"
+base_ci = "base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker setup remove <section>.<key>"
+provider = "base"
+triggers = "-"
+base_ci = "base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker setup check-drift"
+provider = "base"
+triggers = "-"
+base_ci = "base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just docker setup reset"
+provider = "base"
+triggers = "-"
+base_ci = "base#3014"
+
+[[command]]
+cmd = "just docker setup deploy"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3014"
+
+[[command]]
+cmd = "just docker setup-tui"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3016"
+
+[[command]]
+cmd = "just base"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just base help"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just base init"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just base update"
+provider = "base"
+triggers = "-"
+base_ci = "base acceptance.sh (self-test)"
+
+[[command]]
+cmd = "just base upgrade"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3016"
+
+[[command]]
+cmd = "just base completions install --shell bash"
+provider = "base"
+triggers = "-"
+base_ci = "base acceptance.sh (self-test)"
+gap = ["#833"]
+
+[[command]]
+cmd = "just template"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just template help"
+provider = "base"
+triggers = "-"
+base_ci = "base mock/stub only, base#3014"
+gap = ["#833"]
+
+[[command]]
+cmd = "just template new <name>"
+provider = "base"
+triggers = "-"
+base_ci = "base acceptance.sh (self-test)"
+gap = ["#833"]

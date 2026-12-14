@@ -5,7 +5,13 @@
 ### Added
 
 - 新增 `headless-just-commands` GPU 作業（isaac#834）。透過 `just run scene` 驗證 HTTP USD 播放、找不到遠端 USD、傳入自訂 driver 的 USD，以及無容器時的錯誤訊息。透過 `just docker build/run/stop -vv` 核對 hook 執行與串流 viewer 的 Compose 專案標籤。另確認 `run --build -d` 啟動專案的 headless 服務，並在前景測試前停止服務。因專案根目錄沒有 `build.sh`，略過 test 階段的建置報告檢查（ycpss91255-lab/base#1549）。作業也驗證前景執行收到 SIGINT 後清除容器與網路、`--no-rm` 保留容器、`start -h` 前後專案容器清單與 headless 映像 ID 一致、`start` 先建置再啟動 devel 容器、`start --no-cache` 將旗標傳給 Compose 建置、`exec` 的 TTY 與 `--` 參數轉送，以及 `run` 與 `exec` 回傳結束碼 7。作業失敗時，會在清理前將專案內各容器的 Docker 日誌保存到 `artifacts/headless-just-commands/<container-name>.log`。自訂 driver 限時五分鐘。只有設定 `ISAAC_CI_DAEMON_PRUNE=1` 才會執行 daemon 範圍的 `stop --prune` 驗證，確認超過 10 分鐘的孤立網路與超過 24 小時的懸空映像均已移除，並保留其他 Compose 專案的測試容器。作業納入 `gate`，但在專案負責人核准前，閘門會略過這項清理及等待步驟。hosted 基準由 1498 增至 1538，core 由 1224 增至 1227，headless 由 7 增至 44。
+- 新增[使用者指令與 CI 覆蓋表](../test/COMMANDS.md)，附上執行指令的工作流程、base 測試與待補驗證的議題。新增 18 項 docs 測試，hosted 基準由 1498 增至 1516，docs 由 194 增至 212（#836）。
+
 - 新增 `script/ci/upstream_watch.py` 與 `bot-upstream-watch.yaml`：每天（UTC 00:00）掃描帶 `upstream` 標籤的開啟中 issue，對照內文 `Upstream:` 行指向的 NVIDIA 官方 issue，有新留言、狀態或標籤變化、連到 PR 或 commit 時，在本地 issue 留一則 zh-TW 摘要。只需 `issues: write` 權限，不會回覆官方、不會關閉或編輯 issue，也可用 `dry_run` 手動預覽。說明見 `doc/upstream-watch.md`。Hosted 基準由 1444 增至 1494，core 由 1171 增至 1221（isaac#838）。
+
+### Changed
+
+- PR 與合併佇列略過 11 個 GPU 作業，`gate` 會逐項列出略過原因，並繼續檢查 hosted 作業。推送至 main 或推送版本標籤時，CI 依範圍執行 GPU 作業。完整發布驗證仍要求所有作業成功（isaac#858）。
 
 ## [1.0.0] - TBD
 

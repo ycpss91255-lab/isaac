@@ -177,7 +177,7 @@ Leave the shell with Ctrl+D. `just test` without arguments runs the full hosted 
 just test hosted
 ```
 
-[Test suites and GPU checks](doc/test/TEST.md) · [Operations and driver reference](doc/operations.md)
+[Test suites and GPU checks](doc/test/TEST.md) · [User commands and CI coverage](doc/test/COMMANDS.md) · [Operations and driver reference](doc/operations.md)
 
 ## Differences from the NVIDIA container
 

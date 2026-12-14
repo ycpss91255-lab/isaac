@@ -5,16 +5,20 @@ import sys
 
 _PASS = ("success", "skipped")
 
-_RELEASE_JOBS = {
-    "changes", "docs-unit", "core-unit", "gui-unit", "gui-runtime", "stream-unit",
-    "core-build", "core-gpu", "core-gpu-startuptests", "core-gpu-pythontests-asset",
+_GPU_JOBS = {
+    "gui-runtime", "core-gpu", "core-gpu-startuptests", "core-gpu-pythontests-asset",
     "core-gpu-pythontests-core", "core-gpu-pythontests-sensors",
-    "core-official-nativepython", "headless-unit", "headless-smoke", "stream-smoke",
+    "core-official-nativepython", "headless-smoke", "stream-smoke",
     "stream-visual-e2e", "headless-readme-acceptance", "headless-just-commands",
 }
 
+_RELEASE_JOBS = _GPU_JOBS | {
+    "changes", "docs-unit", "core-unit", "gui-unit", "stream-unit", "headless-unit",
+    "core-build",
+}
 
-def evaluate(needs):
+
+def evaluate(needs, event=""):
     lines = []
     ok = True
     if not needs:
@@ -27,9 +31,13 @@ def evaluate(needs):
             "(scope selection must succeed or nothing was checked)"
         )
     full = needs.get("changes", {}).get("outputs", {}).get("release_lane") == "full"
-    jobs = needs.keys() | _RELEASE_JOBS if full else needs.keys()
+    policy_skips = _GPU_JOBS if not full and event in ("pull_request", "merge_group") else set()
+    jobs = needs.keys() | (_RELEASE_JOBS if full else policy_skips)
     passing = ("success",) if full else _PASS
     for name in sorted(jobs):
+        if name in policy_skips:
+            lines.append(f"skip {name}: not run on {event} (GPU, skipped-by-policy)")
+            continue
         result = needs.get(name, {}).get("result", "missing")
         if result in passing:
             lines.append(f"ok   {name}: {result}")
@@ -44,7 +52,7 @@ def main():
     if not raw:
         print("error: NEEDS_JSON is not set", file=sys.stderr)
         return 2
-    ok, lines = evaluate(json.loads(raw))
+    ok, lines = evaluate(json.loads(raw), event=os.environ.get("EVENT_NAME", ""))
     print("\n".join(lines))
     return 0 if ok else 1
 

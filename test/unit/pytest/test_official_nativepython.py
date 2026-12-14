@@ -12,6 +12,7 @@ from textwrap import dedent
 
 import pytest
 import yaml
+from gpu_pin import GPU_EVENT_GUARD
 
 pytestmark = pytest.mark.core
 ROOT = Path(__file__).resolve().parents[3]
@@ -23,8 +24,9 @@ def test_scope_and_required_gate():
     jobs = yaml.safe_load((ROOT / ".github/workflows/main.yaml").read_text())["jobs"]
     job = jobs[f"core-{JOB}"]
     assert job["needs"] == ["changes", "core-unit"]
-    assert "needs.changes.outputs.core == 'true'" in job["if"]
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in job["if"]
+    assert " ".join(job["if"].split()) == (
+        f"needs.changes.outputs.core == 'true' && {GPU_EVENT_GUARD}"
+    )
     assert f"core-{JOB}" in jobs["gate"]["needs"]
 
 
