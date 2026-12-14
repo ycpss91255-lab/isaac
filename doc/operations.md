@@ -300,7 +300,7 @@ Setup sets `ACCEPT_EULA=Y` by default to accept the license. Telemetry requires 
 
 For a major or minor release (`vX.Y.0`), CI compares its Git tree with the highest-numbered `vX.Y.0-rcN`. Publication requires identical trees and a successful latest `main.yaml` push run for that RC tag and commit. The formal tag skips the test suite and image build. To run the same check locally, fetch all tags, authenticate `gh` with Actions read access, and run `script/ci/check_release_tree.sh v1.2.0` with the version to promote.
 
-Before creating the formal GitHub Release, the release job downloads the stream visual evidence from that RC run and verifies it against the RC commit and run attempt. Missing or expired artifacts block promotion. RCs tagged before stream evidence was attested have no `attestation.json`, and artifacts are retained for 90 days by default, so the first formal version after this change must use an RC tagged after the change, and an RC whose artifact has expired must be tagged again.
+Before creating the formal GitHub Release, the release job downloads the stream visual evidence from that RC run and verifies it against the RC commit and run ID (the attempt is whatever the artifact attests, so a release-only re-run of the RC still passes). Missing or expired artifacts block promotion. RCs tagged before stream evidence was attested have no `attestation.json`, and artifacts are retained for 90 days by default, so the first formal version after this change must use an RC tagged after the change, and an RC whose artifact has expired must be tagged again.
 
 For the checks that validate an RC before promotion, see the [RC and patch release checks](test/TEST.md#rc-and-patch-release-checks-673).
 

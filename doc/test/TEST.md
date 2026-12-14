@@ -1,6 +1,6 @@
 # TEST.md
 
-**262 tests** total (bats). Hosted pytest collects **1834 tests**.
+**262 tests** total (bats). Hosted pytest collects **1837 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -22,7 +22,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 123 | 1374 | 57 | 1554 |
+| core | 123 | 1377 | 57 | 1557 |
 | gui | 0 | 26 | 1 | 27 |
 | stream | 126 | 139 | 0 | 265 |
 | headless | 13 | 48 | 0 | 61 |
@@ -140,7 +140,7 @@ On a tag push such as `v1.2.0-rc1` or `v1.2.3`, inspect the following results be
 
 ## Formal release promotion (#674)
 
-The formal release downloads evidence from the successful latest push run for the highest-numbered RC. It uses the RC commit, run ID and run attempt for verification.
+The formal release downloads evidence from the successful latest push run for the highest-numbered RC. It uses the RC commit and run ID for verification; the attempt is whatever the artifact attests.
 
 `test_release_promotion.py` contains 14 hosted core cases. Offline Git fixtures cover distinct commits with the same tree, one changed file, numeric RC ordering and missing RC tags. When `rc10` and `rc011` have different trees, only the `rc011` tree can pass, and validation looks up the original `rc011` tag. A GitHub CLI stand-in covers successful, failed, missing and unavailable validation. The scope and workflow checks cover major/minor promotions, RC and patch tags, and a similarly named branch.
 
@@ -774,7 +774,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_changed_groups.py` | 89 | `core`. Scope selection for CI (isaac#434), `script/ci/changed_groups.py`: push / dispatch / tag run every group; a PR runs the groups its paths belong to plus `docs`; docs-only paths touch only `docs`; a shared layer (Dockerfile, compose, `setup.toml`, config, `.base`, `main.yaml`, the CI scripts) runs all five; a test file follows the group it declares (not a path pattern); `ci-<group>-*` workflow files follow the group in their name; an unknown or deleted path is `core`, never nothing; dispatch group list validated; outputs (`build`, `stages`, `bats_skip`) per scenario; the CLI prints `$GITHUB_OUTPUT` lines and reads the PR diff with `git diff --name-only base...head` (stub `git`). Each stream smoke input must select `stream` on its own, with the shared entrypoint and pre-hooks selecting all five groups (isaac#459). A merge group selects all five groups and the CLI enables every flag without PR SHAs (isaac#453). An `apps/` path is no longer a stream path and falls back to `core` (isaac#484). Changes under `script/local/run/` select core, stream and headless alongside docs. When a PR changes `test/pytest-baseline.txt`, the CLI reads both revisions with `git show`. Numeric changes and added or removed hosted and Bats group keys select their groups. Both GPU integration floors select core and GUI GPU selects gui. The hosted total adds no group. A missing file, an invalid assignment or an unknown key selects all five groups (#816). |
 | `test_ci_gate.py` | 57 | `core`. The required-check summary job (isaac#434), `script/ci/gate_result.py`: success and skipped jobs pass; failure or cancelled fails; `changes` not succeeding fails even when everything else is skipped (nothing was checked); empty needs fails; CLI exit codes 0 / 1 / 2. Checks that the CLI reads `EVENT_NAME`, PR and merge queue runs report all 15 GPU jobs as skipped by policy even when results are missing or failed, and hosted failures still fail the gate. Pushes evaluate scoped GPU results, and a full release requires GPU success on every event (isaac#858). |
 | `test_release_promotion.py` | 14 | `core`. Checks which refs trigger promotion and whether the release tree matches the latest validated RC. |
-| `test_release_stream_evidence_wiring.py` | 10 | `core`. Checks release step order, token permissions and artifact upload. Removing the verification step breaks the wiring assertion. A GitHub CLI stub exercises full and formal downloads, a release-only re-run whose artifact attests an earlier attempt (the full lane pins only SHA and run ID), missing RC validation, bad evidence and an invalid lane. |
+| `test_release_stream_evidence_wiring.py` | 13 | `core`. Checks release step order, token permissions and artifact upload. Removing the verification step breaks the wiring assertion. A GitHub CLI stub exercises full and formal downloads, a release-only re-run whose artifact attests an earlier attempt in both lanes (full and formal pin only SHA and run ID, and a wrong SHA or run ID still blocks), missing RC validation, bad evidence and an invalid lane. |
 | `test_release_gate.py` | 33 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility and follow the cold-cache input through all direct and nested GPU calls. The gate CLI receives `EVENT_NAME=push` (isaac#858) and requires successful results from every job on a full release, including exclusive GPU timing, stream visual E2E (#673) and the headless hosted tests (#716). |
 | `test_physics_engine.py` | 22 | `core`. Parses the loopback-only host sample and checks the default engine, Kit arguments for `physx` and `newton`, caller-over-file precedence, invalid choices, and active engine verification at startup. |
 | `test_host_config_docs.py` | 8 | `docs`. Parses the YAML examples in each localized operations guide and checks the Newton and UI overrides and all four port settings. Each guide also shows how to opt in to telemetry in the setup configuration. |

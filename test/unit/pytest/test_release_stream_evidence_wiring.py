@@ -58,7 +58,6 @@ set -eu
 echo "$*" >> "$CALLS"
 case "$1 $2" in
   "run list") echo "$RC_RUN" ;;
-  "api repos/org/isaac/actions/runs/86202") test "$3 $4" = "--jq .run_attempt" && echo 3 ;;
   "run download")
     test "$3" = "$EXPECTED_RUN" && test "$4 $5 $6" = "-n stream-visual-e2e -D" || exit 9
     cp -R "$ARTIFACT/." "$7"
@@ -112,17 +111,34 @@ def test_full_wrong_sha_still_blocks(run_release, evidence):
     assert result.returncode == 1 and "sha" in result.stderr
 
 
-def test_formal_downloads_latest_rc_attempt(run_release, evidence):
+def test_formal_downloads_latest_rc_run(run_release, evidence):
     rc_sha = "b" * 40
     (evidence / "attestation.json").write_text(json.dumps({"sha": rc_sha, "run_id": "86202", "run_attempt": "3"}))
     result, calls = run_release("formal", evidence, expected_run="86202")
     assert result.returncode == 0, result.stderr
-    lookup, attempt, download = calls
+    lookup, download = calls
     for option in ("--workflow main.yaml", "--event push", "--branch v1.2.0-rc011",
                    f"--commit {rc_sha}", "--limit 1", "success", "databaseId"):
         assert option in lookup
-    assert attempt == "api repos/org/isaac/actions/runs/86202 --jq .run_attempt"
     assert download.startswith("run download 86202 ")
+
+
+def test_formal_release_only_rerun_accepts_earlier_gpu_attempt(run_release, evidence):
+    # The RC run's latest attempt may be 2 (release-only re-run) while the
+    # GPU job's artifact attests attempt 1; formal pins only SHA and run ID.
+    (evidence / "attestation.json").write_text(json.dumps({"sha": "b" * 40, "run_id": "86202", "run_attempt": "1"}))
+    result, calls = run_release("formal", evidence, expected_run="86202")
+    assert result.returncode == 0, result.stderr
+    assert not any(call.startswith("api ") for call in calls)
+
+
+@pytest.mark.parametrize("field", ["sha", "run_id"])
+def test_formal_wrong_identity_still_blocks(run_release, evidence, field):
+    attested = {"sha": "b" * 40, "run_id": "86202", "run_attempt": "1"}
+    attested[field] = "c" * 40 if field == "sha" else "86299"
+    (evidence / "attestation.json").write_text(json.dumps(attested))
+    result, _ = run_release("formal", evidence, expected_run="86202")
+    assert result.returncode == 1 and field in result.stderr
 
 
 def test_formal_without_successful_rc_fails(run_release, tmp_path):

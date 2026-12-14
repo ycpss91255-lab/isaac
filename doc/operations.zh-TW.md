@@ -300,7 +300,7 @@ Setup 預設以 `ACCEPT_EULA=Y` 接受授權條款。遙測須另外同意。若
 
 發布主要或次要版本（`vX.Y.0`）時，CI 會比對正式標籤與同版本編號最大的 `vX.Y.0-rcN`。兩者的 Git tree 相同，且該 RC 標籤與 commit 最近一次 push 的 `main.yaml` 執行成功，才會發布。正式版略過測試與映像建置。本機可先取得所有標籤，用有 Actions 讀取權限的身分登入 `gh`，再執行 `script/ci/check_release_tree.sh v1.2.0`，將版號換成要發布的版本。
 
-建立正式版的 GitHub Release 前，發布工作會從該 RC 的執行下載串流畫面證據，依 RC 的 commit 與執行嘗試次數重新驗證。產物遺失或過期都會擋下發布。
+建立正式版的 GitHub Release 前，發布工作會從該 RC 的執行下載串流畫面證據，依 RC 的 commit 與執行編號重新驗證（嘗試次數以產物記錄為準，因此只重跑 RC 的發布工作也能通過）。產物遺失或過期都會擋下發布。
 
 升版前，請依[候選版與修補版檢查項目](test/TEST.md#rc-and-patch-release-checks-673)確認 RC 的 CI 結果。
 
