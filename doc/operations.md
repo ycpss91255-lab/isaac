@@ -255,7 +255,7 @@ A warm job copies the seed into `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>` besid
 
 A push of an RC tag (`vX.Y.Z-rcN`) or a patch tag (`vX.Y.Z`, Z > 0) selects all CI groups and sends `ISAAC_CI_COLD_CACHE=1` to the GPU jobs. Release requires every job in `gate` to succeed, including `stream-visual-e2e`. A missing or skipped result blocks publication.
 
-The stream visual job uploads its evidence on success and failure. Before publication, the release job downloads this run’s artifact, checks its attested commit SHA, run ID and attempt, and recomputes the red-cube verdict from the saved video frame and the last passing WebRTC sample.
+The stream visual job uploads its evidence on success and failure. Before publication, the release job downloads this run’s artifact, checks its attested commit SHA and run ID (the attempt is whatever the artifact attests, so re-running only the failed release job still passes), and recomputes the red-cube verdict from the saved video frame and the last passing WebRTC sample.
 
 Pull requests and the merge queue do not run the GPU jobs. `gate` judges only the hosted jobs for those events and lists each GPU job as skipped by policy. A push to main and a release tag run the GPU jobs, and `gate` requires them to succeed. Attach local GPU results to a PR that touches GPU paths (isaac#858).
 

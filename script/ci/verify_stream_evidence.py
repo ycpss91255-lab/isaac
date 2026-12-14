@@ -150,14 +150,25 @@ def _last_passing_rtc(result):
     raise ValueError("missing passing sample")
 
 
-def verify(directory, sha, run_id, run_attempt):
+def verify(directory, sha, run_id, run_attempt=None):
+    """run_attempt=None accepts any attempt the artifact itself attests.
+
+    A release-only "Re-run failed jobs" keeps the GPU job's attempt-1 artifact
+    while the release job runs as attempt 2, so the full lane cannot pin it.
+    """
     directory = Path(directory)
     problems = []
     try:
         attestation = _read_object(directory / "attestation.json")
-        for key, value in (("sha", sha), ("run_id", run_id), ("run_attempt", run_attempt)):
+        expected = [("sha", sha), ("run_id", run_id)]
+        if run_attempt is not None:
+            expected.append(("run_attempt", run_attempt))
+        for key, value in expected:
             if attestation.get(key) != value:
                 problems.append(f"attestation.json: expected {key} {value!r}, got {attestation.get(key)!r}")
+        attested = attestation.get("run_attempt")
+        if run_attempt is None and not (isinstance(attested, str) and attested.isdigit() and int(attested) > 0):
+            problems.append(f"attestation.json: invalid run_attempt {attested!r}")
     except (OSError, ValueError) as error:
         problems.append(f"attestation.json: {error}")
 
@@ -181,7 +192,7 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--sha", required=True)
     parser.add_argument("--run-id", required=True)
-    parser.add_argument("--run-attempt", required=True)
+    parser.add_argument("--run-attempt")
     args = parser.parse_args()
     problems = verify(args.directory, args.sha, args.run_id, args.run_attempt)
     for problem in problems:

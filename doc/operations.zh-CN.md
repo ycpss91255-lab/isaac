@@ -255,7 +255,7 @@ Kit 将运行状态写入 `${WS_PATH}/isaac-sim/`。请在 `.env.generated` 确�
 
 推送 RC 标签（`vX.Y.Z-rcN`）或补丁标签（`vX.Y.Z`，Z > 0）会执行所有 CI 分组，并将 `ISAAC_CI_COLD_CACHE=1` 传给 GPU 作业。`gate` 中每个作业都须成功，包括 `stream-visual-e2e`；缺少结果或跳过作业都会阻止发布。
 
-`stream-visual-e2e` 在成功或失败时都会上传证据。发布前，发布作业下载本次运行的产物，核对其中记录的提交 SHA、运行 ID 和尝试次数，并使用保存的视频帧及最后一个通过的 WebRTC 样本重新检查红色方块。
+`stream-visual-e2e` 在成功或失败时都会上传证据。发布前，发布作业下载本次运行的产物，核对其中记录的提交 SHA 与运行 ID（尝试次数以产物记录为准，因此只重跑失败的发布作业也能通过），并使用保存的视频帧及最后一个通过的 WebRTC 样本重新检查红色方块。
 
 Pull request 与合并队列不执行 GPU 作业，`gate` 在这些事件只判定 hosted 作业，并逐项列出 GPU 作业为依策略跳过。推送到 main 与版本标签会执行 GPU 作业，`gate` 要求它们成功。修改到 GPU 路径的 PR 须附上本机 GPU 实跑结果（isaac#858）。
 

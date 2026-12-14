@@ -9,7 +9,9 @@ ci_dir=$(dirname "${BASH_SOURCE[0]}")
 if [[ $1 == full ]]; then
   sha=${GITHUB_SHA:?}
   run_id=${GITHUB_RUN_ID:?}
-  attempt=${GITHUB_RUN_ATTEMPT:?}
+  # The GPU job may have run in an earlier attempt than this release job
+  # (release-only re-run), so the attempt is whatever the artifact attests.
+  attempt=
 else
   rc=$(bash "${ci_dir}/latest_release_rc.sh" "$2")
   sha=$(git rev-parse --verify "refs/tags/${rc}^{commit}")
@@ -29,4 +31,6 @@ fi
 
 out=$(mktemp -d)
 gh run download "$run_id" -n stream-visual-e2e -D "$out"
-python3 "${ci_dir}/verify_stream_evidence.py" "$out" --sha "$sha" --run-id "$run_id" --run-attempt "$attempt"
+attempt_args=()
+[[ -z $attempt ]] || attempt_args=(--run-attempt "$attempt")
+python3 "${ci_dir}/verify_stream_evidence.py" "$out" --sha "$sha" --run-id "$run_id" "${attempt_args[@]}"

@@ -151,3 +151,32 @@ def test_cli_reports_each_missing_file(tmp_path):
     lines = result.stderr.splitlines()
     assert len(lines) == 3
     assert all(any(name in line for line in lines) for name in ("result.json", "attestation.json", "video_frame.png"))
+
+
+def test_attempt_unpinned_accepts_any_attested_attempt(evidence):
+    (evidence / "attestation.json").write_text(json.dumps({**IDENTITY, "run_attempt": "1"}))
+    run = runpy.run_path(str(VERIFY))["verify"]
+    assert run(evidence, IDENTITY["sha"], IDENTITY["run_id"]) == []
+
+
+@pytest.mark.parametrize("field", ["sha", "run_id"])
+def test_attempt_unpinned_still_pins_sha_and_run(evidence, field):
+    (evidence / "attestation.json").write_text(json.dumps({**IDENTITY, field: "stale"}))
+    run = runpy.run_path(str(VERIFY))["verify"]
+    problems = run(evidence, IDENTITY["sha"], IDENTITY["run_id"])
+    assert len(problems) == 1 and field in problems[0]
+
+
+@pytest.mark.parametrize("attempt", [None, "", "0", "x", 1])
+def test_attempt_unpinned_requires_a_valid_attested_attempt(evidence, attempt):
+    (evidence / "attestation.json").write_text(json.dumps({**IDENTITY, "run_attempt": attempt}))
+    run = runpy.run_path(str(VERIFY))["verify"]
+    assert any("run_attempt" in p for p in run(evidence, IDENTITY["sha"], IDENTITY["run_id"]))
+
+
+def test_verifier_assumes_the_job_does_not_relax_the_red_check():
+    # verify_stream_evidence recomputes with require_red=True; the GPU job must not relax it.
+    paths = [*(ROOT / "script/ci").glob("stream_visual_e2e*.sh"), *(ROOT / "script/ci/visual_e2e").glob("*.sh"),
+             *(ROOT / ".github/workflows").glob("*stream-visual*.yaml")]
+    assert paths
+    assert all("VISUAL_E2E_REQUIRE_RED" not in path.read_text() for path in paths)

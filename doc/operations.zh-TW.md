@@ -255,7 +255,7 @@ Kit 將執行狀態寫入 `${WS_PATH}/isaac-sim/`。請在 `.env.generated` 確�
 
 推送 RC 標籤（`vX.Y.Z-rcN`）或修補標籤（`vX.Y.Z`，Z > 0）會執行所有 CI 群組，並將 `ISAAC_CI_COLD_CACHE=1` 傳給 GPU 工作。`gate` 中每個工作都須成功，包括 `stream-visual-e2e`；缺少結果或略過工作都會擋下發布。
 
-`stream-visual-e2e` 成功或失敗時都會上傳證據。發布前，發布工作會下載本次執行的產物，核對記錄的 commit SHA、執行 ID 與嘗試次數，再用儲存的影格與最後一筆通過的 WebRTC 樣本重新檢查紅色方塊。
+`stream-visual-e2e` 成功或失敗時都會上傳證據。發布前，發布工作會下載本次執行的產物，核對記錄的 commit SHA 與執行 ID（嘗試次數以產物記錄為準，因此只重跑失敗的發布工作也能通過），再用儲存的影格與最後一筆通過的 WebRTC 樣本重新檢查紅色方塊。
 
 Pull request 與合併佇列不執行 GPU 工作，`gate` 在這些事件只判定 hosted 工作，並逐項列出 GPU 工作為依政策略過。推送到 main 與版本標籤會執行 GPU 工作，`gate` 要求它們成功。修改到 GPU 路徑的 PR 須附上本機 GPU 實跑結果（isaac#858）。
 

@@ -226,6 +226,19 @@ def test_attestation_exists_even_when_port_preflight_fails_before_probe(run_job)
     }
 
 
+def test_real_attestation_round_trips_through_the_verifier(run_job, tmp_path):
+    _, _, artifacts = run_job(86201, 2, case="preflight-failure")
+    fixture = _ROOT / "test/fixtures/stream_visual_evidence"
+    evidence = tmp_path / "round-trip"
+    evidence.mkdir()
+    shutil.copy(artifacts / "attestation.json", evidence)
+    for name in ("result.json", "video_frame.png"):
+        shutil.copy(fixture / name, evidence)
+    verify = runpy.run_path(str(_ROOT / "script/ci/verify_stream_evidence.py"))["verify"]
+    assert verify(evidence, "a" * 40, "86201", "2") == []
+    assert verify(evidence, "a" * 40, "86201") == []
+
+
 def test_browser_failure_reaches_ci_with_all_evidence_and_teardown(run_job):
     result, lines, artifacts = run_job(case="bad-frame")
     assert result.returncode != 0

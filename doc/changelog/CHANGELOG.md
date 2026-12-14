@@ -4,7 +4,7 @@
 
 ### Added
 
-- 發布前驗證 `stream-visual-e2e` 每次執行都上傳的畫面證據。RC 與修補版使用本次執行的產物，正式版使用編號最高的 RC 最近一次成功通過驗證的 push 執行。發布工作核對 commit SHA、run ID 與嘗試次數，再用最後一筆通過的 WebRTC 樣本與 PNG 實際像素重驗紅色方塊。缺少產物或驗證失敗會阻止發布（isaac#862）。
+- 發布前驗證 `stream-visual-e2e` 每次執行都上傳的畫面證據。RC 與修補版使用本次執行的產物，正式版使用編號最高的 RC 最近一次成功通過驗證的 push 執行。發布工作核對 commit SHA 與 run ID（嘗試次數以產物記錄為準，只重跑失敗的發布工作也能通過），再用最後一筆通過的 WebRTC 樣本與 PNG 實際像素重驗紅色方塊。缺少產物或驗證失敗會阻止發布（isaac#862）。
 
 - 新增 `docs-base-commands`，在 GitHub 託管 CPU runner 的暫存複本驗證 isaac 所用的 base 指令，涵蓋設定讀寫、變更偵測、重設、TUI 取消、部署確認、base 維護與本地模組範本。僅在 GitHub 託管的臨時 runner 實際清理網路，並確認使用中的網路受到保留。既有 `headless-just-commands` GPU 作業另驗證 Bash 的 `exec -T` 與 `exec -i`。指令覆蓋表的 26 列均連到對應的 isaac CI 作業（isaac#832）。
 

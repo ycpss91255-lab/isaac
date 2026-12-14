@@ -98,6 +98,20 @@ def test_full_downloads_current_run(run_release, evidence):
     assert len(calls) == 1 and calls[0].startswith("run download 86201 ")
 
 
+def test_full_release_only_rerun_accepts_earlier_gpu_attempt(run_release, evidence):
+    # GITHUB_RUN_ATTEMPT is 2 (release re-run); the GPU job's artifact attests attempt 1.
+    (evidence / "attestation.json").write_text(json.dumps({**IDENTITY, "run_attempt": "1"}))
+    result, calls = run_release("full", evidence)
+    assert result.returncode == 0, result.stderr
+    assert len(calls) == 1
+
+
+def test_full_wrong_sha_still_blocks(run_release, evidence):
+    (evidence / "attestation.json").write_text(json.dumps({**IDENTITY, "sha": "c" * 40}))
+    result, _ = run_release("full", evidence)
+    assert result.returncode == 1 and "sha" in result.stderr
+
+
 def test_formal_downloads_latest_rc_attempt(run_release, evidence):
     rc_sha = "b" * 40
     (evidence / "attestation.json").write_text(json.dumps({"sha": rc_sha, "run_id": "86202", "run_attempt": "3"}))
