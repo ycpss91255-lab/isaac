@@ -4,7 +4,7 @@
 
 ### Added
 
-- 新增 `script/ci/check_release_gates.py` 與 `test_release_gate_structure.py`（41 項），以 YAML 解析器斷言 `release` 依賴 `gate` 且要求 `needs.gate.result == 'success'`、`gate` 涵蓋其餘所有作業（含 15 個 GPU 作業與 `core-gpu-perf`），並禁止 `continue-on-error` 與 `always()` 繞過；hosted 基準由 1788 增至 1829，core 由 1364 增至 1405（isaac#861）。
+- 新增 `script/ci/check_release_gates.py` 與 `test_release_gate_structure.py`（166 項），以 YAML 解析器斷言 `release` 依賴 `gate` 且要求 `needs.gate.result == 'success'`、`gate` 涵蓋其餘所有作業（含 15 個 GPU 作業與 `core-gpu-perf`），並禁止 `continue-on-error`、`always()`、`failure()` 與頂層 `||` 繞過，`gate_result.py` 步驟須為單一指令並轉送 `NEEDS_JSON` 與 `EVENT_NAME`；hosted 基準由 1788 增至 1954，core 由 1364 增至 1530（isaac#861）。
 
 - 新增 `docs-base-commands`，在 GitHub 託管 CPU runner 的暫存複本驗證 isaac 所用的 base 指令，涵蓋設定讀寫、變更偵測、重設、TUI 取消、部署確認、base 維護與本地模組範本。僅在 GitHub 託管的臨時 runner 實際清理網路，並確認使用中的網路受到保留。既有 `headless-just-commands` GPU 作業另驗證 Bash 的 `exec -T` 與 `exec -i`。指令覆蓋表的 26 列均連到對應的 isaac CI 作業（isaac#832）。
 
