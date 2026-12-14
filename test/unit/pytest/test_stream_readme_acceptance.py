@@ -72,13 +72,15 @@ def test_acceptance_driver_and_helper_keep_the_public_launch_path():
 
 
 @pytest.mark.parametrize("mode", ["normal-busy", "fallback"])
-@pytest.mark.parametrize("port", [5173, 43795])
-def test_busy_modes_require_a_port_other_than_the_configured_port(tmp_path, mode, port):
+@pytest.mark.parametrize("advertised_port", [5173, 43795],
+                         ids=["other-than-configured", "configured"])
+def test_busy_modes_require_a_port_other_than_the_configured_port(tmp_path, mode, advertised_port):
+    # The configured serve port is 43795. Only that port is forbidden in busy modes.
     viewer_url = runpy.run_path(str(_HELPER))["viewer_url"]
-    url = f"http://localhost:{port}"
+    url = f"http://localhost:{advertised_port}"
     log = tmp_path / "normal.log"
     log.write_text(f"Viewer: {url}\n")
-    if port == 43795:
+    if advertised_port == 43795:
         with pytest.raises(ValueError, match="Unexpected viewer port"):
             viewer_url(log, os.getpid(), mode, 43795)
     else:
@@ -99,8 +101,8 @@ def test_normal_launch_accepts_the_configured_serve_port(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("current_mode", ["normal-busy", "normal"], ids=["busy-now", "still-free"])
-def test_normal_launch_rechecks_the_configured_port_for_an_advertised_dynamic_port(
-    tmp_path, monkeypatch, current_mode
+def test_normal_launch_accepts_an_advertised_dynamic_port_and_records_the_recheck(
+    tmp_path, monkeypatch, capsys, current_mode
 ):
     monkeypatch.syspath_prepend(str(_HELPER.parent))
     import stream_readme_acceptance as helper
@@ -110,12 +112,10 @@ def test_normal_launch_rechecks_the_configured_port_for_an_advertised_dynamic_po
     url = "http://localhost:39783"
     log = tmp_path / "normal.log"
     log.write_text(f"Viewer: {url}\n")
-    if current_mode == "normal-busy":
-        assert helper.viewer_url(log, os.getpid(), "normal", 43795) == url
-    else:
-        with pytest.raises(ValueError, match="Unexpected viewer port for normal launch"):
-            helper.viewer_url(log, os.getpid(), "normal", 43795)
+    # The viewer may pick its own port when serve cannot bind the configured one.
+    assert helper.viewer_url(log, os.getpid(), "normal", 43795) == url
     probe.assert_called_once_with(43795)
+    assert f"recheck: {current_mode}" in capsys.readouterr().err
 
 
 def _readme_commands():
@@ -226,7 +226,11 @@ require_reap_label() {
   esac
 }
 case "$1" in
+  logs) echo "stub $2 logs" ;;
   ps)
+    case " $* " in
+      *" --format "*) if [[ -e "$STATE/session" ]]; then echo viewer-ctr; fi; exit 0 ;;
+    esac
     echo "docker $*" >> "$CALLS"
     if [[ "$CASE" == ps-failed && -e "$STATE/final-stop" ]]; then
       echo "project inspection failed" >> "$CALLS"
@@ -378,7 +382,7 @@ def test_readme_sessions_open_the_advertised_urls_and_stop_the_reapable_project(
     if case != "good":
         assert not any(call.startswith("occupy ") for call in calls)
         assert not any(call.startswith("docker rm ") for call in calls)
-    notice = "port 5173 busy on host; normal launch expected to fall back"
+    notice = f"port {configured_port} busy on host; normal launch expected to fall back"
     assert result.stdout.splitlines().count(notice) == (case != "good")
     setup, apply, build, launch = _readme_commands()
     project = "isaac-streamreadme-428-3"
@@ -404,6 +408,15 @@ def test_readme_sessions_open_the_advertised_urls_and_stop_the_reapable_project(
     assert f"Viewer: {first}" in (evidence / "normal.log").read_text()
     assert (evidence / "normal-http.log").read_text().strip() == f"HTTP 200 {first}"
     assert (evidence / "fallback-http.log").read_text().strip() == f"HTTP 200 {second}"
+    expected_yaml = "absent" if serve_port is None else "present"
+    resolved = "unset" if serve_port is None else str(serve_port)
+    assert (evidence / "serve-port.log").read_text().strip() == (
+        f"serve_port={configured_port} host_yaml={expected_yaml} host_yaml_serve={resolved}"
+    )
+    for launch_name in ("normal", "fallback"):
+        assert "stub viewer-ctr logs" in (
+            evidence / f"{launch_name}-container-viewer-ctr.log"
+        ).read_text()
     frames = [p for p in root.rglob("video_frame.png") if p.read_bytes() == b"captured-video\n"]
     assert any("evidence" in p.relative_to(root).parts for p in frames), frames
     upload_paths = jobs[_JOB]["with"]["artifact-path"].splitlines()

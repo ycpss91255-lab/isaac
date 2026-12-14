@@ -38,8 +38,12 @@ def viewer_url(log, pid, mode, port):
                 if address.scheme != "http" or not address.hostname or not address.port:
                     raise ValueError(f"Invalid viewer URL: {url}")
                 if mode == "normal" and address.port != port:
-                    # Another process may have taken the port since the pre-launch probe.
-                    mode = normal_launch_mode(port)
+                    # The viewer gave up the configured port. It may have been taken after
+                    # the pre-launch probe, so accept the alternate port as a busy launch
+                    # and record what a fresh probe says for the evidence.
+                    print(f"normal launch advertised {address.port} instead of {port}; "
+                          f"recheck: {normal_launch_mode(port)}", file=sys.stderr)
+                    mode = "normal-busy"
                 if (address.port == port) != (mode == "normal"):
                     raise ValueError(f"Unexpected viewer port for {mode} launch: {url}")
                 return url

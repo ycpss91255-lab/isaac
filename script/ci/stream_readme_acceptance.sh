@@ -33,9 +33,21 @@ just docker setup set --local project.name "$project"
 just docker setup set --local deploy.gpu_mode force
 just docker setup apply
 source script/host_yaml.sh
-serve_port=$(resolve_port config/host.yaml serve) || exit 1
-serve_port=${serve_port:-5173}
+resolved_port=$(resolve_port config/host.yaml serve) || exit 1
+serve_port=${resolved_port:-5173}
+if [[ -f config/host.yaml ]]; then host_yaml=present; else host_yaml=absent; fi
+# Record where the expected port came from, so a failed run shows it in the artifact.
+echo "serve_port=$serve_port host_yaml=$host_yaml host_yaml_serve=${resolved_port:-unset}" |
+  tee "$out/serve-port.log"
 just docker build -t stream
+
+save_container_logs() {
+  local name
+  while read -r name; do
+    [[ -n "$name" ]] || continue
+    docker logs "$name" > "$out/$1-container-$name.log" 2>&1 || true
+  done < <(docker ps -a --filter "label=$label" --format '{{.Names}}')
+}
 
 open_viewer() {
   local mode=${2:-$1} log="$out/$1.log" status
@@ -49,6 +61,7 @@ open_viewer() {
   echo "HTTP $status $url" | tee "$out/$1-http.log"
   [[ "$status" == 200 ]]
   kill -0 "$session"
+  save_container_logs "$1"
 }
 
 stop_session() {
@@ -65,7 +78,7 @@ normal_mode=$(python3 script/ci/stream_readme_acceptance.py --normal-launch-mode
 open_viewer normal "$normal_mode"
 normal_port=$(python3 -c 'import sys; from urllib.parse import urlsplit; print(urlsplit(sys.argv[1]).port)' "$url")
 if [[ "$normal_port" != "$serve_port" ]]; then
-  echo "port 5173 busy on host; normal launch expected to fall back"
+  echo "port $serve_port busy on host; normal launch expected to fall back"
 fi
 docker run --rm --network host --ipc host --label "$label" --user pwuser -w /tmp \
   -e "BASE_URL=$url" -e OUT_DIR=/out -e VISUAL_E2E_REQUIRE_RED=0 \
