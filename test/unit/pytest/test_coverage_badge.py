@@ -1,9 +1,11 @@
 import json
+import os
 import re
-from pathlib import Path
+import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
 
@@ -53,3 +55,27 @@ def test_coverage_report_counts_namespace_packages():
     text = (ROOT / "framework/pyproject.toml").read_text()
     report = text.split("[tool.coverage.report]", 1)[1].split("\n[", 1)[0]
     assert re.search(r"^include_namespace_packages\s*=\s*true\s*$", report, re.M)
+
+
+def test_coverage_report_includes_untested_nested_file_without_init(tmp_path):
+    root = tmp_path / "root"
+    nested = root / "nested" / "deep"
+    nested.mkdir(parents=True)
+    main = root / "main.py"
+    main.write_text("value = 1\n")
+    (nested / "tool.py").write_text("value = 2\nresult = value + 1\n")
+    config = shutil.copy(ROOT / "framework/pyproject.toml", tmp_path)
+
+    coverage = [sys.executable, "-m", "coverage"]
+    data_file = tmp_path / ".coverage"
+    env = {**os.environ, "COVERAGE_FILE": str(data_file)}
+    subprocess.run(
+        [*coverage, "run", f"--source={root}", main],
+        cwd=tmp_path, env=env, check=True,
+    )
+    report = subprocess.run(
+        [*coverage, "report", f"--rcfile={config}", f"--data-file={data_file}"],
+        cwd=tmp_path, env=env, check=True, capture_output=True, text=True,
+    )
+    tool_row = r"^root/nested/deep/tool\.py\s+\d+\s+\d+\s+0%$"
+    assert re.search(tool_row, report.stdout, re.M), report.stdout

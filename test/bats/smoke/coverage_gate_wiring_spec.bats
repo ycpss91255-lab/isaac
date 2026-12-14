@@ -48,3 +48,40 @@ has_threshold() {
   run has_threshold
   [ "${status}" -eq 1 ]
 }
+
+@test "group probe can disable hosted coverage" {
+  run env HOSTED_COVERAGE=off bash "${script}" --group core
+  [ "${status}" -eq 0 ]
+  run grep -E -- '--cov-fail-under|--cov=' "${DOCKER_LOG}"
+  [ "${status}" -eq 1 ]
+}
+
+@test "full hosted run rejects disabled coverage before invoking docker" {
+  run env HOSTED_COVERAGE=off bash "${script}"
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"error: HOSTED_COVERAGE=off is only for --group probe runs"* ]]
+  [ ! -e "${DOCKER_LOG}" ]
+}
+
+@test "hosted core probe disables coverage" {
+  local probe="${BATS_TEST_DIRNAME}/check_hosted_core.sh"
+  [[ -f "${probe}" ]] || probe="${BATS_TEST_DIRNAME}/../../check_hosted_core.sh"
+  if [[ ! -f "${probe}" && -n "${SETUP_TEST_ROOT:-}" ]]; then
+    probe="${SETUP_TEST_ROOT}/test/check_hosted_core.sh"
+  fi
+  grep -Eq '^[[:space:]]*(env|export)[[:space:]]+HOSTED_COVERAGE=off([[:space:]]|$)' "${probe}"
+}
+
+@test "only the probe and baseline scripts mention HOSTED_COVERAGE" {
+  cd "${SETUP_TEST_ROOT:-${BATS_TEST_DIRNAME}/../../..}" || return 1
+  local -a paths=(.github/ script/ justfile*)
+  local file
+  for file in test/*.sh; do
+    case "${file}" in
+      test/check_hosted_core.sh|test/assert_pytest_baseline.sh) ;;
+      *) paths+=("${file}") ;;
+    esac
+  done
+  run grep -rl -- 'HOSTED_COVERAGE' "${paths[@]}"
+  [ "${status}" -eq 1 ]
+}
