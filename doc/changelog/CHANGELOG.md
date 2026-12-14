@@ -4,7 +4,7 @@
 
 ### Added
 
-- 新增 `headless-just-commands` GPU 作業（isaac#834）。透過 `just run scene` 驗證 HTTP USD 播放、找不到遠端 USD、傳入自訂 driver 的 USD，以及無容器時的錯誤訊息。透過 `just docker build/run/stop -vv` 核對 hook 執行與串流 viewer 的 Compose 專案標籤。另驗證前景執行收到 SIGINT 後清除容器與網路、`--no-rm` 保留容器、`start` 的說明與無快取建置、`exec` 的 TTY 與 `--` 參數轉送，以及 `run` 與 `exec` 回傳結束碼 7。`stop --prune` 必須保留其他 Compose 專案的測試容器，自訂 driver 限時五分鐘。作業納入 `gate`，hosted 基準由 1498 增至 1528，core 由 1224 增至 1227，headless 由 7 增至 34。
+- 新增 `headless-just-commands` GPU 作業（isaac#834）。透過 `just run scene` 驗證 HTTP USD 播放、找不到遠端 USD、傳入自訂 driver 的 USD，以及無容器時的錯誤訊息。透過 `just docker build/run/stop -vv` 核對 hook 執行與串流 viewer 的 Compose 專案標籤。另以建置完成報告確認 `run --build` 先建置 test 階段，並驗證前景執行收到 SIGINT 後清除容器與網路、`--no-rm` 保留容器、`start -h` 前後專案容器清單與 headless 映像 ID 一致、`start` 先建置再啟動 devel 容器、`start --no-cache` 將旗標傳給 Compose 建置、`exec` 的 TTY 與 `--` 參數轉送，以及 `run` 與 `exec` 回傳結束碼 7。`stop --prune` 在整個 Docker daemon 清除符合期限的資源，驗證超過 10 分鐘的孤立網路與超過 24 小時的懸空映像均已移除，並保留其他 Compose 專案的測試容器，自訂 driver 限時五分鐘。作業納入 `gate`，hosted 基準由 1498 增至 1534，core 由 1224 增至 1227，headless 由 7 增至 40。
 - 新增 `script/ci/upstream_watch.py` 與 `bot-upstream-watch.yaml`：每天（UTC 00:00）掃描帶 `upstream` 標籤的開啟中 issue，對照內文 `Upstream:` 行指向的 NVIDIA 官方 issue，有新留言、狀態或標籤變化、連到 PR 或 commit 時，在本地 issue 留一則 zh-TW 摘要。只需 `issues: write` 權限，不會回覆官方、不會關閉或編輯 issue，也可用 `dry_run` 手動預覽。說明見 `doc/upstream-watch.md`。Hosted 基準由 1444 增至 1494，core 由 1171 增至 1221（isaac#838）。
 
 ## [1.0.0] - TBD

@@ -185,10 +185,74 @@ def test_foreground_no_rm_keeps_the_project_container():
 @pytest.mark.parametrize("command", [
     "just docker start",
     "just docker start -h",
-    "just docker start --no-cache",
+    "just docker start --no-cache -vv",
 ], ids=["build-then-run", "help", "no-cache"])
 def test_ci_invokes_docker_start_verbatim(command):
     assert command in _commands(_configured_script())
+
+
+def test_run_build_checks_the_completed_test_stage():
+    step = _command_step(_configured_script(), "just docker run -t headless --build -d")
+    assert '>"$artifacts/run-build.log" 2>&1' in step.splitlines()[0]
+    assert re.search(r'''(?m)^grep .*verification: .*target 'test'.*"\$artifacts/run-build.log"''', step)
+
+
+def test_start_help_preserves_project_containers_and_headless_image():
+    source = _configured_script()
+    step = _command_step(source, "just docker start -h")
+    before = source[:source.index(step)]
+    assert """headless_ref=$(docker inspect --format '{{.Config.Image}}' "$headless")""" in before
+    for resource, query in [
+        ("containers", 'docker ps -aq --filter "label=com.docker.compose.project=$project" | sort'),
+        ("image", "docker image inspect --format '{{.Id}}' \"$headless_ref\""),
+    ]:
+        assert f'{resource}_before=$({query})' in before
+        assert f'{resource}_after=$({query})' in step
+        assert f'[[ "${resource}_before" == "${resource}_after" ]]' in step
+
+
+def test_start_checks_devel_build_before_run_and_observes_live_container():
+    step = _command_step(_configured_script(), "just docker start")
+    assert '>"$artifacts/start.log" 2>&1 &' in step.splitlines()[0]
+    _assert_project_resources(step, "docker ps -q", "-n")
+    assert "label=com.docker.compose.service=devel" in step
+    assert re.search(r'awk .*:devel".*?naming to .*?built = 1.*?built && .*?run.*?'
+                     r'END \{ exit !ran \}.*?"\$artifacts/start.log"', step, re.S)
+    assert step.index("docker ps -q") < step.index('wait "$foreground_pid"')
+
+
+def test_start_no_cache_checks_the_compose_build_trace():
+    step = _command_step(_configured_script(), "just docker start --no-cache -vv")
+    assert '>"$artifacts/start-no-cache.log" 2>&1' in step.splitlines()[0]
+    assert re.search(r"(?m)^grep -E .*\^.*docker compose .* build .*--no-cache.*devel"
+                     r'''.*"\$artifacts/start-no-cache.log"''', step)
+
+
+def test_stop_prune_removes_the_eligible_orphan_network():
+    source = _script().replace("\\\n", " ")
+    step = _command_step(source, "just docker stop --prune")
+    before = source[:source.index(step)]
+    assert re.search(r'^orphan_network="cc-', before, re.M)
+    assert re.search(r'docker network create .*com.docker.compose.project=\$project-orphan.*'
+                     r'--label "\$fixture_label".*"\$orphan_network"', before)
+    assert 'docker network inspect "$orphan_network"' in before
+    listing = 'docker network ls -q --filter "label=$fixture_label"'
+    assert f'networks_after=$({listing})' in step
+    assert '[[ -z "$networks_after" ]]' in step
+    assert f'{listing} | xargs -r docker network rm' in before.split("trap cleanup EXIT")[0]
+
+
+def test_stop_prune_removes_the_eligible_dangling_image():
+    source = _script().replace("\\\n", " ")
+    step = _command_step(source, "just docker stop --prune")
+    before = source[:source.index(step)]
+    assert re.search(r'docker build .*SOURCE_DATE_EPOCH=.*--label "\$fixture_label"', before)
+    assert 'docker image ls -q --no-trunc --filter dangling=true --filter "label=$fixture_label"' in before
+    assert '[[ "$dangling_image" == "$fixture_image" ]]' in before
+    assert 'images_after=$(docker image ls -aq --no-trunc --filter "label=$fixture_label")' in step
+    assert '[[ -z "$images_after" ]]' in step
+    assert ('docker image ls -aq --filter "label=$fixture_label" | xargs -r docker image rm'
+            in before.split("trap cleanup EXIT")[0])
 
 
 def test_exec_requests_a_tty():

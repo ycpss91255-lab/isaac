@@ -8,6 +8,8 @@ artifacts="$root/artifacts/headless-just-commands"
 scratch=$(mktemp -d "$root/.just-acceptance.XXXXXXXX")
 bundle="$scratch/isaac"
 decoy="cc-${project}-${scratch##*.}"
+orphan_network="cc-${project}-${scratch##*.}-orphan"
+fixture_label="ci.headless-just.fixture=$decoy"
 started=false
 foreground_pid=''
 http_pid=''
@@ -25,6 +27,8 @@ cleanup() {
   if [[ -s "$scratch/decoy.cid" ]]; then
     docker rm -f "$(cat "$scratch/decoy.cid")" || result=1
   fi
+  docker network ls -q --filter "label=$fixture_label" | xargs -r docker network rm || result=1
+  docker image ls -aq --filter "label=$fixture_label" | xargs -r docker image rm || result=1
   if [[ -n "$http_pid" ]]; then
     kill "$http_pid" 2>/dev/null || true
     wait "$http_pid" || true
@@ -53,6 +57,12 @@ just docker setup set --local network.mode bridge
 just docker setup set --local network.network_name acceptance
 just docker setup apply
 
+# stop --prune is daemon-wide. Its unused-network cutoff is 10 minutes.
+# Let the fixture age during the builds and foreground checks.
+docker network create --label "com.docker.compose.project=$project-orphan" \
+  --label "$fixture_label" "$orphan_network"
+network_prunable_at=$((SECONDS + 601))
+
 usd=$(sed -n 's|^just run scene \(/isaac-sim/[^ ]*\.usda\)$|\1|p' README.md)
 [[ -n "$usd" ]]
 [[ -z "$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=headless)" ]]
@@ -64,6 +74,9 @@ grep -F "Service 'headless'" "$artifacts/no-container.log" | grep -F 'is not run
 
 just docker build -t headless
 started=true
+just docker run -t headless --build -d >"$artifacts/run-build.log" 2>&1
+# build.sh emits this report only after the test build succeeds, including cache hits.
+grep -E "verification: .*target 'test'" "$artifacts/run-build.log"
 status=0
 just docker run -t headless -- bash -c 'exit 7' || status=$?
 [[ "$status" -eq 7 ]]
@@ -113,8 +126,29 @@ remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
 [[ -n "$remaining" && "$remaining" == "$headless" ]]
 
 image=$(docker inspect --format '{{.Image}}' "$headless")
+headless_ref=$(docker inspect --format '{{.Config.Image}}' "$headless")
 docker create --cidfile "$scratch/decoy.cid" --name "$decoy" --label "com.docker.compose.project=$project-decoy" "$image"
+
+# The daemon-wide image prune selects dangling images older than 24 hours.
+# COPY gives the scratch image a real layer. Load it untagged with an old
+# creation timestamp so the fixture is eligible without a day-long wait.
+mkdir "$scratch/prune-image"
+touch "$scratch/prune-image/marker"
+printf 'FROM scratch\nCOPY marker /marker\n' >"$scratch/prune-image/Dockerfile"
+network_wait=$((network_prunable_at - SECONDS))
+if (( network_wait > 0 )); then
+  sleep "$network_wait"
+fi
+fixture_image=$(docker build -q --load --provenance=false --build-arg SOURCE_DATE_EPOCH=946684800 \
+  --label "$fixture_label" "$scratch/prune-image")
+dangling_image=$(docker image ls -q --no-trunc --filter dangling=true --filter "label=$fixture_label")
+[[ "$dangling_image" == "$fixture_image" ]]
+docker network inspect "$orphan_network" >/dev/null
 just docker stop --prune
+networks_after=$(docker network ls -q --filter "label=$fixture_label")
+[[ -z "$networks_after" ]]
+images_after=$(docker image ls -aq --no-trunc --filter "label=$fixture_label")
+[[ -z "$images_after" ]]
 docker container inspect "$decoy" >/dev/null
 remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
 [[ -z "$remaining" ]]
@@ -124,10 +158,49 @@ rm -- "$scratch/decoy.cid"
 just docker setup remove --local network.network_name
 just docker setup remove --local network.mode
 just docker setup apply
-just docker start -h >"$artifacts/start-help.log"
+containers_before=$(docker ps -aq --filter "label=com.docker.compose.project=$project" | sort)
+image_before=$(docker image inspect --format '{{.Id}}' "$headless_ref")
+just docker start -h >"$artifacts/start-help.log" 2>&1
+containers_after=$(docker ps -aq --filter "label=com.docker.compose.project=$project" | sort)
+image_after=$(docker image inspect --format '{{.Id}}' "$headless_ref")
+[[ "$containers_before" == "$containers_after" ]]
+[[ "$image_before" == "$image_after" ]]
 grep -F 'Usage: just docker start' "$artifacts/start-help.log"
-just docker start </dev/null
-just docker start --no-cache </dev/null
+if grep -E '^\[(build|run)\]' "$artifacts/start-help.log"; then
+  echo 'The help command invoked a lifecycle wrapper.' >&2
+  exit 1
+fi
+
+# Keep the attached devel shell open until docker ps observes it. On EOF
+# run.sh brings the project down, so inspecting it after start exits is too late.
+export BUILDKIT_PROGRESS=plain COMPOSE_PROGRESS=plain
+mkfifo "$scratch/start-input"
+exec 3<>"$scratch/start-input"
+set -m
+just docker start <"$scratch/start-input" 3>&- >"$artifacts/start.log" 2>&1 &
+foreground_pid=$!
+while :; do
+  running=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=devel)
+  [[ -n "$running" ]] && break
+  if ! kill -0 "$foreground_pid" 2>/dev/null; then
+    echo 'Start exited before the devel container was observed.' >&2
+    exit 1
+  fi
+  sleep 1
+done
+printf 'exit\n' >&3
+exec 3>&-
+wait "$foreground_pid"
+foreground_pid=''
+set +m
+awk -v tag="${headless_ref%:*}:devel" '
+  /naming to / && index($0 " ", tag " ") { built = 1 }
+  built && /^\[run\]   setup\.toml / { ran = 1 }
+  END { exit !ran }
+' "$artifacts/start.log"
+
+just docker start --no-cache -vv </dev/null >"$artifacts/start-no-cache.log" 2>&1
+grep -E '^\++ docker compose .* build (.* )?--no-cache (.* )?devel$' "$artifacts/start-no-cache.log"
 just docker run -t headless -d
 
 status=0
