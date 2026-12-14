@@ -70,6 +70,19 @@ def test_acceptance_driver_and_helper_keep_the_public_launch_path():
             assert bypass not in code, path
 
 
+@pytest.mark.parametrize("port", [49123, 5173])
+def test_normal_busy_mode_requires_a_fallback_port(tmp_path, port):
+    viewer_url = runpy.run_path(str(_HELPER))["viewer_url"]
+    url = f"http://localhost:{port}"
+    log = tmp_path / "normal.log"
+    log.write_text(f"Viewer: {url}\n")
+    if port == 5173:
+        with pytest.raises(ValueError, match="Unexpected viewer port"):
+            viewer_url(log, os.getpid(), "normal-busy")
+    else:
+        assert viewer_url(log, os.getpid(), "normal-busy") == url
+
+
 def _readme_commands():
     readme = (_ROOT / "README.md").read_text()
 
@@ -98,11 +111,13 @@ case "$*" in
     echo "launch $PROJECT_NAME" >> "$CALLS"
     port=5173
     host=192.0.2.17
-    if [[ -e "$STATE/busy" ]]; then
+    if [[ "$CASE" == busy-at-start* ]]; then port=49122; fi
+    if [[ -e "$STATE/busy" || ( "$CASE" == busy-at-start* && -e "$STATE/session" ) ]]; then
       touch "$STATE/second"
       # Even a different URL is stale if its port is still 5173.
       host=192.0.2.18
-      [[ "$CASE" == stale-port ]] || port=49123
+      port=49123
+      if [[ "$CASE" == *stale-port ]]; then port=5173; fi
     fi
     echo "$$" > "$STATE/session"
     echo "advertised $port" >> "$CALLS"
@@ -166,6 +181,7 @@ case "$1" in
       echo deadbeef
     fi ;;
   rm|stop|kill)
+    echo "docker $*" >> "$CALLS"
     if [[ -f "$STATE/busy" ]]; then
       for arg do
         if [[ "$arg" == fake-listener || "$arg" == "$(cat "$STATE/busy")" ]]; then
@@ -209,6 +225,7 @@ case "$1" in
           *) exit 1 ;;
         esac
         echo "occupy 5173" >> "$CALLS"
+        if [[ "$CASE" == busy-at-start* ]]; then exit 1; fi
         name=fake-listener
         while (( $# )); do
           case "$1" in --name) shift; name="$1" ;; --name=*) name="${1#*=}" ;; esac
@@ -233,6 +250,23 @@ def run_acceptance(tmp_path):
     version.chmod(0o755)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
+    # Simulate availability without binding the runner's real port.
+    (bin_dir / "sitecustomize.py").write_text("""
+import errno
+import os
+import socket
+
+real_bind = socket.socket.bind
+
+def bind(sock, address):
+    if address[1] == 5173:
+        if os.environ["CASE"].startswith("busy-at-start"):
+            raise OSError(errno.EADDRINUSE, "Address already in use")
+        return
+    return real_bind(sock, address)
+
+socket.socket.bind = bind
+""")
     for name, body in (("just", _JUST), ("docker", _DOCKER), ("curl", _CURL)):
         path = bin_dir / name
         path.write_text("#!/usr/bin/env bash\nset -eu\n" + body)
@@ -246,7 +280,7 @@ def run_acceptance(tmp_path):
             ["bash", str(ci / _SCRIPT.name)], cwd=root, timeout=20,
             env=dict(PATH=f"{bin_dir}:{os.environ['PATH']}", HOME=str(tmp_path),
                      GITHUB_WORKSPACE=str(root), GITHUB_RUN_ID="428", GITHUB_RUN_ATTEMPT="3",
-                     CALLS=str(calls), STATE=str(tmp_path), CASE=case,
+                     CALLS=str(calls), STATE=str(tmp_path), CASE=case, PYTHONPATH=str(bin_dir),
                      DOCKER_HOST="unix:///nonexistent-stream-readme-test.sock"),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
@@ -255,24 +289,40 @@ def run_acceptance(tmp_path):
     return run
 
 
-def test_readme_sessions_open_the_advertised_urls_and_stop_the_reapable_project(run_acceptance, jobs):
-    result, calls, root = run_acceptance("good")
+@pytest.mark.parametrize("case,first_port", [("good", 5173), ("busy-at-start", 49122)])
+def test_readme_sessions_open_the_advertised_urls_and_stop_the_reapable_project(
+    run_acceptance, jobs, case, first_port
+):
+    result, calls, root = run_acceptance(case)
+    if case == "busy-at-start":
+        assert "occupy 5173" not in calls
+        assert not any(call.startswith("docker rm ") for call in calls)
     assert result.returncode == 0, result.stdout
+    notice = "port 5173 busy on host; normal launch expected to fall back"
+    assert (notice in result.stdout.splitlines()) == (case == "busy-at-start")
     setup, apply, build, launch = _readme_commands()
     project = "isaac-streamreadme-428-3"
-    first = "http://192.0.2.17:5173"
+    first = (root / "evidence/830/normal.log").read_text().split("Viewer: ")[1].split()[0]
+    assert first.endswith(f":{first_port}"), first
     second = "http://192.0.2.18:49123"
     stop = "just docker stop"
     expected = [
         setup, apply, build, launch, f"launch {project}", f"http 200 {first}",
-        f"browser 0 {first}", stop, "occupy 5173", launch, f"launch {project}",
-        f"http 200 {second}", stop, f"docker ps -aq --filter label=com.docker.compose.project={project}",
+        f"browser 0 {first}", stop,
+        *(["occupy 5173"] if case == "good" else []),
+        launch, f"launch {project}", f"http 200 {second}",
+        *(["docker rm -f fake-listener"] if case == "good" else []),
+        stop, f"docker ps -aq --filter label=com.docker.compose.project={project}",
     ]
     pos = 0
     for event in expected:
         assert event in calls[pos:], (event, calls)
         pos = calls.index(event, pos) + 1
     assert calls.count(launch) == 2
+    evidence = root / "evidence/830"
+    assert f"Viewer: {first}" in (evidence / "normal.log").read_text()
+    assert (evidence / "normal-http.log").read_text().strip() == f"HTTP 200 {first}"
+    assert (evidence / "fallback-http.log").read_text().strip() == f"HTTP 200 {second}"
     frames = [p for p in root.rglob("video_frame.png") if p.read_bytes() == b"captured-video\n"]
     assert any("evidence" in p.relative_to(root).parts for p in frames), frames
     upload_paths = jobs[_JOB]["with"]["artifact-path"].splitlines()
@@ -294,6 +344,14 @@ def test_acceptance_fails_on_a_broken_session(run_acceptance, case, event):
         calls = calls[calls.index("occupy 5173") + 1:]
     assert event in calls, calls
     assert result.returncode != 0, result.stdout
+
+
+def test_busy_host_rejects_5173_on_the_fallback_launch(run_acceptance):
+    result, calls, _ = run_acceptance("busy-at-start-stale-port")
+    assert "occupy 5173" not in calls
+    assert "advertised 5173" in calls
+    assert "Unexpected viewer port for fallback launch" in result.stdout
+    assert result.returncode != 0
 
 
 def test_unrelated_log_url_cannot_replace_a_missing_viewer_url(run_acceptance):

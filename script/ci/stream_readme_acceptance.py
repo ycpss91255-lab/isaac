@@ -1,10 +1,24 @@
 """Wait for the README command to print the viewer's actual address."""
 
+import errno
 import os
+import socket
 import sys
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
+
+
+def normal_launch_mode():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("0.0.0.0", 5173))
+        except OSError as exc:
+            if exc.errno != errno.EADDRINUSE:
+                raise
+            return "normal-busy"
+    return "normal"
 
 
 def viewer_url(log, pid, mode):
@@ -30,4 +44,7 @@ def viewer_url(log, pid, mode):
 
 
 if __name__ == "__main__":
-    print(viewer_url(Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]))
+    if sys.argv[1:] == ["--normal-launch-mode"]:
+        print(normal_launch_mode())
+    else:
+        print(viewer_url(Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]))

@@ -72,6 +72,42 @@ def test_each_gate_is_required(stats_change, rtc_change, passes):
     assert _passes(_verdict(), {**stats, **stats_change}, **rtc_change) is passes
 
 
+@pytest.mark.parametrize(
+    "background, highlight, highlighted, require_red, passes",
+    [
+        (2, 120, 26, False, True),
+        (0, 0, 0, False, False),
+        (0, 20, 5, False, False),
+        (2, 120, 26, True, False),
+    ],
+    ids=["idle-stage", "all-black", "nearly-black", "idle-stage-requires-red"],
+)
+def test_sparse_frame_verdict(background, highlight, highlighted, require_red, passes):
+    # Each group of seven pixels contributes one luma sample.
+    rgba = (bytes([background] * 3 + [255]) * (7 * (1000 - highlighted))
+            + bytes([highlight] * 3 + [255]) * (7 * highlighted))
+    module = _verdict()
+    stats = module["pixel_stats"](rgba)
+    assert stats["brightFraction"] == pytest.approx(highlighted / 1000)
+    assert stats["redFraction"] == 0
+    assert _passes(module, stats, require_red=require_red) is passes
+
+
+@pytest.mark.parametrize(
+    "stats_change, passes",
+    [
+        ({}, True),
+        ({"meanLuma": 0.99}, False),
+        ({"maxLuma": 31.99}, False),
+        ({"brightFraction": 0.0099}, False),
+    ],
+    ids=["at-all-thresholds", "dim-mean", "dim-peak", "too-few-bright"],
+)
+def test_idle_stage_thresholds(stats_change, passes):
+    stats = dict(meanLuma=1, maxLuma=32, brightFraction=0.01, redFraction=0)
+    assert _passes(_verdict(), {**stats, **stats_change}, require_red=False) is passes
+
+
 def test_browser_verdict_can_require_a_non_black_frame_without_requiring_red(monkeypatch):
     def passes(rgb=(40, 40, 40), **rtc_changes):
         rtc = {"connected": True, "tracks": 1, "video_width": 320, **rtc_changes}

@@ -35,7 +35,7 @@ just docker setup apply
 just docker build -t stream
 
 open_viewer() {
-  local mode=$1 log="$out/$1.log" status
+  local mode=${2:-$1} log="$out/$1.log" status
   # Give the foreground README command a terminal even on a non-interactive runner.
   script -qefc 'just run stream' /dev/null > "$log" 2>&1 &
   session=$!
@@ -43,7 +43,7 @@ open_viewer() {
   echo "Viewer: $url"
   status=$(docker run --rm --network host --label "$label" --entrypoint curl "$viewer_image" \
     -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url")
-  echo "HTTP $status $url" | tee "$out/$mode-http.log"
+  echo "HTTP $status $url" | tee "$out/$1-http.log"
   [[ "$status" == 200 ]]
   kill -0 "$session"
 }
@@ -58,7 +58,11 @@ stop_session() {
   session=
 }
 
-open_viewer normal
+normal_mode=$(python3 script/ci/stream_readme_acceptance.py --normal-launch-mode)
+if [[ "$normal_mode" == normal-busy ]]; then
+  echo "port 5173 busy on host; normal launch expected to fall back"
+fi
+open_viewer normal "$normal_mode"
 docker run --rm --network host --ipc host --label "$label" --user pwuser -w /tmp \
   -e "BASE_URL=$url" -e OUT_DIR=/out -e VISUAL_E2E_REQUIRE_RED=0 \
   -e "PLAYWRIGHT_VERSION=$playwright_version" -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
@@ -68,9 +72,13 @@ docker run --rm --network host --ipc host --label "$label" --user pwuser -w /tmp
     exec node probe.mjs'
 stop_session
 
-listener=$(docker run -d --rm --label "$label" -p 127.0.0.1:5173:5173 \
-  --entrypoint sleep "$viewer_image" infinity)
+if [[ "$normal_mode" != normal-busy ]]; then
+  listener=$(docker run -d --rm --label "$label" -p 127.0.0.1:5173:5173 \
+    --entrypoint sleep "$viewer_image" infinity)
+fi
 open_viewer fallback
-docker rm -f "$listener"
-listener=
+if [[ -n "$listener" ]]; then
+  docker rm -f "$listener"
+  listener=
+fi
 stop_session
