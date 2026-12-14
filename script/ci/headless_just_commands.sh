@@ -7,16 +7,23 @@ project="isaac-readme-just-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 artifacts="$root/artifacts/headless-just-commands"
 scratch=$(mktemp -d "$root/.just-acceptance.XXXXXXXX")
 bundle="$scratch/isaac"
+decoy="cc-${project}-${scratch##*.}"
 started=false
+foreground_pid=''
 http_pid=''
 
 cleanup() {
   local result=$?
+  if [[ -n "$foreground_pid" ]]; then
+    kill -KILL -- "-$foreground_pid" 2>/dev/null || true
+    wait "$foreground_pid" 2>/dev/null || true
+  fi
   if [[ "$started" == true ]]; then
-    (
-      cd "$bundle" || exit
-      just docker stop
-    ) || result=1
+    docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs -r docker rm -f || result=1
+    docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker network rm || result=1
+  fi
+  if [[ -s "$scratch/decoy.cid" ]]; then
+    docker rm -f "$(cat "$scratch/decoy.cid")" || result=1
   fi
   if [[ -n "$http_pid" ]]; then
     kill "$http_pid" 2>/dev/null || true
@@ -42,6 +49,8 @@ export PATH="$scratch/bin:$PATH"
 just setup slug
 just docker setup set --local project.name "$project"
 just docker setup set --local deploy.gpu_mode force
+just docker setup set --local network.mode bridge
+just docker setup set --local network.network_name acceptance
 just docker setup apply
 
 usd=$(sed -n 's|^just run scene \(/isaac-sim/[^ ]*\.usda\)$|\1|p' README.md)
@@ -55,7 +64,84 @@ grep -F "Service 'headless'" "$artifacts/no-container.log" | grep -F 'is not run
 
 just docker build -t headless
 started=true
+status=0
+just docker run -t headless -- bash -c 'exit 7' || status=$?
+[[ "$status" -eq 7 ]]
+
+wait_for_headless() {
+  local deadline=$((SECONDS + 90))
+  while :; do
+    headless=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=headless)
+    [[ -z "$headless" ]] || return 0
+    if ! kill -0 "$foreground_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+      echo 'Foreground run did not bring up the headless service.' >&2
+      return 1
+    fi
+    sleep 0.2
+  done
+}
+
+wait_for_interrupt() {
+  local status=0
+  timeout 60s tail --pid="$foreground_pid" -f /dev/null
+  wait "$foreground_pid" || status=$?
+  foreground_pid=''
+  [[ "$status" -eq 0 || "$status" -eq 130 ]]
+}
+
+# Job control gives each invocation its own process group, as with a terminal Ctrl+C.
+set -m
+just docker run -t headless &
+foreground_pid=$!
+wait_for_headless
+network=$(docker network ls -q --filter "label=com.docker.compose.project=$project")
+[[ -n "$network" ]]
+kill -INT -- "-$foreground_pid"
+wait_for_interrupt
+remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
+[[ -z "$remaining" ]]
+network=$(docker network ls -q --filter "label=com.docker.compose.project=$project")
+[[ -z "$network" ]]
+
+just docker run -t headless --no-rm &
+foreground_pid=$!
+wait_for_headless
+kill -INT -- "-$foreground_pid"
+wait_for_interrupt
+set +m
+remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
+[[ -n "$remaining" && "$remaining" == "$headless" ]]
+
+image=$(docker inspect --format '{{.Image}}' "$headless")
+docker create --cidfile "$scratch/decoy.cid" --name "$decoy" --label "com.docker.compose.project=$project-decoy" "$image"
+just docker stop --prune
+docker container inspect "$decoy" >/dev/null
+remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
+[[ -z "$remaining" ]]
+docker rm "$decoy"
+rm -- "$scratch/decoy.cid"
+
+just docker setup remove --local network.network_name
+just docker setup remove --local network.mode
+just docker setup apply
+just docker start -h >"$artifacts/start-help.log"
+grep -F 'Usage: just docker start' "$artifacts/start-help.log"
+just docker start </dev/null
+just docker start --no-cache </dev/null
 just docker run -t headless -d
+
+status=0
+just docker exec -T -t headless -- bash -c 'exit 7' || status=$?
+[[ "$status" -eq 7 ]]
+script -qec '
+  just docker exec -T -t headless test ! -t 1 &&
+  just docker exec -i -t headless bash -c "test -t 0 && test -t 1"
+' /dev/null </dev/null
+if just docker exec -T -t headless -- --version >"$artifacts/exec-separator.log" 2>&1; then
+  echo 'Expected the container to reject the missing executable --version.' >&2
+  exit 1
+fi
+grep -F 'exec: "--version": executable file not found' "$artifacts/exec-separator.log"
 
 # Serve on the container's loopback so the scene can reach it even on a containerized runner.
 : >"$artifacts/http.log"
@@ -86,7 +172,7 @@ if just run scene "$unreachable_url" >"$artifacts/unreachable.log" 2>&1; then
 fi
 grep -F "open_stage failed for $unreachable_url" "$artifacts/unreachable.log"
 
-just run scene "$usd" --driver test/fixtures/headless_just_driver.py 2>&1 | tee "$artifacts/driver.log"
+timeout -k 30s 5m just run scene "$usd" --driver test/fixtures/headless_just_driver.py 2>&1 | tee "$artifacts/driver.log"
 grep -Fx "[headless_just_driver] usd=$usd" "$artifacts/driver.log"
 
 just docker build -t stream -vv >"$artifacts/build.log" 2>&1

@@ -1,6 +1,6 @@
 # TEST.md
 
-**260 tests** total (bats). Hosted pytest collects **1516 tests**.
+**260 tests** total (bats). Hosted pytest collects **1527 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows pytest line coverage of `framework/isaac_devkit` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -19,10 +19,10 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 | core | 121 | 1227 | 57 | 1405 |
 | gui | 0 | 8 | 1 | 9 |
 | stream | 126 | 65 | 0 | 191 |
-| headless | 13 | 22 | 0 | 35 |
+| headless | 13 | 33 | 0 | 46 |
 | docs | 0 | 194 | 0 | 194 |
 
-The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 22 wiring tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
+The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 33 wiring tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
 
 Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k scene_summary` in the hosted test container to check the single startup line against a stage with two articulation roots and a stage without a default prim. The cases check the USD path, prim counts and timeline state after warm-up.
 
@@ -40,22 +40,42 @@ The core hosted shell startup test applies both configuration layers to a tempor
 
 ## Headless just command acceptance (#834)
 
-The GPU job runs the commands below in a fresh release tree. It checks the missing-container error, playback of the percent-encoded HTTP fixture, the stage-open error for a missing URL, and the USD passed to the custom driver. The stream lifecycle checks `-vv` hook traces and verifies that the viewer shares the run-scoped Compose project label. A failed run uses the plain stop command for cleanup.
+The GPU job runs the commands below in a fresh release tree. It sends SIGINT after the headless service starts on a project-owned bridge and checks that the container and network disappear. With `--no-rm` the container survives. The job then checks that `stop --prune` removes that container and preserves a decoy from another Compose project.
+
+The job restores host networking for the `start`, scene and stream commands. Both run and exec must forward exit code 7. From a pseudo-terminal, the job checks that `-T` disables the container TTY and `-i` enables it. The container runtime must report the missing executable named after `--`.
+
+Scene checks cover the missing-container error, playback of the percent-encoded HTTP fixture, the stage-open error for a missing URL and the USD passed to the custom driver. The driver has a five-minute timeout. The stream lifecycle checks `-vv` hook traces and verifies that the viewer shares the run-scoped Compose project label.
 
 ```bash
 just setup slug
 just docker setup set --local project.name "$project"
 just docker setup set --local deploy.gpu_mode force
+just docker setup set --local network.mode bridge
+just docker setup set --local network.network_name acceptance
 just docker setup apply
 just run scene "$usd"
 just docker build -t headless
+just docker run -t headless -- bash -c 'exit 7'
+just docker run -t headless
+just docker run -t headless --no-rm
+just docker stop --prune
+just docker setup remove --local network.network_name
+just docker setup remove --local network.mode
+just docker setup apply
+just docker start -h
+just docker start </dev/null
+just docker start --no-cache </dev/null
 just docker run -t headless -d
+just docker exec -T -t headless -- bash -c 'exit 7'
+just docker exec -T -t headless test ! -t 1
+just docker exec -i -t headless bash -c "test -t 0 && test -t 1"
+just docker exec -T -t headless -- --version
 just docker exec -T -t headless env PYTHONUNBUFFERED=1 bash -s >"$artifacts/http.log" 2>&1 <<'HTTP' &
 python3 -m http.server --bind 127.0.0.1 --directory test/fixtures/readme-models 0
 HTTP
 just run scene "$remote_url"
 just run scene "$unreachable_url"
-just run scene "$usd" --driver test/fixtures/headless_just_driver.py
+timeout -k 30s 5m just run scene "$usd" --driver test/fixtures/headless_just_driver.py
 just docker build -t stream -vv
 just docker exec -T -t headless python3 - >"$scratch/viewer-port" <<'PY'
 import socket
@@ -66,7 +86,6 @@ with socket.socket() as sock:
 PY
 just docker run -t stream -d -vv
 just docker stop -vv
-just docker stop
 ```
 
 ## Local pre-push timing (#672)
@@ -756,7 +775,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_repo_config.py` | 6 | `core`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. Verifies default EULA acceptance, the absence of telemetry consent from the default environment, and the absence of an SSH port declaration in the Dockerfile. |
 | `test_test_assets.py` | 15 | Checks the Isaac Sim 4.2 Jetbot and NVIDIA cube asset pins, adapter use of the fetch helper, hits, misses, offline errors and unknown names. Interrupted downloads leave the cache empty on both attempts. A corrupt cache triggers one download, and only a replacement with the expected digest takes its place. |
 | `test_headless_smoke_wiring.py` | 7 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. |
-| `test_headless_just_commands_wiring.py` | 15 | `headless`. Checks the literal scene and stream lifecycle commands, runtime evidence, workflow scope and gate, Compose cleanup label, and verbatim command list. |
+| `test_headless_just_commands_wiring.py` | 26 | `headless`. Checks foreground teardown and retention, start variants, exec argument and status forwarding, prune isolation, the driver timeout, scene and stream hook evidence, workflow scope and gate, Compose cleanup label, and verbatim command list. |
 | `test_producer_stage_removed.py` | 25 | `docs`. Checks the retired stream producer across build stages, CI, tracked files and the four workspace guides. |
 
 ## test/integration/ — GPU integration
