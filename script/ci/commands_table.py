@@ -60,7 +60,6 @@ def substantive_hooks():
 
 
 def workflow_lines(lines):
-    """Yield job IDs with their lines, ignoring keys outside the jobs mapping."""
     in_jobs = False
     indent = None
     job = None
