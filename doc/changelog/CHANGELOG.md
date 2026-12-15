@@ -39,6 +39,7 @@
 
 ### Fixed
 
+- 修正 `just run scene --outputs rgb` 因場景中光達的中繼資料有誤而無法輸出影像的問題。現在只在要求光達輸出時驗證光達資料。
 - 修正 `stream-readme-acceptance` 在共用 runner 上偶發的失敗。若啟動前 5173 可用，但 `just run stream` 印出其他埠號，驗收會再次檢查 5173。確認已被占用才接受備用埠，並略過第二次啟動前的 5173 監聽器。新增 3 項回歸測試，stream 基準由 100 增至 103，hosted 總數由 1770 增至 1773（isaac#865）。
 
 ## [1.0.0] - TBD
