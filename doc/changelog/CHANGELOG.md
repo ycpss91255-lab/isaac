@@ -130,7 +130,7 @@
 - Hosted pytest 的覆蓋率與發布徽章現合計 `framework/isaac_devkit` 和 `script/ci` 的 Python 程式碼，門檻維持 80%。新增 54 項 core pytest 測試（含鎖定 `include_namespace_packages = true` 的測試，避免無 `__init__.py` 目錄內的未測腳本被排除在分母外）與 6 項 Bats 測試，驗證 CI 腳本行為及覆蓋率門檻（isaac#860）。`test/check_hosted_core.sh` 的探針 checkout 沒有 `script/ci` 測試，改以 `HOSTED_COVERAGE=off`（僅限 `--group`）略過覆蓋率；完整 hosted 執行仍強制 80%。
 
 - GPU 時間測試移至 `core-gpu-perf`。此工作等待其他 GPU 工作結束後，以 `vram-gb-all` 獨占 GPU，量測 PhysX 與 Newton 的時間軸時脈及暖機後的步進時間。`core-gpu` 執行 54 項功能測試與 UID 矩陣，獨占量測的峰值 3651 MiB 加上 25% 餘裕後採用 8 GiB 級距。兩個工作分別檢查 54 與 3 項收集數下限，結果均納入 `gate`（isaac#849）。
-- test(ci): 補齊指令覆蓋表的 11 項 CI 驗證，涵蓋 README 的 Nova Carter 場景、OmniHub 設定、前景 devel 容器退出後的清理，以及預設測試與子模組清單（Nova Carter 一列只驗證場景載入與 playing，不驗證六種輸出；Nova Carter 與 OmniHub 兩列在 GPU CI 實跑前標為「已接線，待 GPU CI 驗證」）。另新增比對 TEST.md 逐檔數量與 pytest 實際收集數的測試，並修正既有的數量偏差（isaac#832）。
+- test(ci): 補齊指令覆蓋表的 11 項 CI 驗證，涵蓋 README 的 Nova Carter 場景、OmniHub 設定、前景 devel 容器退出後的清理，以及預設測試與子模組清單（Nova Carter 一列驗證 playing、模擬時間遞增、IMU 重力、光達回波、RGB 有內容與 depth 回報無此輸出，另以 nav_only 場景驗證輪子位移；GPU CI 實跑前，Nova Carter 與 OmniHub 兩列曾標為「已接線，待 GPU CI 驗證」，現已實跑）。另新增比對 TEST.md 逐檔數量與 pytest 實際收集數的測試，並修正既有的數量偏差（isaac#832）。
 - PR 與合併佇列略過 15 個 GPU 作業，`gate` 會逐項列出略過原因，並繼續檢查 hosted 作業。推送至 main 或推送版本標籤時，CI 依範圍執行 GPU 作業。完整發布驗證仍要求所有作業成功（isaac#858）。
 
 - 移除追蹤檔案（README、操作指南與範例設定檔除外，另案處理）中對非下游私有 repo 的名稱、連結與 issue 參照，既有歷史條目與 ADR 改為通用說明。場景載入的錯誤訊息改為不指名 repo 的說法，相關斷言同步更新。新增 `test_no_private_repo_links.py`（1 項），掃描追蹤檔案中指向組織 repo 的連結，只允許 isaac、isaac_ros_io 與 base；hosted 基準由 2058 增至 2059，docs 組由 247 增至 248。Git 歷史紀錄仍保留舊名稱。

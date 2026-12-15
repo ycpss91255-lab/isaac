@@ -426,10 +426,13 @@ def test_contributing_explains_recipe_coverage_under_ci_maintenance():
     ), "維護 CI needs a subsection on running CI and updating the command table for new recipes"
 
 
-def test_nova_row_states_it_only_checks_scene_loading_and_ci_needle_lines_match_readme():
+def test_nova_row_states_the_verified_values_and_ci_needle_lines_match_readme():
     rows = {row["cmd"]: row for row in commands()}
     nova, = [row for cmd, row in rows.items() if "nova_carter.usd" in cmd]
-    assert "不驗證六種輸出" in nova["triggers"]
+    assert "不驗證六種輸出" not in nova["triggers"]
+    assert "只驗證場景載入" not in nova["triggers"]
+    for term in ("模擬時間", "IMU", "光達", "RGB", "nav_only", "輪子位移"):
+        assert term in nova["triggers"]
     assert "-vv" in rows["just docker run -t stream -d"]["triggers"]
     script = (ROOT / "script/ci/stream_readme_acceptance.sh").read_text()
     needle = rows["just run stream"]["ci_needle"].removesuffix(" /dev/null")
