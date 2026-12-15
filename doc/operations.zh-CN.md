@@ -73,7 +73,7 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 - 每个 checkout 首次设置时运行 `just setup slug`。如果 guard 检测到共用名称，也会提示运行 `just setup slug`。该命令将镜像与 Compose 项目名称写入 Git 忽略的 `setup.local.toml`。两个名称都由 `isaac-` 加上 checkout 根目录下 `pwd -P` 输出（含末尾换行符）的 SHA-256 前 12 位组成。`./script/checkout_identity.sh isolate` 是该命令的别名。用 `./script/checkout_identity.sh show` 查看解析出的名称，用 `./script/checkout_identity.sh --help` 列出各子命令及其参数。
 - pre build / run / stop hook 会拒绝对共用名称操作。`ISAAC_ALLOW_SHARED_IDENTITY=1` 可以跳过；CI 的 build 步骤就是这样用。
 - `just docker run` 不会重新 build 已存在的 image（base#1552）。pull 新变更后，先 `just docker build -t <stage>` 再 `just docker run -t <stage>`。
-- 磁盘占用：每个会 build 的 checkout 或 worktree 都有自己的 image tag（`<hub>/<slug>:<stage>`）。据 [README](README.zh-CN.md)，固定版本 `6.2.0.1` 的基础镜像在磁盘上约占 31.9 GB。各 checkout 共享已有镜像层，只有新增的层会额外占用空间。删掉 checkout 目录后，image 仍留在 Docker daemon。
+- 磁盘占用：每个会 build 的 checkout 或 worktree 都有自己的 image tag（`<hub>/<slug>:<stage>`）。`docker images` 显示每个 stage tag 名义上至少 31.9 GB，这是 [README](README.zh-CN.md) 记录的 `6.2.0.1` 基础镜像单独占用的磁盘空间。因为有共享层，移除 tag 时实际回收的空间较少，另一个 checkout 只会为未共享的层额外占用空间。删掉 checkout 目录后，image 仍留在 Docker daemon。
 - 删除 checkout 前，先运行 `./script/checkout_identity.sh show`（需要 `.env.generated`），清理时以输出中 `image: <hub>/<slug>:<stage>` 的 slug 为准。如果 checkout 已删除，可用 `docker images` 查询，不要从目录名推测 slug 格式。自定义的 `PROJECT_NAME` 可能与 `<hub>-<slug>` 不同。请在标签输出中找到已删除 checkout 的 image，复制同一行的 project 名称。
 
   ```bash

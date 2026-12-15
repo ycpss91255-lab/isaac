@@ -1,6 +1,6 @@
 # TEST.md
 
-The project owns **216 Bats tests** in `test/bats/smoke/`. An unfiltered `devel-test` build includes **255 Bats tests**, counting 32 vendored `devel-test` cases and 7 vendored `shared` cases. Hosted pytest collects **2290 tests**.
+The project owns **216 Bats tests** in `test/bats/smoke/`. An unfiltered `devel-test` build includes **255 Bats tests**, counting 32 vendored `devel-test` cases and 7 vendored `shared` cases. Hosted pytest collects **2296 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -43,7 +43,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 | gui | 0 | 26 | 2 | 28 |
 | stream | 74 | 129 | 0 | 203 |
 | headless | 13 | 48 | 0 | 61 |
-| docs | 0 | 287 | 0 | 287 |
+| docs | 0 | 293 | 0 | 293 |
 
 The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 48 wiring tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
 
@@ -757,10 +757,10 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_adr_drop_isaac_lab.py` | 3 | `docs`. Checks the replacement backend and URDF owner in ADR-0026, the amendment in ADR-0017 and the archived ROS templates. |
 | `test_adr_layout.py` | 5 | `docs`. Resolves local links in the retained decisions and checks the base-contract link in all four README languages. |
 | `test_no_ros_isaaclab_residue.py` | 8 | `docs` (#475, #576). Checks that the convergence PRD draft is absent and scans tracked text files for its filename stem, excluding the changelog and this test inventory. Checks that the retired Action Graph guide is absent and scans active repository text files for references to it. Checks the no-ROS integration README for ROS and Isaac Lab terms, the image smoke test for the ROS extension, and both UID matrix files for the Lab path variable. |
-| `test_readme_multi_instance.py` | 32 | `docs`. Eight checks per language (isaac#289, isaac#754) cover slug naming and lookup in the first-launch guide, the guard remedy and isolation alias in both guides, the link between the guides, the ADR-0019 link and the removal of historical migration and multi-instance notes, per-instance cache and project guidance, headless ports, and the absence of personal identifiers. |
+| `test_readme_multi_instance.py` | 36 | `docs`. Nine checks per language (isaac#289, isaac#754) cover slug naming and lookup in the first-launch guide, the guard remedy and isolation alias in both guides, the link between the guides, the ADR-0019 link and the removal of historical migration and multi-instance notes, per-instance cache and project guidance, headless ports, and the absence of personal identifiers. |
 | `test_no_ai_attribution.py` | 30 | PR commit checks (isaac#413, isaac#414). Clean commits, ordinary mentions, and human co-author names containing Claude pass. Model names and versions, anthropic.com co-author, author, or committer addresses, generation notices (including Markdown links), and session trailers flag the offending commit SHAs. Coverage includes indentation, mixed case, and versions written without a space (`Claude Sonnet4.5`, `Claude Opus4`, and `Claude-3`). With a stubbed git log, an empty range succeeds and an invalid range reports an error with exit code 2. Omitting both the range and `--stdin` is a usage error. |
 | `test_model_mount_docs.py` | 8 | `docs`. Checks that the model mount section of each README identifies the sample config, its volume entries, `config/config.local.toml`, `models.search_path` and the scene command. |
-| `test_no_private_repo_links.py` | 2 | `docs`. Scans tracked files for links to repositories under the organization and fails on any repository other than isaac, isaac_ros_io and base (including its former name). A second case hashes every word in tracked files and fails when one matches a withheld repository name, so the test source holds only digests. The README files, operations guides, sample setup file and `.base/` are skipped until their own cleanup lands. |
+| `test_no_private_repo_links.py` | 4 | `docs`. Scans tracked files for GitHub links to repositories under the organization and fails on any repository outside the allowlist (isaac, isaac_ros_io, base, its former name template, and omniverse_web_viewer). A second case scans `repository#number` and `organization/repository#number` references with the same allowlist plus the public short names owv, multi_run, IsaacSim and ros1_bridge. Hyphenated names without an organization prefix are skipped so prose such as a hyphenated prefix before an issue number is not flagged. A third case checks the reference pattern on sample text, and a fourth checks that the test source holds no 64-digit hex digests. This file and `.base/` are skipped. |
 | `test_standalone_scripts.py` | 2 | Checks that the retired workspace directory stays absent and tracked Python files contain no references to the retired control extension. |
 | `test_ros_scripts_removed.py` | 11 | Guards against references to retired ROS scripts and the return of cross-container tests, checks the no-ROS integration layout, and verifies the documentation updates. |
 | `test_shell_startup.py` | 1 | `core`. Checks that interactive Bash loads `.bashrc.d` scripts and leaves the retired `swc` function undefined. |

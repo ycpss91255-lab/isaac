@@ -73,7 +73,7 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 - 各 checkout の初回設定では `just setup slug` を実行する。guard が共有名を検出した場合も `just setup slug` の実行を案内する。このコマンドは、イメージ名と Compose プロジェクト名を Git の管理対象外の `setup.local.toml` に保存する。どちらの名前も、checkout のルートでの `pwd -P` の出力（末尾の改行を含む）から求めた SHA-256 の先頭 12 桁に `isaac-` を前置したものになる。`./script/checkout_identity.sh isolate` はこのコマンドのエイリアスである。`./script/checkout_identity.sh show` で実際の名前を、`./script/checkout_identity.sh --help` で各サブコマンドと引数を確認できる。
 - pre build / run / stop hook は共有名のままでは実行を拒否する。`ISAAC_ALLOW_SHARED_IDENTITY=1` で上書きできる（CI の build ステップが使用）。
 - `just docker run` は既存の image を再 build しない（base#1552）。変更を pull したら `just docker run -t <stage>` の前に `just docker build -t <stage>` を実行する。
-- ディスク使用量：build する checkout または worktree ごとに独自の image tag（`<hub>/<slug>:<stage>`）を持つ。[README](README.ja.md) によると、固定バージョン `6.2.0.1` のベースイメージのディスク使用量は約 31.9 GB。各 checkout は既存のレイヤーを共有し、新しいレイヤーの分だけディスク使用量が増える。checkout ディレクトリを削除しても image は Docker daemon に残る。
+- ディスク使用量：build する checkout または worktree ごとに独自の image tag（`<hub>/<slug>:<stage>`）を持つ。`docker images` に表示される stage tag あたりのサイズは名目上、少なくとも 31.9 GB である。これは [README](README.ja.md) が記録する `6.2.0.1` ベースイメージ単体のディスク使用量。共有レイヤーがあるため、tag を削除して実際に回収できる容量はそれより少なく、別の checkout が追加で使うのは共有しないレイヤー分だけ。checkout ディレクトリを削除しても image は Docker daemon に残る。
 - checkout を削除する前に `./script/checkout_identity.sh show` を実行し（`.env.generated` が必要）、後始末には出力の `image: <hub>/<slug>:<stage>` にある slug をそのまま使う。すでに削除した場合は、ディレクトリ名から形式を推測せず、`docker images` で確認する。`PROJECT_NAME` を独自に設定すると `<hub>-<slug>` と異なる場合がある。ラベルの出力から削除済み checkout の image を探し、その行の project 名をコピーする。
 
   ```bash
