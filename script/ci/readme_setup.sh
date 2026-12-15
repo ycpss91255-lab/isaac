@@ -3,12 +3,10 @@ set -euo pipefail
 
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-# Run the commands from the README against a checkout without local overrides.
 mkdir "$scratch/checkout" "$scratch/wget-path"
 git archive HEAD | tar -x -C "$scratch/checkout"
 cd "$scratch/checkout"
 
-# The upstream installer prefers curl when both clients are on PATH.
 for tool in bash wget mkdir mktemp cut uname tar gzip cp chmod dirname sed rm; do
   ln -s "$(command -v "$tool")" "$scratch/wget-path/$tool"
 done

@@ -21,9 +21,6 @@ else
   fi
 fi
 
-# Only the commit and run are pinned: the GPU job may have run in an earlier
-# attempt than the release job (release-only re-run), so the attempt is
-# whatever the artifact attests.
 out=$(mktemp -d)
 gh run download "$run_id" -n stream-visual-e2e -D "$out"
 python3 "${ci_dir}/verify_stream_evidence.py" "$out" --sha "$sha" --run-id "$run_id"

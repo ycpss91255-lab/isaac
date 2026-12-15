@@ -6,10 +6,7 @@ root="$PWD"
 project="isaac-gui-readme-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 sidecar="cc-${project}-xvfb"
 artifacts="$root/artifacts/gui-readme-acceptance"
-# Docker bind mounts must use paths shared by the runner and the host daemon.
 scratch=$(mktemp -d "$root/.gui-readme-acceptance.XXXXXXXX")
-# Setup mounts the nearest *_ws directory at ~/work. Make that the bundle,
-# even when the runner's checkout already lives under another *_ws.
 bundle="$scratch/isaac_ws"
 checkout_configured=false
 sidecar_started=false
@@ -81,7 +78,6 @@ cat > "$scratch/start-xvfb.sh" <<'XVFB'
 set -eu
 apt-get -qq update
 apt-get -qq install -y --no-install-recommends xvfb xauth x11-utils imagemagick
-# Use a FamilyWild cookie so the GUI container can use it under its own hostname.
 touch /tmp/server.auth /tmp/client.auth
 xauth -f /tmp/server.auth add "$DISPLAY" . "$(mcookie)"
 xauth -f /tmp/server.auth nlist "$DISPLAY" | sed 's/^..../ffff/' | xauth -f /tmp/client.auth nmerge -
@@ -106,11 +102,8 @@ bash -c "${desktop[1]}"
 bash -c "${desktop[2]}" > "$artifacts/desktop.log" 2>&1 &
 desktop_pid=$!
 
-# The README launcher is interactive. Wait for its X11 window and release
-# its GPU memory before starting the probe's independent Kit session.
 docker exec "$sidecar" timeout 600 sh -ec '
   until xwininfo -root -tree | grep -qi "Isaac Sim"; do sleep 1; done'
-# Kit maps its window before it has painted the desktop.
 # shellcheck disable=SC2016
 just docker exec -T -t gui timeout 600 sh -ec \
   'until grep -rFq "Isaac Sim Full App is loaded." "$HOME/.nvidia-omniverse/logs/Kit"; do sleep 1; done'
@@ -146,7 +139,6 @@ grep -Fx 'SETUP_GUI_DETECTED=false' .env.generated
 bash -c "${desktop[1]}"
 timeout -k 10 300 bash -c "${desktop[2]}" > "$artifacts/no-display.log" 2>&1 &
 desktop_pid=$!
-# A failed GLFW initialization can leave Kit running without a window.
 while kill -0 "$desktop_pid" 2>/dev/null; do
   sleep 1
   if grep -Fq 'GLFW initialization failed' "$artifacts/no-display.log"; then

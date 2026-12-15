@@ -1,5 +1,3 @@
-"""Check that releases depend on a successful gate covering all upstream jobs."""
-
 import argparse
 import re
 import sys
@@ -23,7 +21,6 @@ def _strip_strings(condition: str) -> str:
 
 
 def _top_level(condition: str) -> tuple[list[str], bool]:
-    """Splits an expression on top-level &&; also reports a top-level ||."""
     factors, current, depth, has_or = [], [], 0, False
     text = _STRING.sub(lambda m: "\0" * len(m.group()), condition)
     index = 0
@@ -144,7 +141,9 @@ def check(workflow: dict) -> list[str]:
 
 def main() -> int:
     """Checks a workflow file and prints each violation."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Check that releases depend on a successful gate covering all upstream jobs.",
+    )
     parser.add_argument(
         "workflow", type=Path, nargs="?",
         default=Path(__file__).resolve().parents[2] / ".github/workflows/main.yaml",

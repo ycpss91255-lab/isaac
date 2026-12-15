@@ -5,7 +5,6 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 root="$PWD"
 project="isaac-readme-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 artifacts="$root/artifacts/headless-readme-acceptance"
-# Docker resolves bind mounts on the host, which shares the runner workspace.
 scratch=$(mktemp -d "$root/.readme-acceptance.XXXXXXXX")
 bundle="$scratch/isaac"
 started=false

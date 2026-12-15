@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Verify a stream visual E2E artifact before publishing a release."""
-
 import argparse
 import importlib.util
 import json
@@ -188,7 +186,9 @@ def verify(directory, sha, run_id, run_attempt=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Verify a stream visual E2E artifact before publishing a release.",
+    )
     parser.add_argument("directory", type=Path)
     parser.add_argument("--sha", required=True)
     parser.add_argument("--run-id", required=True)

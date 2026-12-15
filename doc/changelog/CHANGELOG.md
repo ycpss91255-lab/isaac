@@ -21,6 +21,7 @@
 
 ### Changed
 
+- 清除 `script/` 內給人看的註解與內部腳本的 docstring，保留 shebang 與 shellcheck 等工具指令；行為與測試數不變。原本只斷言註解存在的一行測試條件一併移除。
 - Hosted pytest 的覆蓋率與發布徽章現合計 `framework/isaac_devkit` 和 `script/ci` 的 Python 程式碼，門檻維持 80%。新增 54 項 core pytest 測試（含鎖定 `include_namespace_packages = true` 的測試，避免無 `__init__.py` 目錄內的未測腳本被排除在分母外）與 6 項 Bats 測試，驗證 CI 腳本行為及覆蓋率門檻（isaac#860）。`test/check_hosted_core.sh` 的探針 checkout 沒有 `script/ci` 測試，改以 `HOSTED_COVERAGE=off`（僅限 `--group`）略過覆蓋率；完整 hosted 執行仍強制 80%。
 
 - GPU 時間測試移至 `core-gpu-perf`。此工作等待其他 GPU 工作結束後，以 `vram-gb-all` 獨占 GPU，量測 PhysX 與 Newton 的時間軸時脈及暖機後的步進時間。`core-gpu` 執行 54 項功能測試與 UID 矩陣，獨占量測的峰值 3651 MiB 加上 25% 餘裕後採用 8 GiB 級距。兩個工作分別檢查 54 與 3 項收集數下限，結果均納入 `gate`（isaac#849）。

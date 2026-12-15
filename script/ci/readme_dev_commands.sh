@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Exercise the README development commands on a CPU runner.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -67,7 +66,6 @@ for command in "${commands[@]}"; do
   read -r -a args <<< "$command"
   case "$command" in
     'just docker exec bash -lc true')
-      # Compose expects a terminal for this invocation.
       script -q -e -c "$command" /dev/null < /dev/null
       ;;
     'just test')
@@ -88,7 +86,6 @@ for log in "$scratch/hosted-default.log" "$scratch/hosted.log"; do
   fi
 done
 
-# The hosted suite includes tests that inspect Git-tracked paths.
 git worktree add --quiet --detach "$badge_checkout" HEAD
 (
   cd "$badge_checkout"

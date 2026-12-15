@@ -1,5 +1,3 @@
-"""Observe a README scene and stop it with the same signal as Ctrl+C."""
-
 import argparse
 import json
 import os
@@ -60,7 +58,9 @@ def observe(log, usd, mounted, command=None):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Observe a README scene and stop it with the same signal as Ctrl+C.",
+    )
     parser.add_argument("log", type=Path)
     parser.add_argument("usd")
     parser.add_argument("--mounted", action="store_true")

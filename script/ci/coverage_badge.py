@@ -1,5 +1,3 @@
-"""Render a release badge from the full hosted pytest-cov JSON report."""
-
 import argparse
 import json
 from pathlib import Path
@@ -35,7 +33,9 @@ def write_badge(report: Path, version: str, output: Path) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Render a release badge from the full hosted pytest-cov JSON report.",
+    )
     parser.add_argument("report", type=Path)
     parser.add_argument("version")
     parser.add_argument("output", type=Path)

@@ -75,8 +75,6 @@ grep -F "Service 'headless'" "$artifacts/no-container.log" | grep -F 'is not run
 just docker build -t headless
 started=true
 just docker run -t headless --build -d >"$artifacts/run-build.log" 2>&1
-# ycpss91255-lab/base#1549: --build is a silent no-op without a root build.sh,
-# so skip the test-stage report and check the detached service directly.
 headless=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=headless)
 [[ -n "$headless" ]]
 just docker stop
@@ -106,7 +104,6 @@ wait_for_interrupt() {
   [[ "$status" -eq 0 || "$status" -eq 130 ]]
 }
 
-# Job control gives each invocation its own process group, as with a terminal Ctrl+C.
 set -m
 just docker run -t headless &
 foreground_pid=$!
@@ -134,7 +131,6 @@ if [[ "${ISAAC_CI_DAEMON_PRUNE:-}" == 1 ]]; then
   decoy="cc-${project}-${scratch##*.}"
   orphan_network="cc-${project}-${scratch##*.}-orphan"
   fixture_label="ci.headless-just.fixture=$decoy"
-  # stop --prune is daemon-wide. Its unused-network cutoff is 10 minutes.
   docker network create --label "com.docker.compose.project=$project-orphan" \
     --label "$fixture_label" "$orphan_network"
   network_prunable_at=$((SECONDS + 601))
@@ -142,9 +138,6 @@ if [[ "${ISAAC_CI_DAEMON_PRUNE:-}" == 1 ]]; then
   image=$(docker inspect --format '{{.Image}}' "$headless")
   docker create --cidfile "$scratch/decoy.cid" --name "$decoy" --label "com.docker.compose.project=$project-decoy" "$image"
 
-  # The daemon-wide image prune selects dangling images older than 24 hours.
-  # COPY gives the scratch image a real layer. Load it untagged with an old
-  # creation timestamp so the fixture is eligible without a day-long wait.
   mkdir "$scratch/prune-image"
   touch "$scratch/prune-image/marker"
   printf 'FROM scratch\nCOPY marker /marker\n' >"$scratch/prune-image/Dockerfile"
@@ -200,8 +193,6 @@ wait_for_devel() {
   done
 }
 
-# Keep the attached devel shell open until docker ps observes it. On EOF
-# run.sh brings the project down, so inspecting it after start exits is too late.
 export BUILDKIT_PROGRESS=plain COMPOSE_PROGRESS=plain
 mkfifo "$scratch/start-input"
 exec 3<>"$scratch/start-input"
@@ -255,7 +246,6 @@ if just docker exec -T -t headless -- --version >"$artifacts/exec-separator.log"
 fi
 grep -F 'exec: "--version": executable file not found' "$artifacts/exec-separator.log"
 
-# Serve on the container's loopback so the scene can reach it even on a containerized runner.
 : >"$artifacts/http.log"
 just docker exec -T -t headless env PYTHONUNBUFFERED=1 bash -s >"$artifacts/http.log" 2>&1 <<'HTTP' &
 python3 -m http.server --bind 127.0.0.1 --directory test/fixtures/readme-models 0
@@ -295,7 +285,6 @@ grep -Fx "[headless_just_driver] usd=$usd" "$artifacts/driver.log"
 just docker build -t stream -vv >"$artifacts/build.log" 2>&1
 grep -E '^\++ (bash( -[^ ]+)* |source |\. )?[^ ]*script/hooks/pre/build\.sh( |$)' "$artifacts/build.log"
 
-# The headless service already shares the Docker host network with the viewer.
 just docker exec -T -t headless python3 - >"$scratch/viewer-port" <<'PY'
 import socket
 

@@ -224,7 +224,6 @@ def test_run_build_checks_the_running_headless_service_before_stopping_it():
     assert '>"$artifacts/run-build.log" 2>&1' in step.splitlines()[0]
     running_headless = r"docker ps -q(?=[^()\n]*--filter label=com\.docker\.compose\.service=headless\b)"
     _assert_project_resources(step, running_headless, "-n")
-    assert re.search(r"(?m)^\s*#.*base#1549\b", step)
     assert not re.search(r"(?m)^\s*grep\b.*verification:", source)
     following = source.split(step, 1)[1]
     assert following.startswith("just docker stop\n")

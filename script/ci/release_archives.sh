@@ -11,7 +11,6 @@ trap 'rm -rf -- "$scratch"' EXIT
 bash script/ci/release_archive_tree.sh "$scratch/$archive_name"
 
 tar -czf "$scratch/$archive_name.tar.gz" -C "$scratch" "$archive_name"
-# The script wrappers resolve paths relative to their symlink targets.
 (cd "$scratch" && zip -qry "$archive_name.zip" "$archive_name")
 
 version=$(./.base/dist/script/base/just-version.sh)
