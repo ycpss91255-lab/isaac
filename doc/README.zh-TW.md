@@ -104,7 +104,7 @@ just docker build -t stream
 just run stream
 ```
 
-此流程會啟動 Isaac Sim 和由 `omniverse_web_viewer` 提供的瀏覽器 viewer。請用 Chrome 或 Chromium 開啟 `just run stream` 在 `Viewer:` 後印出的網址。預設為 <http://localhost:5173>。若 5173 已被佔用，網址會顯示 viewer 實際選用的連接埠。
+請使用 Chrome 或 Chromium 開啟 `just run stream` 在 `Viewer:` 後顯示的網址。預設使用主機預設路由網卡的 IPv4 與 TCP 連接埠 5173。瀏覽器用戶端由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供。 主機上的串流指令需要 `iproute2` 與 Python 3.11 以上版本，或裝有 `tomli` 的 Python 3.10。
 
 ## 範例：NVIDIA 官方機器人
 
@@ -144,7 +144,7 @@ cp setup.isaac_sample.toml setup.local.toml
 
 若已有 `setup.local.toml`，請保留現有的映像與專案設定，將範例檔中的所有 `[[volumes]]` 項目合併到檔案中。本機設定檔只要定義了 `[[volumes]]`，base 就會替換整份掛載清單，因此必須保留儲存庫的所有掛載。若有遺漏，`just run` 會印出 `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:`，並逐一列出缺少的掛載。詳見 [base#1669](https://github.com/ycpss91255-lab/base/issues/1669)。
 
-在 `setup.local.toml` 中只需修改模型掛載的 `source = "/path/to/models"` 這一行。將引號內的值換成不含空白的主機絕對路徑，指向 USD 與其 `Payload/` 目錄的共同上層目錄。一次掛載此目錄即可解析相對參照。維持唯讀掛載。在 `config/isaac/config.local.toml` 的 `models.search_path` 中，依搜尋順序列出容器內的絕對路徑。例如容器使用者為 `user` 時，範例的掛載點是 `/home/<user>/models`。
+在 `setup.local.toml` 中只需修改模型掛載的 `source = "/path/to/models"` 這一行。將引號內的值換成不含空白的主機絕對路徑，指向 USD 與其 `Payload/` 目錄的共同上層目錄。一次掛載此目錄即可解析相對參照。維持唯讀掛載。在 `config/config.local.toml` 的 `models.search_path` 中，依搜尋順序列出容器內的絕對路徑。例如容器使用者為 `user` 時，範例的掛載點是 `/home/<user>/models`。
 
 將下方的 `my robot.usd` 換成模型相對於掛載目錄的路徑。日後若主機路徑變更，請修改同一行 `source`，執行 `just docker setup apply`，再重新啟動工作階段。
 
@@ -163,15 +163,23 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ## 設定
 
-`gui`、`headless` 和 `stream` 三個 stage 都會讀取 `config/isaac/config.toml`。只將要修改的鍵寫入 `config/isaac/config.local.toml`。單次執行可用 `just run scene robot.usd --config experiment.toml`，也可在 driver 的環境中設定 `ISAAC_CONFIG=experiment.toml`。指定的檔案會取代本機覆蓋檔，命令列選項優先，相對設定檔路徑從儲存庫根目錄起算。
+Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，請將需要修改的鍵寫入 Git 忽略的 `config/config.local.toml`。六個 `stream.*` 設定用於 stream 階段，物理引擎、模型與 Kit 設定適用於 gui、headless 與 stream。 自行建立的覆寫檔（例如 `config/lab.local.toml`、`config/config.lab.toml`）同樣被 Git 忽略；`config/config.toml` 維持追蹤。`public_ip` 的 `auto` 只接受小寫。
+
+單次執行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。優先順序為命令列、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 檔的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 會將它傳入容器。指定的檔案取代 `config/config.local.toml`，可只列出要修改的鍵。相對路徑從儲存庫根目錄起算。覆寫檔若為空白或只有註解，會沿用所有預設值，檔名仍會列在 `[config] read:` 這一行。載入時會印出讀取的檔名，指定檔不存在或內容錯誤時會結束並回報錯誤。
 
 | 設定鍵 | 預設值 | 用途 |
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | 啟動時選擇物理引擎，可設為 `newton` 或 `physx`。 |
 | `models.search_path` | `["models"]` | 載入場景 YAML 時依序搜尋這些目錄。相對路徑從儲存庫根目錄起算，絕對路徑指向容器內的目錄。 |
 | `kit.extra_args` | `[]` | 每個字串會作為一個 Kit 參數傳入，字串內的空白會保留。 |
+| `stream.public_ip` | `"auto"` | Kit 與檢視器使用的位址。啟動時 `auto` 會選用預設路由網卡的 IPv4，也可指定 IPv4 或主機名稱。 |
+| `stream.serve_port` | `5173` | 瀏覽器檢視器的 HTTP 連接埠（TCP）。 |
+| `stream.signal_port` | `49100` | WebRTC 信令連接埠（TCP）。 |
+| `stream.media_port` | `47998` | WebRTC 媒體連接埠（UDP）。 |
+| `stream.ui` | `"ui"` | `ui` 顯示完整介面，`scene` 只顯示場景。 |
+| `stream.startup_timeout_s` | `60` | 等待檢視器開始監聽的秒數，須為正整數。 |
 
-每個不存在的搜尋目錄都會讓載入器在標準錯誤輸出寫出 `[config] warning: models.search_path entry <entry> does not exist`，然後繼續載入。
+執行 `just stream check` 或 `just stream check --config lab.toml` 可查看區網 IP、設定、連接埠使用者與建議的可用埠，不會寫入檔案。連接埠須為 1 到 65535 的整數。若已被占用，可在占用埠的 checkout 執行 `just docker stop`，或修改目前覆寫檔中提示的鍵後重試。模型搜尋目錄不存在時 Isaac 會回報錯誤。Isaac 覆寫範例如下。
 
 ```toml
 [physics]
@@ -210,7 +218,7 @@ just test hosted
 
 `docs-base-commands` CPU 作業在暫存的 isaac 複本驗證隨專案提供的 base 指令，包括修改設定、取消 TUI 及從範本建立本地指令模組。
 
-GPU CI 執行 `just run stream`，確認印出的檢視器網址回傳 HTTP 200，且瀏覽器收到非全黑的影格。接著占用連接埠 5173 再次啟動，確認備用網址也回傳 HTTP 200。每次啟動後都會執行 `just docker stop`，確認檢視器與串流容器都已移除。
+GPU CI 選取可用埠，透過暫存覆寫檔執行 `just run stream --config`，確認印出的網址回傳 HTTP 200、瀏覽器收到非全黑影格，並驗證 `just docker stop` 會清除容器。
 
 [測試與 GPU 驗證](test/TEST.md) · [使用者指令與 CI 覆蓋](test/COMMANDS.md) · [維運與 driver 參考](operations.zh-TW.md)
 

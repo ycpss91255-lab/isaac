@@ -29,6 +29,7 @@ cleanup() {
     cp "${env_backup}" .env.generated || status=1
     rm -f "${env_backup}"
   fi
+  [[ -z "${stream_config:-}" ]] || rm -f "${stream_config}"
   exit "${status}"
 }
 
@@ -42,10 +43,9 @@ printf '{"sha":"%s","run_id":"%s","run_attempt":"%s"}\n' \
   "${GITHUB_SHA:?}" "${GITHUB_RUN_ID}" "${GITHUB_RUN_ATTEMPT}" > "${out}/attestation.json"
 chmod a+rwx "${out}"
 ports="$(smoke_host_run -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
-  -e ISAAC_SIGNAL_PORT -e ISAAC_MEDIA_PORT -e ISAAC_API_PORT -e SERVE_PORT \
   -v "${source_dir}:/probe:ro" --entrypoint python3 "${viewer_image}" /probe/ports.py)"
-read -r signal media api serve <<< "${ports}"
-echo "Starting ${project} with signal=${signal} media=${media} api=${api} viewer=${serve}"
+read -r signal media serve <<< "${ports}"
+echo "Starting ${project} with signal=${signal} media=${media} viewer=${serve}"
 trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
@@ -54,14 +54,15 @@ env_backup="$(mktemp)"
 cp .env.generated "${env_backup}"
 sed -i "s|^PROJECT_NAME=.*|PROJECT_NAME=${project}|" .env.generated
 
-ISAAC_SKIP_STREAM_POST_RUN=1 ./script/run.sh -t stream -d
+stream_config=$(mktemp .stream-visual.XXXXXXXX.toml)
+write_stream_override "$stream_config" "$signal" "$media" "$serve"
+ISAAC_CONFIG="$stream_config" ISAAC_SKIP_STREAM_POST_RUN=1 ./script/run.sh -t stream -d
 cid="$(compose ps -q stream)"
 [[ -n "${cid}" ]] || { echo "Stream container missing" >&2; exit 1; }
 docker cp "${source_dir}/scene/min_scene.py" "${cid}:/tmp/min_scene.py"
-docker exec -d -e "ISAAC_SIGNAL_PORT=${signal}" -e "ISAAC_MEDIA_PORT=${media}" \
-  -e "ISAAC_API_PORT=${api}" "${cid}" sh -c 'exec "$@" > "$0" 2>&1' \
+docker exec -d "${cid}" sh -c 'exec "$@" > "$0" 2>&1' \
   "/isaac-sim/kit/logs/${log_name}" /usr/local/bin/runheadless-host-config.sh \
-  --exec /tmp/min_scene.py
+  --config "$stream_config" --exec /tmp/min_scene.py
 smoke_wait_for "${kit_log}" "${SMOKE_TIMEOUT:-600}" "${SMOKE_POLL:-5}" \
   'Started primary stream server' 'App is loaded.' '[SBF] scene ready'
 

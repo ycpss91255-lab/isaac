@@ -99,6 +99,7 @@ RUN apt-get update && \
         wget \
         python3 \
         python3-pip \
+        iproute2 \
         python3-tomli \
         && \
     apt-get clean && \
@@ -122,7 +123,6 @@ COPY --chown="${USER}":"${GROUP}" --chmod=0755 "${CONFIG_SRC}" "${CONFIG_DIR}"
 RUN mkdir -p /isaac-sim/extsUser /isaac-sim/kit/exts /isaac-sim/kit/extsPhysics
 
 COPY --chmod=0755 script/runheadless-host-config.sh /usr/local/bin/runheadless-host-config.sh
-COPY --chmod=0755 script/host_yaml.sh /usr/local/lib/host_yaml.sh
 
 USER "${USER}"
 
@@ -143,7 +143,8 @@ RUN mkdir -p "${HOME}/.cache" "${HOME}/.nv" && \
 WORKDIR "${HOME}/work"
 
 COPY framework/isaac_devkit/*.py ./framework/isaac_devkit/
-COPY config/isaac/config.toml ./config/isaac/config.toml
+COPY models/.gitkeep ./models/.gitkeep
+COPY config/config.toml ./config/config.toml
 ENV PYTHONPATH="${HOME}/work/framework"
 
 HEALTHCHECK NONE
@@ -193,7 +194,6 @@ COPY setup.toml CONTRIBUTING.md /lint/
 COPY .github/pull_request_template.md /lint/.github/
 COPY .github/workflows/ /smoke_test/workflows/
 COPY test/unit/pytest/gpu_pin.py /smoke_test/gpu_pin.py
-COPY script/host_yaml.sh /smoke_test/host_yaml.sh
 COPY script/ci/stream_smoke_lib.sh /smoke_test/stream_smoke_lib.sh
 COPY --chmod=0755 script/ci/stream_smoke.sh /smoke_test/stream_smoke.sh
 COPY --chmod=0755 script/ci/headless_smoke.sh /smoke_test/headless_smoke.sh
@@ -229,15 +229,13 @@ FROM devel AS gui
 RUN sudo mv /isaac-sim/isaac-sim.sh /isaac-sim/isaac-sim-desktop.sh
 COPY --chmod=0755 script/run-gui-config.sh /isaac-sim/isaac-sim.sh
 
-ENV ISAAC_LIVESTREAM=0
 CMD ["sleep", "infinity"]
 
 FROM devel AS headless
 
-ENV ISAAC_LIVESTREAM=0
 CMD ["sleep", "infinity"]
 
 FROM devel AS stream
 
-ENV ISAAC_LIVESTREAM=2
+ENV ISAAC_STAGE=stream
 CMD ["sleep", "infinity"]

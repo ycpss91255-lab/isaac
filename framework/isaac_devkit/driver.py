@@ -2,13 +2,11 @@ from __future__ import annotations
 
 import importlib
 import os
-import re
 import signal
-import subprocess
 import sys
 import traceback
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 
 from isaac_devkit.scene import _is_remote_uri
 
@@ -37,40 +35,6 @@ def load_io_plugin(spec: str):
     return func
 
 
-def parse_livestream_env(env_value: Optional[str]) -> Dict[str, Any]:
-    config, experience = parse_livestream_simulation_app(env_value)
-    if experience is not None:
-        config["extra_args"].extend(["--enable", "omni.kit.livestream.app"])
-    if env_value == "2":
-        config["renderer"] = "RaytracedLighting"
-    return config
-
-
-def _host_setting(name: str) -> Optional[str]:
-    if name in os.environ:
-        return os.environ[name]
-    path = (
-        os.environ.get("ISAAC_PORTS_ENV_FILE") or "/etc/isaac/livestream-ports.env"
-    )
-    try:
-        with open(path, encoding="utf-8") as settings:
-            for line in settings:
-                if line.startswith(f"{name}="):
-                    return line.rstrip("\n").partition("=")[2]
-    except FileNotFoundError:
-        pass
-    return None
-
-
-def resolve_stream_hide_ui() -> bool:
-    value = _host_setting("ISAAC_STREAM_UI")
-    if value in (None, "", "scene"):
-        return True
-    if value == "ui":
-        return False
-    raise ValueError(f"invalid ISAAC_STREAM_UI {value!r} (expected scene, ui)")
-
-
 def resolve_physics_engine() -> str:
     from isaac_devkit.config import load_config
 
@@ -95,58 +59,15 @@ def verify_active_physics_engine(configured: str, active: str) -> None:
         )
 
 
-def parse_livestream_simulation_app(
-    env_value: Optional[str], *, extra_args: Optional[list[str]] = None,
-) -> tuple[Dict[str, Any], Optional[str]]:
-    if env_value not in (None, "", "0", "1", "2"):
-        raise ValueError(
-            f"unsupported ISAAC_LIVESTREAM value {env_value!r}; "
-            "expected one of '', '0', '1', '2'"
-        )
-    config: Dict[str, Any] = {"headless": True}
-    if env_value in ("1", "2"):
-        config["hide_ui"] = resolve_stream_hide_ui()
-        args = extra_args or []
-        config["extra_args"] = args + livestream_public_endpoint_args(
-            env_value, user_args=args
-        )
+def parse_livestream_simulation_app(settings, *, extra_args):
+    from isaac_devkit.stream import stream_kit_args
+
+    config = {"headless": True, "extra_args": extra_args}
+    if os.environ.get("ISAAC_STAGE") == "stream":
+        config["hide_ui"] = settings.stream_ui == "scene"
+        config["extra_args"] = stream_kit_args(settings) + extra_args
         return config, "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
-    if extra_args is not None:
-        config["extra_args"] = extra_args
     return config, None
-
-
-def livestream_public_endpoint_args(
-    env_value: Optional[str], environ=None, host_yaml_file=None, user_args=()
-) -> list[str]:
-    endpoint = "--/exts/omni.kit.livestream.app/primaryStream/publicIp"
-    legacy_endpoint = "--/app/livestream/publicEndpointAddress"
-    if env_value not in ("1", "2") or any(
-        arg.partition("=")[0] in (endpoint, legacy_endpoint) for arg in user_args
-    ):
-        return []
-
-    env = os.environ if environ is None else environ
-    public_ip = env.get("PUBLIC_IP")
-    if not public_ip:
-        path = Path(host_yaml_file or env.get("HOST_YAML_FILE") or "/etc/host.yaml")
-        if not path.is_file():
-            return []
-        library = env.get("HOST_YAML_LIB") or "/usr/local/lib/host_yaml.sh"
-        result = subprocess.run(
-            ["bash", "-c", '. "$1" && resolve_public_ip "$2"', "bash", library, path],
-            env=env,
-            stdout=subprocess.PIPE,
-            text=True,
-        )
-        if result.returncode:
-            raise ValueError(
-                f"Could not resolve public_ip from {path} (exit {result.returncode})"
-            )
-        public_ip = result.stdout.strip()
-    elif not re.fullmatch(r"[A-Za-z0-9.-]+", public_ip):
-        raise ValueError(f"Invalid PUBLIC_IP value {public_ip!r} (expected A-Za-z0-9.-)")
-    return [f"{endpoint}={public_ip}"] if public_ip else []
 
 
 def boot_extension_kit_args(extensions) -> list:
@@ -253,10 +174,9 @@ class IsaacDriver:
             self._run_with_settings(load_config())
 
     def _run_with_settings(self, settings) -> None:
-        livestream = os.environ.get("ISAAC_LIVESTREAM")
         engine = settings.physics_engine
         config, experience = parse_livestream_simulation_app(
-            livestream,
+            settings,
             extra_args=(
                 boot_extension_kit_args(self.BOOT_EXTENSIONS)
                 + physics_engine_kit_args(engine)

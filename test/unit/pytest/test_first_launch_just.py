@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -51,21 +52,18 @@ def test_run_stream_targets_generated_project_then_launches_kit(checkout):
     (checkout / ".env.generated").write_text(
         "IMAGE_NAME=other-image\nPROJECT_NAME=custom-project\n", encoding="utf-8",
     )
+    shutil.copytree(ROOT / "framework", checkout / "framework")
+    shutil.copytree(ROOT / "config", checkout / "config", ignore=shutil.ignore_patterns("config.local.toml"))
+    (checkout / "config/config.local.toml").write_text('[stream]\npublic_ip="lab.example"')
     for verb in ("run", "exec"):
         wrapper = checkout / "script" / f"{verb}.sh"
         wrapper.write_text(
-            '#!/bin/sh\nprintf "%s\\n" "${0##*/}" "$@" "${ISAAC_STREAM_CONTAINER:-}" >> calls\n',
+            '#!/bin/sh\nprintf "%s\\n" "${0##*/}" "$@" >> calls\n',
             encoding="utf-8",
         )
         wrapper.chmod(0o755)
     subprocess.run(["just", "run", "stream"], cwd=checkout, check=True)
     calls = (checkout / "calls").read_text(encoding="utf-8").splitlines()
-    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
-    launcher = re.search(
-        r"^COPY (?:--\S+ )*script/runheadless-host-config.sh (\S+)$", dockerfile, re.MULTILINE,
-    )
-    assert launcher
-    assert calls == [
-        "run.sh", "-t", "stream", "-d", "custom-project-stream-1",
-        "exec.sh", "-t", "stream", launcher[1], "",
-    ]
+    assert calls[:-1] == ["run.sh", "-t", "stream", "-d", "exec.sh", "-t", "stream",
+                         "python3", "-m", "isaac_devkit.launch_kit", "--resolved-stream"]
+    assert json.loads(calls[-1])["stream_public_ip"] == "lab.example"

@@ -10,6 +10,11 @@ smoke_host_run() {
   docker run --rm --network host "$@"
 }
 
+write_stream_override() {
+  printf '[stream]\npublic_ip = "localhost"\nsignal_port = %s\nmedia_port = %s\nserve_port = %s\n' \
+    "$2" "$3" "$4" > "$1"
+}
+
 smoke_host_http_ok() {
   smoke_host_run --entrypoint curl "${SMOKE_PROBE_IMAGE:-${viewer_image:?}}" \
     -fsS --max-time 2 "${1:?missing url}" >/dev/null

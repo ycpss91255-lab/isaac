@@ -295,7 +295,8 @@ with socket.socket() as sock:
     print(sock.getsockname()[1])
 PY
 read -r serve_port <"$scratch/viewer-port"
-printf 'livestream:\n  ports:\n    serve: %s\n' "$serve_port" >config/host.yaml
+printf '[stream]\nserve_port = %s\n' "$serve_port" >"$runtime"
+export ISAAC_CONFIG="$runtime"
 
 just docker run -t stream -d -vv >"$artifacts/run.log" 2>&1
 grep -E '^\++ (bash( -[^ ]+)* |source |\. )?[^ ]*script/hooks/pre/run\.sh( |$)' "$artifacts/run.log"

@@ -21,7 +21,6 @@ SUBPROC_TIMEOUT_SEC = 240
 
 def _run(plugin):
     env = {k: v for k, v in os.environ.items() if k != "ISAAC_IO_PLUGIN"}
-    env.setdefault("ISAAC_LIVESTREAM", "0")
     env["PYTHONPATH"] = os.pathsep.join(
         [str(HERE)] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
     )

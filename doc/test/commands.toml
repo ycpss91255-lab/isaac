@@ -98,15 +98,21 @@ base_ci = "base#3015"
 [[command]]
 cmd = "just docker run -t stream -d"
 provider = "base"
-triggers = "script/hooks/pre/run.sh、Dockerfile stage stream、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer（CI 實跑帶 -vv）"
+triggers = "script/hooks/pre/run.sh、Dockerfile stage stream、script/hooks/post/run.sh、config/config.toml 與 WebRTC viewer（CI 實跑帶 -vv）"
 base_ci = "base#3015"
 ci_needle = "just docker run -t stream -d -vv"
 
 [[command]]
 cmd = "just run stream"
 provider = "isaac"
-triggers = "script/local/run/justfile.run、script/hooks/pre/run.sh、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer"
-ci_needle = "just run stream' /dev/null"
+triggers = "script/local/run/justfile.run、script/hooks/pre/run.sh、script/hooks/post/run.sh、config/config.toml 與 WebRTC viewer"
+ci_needle = """just run stream --config "$stream_config"' /dev/null"""
+
+[[command]]
+cmd = "just stream check"
+provider = "isaac"
+triggers = "讀取 config/config.toml 與選用的覆寫檔，檢查區網 IP 與 TCP/UDP 連接埠"
+ci_needle = 'just stream check --config "$stream_config"'
 
 [[command]]
 cmd = "just docker stop"

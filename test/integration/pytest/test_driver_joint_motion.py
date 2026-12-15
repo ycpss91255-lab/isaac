@@ -27,7 +27,6 @@ def driver_run(request, tmp_path_factory):
          "--robot-usd", str(fetch_test_asset("jetbot"))],
         env={
             **os.environ,
-            "ISAAC_LIVESTREAM": "0",
             "ISAAC_IO_PLUGIN": "",
             "ISAAC_CONFIG": str(config),
         },

@@ -26,7 +26,7 @@ GROUND_ENVIRONMENT = {
 
 @pytest.fixture
 def model_search_path(tmp_path, runtime_config):
-    directory = tmp_path / "config/isaac"
+    directory = tmp_path / "config"
     directory.mkdir(parents=True)
     defaults = Path(__file__).resolve().parents[2] / "fixtures/config/defaults.toml"
     shutil.copyfile(defaults, directory / "config.toml")
@@ -227,9 +227,8 @@ class TestModelPathSearch:
         model_search_path("mounted assets")
         assert scene_builder.resolve_model_path("bot.usd", tmp_path) == model
 
-    def test_empty_search_path_ignores_legacy_env(self, tmp_path, monkeypatch, model_search_path):
+    def test_empty_search_path(self, tmp_path, model_search_path):
         (tmp_path / "bot.usd").touch()
-        monkeypatch.setenv("MODEL_PATH", str(tmp_path))
         model_search_path()
         with pytest.raises(FileNotFoundError, match="bot.usd"):
             scene_builder.resolve_model_path("bot.usd", tmp_path)

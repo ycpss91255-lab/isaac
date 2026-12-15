@@ -1,5 +1,4 @@
 import importlib
-import ipaddress
 import itertools
 import json
 import os
@@ -12,7 +11,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-import yaml
 
 pytestmark = pytest.mark.core
 
@@ -23,22 +21,8 @@ sys.path.insert(0, str(REPO_ROOT / "framework"))
 driver = importlib.import_module("isaac_devkit.driver")
 
 ENGINE_SETTING = "--/exts/isaacsim.core.simulation_manager/default_engine="
+LAN_IP = ".".join(("192", "0", "2", "1"))
 NEWTON_EXTENSION = "isaacsim.physics.newton"
-
-
-@pytest.fixture
-def handoff(tmp_path, monkeypatch):
-    path = tmp_path / "livestream-ports.env"
-    monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(path))
-    monkeypatch.delenv("ISAAC_PHYSICS_ENGINE", raising=False)
-    return path
-
-
-def test_host_sample_leaves_stream_and_engine_at_defaults():
-    example = REPO_ROOT / "script/host.yaml.example"
-    config = yaml.safe_load(example.read_text(encoding="utf-8"))
-    assert set(config) == {"network"}
-    assert ipaddress.IPv4Address(config["network"]["public_ip"]).is_loopback
 
 
 @pytest.mark.parametrize("engine", ["physx", "newton"])
@@ -49,16 +33,6 @@ def test_physics_engine_kit_args(engine):
         assert args[index:index + 2] == ["--enable", NEWTON_EXTENSION]
         del args[index:index + 2]
     assert args == [ENGINE_SETTING + engine]
-
-
-@pytest.mark.parametrize("source", ["environment", "handoff"])
-def test_engine_ignores_legacy_source(handoff, monkeypatch, runtime_config, source):
-    runtime_config(engine="newton")
-    if source == "environment":
-        monkeypatch.setenv("ISAAC_PHYSICS_ENGINE", "physx")
-    else:
-        handoff.write_text("ISAAC_PHYSICS_ENGINE=physx\n")
-    assert driver.resolve_physics_engine() == "newton"
 
 
 def test_invalid_engine_argument_lists_choices():
@@ -95,7 +69,8 @@ def test_standalone_smoke_engine_at_boot(runtime_config, monkeypatch, engine):
         raise BootReached
 
     runtime_config(engine=engine)
-    monkeypatch.setenv("ISAAC_STREAM_UI", "scene")
+    monkeypatch.setenv("ISAAC_STAGE", "stream")
+    monkeypatch.setattr("isaac_devkit.stream.lan_ip", lambda: LAN_IP)
     monkeypatch.syspath_prepend(str(SCRIPT_DIR))
     monkeypatch.setitem(sys.modules, "isaacsim", SimpleNamespace(SimulationApp=capture_launch))
     with pytest.raises(BootReached):
@@ -132,7 +107,8 @@ def test_standalone_smoke_verifies_active_engine(runtime_config, monkeypatch, co
         return SimpleNamespace()
 
     runtime_config(engine=configured)
-    monkeypatch.setenv("ISAAC_STREAM_UI", "scene")
+    monkeypatch.setenv("ISAAC_STAGE", "stream")
+    monkeypatch.setattr("isaac_devkit.stream.lan_ip", lambda: LAN_IP)
     monkeypatch.setattr(driver, "verify_active_physics_engine", verify)
     monkeypatch.setitem(sys.modules, "isaacsim", SimpleNamespace(SimulationApp=launch))
     monkeypatch.setitem(sys.modules, "pxr", SimpleNamespace(Gf=None, UsdGeom=None, UsdLux=None))
@@ -169,5 +145,5 @@ def test_kit_launcher_executes_configured_argv(tmp_path, engine, engine_args):
     assert json.loads(result.stdout) == [
         "--built-in", *engine_args, *tokens, "my scene.usd", "--verbose",
     ]
-    base = REPO_ROOT / "config/isaac/config.toml"
+    base = REPO_ROOT / "config/config.toml"
     assert f"[config] read: {base}, {selected}" in result.stderr.splitlines()
