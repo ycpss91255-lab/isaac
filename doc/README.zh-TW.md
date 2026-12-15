@@ -163,24 +163,21 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ## 設定
 
-Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，請將需要修改的鍵寫入 Git 忽略的 `config/config.local.toml`。六個 `stream.*` 設定用於 stream 階段，物理引擎、模型與 Kit 設定適用於 gui、headless 與 stream。 自行建立的覆寫檔（例如 `config/lab.local.toml`、`config/config.lab.toml`）同樣被 Git 忽略；`config/config.toml` 維持追蹤。`public_ip` 的 `auto` 只接受小寫。
+### 使用預設值啟動
 
-單次執行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。優先順序為命令列、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 檔的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 會將它傳入容器。指定的檔案取代 `config/config.local.toml`，可只列出要修改的鍵。相對路徑從儲存庫根目錄起算。載入時會印出讀取的檔名，指定檔不存在或內容錯誤時會結束並回報錯誤。
+直接啟動 Isaac，無須建立設定檔。Isaac 與檢視器使用 `config/config.toml` 的預設值。請勿修改這個由 Git 追蹤的檔案。要變更設定，請建立 `config/config.local.toml`。Git 會忽略此檔，以及你在 `config/` 下建立的 `config.*.toml` 和 `*.local.toml` 檔案。
 
-| 設定鍵 | 預設值 | 用途 |
-| --- | --- | --- |
-| `physics.engine` | `"newton"` | 啟動時選擇物理引擎，可設為 `newton` 或 `physx`。 |
-| `models.search_path` | `["models"]` | 載入場景 YAML 時依序搜尋這些目錄。相對路徑從儲存庫根目錄起算，絕對路徑指向容器內的目錄。 |
-| `io.plugin` | `""` | 在 gui、headless 或 stream 階段使用 `IsaacDriver.run` 時，driver 會在播放前呼叫外掛。空字串表示停用。 |
-| `kit.extra_args` | `[]` | 每個字串會作為一個 Kit 參數傳入，字串內的空白會保留。 |
-| `stream.public_ip` | `"auto"` | Kit 與檢視器使用的位址。啟動時 `auto` 會選用預設路由網卡的 IPv4，也可指定 IPv4 或主機名稱。 |
-| `stream.serve_port` | `5173` | 瀏覽器檢視器的 HTTP 連接埠（TCP）。 |
-| `stream.signal_port` | `49100` | WebRTC 信令連接埠（TCP）。 |
-| `stream.media_port` | `47998` | WebRTC 媒體連接埠（UDP）。 |
-| `stream.ui` | `"ui"` | `ui` 顯示完整介面，`scene` 只顯示場景。 |
-| `stream.startup_timeout_s` | `60` | 等待檢視器開始監聽的秒數，須為正整數。 |
+物理引擎、模型與 Kit 設定適用於 gui、headless 與 stream 階段。
 
-執行 `just stream check` 或 `just stream check --config lab.toml` 可查看區網 IP、設定、連接埠使用者與建議的可用埠，不會寫入檔案。連接埠須為 1 到 65535 的整數。若已被占用，可在占用埠的 checkout 執行 `just docker stop`，或修改目前覆寫檔中提示的鍵後重試。模型搜尋目錄不存在時 Isaac 會回報錯誤。Isaac 覆寫範例如下。
+| 設定鍵 | 預設值 | 可用值 | 說明 |
+| --- | --- | --- | --- |
+| `physics.engine` | `"newton"` | `newton` 或 `physx` | 選擇啟動時使用的物理引擎。 |
+
+| 設定鍵 | 預設值 | 可用值 | 說明 |
+| --- | --- | --- | --- |
+| `models.search_path` | `["models"]` | 由非空字串組成的清單 | 載入場景 YAML 時依序搜尋這些目錄。相對路徑從儲存庫根目錄起算，絕對路徑指向容器內的目錄。目錄不存在時會回報錯誤。 |
+
+`config/config.local.toml` 範例，每個區段各覆寫一項。
 
 ```toml
 [physics]
@@ -189,12 +186,67 @@ engine = "physx"
 [models]
 search_path = ["/home/<user>/models", "models"]
 
+[stream]
+serve_port = 5174
+
 [io]
 plugin = ""
 
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
+
+### 變更連接埠或 IP 位址
+
+在 `[stream]` 設定 stream 階段使用的串流參數。
+
+| 設定鍵 | 預設值 | 可用值 | 說明 |
+| --- | --- | --- | --- |
+| `stream.public_ip` | `"auto"` | 小寫 `auto`、IPv4 位址或主機名稱 | Kit 與檢視器使用的位址。啟動時，`auto` 會選用預設路由網路介面的 IPv4 位址。 |
+| `stream.serve_port` | `5173` | 1 到 65535 的整數 | 瀏覽器檢視器的 HTTP 連接埠（TCP）。 |
+| `stream.signal_port` | `49100` | 1 到 65535 的整數 | WebRTC 信令連接埠（TCP）。 |
+| `stream.media_port` | `47998` | 1 到 65535 的整數 | WebRTC 媒體連接埠（UDP）。 |
+| `stream.ui` | `"ui"` | `ui` 或 `scene` | `ui` 顯示完整介面，`scene` 只顯示場景。 |
+| `stream.startup_timeout_s` | `60` | 正整數 | 等待檢視器開始監聽的秒數。 |
+
+連接埠被占用時，啟動程序會停止，並列出占用者（無法辨識時顯示 `unknown`）及要修改的設定鍵。執行 `just stream check` 查看區網 IP、設定、連接埠占用者與建議的可用埠。此指令不會寫入檔案。將建議的埠號填入 `config/config.local.toml` 中對應的設定鍵，再重新啟動。例如，若檢視器的 HTTP 連接埠建議使用 5174，請在 `[stream]` 設定 `serve_port = 5174`（範例見第一小節）。
+
+若其他工作目錄的容器占用該埠，可在該目錄執行 `just docker stop`。
+
+若 `config/host.yaml` 存在，載入程式會回報錯誤並結束，錯誤訊息會提示如何遷移設定。請將舊設定移至 `config/config.local.toml` 的 `[stream]`。
+
+- 將 `network.public_ip` 移至 `stream.public_ip`。
+- 將 `livestream.ports.serve`、`livestream.ports.signal`、`livestream.ports.media` 依序改為 `serve_port`、`signal_port`、`media_port`。
+- 將 `livestream.ui` 改為 `ui`。`livestream.ports.api` 已移除，請略過此鍵。
+- 若要調整檢視器的啟動逾時，請設定新增的 `startup_timeout_s`。
+
+遷移完成後，請移走舊檔。
+
+### 切換設定檔
+
+單次啟動可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。載入程式依下列優先順序選擇覆寫檔。
+
+1. 以 `--config <file>` 指定的檔案。
+2. `ISAAC_CONFIG` 環境變數。先讀取 shell 的值，再依序查找 `setup.local.toml` 與 `setup.toml` 的 `[environment]`。要在任一設定檔指定檔案，可在該區段加入 `env_12 = "ISAAC_CONFIG=lab.toml"`。
+3. `config/config.local.toml`（若存在）。
+
+指定的檔案會取代 `config/config.local.toml`。只需列出要修改的鍵，至少一項，其餘沿用預設值。相對路徑從儲存庫根目錄起算。啟動時會列出已載入的檔案。若指定的檔案不存在或內容無效，會回報錯誤並結束。
+
+### 使用 ROS 2 外掛（isaac_ros_io）
+
+| 設定鍵 | 預設值 | 可用值 | 說明 |
+| --- | --- | --- | --- |
+| `io.plugin` | `""` | 空字串或 `module:function` | 在 gui、headless 或 stream 階段，`IsaacDriver.run` 會在播放前呼叫外掛。空字串表示停用。 |
+
+在覆寫檔的 `[io]` 設定 `plugin`。若需要 `/clock`、關節狀態、控制命令或感測器主題，請參閱 ROS 2 Humble 外掛的 README。外掛目前為預發行版，README 列出整合進度與相依套件。[isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)
+
+### 傳入進階 Kit 參數
+
+| 設定鍵 | 預設值 | 可用值 | 說明 |
+| --- | --- | --- | --- |
+| `kit.extra_args` | `[]` | 字串清單 | 每個字串傳入一個參數，Kit 會保留字串內的空格。 |
+
+若應用程式名稱含有空格，可在 `[kit]` 設定 `extra_args = ["--/app/name=Robot Lab"]`。
 
 ## ROS 2
 

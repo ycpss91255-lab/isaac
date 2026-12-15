@@ -163,24 +163,21 @@ To suppress `Hub failed to launch` warnings, disable the optional OmniHub cache 
 
 ## Configuration
 
-Isaac and the viewer use the defaults in `config/config.toml`. Put any local changes in `config/config.local.toml`, which Git ignores. The six `stream.*` settings apply to the stream stage. The physics, model and Kit settings apply to gui, headless and stream. Override files you create yourself, such as `config/lab.local.toml` or `config/config.lab.toml`, are also ignored by Git; `config/config.toml` stays tracked. `public_ip` accepts only lowercase `auto`.
+### Start with the defaults
 
-For one launch, use `just run stream --config lab.toml` or `just run scene robot.usd --config lab.toml`. The CLI takes priority over the shell’s `ISAAC_CONFIG=lab.toml`, followed by `ISAAC_CONFIG` in the `[environment]` table of `setup.local.toml` and then `setup.toml` (for example, `env_12 = "ISAAC_CONFIG=lab.toml"`). Base passes setup environment entries into the container. A selected file replaces `config/config.local.toml` and can override any subset of keys. Relative paths start at the checkout root. The loader prints the files it reads and exits on an invalid or missing selected file.
+Start Isaac without creating a configuration file. Isaac and the viewer use the defaults in `config/config.toml`. Leave this tracked file unchanged. To change a setting, create `config/config.local.toml`. Git ignores this file and any `config.*.toml` or `*.local.toml` file you create under `config/`.
 
-| Setting | Default | Effect |
-| --- | --- | --- |
-| `physics.engine` | `"newton"` | Selects the physics engine at launch. Accepts `newton` or `physx`. |
-| `models.search_path` | `["models"]` | Scene YAML searches these directories in order. Relative entries start at the checkout root. Absolute entries refer to the container. |
-| `io.plugin` | `""` | On gui, headless or stream, `IsaacDriver.run` calls this hook before playback. An empty string disables it. |
-| `kit.extra_args` | `[]` | Kit receives each string as one argument, preserving spaces. |
-| `stream.public_ip` | `"auto"` | Address advertised to Kit and the viewer. `auto` selects the IPv4 address of the default-route interface at startup. An explicit IPv4 address or hostname also works. |
-| `stream.serve_port` | `5173` | Browser viewer HTTP (TCP). |
-| `stream.signal_port` | `49100` | WebRTC signaling (TCP). |
-| `stream.media_port` | `47998` | WebRTC media (UDP). |
-| `stream.ui` | `"ui"` | Use `ui` for the full interface or `scene` for the scene only. |
-| `stream.startup_timeout_s` | `60` | Positive integer seconds to wait for the viewer listener. |
+The physics, model and Kit settings apply to gui, headless and stream.
 
-Run `just stream check` (or `just stream check --config lab.toml`) to inspect the LAN IP, settings, port holders and suggested free ports without writing a file. Ports accept integers from 1 to 65535. If a port is busy, stop the owning checkout with `just docker stop` or change the named key in your active override and retry. Isaac exits on a missing model search directory. Example Isaac override:
+| Key | Default | Accepted values | Description |
+| --- | --- | --- | --- |
+| `physics.engine` | `"newton"` | `newton` or `physx` | Select the physics engine at launch. |
+
+| Key | Default | Accepted values | Description |
+| --- | --- | --- | --- |
+| `models.search_path` | `["models"]` | List of non-empty strings | Scene YAML searches these directories in order. Relative paths start at the checkout root. Absolute paths refer to directories inside the container. A missing directory is an error. |
+
+Example `config/config.local.toml` with one override per section.
 
 ```toml
 [physics]
@@ -189,12 +186,67 @@ engine = "physx"
 [models]
 search_path = ["/home/<user>/models", "models"]
 
+[stream]
+serve_port = 5174
+
 [io]
 plugin = ""
 
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
+
+### Change a port or IP address
+
+Use the `[stream]` settings for the stream stage.
+
+| Key | Default | Accepted values | Description |
+| --- | --- | --- | --- |
+| `stream.public_ip` | `"auto"` | Lowercase `auto`, IPv4 address or hostname | Address for Kit and the viewer. At startup, `auto` selects the IPv4 address of the default-route interface. |
+| `stream.serve_port` | `5173` | Integer from 1 to 65535 | Browser viewer HTTP port (TCP). |
+| `stream.signal_port` | `49100` | Integer from 1 to 65535 | WebRTC signaling port (TCP). |
+| `stream.media_port` | `47998` | Integer from 1 to 65535 | WebRTC media port (UDP). |
+| `stream.ui` | `"ui"` | `ui` or `scene` | Show the full interface with `ui` or just the scene with `scene`. |
+| `stream.startup_timeout_s` | `60` | Positive integer | Seconds to wait for the viewer to start listening. |
+
+If a port is busy, startup stops and reports the holder (`unknown` if unidentified) and the key to change. Run `just stream check` to list the LAN IP, settings, port holders and suggested free ports. The command writes nothing. Copy the suggested port into `config/config.local.toml` under the reported key, then retry. For example, if it suggests 5174 for the viewer HTTP port, set `serve_port = 5174` under `[stream]` (see the example in the first subsection).
+
+If another checkout holds the port, run `just docker stop` in that checkout to free it.
+
+If `config/host.yaml` exists, the loader exits with a migration error. Move its settings to `[stream]` in `config/config.local.toml`.
+
+- Move `network.public_ip` to `stream.public_ip`.
+- Map `livestream.ports.serve`, `livestream.ports.signal` and `livestream.ports.media` to `serve_port`, `signal_port` and `media_port`, respectively.
+- Move `livestream.ui` to `ui`. Omit `livestream.ports.api`, which was dropped.
+- Set the new `startup_timeout_s` key to change the viewer timeout.
+
+Move the old file aside after migration.
+
+### Switch between configuration files
+
+For one launch, use `just run stream --config lab.toml` or `just run scene robot.usd --config lab.toml`. The loader uses this order to select the override file.
+
+1. The file passed with `--config <file>`.
+2. `ISAAC_CONFIG` in the shell, then in `[environment]` in `setup.local.toml`, then in `setup.toml`. To select a file in either setup file, add `env_12 = "ISAAC_CONFIG=lab.toml"` under `[environment]`.
+3. `config/config.local.toml`, if present.
+
+A selected file replaces `config/config.local.toml`. Include only the keys you want to change, with at least one setting. All other keys keep their tracked defaults. Relative paths start at the checkout root. Startup prints the files it loaded and exits with an error if the selected file is missing or invalid.
+
+### Use the ROS 2 plugin (isaac_ros_io)
+
+| Key | Default | Accepted values | Description |
+| --- | --- | --- | --- |
+| `io.plugin` | `""` | Empty string or `module:function` | On gui, headless or stream, `IsaacDriver.run` calls this hook before playback. An empty string disables it. |
+
+Set `plugin` under `[io]` in your override file. For `/clock`, joint states, commands and sensor topics, see the pre-release ROS 2 Humble plugin. Its README tracks integration and dependencies. [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)
+
+### Pass advanced Kit arguments
+
+| Key | Default | Accepted values | Description |
+| --- | --- | --- | --- |
+| `kit.extra_args` | `[]` | List of strings | Pass one argument per string. Kit preserves spaces within each string. |
+
+To pass an application name containing a space, set `extra_args = ["--/app/name=Robot Lab"]` under `[kit]`.
 
 ## ROS 2
 

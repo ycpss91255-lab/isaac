@@ -163,24 +163,21 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ## 設定
 
-Isaac とビューアーは `config/config.toml` の既定値を使います。変更するキーは Git の管理対象外の `config/config.local.toml` に記述します。六つの `stream.*` 設定は stream ステージで使います。物理エンジン、モデル、Kit の設定は gui、headless、stream で使います。 自分で作成する `config/lab.local.toml` や `config/config.lab.toml` などの上書きファイルも Git の管理対象外です。`config/config.toml` は管理対象のままです。`public_ip` の `auto` は小文字のみ有効です。
+### 既定値で起動する
 
-起動ごとに切り替えるには `just run stream --config lab.toml` または `just run scene robot.usd --config lab.toml` を使います。優先順位はコマンドライン、シェルの `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml` の順です。setup ファイルの `[environment]` に `env_12 = "ISAAC_CONFIG=lab.toml"` を追加すると、base がコンテナに渡します。指定ファイルは `config/config.local.toml` に代わって読み込まれ、必要なキーだけを上書きできます。相対パスの起点はリポジトリのルートです。読み込んだファイル名が表示され、指定ファイルが存在しない場合や設定に誤りがある場合はエラーで終了します。
+設定ファイルを作成せずに Isaac を起動できます。Isaac とビューアーは `config/config.toml` の既定値を使います。このファイルは Git の管理対象なので、編集せずに使ってください。設定を変更する場合は `config/config.local.toml` を作成します。このファイルと、`config/` 下に自分で作成した `config.*.toml` や `*.local.toml` は Git の管理対象外です。
 
-| 設定項目 | 既定値 | 用途 |
-| --- | --- | --- |
-| `physics.engine` | `"newton"` | 起動時の物理エンジンを `newton` または `physx` から選びます。 |
-| `models.search_path` | `["models"]` | シーン YAML の読み込み時に、指定順にディレクトリを検索します。相対パスの起点はリポジトリのルートで、絶対パスはコンテナ内のディレクトリを指します。 |
-| `io.plugin` | `""` | gui、headless、stream で `IsaacDriver.run` を使うと、再生前に呼び出します。空文字列で無効になります。 |
-| `kit.extra_args` | `[]` | 各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
-| `stream.public_ip` | `"auto"` | Kit とビューアーが使用するアドレス。`auto` は起動時にデフォルトルートのインターフェースの IPv4 を選びます。IPv4 またはホスト名を直接指定することもできます。 |
-| `stream.serve_port` | `5173` | ブラウザービューアーの HTTP ポート（TCP）。 |
-| `stream.signal_port` | `49100` | WebRTC シグナリングポート（TCP）。 |
-| `stream.media_port` | `47998` | WebRTC メディアポート（UDP）。 |
-| `stream.ui` | `"ui"` | `ui` は全画面要素を、`scene` はシーンだけを配信します。 |
-| `stream.startup_timeout_s` | `60` | ビューアーの待ち受け開始までのタイムアウト秒数。正の整数を指定します。 |
+物理エンジン、モデル、Kit の設定は gui、headless、stream の各ステージに適用されます。
 
-`just stream check` または `just stream check --config lab.toml` は LAN IP、各設定、ポートの使用者、空きポートの候補を表示します。ファイルへの書き込みはありません。ポートには 1 から 65535 までの整数を指定します。使用中の場合は、その checkout で `just docker stop` を実行するか、使用中の設定ファイルで表示されたキーを変更して再実行してください。モデルの検索ディレクトリが存在しない場合、Isaac はエラーで終了します。以下は Isaac の設定例です。
+| キー | 既定値 | 指定できる値 | 説明 |
+| --- | --- | --- | --- |
+| `physics.engine` | `"newton"` | `newton` または `physx` | 起動時に使用する物理エンジンを選びます。 |
+
+| キー | 既定値 | 指定できる値 | 説明 |
+| --- | --- | --- | --- |
+| `models.search_path` | `["models"]` | 空でない文字列のリスト | シーン YAML の読み込み時に、指定順にディレクトリを検索します。相対パスの起点はリポジトリのルートです。絶対パスはコンテナ内のディレクトリを指します。ディレクトリが存在しない場合はエラーになります。 |
+
+`config/config.local.toml` の例です。各セクションで一つずつ上書きしています。
 
 ```toml
 [physics]
@@ -189,12 +186,67 @@ engine = "physx"
 [models]
 search_path = ["/home/<user>/models", "models"]
 
+[stream]
+serve_port = 5174
+
 [io]
 plugin = ""
 
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
+
+### ポートや IP アドレスを変更する
+
+stream ステージの配信設定は `[stream]` に記述します。
+
+| キー | 既定値 | 指定できる値 | 説明 |
+| --- | --- | --- | --- |
+| `stream.public_ip` | `"auto"` | 小文字の `auto`、IPv4 アドレス、ホスト名 | Kit とビューアーが使用するアドレスです。`auto` は起動時にデフォルトルートのインターフェースの IPv4 アドレスを選びます。 |
+| `stream.serve_port` | `5173` | 1 から 65535 までの整数 | ブラウザービューアーの HTTP ポート（TCP）。 |
+| `stream.signal_port` | `49100` | 1 から 65535 までの整数 | WebRTC シグナリングポート（TCP）。 |
+| `stream.media_port` | `47998` | 1 から 65535 までの整数 | WebRTC メディアポート（UDP）。 |
+| `stream.ui` | `"ui"` | `ui` または `scene` | `ui` は画面全体を、`scene` はシーンだけを配信します。 |
+| `stream.startup_timeout_s` | `60` | 正の整数 | ビューアーが待ち受けを開始するまでのタイムアウト秒数。 |
+
+ポートが使用中の場合、起動処理は停止し、使用元（特定できない場合は `unknown`）と変更するキーを表示します。`just stream check` を実行すると、LAN の IP アドレス、各設定、ポートの使用元、空きポートの候補を確認できます。ファイルへの書き込みはありません。`config/config.local.toml` の該当するキーに候補のポート番号を設定して再実行してください。例えば、ビューアーの HTTP ポートの候補が 5174 なら、`[stream]` に `serve_port = 5174` を設定します（例は最初の小節にあります）。
+
+別のチェックアウトがポートを使用している場合は、そのチェックアウトで `just docker stop` を実行してください。
+
+`config/host.yaml` が存在すると、ローダーは設定の移行を促すエラーを表示して終了します。旧ファイルの設定を `config/config.local.toml` の `[stream]` に移してください。
+
+- `network.public_ip` を `stream.public_ip` に移します。
+- `livestream.ports.serve`、`livestream.ports.signal`、`livestream.ports.media` をそれぞれ `serve_port`、`signal_port`、`media_port` に移します。
+- `livestream.ui` を `ui` に移します。`livestream.ports.api` は廃止されたため省きます。
+- ビューアーの起動タイムアウトを変更するには、新しいキー `startup_timeout_s` を設定します。
+
+移行が済んだら旧ファイルを別の場所に移してください。
+
+### 設定ファイルを切り替える
+
+起動ごとに切り替えるには `just run stream --config lab.toml` または `just run scene robot.usd --config lab.toml` を使います。上書きファイルの優先順位は次のとおりです。
+
+1. `--config <file>` で指定したファイル。
+2. `ISAAC_CONFIG` 環境変数。シェルの値が優先され、次に `setup.local.toml`、続いて `setup.toml` の `[environment]` が使われます。どちらの設定ファイルでも、このセクションに `env_12 = "ISAAC_CONFIG=lab.toml"` を追加して指定できます。
+3. `config/config.local.toml`（存在する場合）。
+
+指定したファイルが `config/config.local.toml` に代わって読み込まれます。変更するキーを一つ以上記述してください。省略したキーには既定値が使われます。相対パスの起点はリポジトリのルートです。起動時に読み込んだファイル名が表示されます。指定したファイルが存在しない場合や設定に誤りがある場合はエラーで終了します。
+
+### ROS 2 プラグイン（isaac_ros_io）を使う
+
+| キー | 既定値 | 指定できる値 | 説明 |
+| --- | --- | --- | --- |
+| `io.plugin` | `""` | 空文字列または `module:function` | gui、headless、stream では、`IsaacDriver.run` が再生前にプラグインを呼び出します。空文字列で無効になります。 |
+
+上書きファイルの `[io]` に `plugin` を設定します。`/clock`、関節状態、制御指令、センサートピックについては ROS 2 Humble 用プラグインを参照してください。現在はプレリリース段階です。依存関係と統合状況はプラグインの README に記載されています。[isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)
+
+### Kit に追加の引数を渡す
+
+| キー | 既定値 | 指定できる値 | 説明 |
+| --- | --- | --- | --- |
+| `kit.extra_args` | `[]` | 文字列のリスト | 各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
+
+空白を含むアプリ名を渡すには、`[kit]` に `extra_args = ["--/app/name=Robot Lab"]` を設定します。
 
 ## ROS 2
 
