@@ -10,7 +10,6 @@ pytestmark = pytest.mark.docs
 ROOT = Path(__file__).resolve().parents[3]
 READMES = ["README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md"]
 CHECKOUT_LINES = ["git clone https://github.com/ycpss91255-lab/isaac.git", "cd isaac"]
-COPY_MODEL_CONFIG = "cp setup.isaac_sample.toml setup.local.toml"
 NOVA_CARTER_URL = (
     "https://omniverse-content-production.s3-us-west-2.amazonaws.com/"
     "Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd"
@@ -80,14 +79,14 @@ def test_nova_carter_asset_is_not_tracked():
 
 
 @pytest.mark.parametrize("readme", READMES)
-def test_user_commands_use_just_or_copy_the_model_config(readme):
+def test_user_commands_use_just(readme):
     lines = launch_lines(readme)
     assert lines
     for line in lines:
         lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
         command, *args = lexer
-        assert command == "just" or line == COPY_MODEL_CONFIG, line
+        assert command == "just", line
         assert not any(re.fullmatch(r"[();<>|&]+", arg) for arg in args), line
         assert "$(" not in line and "`" not in line, line
 

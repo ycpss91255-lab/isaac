@@ -176,7 +176,6 @@ def test_previously_missing_commands_have_ci_jobs():
     module = generator()
     for cmd in (
         nova_scene, "just run scene <usd> --driver <file.py>",
-        "cp setup.isaac_sample.toml setup.local.toml",
         "just docker exec -t gui /isaac-sim/isaac-sim.sh", "just docker run -t stream -d",
         "just run stream", "just docker start", "just docker build -t test",
         'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"',

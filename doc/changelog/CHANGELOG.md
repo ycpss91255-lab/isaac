@@ -46,6 +46,8 @@
 
 ### Fixed
 
+- 四份 README 的「匯入模型」改為明確的合併步驟：`just setup slug` 已建立 `setup.local.toml`，只需把 `setup.isaac_sample.toml` 的 `[[volumes]]` 加進去，不可整檔覆蓋。缺少掛載的警告改註明由 `just docker run` 印出，並移除指向 base issue 的連結。設定章節補上 `just stream check` 在連接埠被占用時以結束碼 1 結束。移除 `cp setup.isaac_sample.toml setup.local.toml` 指令與其 CI 指令表列，新增 4 項 docs 測試，hosted 基準由 2263 增至 2267，docs 由 283 增至 287。
+
 - pre-push hook 改用被推送 commit 快照內的 `script/test`，不再執行推送端 checkout 的版本，推送其他分支時也以該分支的測試選擇邏輯為準。新增 1 項回歸測試，hosted 基準由 2234 增至 2235。
 - 修正 `just run scene --outputs rgb` 因場景中光達的中繼資料有誤而無法輸出影像的問題。現在只在要求光達輸出時驗證光達資料。
 - 修正設定 `mobility: static` 後 USD 物件仍會移動的問題。載入場景時會停用物件根節點與子孫節點上既有的剛體。

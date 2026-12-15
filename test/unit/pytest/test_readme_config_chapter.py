@@ -92,3 +92,17 @@ def test_chapters_have_the_same_structure():
         for readme in _READMES
     }
     assert len(set(shapes.values())) == 1, shapes
+
+
+_EXIT_ONE = {
+    "README.md": "exits with code 1",
+    "doc/README.zh-TW.md": "結束碼 1",
+    "doc/README.zh-CN.md": "退出码 1",
+    "doc/README.ja.md": "終了コード 1",
+}
+
+
+@pytest.mark.parametrize("readme", _READMES)
+def test_chapter_documents_check_exit_code_when_a_port_is_busy(readme):
+    paragraph, = (part for part in _chapter(readme).split("\n\n") if "just stream check" in part and "5174" in part)
+    assert _EXIT_ONE[readme] in paragraph
