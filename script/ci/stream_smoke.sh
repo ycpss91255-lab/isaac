@@ -7,7 +7,8 @@ connect_timeout_s="${SMOKE_CONNECT_TIMEOUT:-120}"
 dwell_s="${SMOKE_DWELL:-30}"
 poll_s="${SMOKE_POLL:-5}"
 log_tail_n="${SMOKE_LOG_TAIL:-60}"
-viewer_image="${SMOKE_VIEWER_IMAGE:-ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0}"
+. "${repo_root}/script/owv_image.sh"
+viewer_image="${SMOKE_VIEWER_IMAGE:-${OWV_IMAGE}}"
 browser_image="${SMOKE_BROWSER_IMAGE:-mcr.microsoft.com/playwright:v1.62.1-noble}"
 
 # shellcheck source=stream_smoke_lib.sh
@@ -70,7 +71,6 @@ if [ -n "${_suffix}" ] && [ -f "${compose_file}" ] \
   compose_backup="$(mktemp)"
   cp "${compose_file}" "${compose_backup}"
   sed -i "s|^\(${_fixed_stream_line}\)\$|\1${_suffix}|" "${compose_file}"
-  export ISAAC_STREAM_CONTAINER="${USER_NAME}-${IMAGE_NAME}-stream${_suffix}"
 fi
 
 compose_smoke() {
@@ -82,12 +82,6 @@ compose_smoke() {
 compose_smoke_down() {
   COMPOSE_PROFILES='*' compose_smoke down -t 0 --remove-orphans
 }
-
-# shellcheck source=../host_yaml.sh
-. "${HOST_YAML_LIB:-${repo_root}/script/host_yaml.sh}"
-signal_port="$(resolve_port "${repo_root}/config/host.yaml" signal)" || exit 1
-signal_port="${signal_port:-${ISAAC_SIGNAL_PORT:-49100}}"
-media_port="${ISAAC_MEDIA_PORT:-47998}"
 
 # shellcheck disable=SC2317
 cleanup() {
@@ -108,6 +102,9 @@ cleanup() {
   fi
 }
 trap cleanup EXIT INT TERM
+
+settings="$(python3 -B "${repo_root}/script/local/stream/settings.py" viewer)"
+read -r public_ip signal_port media_port _ <<< "$settings"
 
 project_has_service_containers() {
   [ -n "$(docker ps -q --filter label=com.docker.compose.service \
@@ -197,10 +194,9 @@ start_default_client() {
   echo "[smoke] client viewer ${client_viewer} on :${_serve} -> signal ${signal_port}"
   docker run -d --rm --name "${client_viewer}" --network host \
     --label "com.docker.compose.project=${smoke_project}" \
-    -e SIGNALING_SERVER=127.0.0.1 \
+    -e "PUBLIC_IP=${public_ip}" -e "SIGNALING_SERVER=${public_ip}" -e "MEDIA_PORT=${media_port}" \
     -e "SIGNALING_PORT=${signal_port}" \
     -e "SERVE_PORT=${_serve}" \
-    -e VIEWER_UI_MODE=stream-only \
     "${viewer_image}" >/dev/null \
     || fail "client viewer (${viewer_image}) did not start"
   for (( _i = 0; _i < 60; _i++ )); do
@@ -255,8 +251,11 @@ cid="$(compose_smoke ps -q stream 2>/dev/null | head -1)"
 
 echo "[smoke] launch Isaac (detached) in ${cid:-<unresolved>}"
 launch_s=${SECONDS}
-docker exec -d -e "ISAAC_SIGNAL_PORT=${signal_port}" -e "ISAAC_MEDIA_PORT=${media_port}" "${cid}" \
-  sh -c 'set -a; [ -f /etc/isaac/livestream-ports.env ] && . /etc/isaac/livestream-ports.env; set +a; /usr/local/bin/runheadless-host-config.sh > /isaac-sim/kit/logs/stream-smoke.log 2>&1'
+config_env=()
+if [[ -v ISAAC_CONFIG ]]; then config_env=(-e ISAAC_CONFIG); fi
+docker exec -d "${config_env[@]}" "${cid}" \
+  sh -c 'exec /usr/local/bin/runheadless-host-config.sh > /isaac-sim/kit/logs/stream-smoke.log 2>&1'
+
 
 echo "[smoke] wait up to ${timeout_s}s for the stream server + app boot:"
 printf '[smoke]   -> %s\n' "${ready_markers[@]}"

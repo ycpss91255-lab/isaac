@@ -16,7 +16,7 @@ pytestmark = pytest.mark.stream
 
 _ROOT = Path(__file__).resolve().parents[3]
 _JOB = Path("script/ci/stream_visual_e2e_job.sh")
-_VIEWER = "ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0"
+_VIEWER = "test/viewer:local"
 _BROWSER = "mcr.microsoft.com/playwright:v1.62.1-noble"
 _ARTIFACTS = Path("artifacts/stream-visual-e2e")
 
@@ -35,6 +35,10 @@ case "$1" in
         ;;
     exec)
         if [[ "$*" == *runheadless-host-config.sh* ]]; then
+            for ((i=1; i<=$#; i++)); do
+                if [[ "${!i}" == --config ]]; then j=$((i+1)); settings="${!j}"; break; fi
+            done
+            echo "stream settings: $(sed -n 's/^signal_port *= *//p' "$settings") $(sed -n 's/^media_port *= *//p' "$settings") $(sed -n 's/^serve_port *= *//p' "$settings")" >> "$CALLS"
             if [[ "$*" =~ /isaac-sim/kit/logs/([a-zA-Z0-9._-]+\.log) ]]; then
                 cat "$KIT" > "isaac-sim/kit/logs/${BASH_REMATCH[1]}"
             fi
@@ -94,7 +98,7 @@ def run_job(tmp_path):
         assert (_ROOT / _JOB).is_file(), "missing stream visual GPU job entry point"
         root = tmp_path / f"{run_id}-{attempt}-{case}"
         shutil.copytree(_ROOT / "script/ci", root / "script/ci")
-        shutil.copy(_ROOT / "script/host_yaml.sh", root / "script")
+        shutil.copy(_ROOT / "script/owv_image.sh", root / "script")
         bin_dir = root / "bin"
         bin_dir.mkdir()
         _stub(root / "script/setup.sh", """
@@ -123,7 +127,7 @@ test "$WS_PATH" = "$GITHUB_WORKSPACE" && test -w isaac-sim/kit/logs
         calls.touch()
         env = dict(PATH=f"{bin_dir}:{os.environ['PATH']}", HOME=str(root),
                    DOCKER_HOST="unix:///nonexistent-visual-test.sock",
-                   CALLS=str(calls), CASE=case, KIT=str(kit), REAL_PYTHON=sys.executable, GITHUB_WORKSPACE=str(root),
+                   OWV_IMAGE=_VIEWER, CALLS=str(calls), CASE=case, KIT=str(kit), REAL_PYTHON=sys.executable, GITHUB_WORKSPACE=str(root),
                    GITHUB_SHA="a" * 40, GITHUB_RUN_ID=str(run_id), GITHUB_RUN_ATTEMPT=str(attempt),
                    SMOKE_TIMEOUT="1", SMOKE_POLL="1", **overrides)
         result = subprocess.run(["bash", str(_JOB)], cwd=root, env=env, timeout=12, start_new_session=True,
@@ -175,14 +179,16 @@ def test_job_uses_gpu_lib_and_tier_a_stream_bringup(run_job):
     producer = _one(lines, "docker exec ", "runheadless-host-config.sh")
     assert "fake-stream" in producer and "--exec" in producer and "min_scene.py" in producer
     viewer = _one(lines, "docker run -d ", _VIEWER)
-    assert "VIEWER_UI_MODE=stream-only" in viewer
+    assert "VIEWER_UI_MODE" not in viewer
+    assert _value(viewer, "SIGNALING_SERVER=") == "localhost"
     signal, serve = _ports(lines)
     assert 0 < signal <= 65535 and 0 < serve <= 65535 and signal != serve
-    assert f"ISAAC_SIGNAL_PORT={signal}" in producer.split()
+    assert "--config" in producer.split()
     media = _value(viewer, "MEDIA_PORT=")
-    assert f"ISAAC_MEDIA_PORT={media}" in producer.split()
+    assert f"stream settings: {signal} {media} {serve}" in lines
     browser = _one(lines, "docker run ", _BROWSER)
-    assert f"http://127.0.0.1:{serve}" in browser and "probe.mjs" in browser
+    assert _value(browser, "BASE_URL=") == f"http://localhost:{serve}"
+    assert "probe.mjs" in browser
     assert (artifacts / "result.json").is_file() and (artifacts / "frame.png").is_file()
     _check_cleanup(lines)
 
@@ -193,11 +199,10 @@ def test_port_selection_and_viewer_readiness_use_the_daemons_host_network(run_jo
     assert result.returncode == 0, result.stdout
     prefix = "docker run --rm --network host "
     select = _one(lines, prefix, f"--entrypoint python3 {_VIEWER} /probe/ports.py")
-    for name in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "ISAAC_SIGNAL_PORT",
-                 "ISAAC_MEDIA_PORT", "ISAAC_API_PORT", "SERVE_PORT"):
+    for name in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         assert f" -e {name} " in select
     _, serve = _ports(lines)
-    ready = _one(lines, prefix, f"--entrypoint curl {_VIEWER} -fsS --max-time 2 http://127.0.0.1:{serve}")
+    ready = _one(lines, prefix, f"--entrypoint curl {_VIEWER} -fsS --max-time 2 http://localhost:{serve}")
     assert lines.index(select) < lines.index(_one(lines, "up "))
     assert lines.index(_one(lines, "docker run -d ", _VIEWER)) < lines.index(ready)
     assert lines.index(ready) < lines.index(_one(lines, "docker run ", _BROWSER))
@@ -289,25 +294,14 @@ def _occupied(port, kind):
         yield
 
 
-@pytest.mark.parametrize("key, index, kind", [
-    ("ISAAC_SIGNAL_PORT", 0, socket.SOCK_STREAM),
-    ("SERVE_PORT", 1, socket.SOCK_DGRAM),
-    ("ISAAC_MEDIA_PORT", None, socket.SOCK_DGRAM),
-])
-def test_occupied_port_is_reselected_or_fails_before_bringup(run_job, key, index, kind):
+def test_occupied_signal_port_is_reselected_before_bringup(run_job):
     result, lines, _ = run_job()
     assert result.returncode == 0, result.stdout
-    port = 47998 if index is None else _ports(lines)[index]
-    with _occupied(port, kind):
-        result, lines, _ = run_job(case="occupied", **{key: str(port)})
-    if result.returncode:
-        assert not any(line.startswith("up ") for line in lines)
-        assert str(port) in result.stdout, result.stdout
-    elif index is None:
-        producer = _one(lines, "docker exec ", "runheadless-host-config.sh")
-        assert int(_value(producer, "ISAAC_MEDIA_PORT=")) != port
-    else:
-        assert _ports(lines)[index] != port
+    port = _ports(lines)[0]
+    with _occupied(port, socket.SOCK_STREAM):
+        result, lines, _ = run_job(case="occupied")
+    assert result.returncode == 0, result.stdout
+    assert _ports(lines)[0] != port
 
 
 def test_port_preflight_handles_both_protocols_on_the_same_candidate():
@@ -329,14 +323,11 @@ def test_visual_driver_leaves_stream_port_arguments_to_wrapper():
 
 
 def test_visual_and_smoke_drivers_share_viewer_image_default():
-    def viewer_default(script):
+    for script in ("stream_visual_e2e.sh", "stream_smoke.sh"):
         source = (_ROOT / "script/ci" / script).read_text()
-        assert "ycpss91255-docker/" not in source, script
-        match = re.search(r'^viewer_image="\$\{SMOKE_VIEWER_IMAGE:-([^}\s]+)\}"$', source, re.MULTILINE)
-        assert match, f"missing viewer image default in {script}"
-        return match[1]
-
-    assert viewer_default("stream_visual_e2e.sh") == viewer_default("stream_smoke.sh")
+        assert "ycpss91255-docker/" not in source
+        assert "script/owv_image.sh" in source
+        assert 'viewer_image="${SMOKE_VIEWER_IMAGE:-${OWV_IMAGE}}"' in source
 
 
 def test_visual_driver_shares_one_playwright_version():

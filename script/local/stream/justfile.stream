@@ -1,0 +1,6 @@
+set working-directory := '../../..'
+set positional-arguments
+
+[doc('Inspect stream settings and port availability.')]
+check *args:
+    @exec python3 -B script/local/stream/settings.py check "$@"

@@ -21,8 +21,7 @@ def test_default_scene_plays_jetbot_without_ros(tmp_path):
     usd = fetch_test_asset("jetbot").resolve()
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER), str(usd)],
-        env={**os.environ, "ISAAC_IO_PLUGIN": "", "ISAAC_CONFIG": str(config),
-             "ISAAC_LIVESTREAM": "0"},
+        env={**os.environ, "ISAAC_CONFIG": str(config)},
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=240,
     )
     assert result.returncode == 0, result.stdout[-4000:]
@@ -38,11 +37,13 @@ def test_default_scene_plays_jetbot_without_ros(tmp_path):
 
 
 def test_scene_outputs_inspect_authored_sensors(tmp_path):
+    config = tmp_path / "runtime.toml"
+    config.write_text('[io]\nplugin = ""\n')
     usd = tmp_path / "sensor rig.usda"
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER), str(usd), "--outputs",
          "rgb,depth,joint_state,imu,lidar_2d,lidar_3d"],
-        env={**os.environ, "ISAAC_IO_PLUGIN": "", "ISAAC_LIVESTREAM": "0"},
+        env={**os.environ, "ISAAC_CONFIG": str(config)},
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900,
     )
     assert result.returncode == 0, result.stdout[-4000:]

@@ -88,7 +88,7 @@ def test_sample_excludes_personal_paths_email_and_urdf_references():
 
 
 def test_public_docs_and_sample_link_only_to_allowed_repositories():
-    allowed = {"isaac", "isaac_ros_io", "base"}
+    allowed = {"isaac", "isaac_ros_io", "base", "omniverse_web_viewer"}
     repositories = re.compile(r"github\.com/ycpss91255-lab/([\w.-]+)", re.IGNORECASE)
     paths = {_REPO_ROOT / readme for readme in _READMES}
     paths.update((_REPO_ROOT / "doc").glob("*.md"))
@@ -128,7 +128,7 @@ def test_readme_documents_model_configuration(readme):
     text = (_REPO_ROOT / readme).read_text(encoding="utf-8")
     section = _model_section(text)
     for literal in (
-        f'source = "{_MODEL_SOURCE}"', "config/isaac/config.local.toml", "search_path",
+        f'source = "{_MODEL_SOURCE}"', "config/config.local.toml", "search_path",
         "https://github.com/ycpss91255-lab/base/issues/1669",
         "[run] WARNING: setup.local.toml is missing these mounts from setup.toml:",
     ):

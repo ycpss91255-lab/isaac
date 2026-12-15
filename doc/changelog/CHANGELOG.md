@@ -4,7 +4,11 @@
 
 ### Added
 
-- GUI、headless 與串流共用 `config/isaac/config.toml` 的執行設定，物理引擎預設為 Newton。使用 `config/isaac/config.local.toml`、`--config` 或 `ISAAC_CONFIG` 可切換 PhysX、指定模型搜尋目錄或逐項傳入 Kit 參數。
+- `.gitignore` 與 `.dockerignore` 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔，`config/config.toml` 維持追蹤。`kit.extra_args` 標示為進階設定。`public_ip` 的 `auto` 只接受小寫，`AUTO` 等混用大小寫會回報錯誤。檢視器啟動失敗時 post-run hook 不再執行 `docker stop`。
+- 串流位址、三個連接埠、畫面模式與啟動逾時統一在 `config/config.toml` 設定。預設顯示預設路由的 IPv4，埠被占用時會回報使用者並停止啟動。`just stream check` 可查詢設定與可用埠。原有 `config/host.yaml` 須手動遷移到 `config/config.local.toml`。錯誤訊息說明頂層的 `physics_engine` 應移到 `[physics]` 的 `engine`，預設值已由 `physx` 改為 `newton`。
+- `--config` 或 `ISAAC_CONFIG` 可指定覆寫檔以取代 `config/config.local.toml`。主機與容器使用相同的載入順序，亦支援 setup 檔中的 `[environment]`。空白或只有註解的覆寫檔會保留所有預設值，啟動時的 `[config] read:` 也會列出該檔。空的 `config/config.toml` 和不存在的模型搜尋目錄仍會回報錯誤。
+
+- GUI、headless 與串流共用 `config/config.toml` 的執行設定，物理引擎預設為 Newton。使用 `config/config.local.toml`、`--config` 或 `ISAAC_CONFIG` 可切換 PhysX、指定模型搜尋目錄或逐項傳入 Kit 參數。
 
 - 發布前驗證 `stream-visual-e2e` 每次執行都上傳的畫面證據。RC 與修補版使用本次執行的產物，正式版使用編號最高的 RC 最近一次成功通過驗證的 push 執行。發布工作核對 commit SHA 與 run ID（嘗試次數以產物記錄為準，一般發布與正式版的 RC 驗證皆然，只重跑失敗的發布工作也能通過），再用最後一筆通過的 WebRTC 樣本與 PNG 實際像素重驗紅色方塊。缺少產物或驗證失敗會阻止發布。畫面證據腳本寫入 attestation 前先清空輸出目錄，重跑不會夾帶上一次嘗試的殘留檔（isaac#862）。
 
@@ -12,7 +16,7 @@
 
 - 新增 `docs-base-commands`，在 GitHub 託管 CPU runner 的暫存複本驗證 isaac 所用的 base 指令，涵蓋設定讀寫、變更偵測、重設、TUI 取消、部署確認、base 維護與本地模組範本。僅在 GitHub 託管的臨時 runner 實際清理網路，並確認使用中的網路受到保留。既有 `headless-just-commands` GPU 作業另驗證 Bash 的 `exec -T` 與 `exec -i`。指令覆蓋表的 26 列均連到對應的 isaac CI 作業（isaac#832）。
 
-- 新增 GPU 驗收工作 `stream-readme-acceptance`，依 README 建置並啟動 WebRTC 串流，驗證印出的網址回傳 HTTP 200、瀏覽器收到非全黑的影格、5173 被占用時改用可開啟的備用埠，以及 `just docker stop` 移除檢視器與串流容器。閒置影格的判定不再依賴地面格線，全新主機上只顯示 HUD 文字的影格也能通過。成功與失敗時均上傳執行紀錄與已產生的瀏覽器截圖（isaac#830）。
+- 新增 GPU 驗收工作 `stream-readme-acceptance`，依 README 建置並啟動 WebRTC 串流，驗證印出的網址回傳 HTTP 200、瀏覽器收到非全黑的影格、使用暫存設定檔指定的可用埠，以及 `just docker stop` 移除檢視器與串流容器。閒置影格的判定不再依賴地面格線，全新主機上只顯示 HUD 文字的影格也能通過。成功與失敗時均上傳執行紀錄與已產生的瀏覽器截圖（isaac#830）。
 - 新增 `headless-just-commands` GPU 作業（isaac#834）。透過 `just run scene` 驗證 HTTP USD 播放、找不到遠端 USD、傳入自訂 driver 的 USD，以及無容器時的錯誤訊息。透過 `just docker build/run/stop -vv` 核對 hook 執行與串流 viewer 的 Compose 專案標籤。另確認 `run --build -d` 啟動專案的 headless 服務，並在前景測試前停止服務。因專案根目錄沒有 `build.sh`，略過 test 階段的建置報告檢查（ycpss91255-lab/base#1549）。作業也驗證前景執行收到 SIGINT 後清除容器與網路、`--no-rm` 保留容器、`start -h` 前後專案容器清單與 headless 映像 ID 一致、`start` 先建置再啟動 devel 容器、`start --no-cache` 將旗標傳給 Compose 建置、`exec` 的 TTY 與 `--` 參數轉送，以及 `run` 與 `exec` 回傳結束碼 7。作業失敗時，會在清理前將專案內各容器的 Docker 日誌保存到 `artifacts/headless-just-commands/<container-name>.log`。自訂 driver 限時五分鐘。只有設定 `ISAAC_CI_DAEMON_PRUNE=1` 才會執行 daemon 範圍的 `stop --prune` 驗證，確認超過 10 分鐘的孤立網路與超過 24 小時的懸空映像均已移除，並保留其他 Compose 專案的測試容器。作業納入 `gate`，但在專案負責人核准前，閘門會略過這項清理及等待步驟。hosted 基準由 1498 增至 1538，core 由 1224 增至 1227，headless 由 7 增至 44。
 - 新增 `docs-readme-dev-commands`，在 CPU runner 執行 README 的開發容器指令，核對 `just test hosted` 的收集數與基準，並在暫存 checkout 驗證覆蓋率徽章可重新產生。完整發布須通過此檢查（isaac#831）。
 - 完整發布檢查新增 `gui-readme-acceptance`，從解開的發布套件照 README 建置並啟動桌面 GUI，在 Xvfb 上驗證視窗與新增 Cube 的操作，並確認取消設定 `DISPLAY` 後啟動失敗且出現 `GLFW initialization failed`。Hosted 基準由 1498 增至 1520（GUI 8 → 26，core 1224 → 1228）（#829）。
@@ -23,10 +27,12 @@
 
 ### Changed
 
+- `IsaacDriver.run` 依 `io.plugin` 指定的 `module:function` 在播放前載入外掛，預設空字串表示停用。串流腳本共用檢視器映像的預設版本，啟動時不再傳入舊的 UI 模式旗標。
+
 - 清理 `test/` 內給人看的註解與 docstring（測試程式、shell 腳本、Bats 規格），保留 shebang 與工具指令；只刪註解，測試數與行為不變。
 - 清除 `script/` 內給人看的註解與內部腳本的 docstring，保留 shebang 與 shellcheck 等工具指令；行為與測試數不變。原本只斷言註解存在的一行測試條件一併移除。
 - 移除追蹤檔案中其餘非下游私有儲存庫的名稱，改用通用說法。新增測試只允許連結到 isaac、isaac_ros_io 與 base 三個儲存庫，且測試原始碼不含任何名稱指紋（isaac#880）。
-- 四份 README 恢復以 `setup.isaac_sample.toml` 為範本，在 `setup.local.toml` 設定本機模型掛載，移除模型掛載與 `MODEL_PATH` 的 `setup add/set` 指令。相關儲存庫只保留下游 ROS 2 外掛 `isaac_ros_io`，並移除操作文件中的非下游儲存庫引用。Headless CI 依照 README 套用設定，驗證模型掛載為唯讀且保留所有儲存庫掛載（Refs #338）。
+- 四份 README 恢復以 `setup.isaac_sample.toml` 為範本，在 `setup.local.toml` 設定本機模型掛載，移除模型掛載與搜尋路徑的 `setup add/set` 指令。相關儲存庫只保留下游 ROS 2 外掛 `isaac_ros_io`，並移除操作文件中的非下游儲存庫引用。Headless CI 依照 README 套用設定，驗證模型掛載為唯讀且保留所有儲存庫掛載（Refs #338）。
 - 清理 `.github/workflows/` 內給人看的註解（13 行，GPU 記憶體標籤的量測依據與排程說明）；`# hadolint ignore`、`managed by template` 標記與 `.base/` 連結檔維持不動，行為不變。
 
 - Hosted pytest 的覆蓋率與發布徽章現合計 `framework/isaac_devkit` 和 `script/ci` 的 Python 程式碼，門檻維持 80%。新增 54 項 core pytest 測試（含鎖定 `include_namespace_packages = true` 的測試，避免無 `__init__.py` 目錄內的未測腳本被排除在分母外）與 6 項 Bats 測試，驗證 CI 腳本行為及覆蓋率門檻（isaac#860）。`test/check_hosted_core.sh` 的探針 checkout 沒有 `script/ci` 測試，改以 `HOSTED_COVERAGE=off`（僅限 `--group`）略過覆蓋率；完整 hosted 執行仍強制 80%。
@@ -41,6 +47,7 @@
 
 - 修正設定 `mobility: static` 後 USD 物件仍會移動的問題。載入場景時會停用物件根節點與子孫節點上既有的剛體。
 
+- `gate` 在 PR 與合併佇列上不再把 GPU 作業的明確失敗或取消當成略過。只有略過或缺席才算 skipped-by-policy，失敗或取消會讓 gate 失敗。新增 58 項 core pytest 測試，hosted 基準由 2149 增至 2207。
 - 修正 `stream-readme-acceptance` 在共用 runner 上偶發的失敗。若啟動前 5173 可用，但 `just run stream` 印出其他埠號，驗收會再次檢查 5173。確認已被占用才接受備用埠，並略過第二次啟動前的 5173 監聽器。新增 3 項回歸測試，stream 基準由 100 增至 103，hosted 總數由 1770 增至 1773（isaac#865）。
 
 ## [1.0.0] - TBD

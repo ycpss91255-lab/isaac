@@ -1,6 +1,5 @@
 import argparse
 import ctypes
-import os
 import sys
 
 from _kit_boot import time_kit_boot
@@ -24,7 +23,6 @@ def _main() -> None:
     parser.add_argument("--usd-path", required=True)
     args = parser.parse_args()
 
-    os.environ["ISAAC_LIVESTREAM"] = "0"
 
     sys.path.insert(0, args.script_dir)
 

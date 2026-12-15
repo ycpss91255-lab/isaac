@@ -10,8 +10,8 @@
 |---|---|
 | 実行ユーザーとストレージ（`sys`、`devel`） | 公式イメージの UID/GID は 1234、ホームディレクトリは `/isaac-sim` です。ビルド時に UID/GID をホストに合わせ、マウントしたディレクトリ内でもファイルの所有者を維持します。ホーム、`~/.cache`、`~/.nv` に加え、Kit のデータ、キャッシュ、テスト出力にも書き込めます。 |
 | Kit の起動（`devel`） | `/isaac-sim` 配下に `extsUser`、`kit/exts`、`kit/extsPhysics` をあらかじめ作成します。Kit は作業ディレクトリを走査せずに拡張機能のディレクトリを見つけられます。 |
-| 実行モード | 公式イメージのエントリーポイントは `runheadless.sh` を実行します。`gui`、`headless`、`stream` の各ステージは起動後に待機し、`just docker exec` でドライバーを起動できます。X11 をマウントするのは `gui` だけです。配信用ドライバーは公式の `isaacsim.exp.full.streaming.kit` を使用し、クライアントに通知するアドレスを `config/host.yaml` から読み取れます。 |
-| ドライバーの拡張 | `kit.extra_args` で Kit に追加の引数を渡せます。`ISAAC_IO_PLUGIN` で指定したプラグインはシミュレーションのタイムライン開始前に読み込まれます。 |
+| 実行モード | 公式イメージのエントリーポイントは `runheadless.sh` を実行します。`gui`、`headless`、`stream` の各ステージは起動後に待機し、`just docker exec` でドライバーを起動できます。X11 をマウントするのは `gui` だけです。配信用ドライバーは公式の `isaacsim.exp.full.streaming.kit` を使用し、クライアントに通知するアドレスを `config/config.toml` から読み取れます。 |
+| ドライバーの拡張 | `kit.extra_args` で Kit に追加の引数を渡せます。`io.plugin` で指定したプラグインはシミュレーションのタイムライン開始前に読み込まれます。 |
 | 開発・テスト環境 | `sys` は `setup.toml` の `APT_MIRROR_UBUNTU` で指定した Ubuntu パッケージミラーを使い、ロケールとタイムゾーンを設定します。`devel-base` で Git、Vim、tmux などを追加します。Compose の `test` サービスがビルドする `devel-test` には pytest、Bats、ShellCheck、Hadolint も含まれます。 |
 
 `devel` とその派生ステージでは、`/usr/local/lib/base/entrypoint.sh` がログ記録を開始し、同じシェルで `script/entrypoint.sh`（イメージ内の `/entrypoint.sh`）を読み込みます。下流プロジェクトはこのフックで watchdog と実行コマンドに必要な環境変数をエクスポートできます。フックが制御を返すと、base のエントリーポイントが watchdog を起動し、指定されたコマンドを実行します。
@@ -29,7 +29,7 @@ just run scene "models/my robot.usd"
 just run scene "models/my robot.usd" --driver "drivers/my driver.py"
 ```
 
-ROS I/O を使うには、コンテナの環境変数に `ISAAC_IO_PLUGIN=module:function` を設定します。ドライバーは再生前にプラグインを呼び出します。未設定または空の場合、既定のドライバーは ROS モジュールを読み込みません。
+ROS I/O を使うには、`config/config.local.toml` または `--config` や `ISAAC_CONFIG` で選んだファイルの `[io]` に `plugin = "module:function"` を指定します。ドライバーは再生前にプラグインを呼び出します。未設定または空の場合、既定のドライバーは ROS モジュールを読み込みません。
 
 D455 のカラー画像と深度画像を RViz で表示するには、ロボットの ROS bring-up に合わせてトピックと固定フレームを設定してください。 [元の設定と引き継ぎ記録](https://github.com/ycpss91255-lab/isaac_ros_io/issues/20)
 
@@ -100,15 +100,23 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 実行時設定
 
-`gui`、`headless`、`stream` の各ステージで `config/isaac/config.toml` を読み込みます。`config/isaac/config.local.toml` には変更したいキーだけを記述してください。実行ごとに切り替えるには `just run scene robot.usd --config experiment.toml` を使うか、ドライバーの環境に `ISAAC_CONFIG=experiment.toml` を設定します。指定したファイルがローカル設定の代わりに読み込まれます。コマンドライン指定が優先され、設定ファイルの相対パスはリポジトリのルートを基準に解決されます。
+Isaac とビューアーは `config/config.toml` の既定値を使います。変更するキーは Git の管理対象外の `config/config.local.toml` に記述します。六つの `stream.*` 設定は stream ステージで使います。物理エンジン、モデル、Kit の設定は gui、headless、stream で使います。 Git と Docker は `config/*.local.toml` または `config/config.*.toml` に一致する上書きファイル（例：`config/lab.local.toml`、`config/config.lab.toml`）を無視します。`config/config.toml` は引き続き Git の管理対象です。
+
+起動ごとに切り替えるには `just run stream --config lab.toml` または `just run scene robot.usd --config lab.toml` を使います。優先順位はコマンドライン、シェルの `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml` の順です。setup ファイルの `[environment]` に `env_12 = "ISAAC_CONFIG=lab.toml"` を追加すると、base がコンテナに渡します。指定ファイルは `config/config.local.toml` に代わって読み込まれ、必要なキーだけを上書きできます。相対パスの起点はリポジトリのルートです。上書きファイルが空の場合やコメントだけの場合は、すべての既定値が適用され、ファイル名も `[config] read:` の行に表示されます。読み込んだファイル名が表示され、指定ファイルが存在しない場合や設定に誤りがある場合はエラーで終了します。
 
 | 設定項目 | 既定値 | 用途 |
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | 起動時の物理エンジンを `newton` または `physx` から選びます。 |
 | `models.search_path` | `["models"]` | シーン YAML の読み込み時に、指定順にディレクトリを検索します。相対パスの起点はリポジトリのルートで、絶対パスはコンテナ内のディレクトリを指します。 |
 | `kit.extra_args` | `[]` | 各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
+| `stream.public_ip` | `"auto"` | Kit とビューアーが使用するアドレス。`auto` は起動時にデフォルトルートのインターフェースの IPv4 を選びます。IPv4 またはホスト名を直接指定することもできます。 |
+| `stream.serve_port` | `5173` | ブラウザービューアーの HTTP ポート（TCP）。 |
+| `stream.signal_port` | `49100` | WebRTC シグナリングポート（TCP）。 |
+| `stream.media_port` | `47998` | WebRTC メディアポート（UDP）。 |
+| `stream.ui` | `"ui"` | `ui` は全画面要素を、`scene` はシーンだけを配信します。 |
+| `stream.startup_timeout_s` | `60` | ビューアーの待ち受け開始までのタイムアウト秒数。正の整数を指定します。 |
 
-検索ディレクトリが存在しない場合は、その項目ごとに標準エラー出力に `[config] warning: models.search_path entry <entry> does not exist` と表示し、読み込みを続けます。
+`just stream check` または `just stream check --config lab.toml` は LAN IP、各設定、ポートの使用者、空きポートの候補を表示します。ファイルへの書き込みはありません。ポートには 1 から 65535 までの整数を指定します。使用中の場合は、その checkout で `just docker stop` を実行するか、使用中の設定ファイルで表示されたキーを変更して再実行してください。モデルの検索ディレクトリが存在しない場合、Isaac はエラーで終了します。
 
 ## モデルのマウントとシーン YAML
 
@@ -125,32 +133,21 @@ USD アセットの検証には Isaac Sim 公式の [Asset Validation](https://d
 
 [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) も利用できます。サーバーのアドレスだけを入力し、ポートは省略してください。同時に接続できるクライアントは一つです。
 
-`script/host.yaml.example` を `config/host.yaml` にコピーすると、Git の管理対象外のホスト別設定ファイルを作成できます。post-run hook がこのファイルを Isaac コンテナにコピーし、viewer にマウントします。web-viewer のエントリーポイントは `network.public_ip` を `SIGNALING_SERVER` に設定する。Isaac 側では `runheadless-host-config.sh` が Kit 引数 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` にこのアドレスを渡す。`ISAAC_LIVESTREAM` が `1` または `2` の場合、Python の `IsaacDriver` もこの引数を設定する。ドライバーでは `PUBLIC_IP` がファイルの値より優先され、`kit.extra_args` で明示したアドレスが最優先となる。
+旧 `config/host.yaml` の `network.public_ip`、`livestream.ports.serve/signal/media`、`livestream.ui` を以下の `config/config.local.toml` に移してください。トップレベルの `physics_engine` は `[physics]` の `engine` に移します。既定値は `physx` から `newton` に変わりました。移行後は旧ファイルを別の場所に移動してください。HTTP 拡張機能のポートは Kit が管理します（既定は 8011）。
 
-`SimulationApp(config)` を使うスクリプトでは、`ISAAC_LIVESTREAM=1` または `2` を指定すると `parse_livestream_env` がヘッドレスで WebRTC 拡張を有効にします。`IsaacDriver` はどちらの値でも NVIDIA 同梱のストリーミング experience を読み込みます。
-ドライバーが `PUBLIC_IP` を使用する場合、値に `[A-Za-z0-9.-]` 以外の文字が含まれていると `ValueError` が発生する。
-
-`config/host.yaml` の `livestream.ui` でメニュー、パネル、Stage ツリーも配信できます。次の例では四つのポートも指定しています。ストリームコンテナの起動前に必要な項目だけをコピーしてください。
-
-```yaml
-livestream:
-  ui: ui
-  ports:
-    signal: 49200
-    media: 48000
-    serve: 5174
-    api: 8222
+```toml
+[stream]
+public_ip = "sim.local"
+serve_port = 5174
+signal_port = 49200
+media_port = 48000
+ui = "scene"
+startup_timeout_s = 60
 ```
 
-ポートには 1 ～ 65535 の整数を指定します。省略時は WebRTC シグナリング（`signal`）が 49100、ブラウザービューアー（`serve`）が 5173 を使います。メディアポート（`media`）は SDP でネゴシエートし、HTTP API ポート（`api`）は Kit の既定値を使います。
+stream ステージは環境変数を通じてアドレスとポートをビューアーに渡します。
 
-`just run stream` が `Viewer:` の後に表示する URL を開いてください。URL には `network.public_ip`（既定は `localhost`）とビューアーが実際に待ち受けるポートが使われます。指定したポートが使用中の場合は、代わりに選ばれたポートが表示されます。
-
-ポートを指定すると、`runheadless-host-config.sh` は NVIDIA の Isaac Sim 6.2 公式起動スクリプトと同じ Kit 引数を使い、`ISAAC_SIGNAL_PORT` の値を `--/exts/omni.kit.livestream.app/primaryStream/signalPort` に、`ISAAC_MEDIA_PORT` の値を `--/exts/omni.kit.livestream.app/primaryStream/streamPort` に渡します。
-
-`ui` を省略するか `scene` を指定すると、シーンだけを配信します。配信用の起動スクリプト（`runheadless-host-config.sh`）は Kit を直接起動し、`scene` では `--/app/window/hideUi=true` を、`ui` では `--/app/window/hideUi=false` を渡します。Python の `SimulationApp` ドライバーは、設定キー `hide_ui` を `scene` では `True` に、`ui` では `False` に設定します。 [NVIDIA SimulationApp 設定リファレンス](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
-
-すべてのステージで既定の Newton と `isaacsim.physics.newton` 拡張を使用します。PhysX に切り替えるには、次の設定を `config/isaac/config.local.toml` に追加してください。
+すべてのステージで既定の Newton と `isaacsim.physics.newton` 拡張を使用します。PhysX に切り替えるには、次の設定を `config/config.local.toml` に追加してください。
 
 ```toml
 [physics]
@@ -159,7 +156,7 @@ engine = "physx"
 
 [ドライバーの GPU テスト](../test/integration/pytest/test_driver_joint_motion.py)では、選択したエンジンが実際に有効になり、Jetbot の両輪がドライバーの指令に応じて動くことを確認できます。
 
-viewer イメージを指定するには、ストリームコンテナの起動時に環境変数 `OWV_IMAGE` を設定します。LAN から見るには、クライアントとサーバー間で viewer の HTTP ポート、WebRTC シグナリング（TCP）、ネゴシエートされたメディアポート（UDP）を許可してください。
+viewer イメージを指定するには、ストリームコンテナの起動時に環境変数 `OWV_IMAGE` を設定します。LAN から見るには、クライアントとサーバー間で viewer の HTTP ポート、WebRTC シグナリング（TCP）、設定したメディアポート（UDP）を許可してください。
 
 ## ドライバー設定
 
@@ -167,13 +164,13 @@ viewer イメージを指定するには、ストリームコンテナの起動�
 
 `IsaacDriver` を継承する場合は、コンテナ内のステージのパスを `USD` に設定して `run()` を呼び出します。再生開始後の初期化には `setup(stage)` を、独自の更新ループには `main()` をオーバーライドします。ループが戻った後のリソース解放には `shutdown()` を使います。
 
-`IsaacDriver` が起動時に既定で有効にする拡張は `isaacsim.core.nodes` のみ。ROS 2 を利用する場合は、外部プラグインの `module:function` を `ISAAC_IO_PLUGIN` に指定し、必要な Kit 拡張を `kit.extra_args` で有効にする。シーンが読み込むロボットやオブジェクトの USD にセンサーを定義します。
+`IsaacDriver` が起動時に既定で有効にする拡張は `isaacsim.core.nodes` のみ。ROS 2 を利用する場合は、外部プラグインの `module:function` を `io.plugin` に指定し、必要な Kit 拡張を `kit.extra_args` で有効にする。シーンが読み込むロボットやオブジェクトの USD にセンサーを定義します。
 
 ドライバーが `build_scene` で YAML からシーンを構築する場合は、`robot` または `objects` の各項目の `variant` で USD のバリアントセット名と選択肢の対応を指定します。例えば Robotiq 2F-85 グリッパーで `variant: {Physics: Physx_Loop}` と書くと、アセットの参照時に `Physx_Loop` が選択されます。セットまたは選択肢が USD に定義されていない場合、`build_scene` は `ValueError` を送出し、prim パス、YAML キー、利用可能な選択肢を示します。
 
 ### 追加の Kit 引数（`kit.extra_args`）
 
-`config/isaac/config.local.toml` に引数を一つずつ文字列として記述します。文字列内の空白は保持されます。
+`config/config.local.toml` に引数を一つずつ文字列として記述します。文字列内の空白は保持されます。
 
 ```toml
 [kit]
@@ -195,22 +192,22 @@ python3 script/docker/install_plugins.py fixture.toml /opt/isaac/plugins
 
 キーには GitHub の `owner/repo` 形式、HTTPS またはローカルの `file://` リポジトリ URL を指定できます。リポジトリごとに異なるディレクトリ名と正確な Git タグが必要です。`[plugins]` が未指定または空なら何もインストールしません。バージョンが未指定の場合、タグが存在しない場合、取得に失敗した場合は、対象プラグインを表示して非ゼロで終了します。その際、インストール先にはどのプラグインも配置されません。イメージビルドへの組み込みは base#2021 の対応後に行います。
 
-### 起動プラグイン（`ISAAC_IO_PLUGIN`）
+### 起動プラグイン（`io.plugin`）
 
-`IsaacDriver.run` は `ISAAC_IO_PLUGIN`（`module:function`）を読む。stage の構築後、timeline の play 前に、その module を import し `function(stage, robot_prim, config)` を 1 回呼ぶ。`config` は opaque な dict（現在は `usd_path` と、stage の default prim パスである `robot_prim`）。未設定または空文字列なら何も呼ばず、ROS モジュールも import しない。形式の誤り、module を import できない、function が見つからない場合は、それぞれ原因を示して起動時に失敗する。対応するのは `IsaacDriver.run` だけで、`script/standalone_livestream_smoke.py` は非対応。
+`IsaacDriver.run` は `io.plugin`（`module:function`）を読む。stage の構築後、timeline の play 前に、その module を import し `function(stage, robot_prim, config)` を 1 回呼ぶ。`config` は opaque な dict（現在は `usd_path` と、stage の default prim パスである `robot_prim`）。未設定または空文字列なら何も呼ばず、ROS モジュールも import しない。形式の誤り、module を import できない、function が見つからない場合は、それぞれ原因を示して起動時に失敗する。対応するのは `IsaacDriver.run` だけで、`script/standalone_livestream_smoke.py` は非対応。
 
-```bash
-export ISAAC_IO_PLUGIN='my_pkg.io:setup_io'
-/isaac-sim/python.sh my_driver.py
-# 1 行で書く場合：
-ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
+`config/config.local.toml` または `--config` や `ISAAC_CONFIG` で選んだファイルの `[io]` に `plugin = "module:function"` を指定します。
+
+```toml
+[io]
+plugin = "my_pkg.io:setup_io"
 ```
 
 ベースリポジトリから ROS 2 アプリのテンプレートを削除しました。以前の Python と C++ のパッケージおよび移管の検討状況は[下流の Issue](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18)を参照してください。
 
 ### Python 出力 API（isaac#365）
 
-`isaac_devkit.output.setup_output` は常に ROS を介さずにシミュレーションデータを Python コールバックへ渡します。出力方式を選ぶために環境変数を読み取ることはありません。種別：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`、順序 `w, x, y, z`）、`lidar_3d`（C 連続の float32 `(N, 3)` 配列。各行はメートル単位の XYZ 座標）、`lidar_2d`（`ranges` は距離［メートル］、`angles` は角度［ラジアン］。どちらも長さ N の float32 ベクトルで、USD の LiDAR 設定に基づく固定グリッドを方位角の昇順に並べる。未検出のビンには `-1`、同じビンに複数の反射がある場合は最後の GMO の距離を格納する）。コンシューマが登録された種別だけ GPU から CPU へコピーします。ROS 出力は `isaac_ros_io` が `ISAAC_IO_PLUGIN` を通じて提供します。
+`isaac_devkit.output.setup_output` は常に ROS を介さずにシミュレーションデータを Python コールバックへ渡します。出力方式を選ぶために環境変数を読み取ることはありません。種別：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`、順序 `w, x, y, z`）、`lidar_3d`（C 連続の float32 `(N, 3)` 配列。各行はメートル単位の XYZ 座標）、`lidar_2d`（`ranges` は距離［メートル］、`angles` は角度［ラジアン］。どちらも長さ N の float32 ベクトルで、USD の LiDAR 設定に基づく固定グリッドを方位角の昇順に並べる。未検出のビンには `-1`、同じビンに複数の反射がある場合は最後の GMO の距離を格納する）。コンシューマが登録された種別だけ GPU から CPU へコピーします。ROS 出力は `isaac_ros_io` が `io.plugin` を通じて提供します。
 RGB、深度、2D・3D LiDAR のコールバックは、それぞれ同じサンプルを一度だけ渡します。レンダリング後に物理ステップだけを進めると、新しいサンプルが届くまでこれらのコールバックは呼ばれません。
 
 深度値は公式 API が返す値のまま渡されます。物体がない画素の値は `+inf` です（有効な深度の判定には `== 0` ではなく `np.isfinite` を使用してください）。

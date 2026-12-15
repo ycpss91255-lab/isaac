@@ -19,30 +19,30 @@ PYTHON_SH = "/isaac-sim/python.sh"
 SUBPROC_TIMEOUT_SEC = 240
 
 
-def _run(plugin):
-    env = {k: v for k, v in os.environ.items() if k != "ISAAC_IO_PLUGIN"}
-    env.setdefault("ISAAC_LIVESTREAM", "0")
+def _run(tmp_path, plugin):
+    config = tmp_path / "runtime.toml"
+    config.write_text(f'[io]\nplugin = "{plugin}"\n')
+    env = {**os.environ, "ISAAC_CONFIG": str(config)}
     env["PYTHONPATH"] = os.pathsep.join(
         [str(HERE)] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
     )
-    if plugin is not None:
-        env["ISAAC_IO_PLUGIN"] = plugin
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER_SCRIPT), "--script-dir", str(SCRIPT_DIR),
          "--usd-path", str(fetch_test_asset("jetbot"))],
         capture_output=True, text=True, timeout=SUBPROC_TIMEOUT_SEC, env=env,
     )
+    assert result.returncode == 0, result.stderr[-4000:]
     return result.stdout
 
 
-def test_plugin_marker_prim_exists_after_play():
-    out = _run("_io_plugin_marker:make_marker")
+def test_plugin_marker_prim_exists_after_play(tmp_path):
+    out = _run(tmp_path, "_io_plugin_marker:make_marker")
     assert "[MARKER_PRIM] True" in out, out[-1000:]
     assert "[ROS_MODULES] []" in out, out[-1000:]
 
 
-def test_no_plugin_imports_no_ros_modules():
-    out = _run(None)
+def test_no_plugin_imports_no_ros_modules(tmp_path):
+    out = _run(tmp_path, "")
     assert "[BOOT_EXT] ('isaacsim.core.nodes',)" in out, out[-1000:]
     assert "[MARKER_PRIM] False" in out, out[-1000:]
     assert "[ROS_MODULES] []" in out, out[-1000:]

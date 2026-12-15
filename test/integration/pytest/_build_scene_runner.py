@@ -32,7 +32,6 @@ def _main() -> None:
     if str(framework_dir) not in sys.path:
         sys.path.insert(0, str(framework_dir))
 
-    os.environ["ISAAC_LIVESTREAM"] = "0"
 
     from _kit_boot import time_kit_boot
 
