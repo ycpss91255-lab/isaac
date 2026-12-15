@@ -105,7 +105,8 @@ def test_smoke_passes_picture_to_simulation_app(monkeypatch, value, hide_ui):
     ("network:\n  public_ip: sim.example\nlivestream:\n  ports:\n    serve: 6517\n",
      "http://sim.example:6517"),
 ])
-def test_smoke_announces_browser_viewer(tmp_path, monkeypatch, stub_module, capsys, host_yaml, url):
+def test_smoke_announces_browser_viewer(tmp_path, monkeypatch, stub_module, capsys, host_yaml, url, runtime_config):
+    runtime_config(engine="newton")
     config_file = tmp_path / "host.yaml"
     if host_yaml:
         config_file.write_text(host_yaml, encoding="utf-8")
@@ -119,7 +120,7 @@ def test_smoke_announces_browser_viewer(tmp_path, monkeypatch, stub_module, caps
 
     stub_module("isaacsim").SimulationApp = launch
     stub_module("isaacsim.core.simulation_manager").SimulationManager = SimpleNamespace(
-        get_active_physics_engine=lambda: "physx")
+        get_active_physics_engine=lambda: "newton")
     pxr = stub_module("pxr")
     pxr.Gf = pxr.UsdGeom = pxr.UsdLux = None
     monkeypatch.setattr("signal.signal", lambda *args: None)

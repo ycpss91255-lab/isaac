@@ -4,6 +4,8 @@
 
 ### Added
 
+- GUI、headless 與串流共用 `config/isaac/config.toml` 的執行設定，物理引擎預設為 Newton。使用 `config/isaac/config.local.toml`、`--config` 或 `ISAAC_CONFIG` 可切換 PhysX、指定模型搜尋目錄或逐項傳入 Kit 參數。
+
 - 發布前驗證 `stream-visual-e2e` 每次執行都上傳的畫面證據。RC 與修補版使用本次執行的產物，正式版使用編號最高的 RC 最近一次成功通過驗證的 push 執行。發布工作核對 commit SHA 與 run ID（嘗試次數以產物記錄為準，一般發布與正式版的 RC 驗證皆然，只重跑失敗的發布工作也能通過），再用最後一筆通過的 WebRTC 樣本與 PNG 實際像素重驗紅色方塊。缺少產物或驗證失敗會阻止發布。畫面證據腳本寫入 attestation 前先清空輸出目錄，重跑不會夾帶上一次嘗試的殘留檔（isaac#862）。
 
 - 新增 `script/ci/check_release_gates.py` 與 `test_release_gate_structure.py`（166 項），以 YAML 解析器斷言 `release` 依賴 `gate` 且要求 `needs.gate.result == 'success'`、`gate` 涵蓋其餘所有作業（含 15 個 GPU 作業與 `core-gpu-perf`），並禁止 `continue-on-error`、`always()`、`failure()` 與頂層 `||` 繞過，`gate_result.py` 步驟須為單一指令並轉送 `NEEDS_JSON` 與 `EVENT_NAME`；hosted 基準由 1788 增至 1954，core 由 1364 增至 1530（isaac#861）。

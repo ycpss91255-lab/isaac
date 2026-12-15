@@ -15,7 +15,7 @@ _ISAAC_TOP_LEVEL = ("omni", "pxr", "isaacsim")
 _DEVKIT_MODULES = (
     "isaac_devkit",
     *(module.name for module in pkgutil.iter_modules(
-        [_FRAMEWORK_DIR / "isaac_devkit"], prefix="isaac_devkit."
+        [str(_FRAMEWORK_DIR / "isaac_devkit")], prefix="isaac_devkit."
     )),
 )
 

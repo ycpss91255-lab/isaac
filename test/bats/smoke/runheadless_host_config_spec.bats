@@ -10,6 +10,9 @@ setup() {
   export RUNHEADLESS_DRYRUN=1
   export HOST_YAML_FILE="/no/such/host.yaml"
   unset ISAAC_SIGNAL_PORT ISAAC_MEDIA_PORT ISAAC_API_PORT ISAAC_STREAM_UI
+  export PYTHONPATH="${SETUP_TEST_ROOT:-/checkout}/framework${PYTHONPATH:+:${PYTHONPATH}}"
+  export ISAAC_CONFIG="${BATS_TEST_TMPDIR}/runtime.toml"
+  printf "[physics]\nengine = 'newton'\n" > "${ISAAC_CONFIG}"
   unset ISAAC_PHYSICS_ENGINE
   export ISAAC_PORTS_ENV_FILE="/no/such/livestream-ports.env"
   YAML="$(mktemp)"
@@ -28,47 +31,61 @@ teardown() {
   [ "$(printf '%s\n' "${lines[0]}")" = "/isaac-sim/runheadless.sh" ]
 }
 
-@test "runheadless: default physics engine passes only the physx selection" {
-  run --separate-stderr "${WRAP}"
-  [ "$status" -eq 0 ]
-  setting='--/exts/isaacsim.core.simulation_manager/default_engine='
-  [ "$(grep -F -- "${setting}" <<< "${output}")" = "${setting}physx" ]
-  [[ "${output}" != *isaacsim.physics.newton* ]]
-}
-
-@test "runheadless: newton in the handoff selects it and enables its extension" {
-  printf 'ISAAC_PHYSICS_ENGINE=newton\n' > "${PORTS_ENV}"
+@test "runheadless: ISAAC_CONFIG selects Newton despite the legacy handoff" {
+  printf 'ISAAC_PHYSICS_ENGINE=physx\n' > "${PORTS_ENV}"
   export ISAAC_PORTS_ENV_FILE="${PORTS_ENV}"
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
   setting='--/exts/isaacsim.core.simulation_manager/default_engine='
   [ "$(grep -F -- "${setting}" <<< "${output}")" = "${setting}newton" ]
   [[ $'\n'"${output}"$'\n' == *$'\n--enable\nisaacsim.physics.newton\n'* ]]
+  grep -Fxq "[config] read: ${SETUP_TEST_ROOT:-/checkout}/config/isaac/config.toml, ${ISAAC_CONFIG}" <<< "${stderr}"
 }
 
-@test "runheadless: caller physx overrides newton in the handoff" {
-  printf 'ISAAC_PHYSICS_ENGINE=newton\n' > "${PORTS_ENV}"
-  export ISAAC_PORTS_ENV_FILE="${PORTS_ENV}" ISAAC_PHYSICS_ENGINE=physx
-  run --separate-stderr "${WRAP}"
+check_physics_override() {
+  export ISAAC_PHYSICS_ENGINE=newton
+  run --separate-stderr "${WRAP}" 'scene file.usd' "$@" --verbose
   [ "$status" -eq 0 ]
   setting='--/exts/isaacsim.core.simulation_manager/default_engine='
   [ "$(grep -F -- "${setting}" <<< "${output}")" = "${setting}physx" ]
   [[ "${output}" != *isaacsim.physics.newton* ]]
+  [[ "${output}" != *--config* && "${output}" != *"${override}"* ]]
+  [[ "${lines[-2]}" == 'scene file.usd' && "${lines[-1]}" == --verbose ]]
 }
 
-@test "runheadless: invalid physics engine in handoff or caller aborts startup" {
-  export ISAAC_PORTS_ENV_FILE="${PORTS_ENV}"
-  printf 'ISAAC_PHYSICS_ENGINE=bullet\n' > "${PORTS_ENV}"
+@test "runheadless: --config file selects PhysX and forwards only Kit arguments" {
+  override="${BATS_TEST_TMPDIR}/my config.toml"
+  printf '[physics]\nengine = "physx"\n' > "${override}"
+  check_physics_override --config "${override}"
+}
+
+@test "runheadless: --config=file selects PhysX and forwards only Kit arguments" {
+  override="${BATS_TEST_TMPDIR}/my config.toml"
+  printf '[physics]\nengine = "physx"\n' > "${override}"
+  check_physics_override "--config=${override}"
+}
+
+@test "runheadless: missing explicit override aborts before Kit" {
+  missing="${BATS_TEST_TMPDIR}/missing.toml"
+  run --separate-stderr "${WRAP}" --config "${missing}"
+  [ "$status" -ne 0 ]
+  [[ "${stderr}" == *"${missing}"* ]]
+  [ -z "${output}" ]
+}
+
+@test "runheadless: a Kit-only override inherits the shipped Newton engine" {
+  printf '[kit]\nextra_args = []\n' > "${ISAAC_CONFIG}"
+  run --separate-stderr "${WRAP}"
+  [ "$status" -eq 0 ]
+  grep -Fxq -- '--/exts/isaacsim.core.simulation_manager/default_engine=newton' <<< "${output}"
+}
+
+@test "runheadless: invalid configured engine aborts before Kit" {
+  printf '[physics]\nengine = "bullet"\n' > "${ISAAC_CONFIG}"
   run --separate-stderr "${WRAP}"
   [ "$status" -ne 0 ]
-  grep -qw physx <<< "${stderr}"
-  grep -qw newton <<< "${stderr}"
-
-  printf 'ISAAC_PHYSICS_ENGINE=newton\n' > "${PORTS_ENV}"
-  ISAAC_PHYSICS_ENGINE=bullet run --separate-stderr "${WRAP}"
-  [ "$status" -ne 0 ]
-  grep -qw physx <<< "${stderr}"
-  grep -qw newton <<< "${stderr}"
+  [[ "${stderr}" == *physics.engine* ]]
+  [ -z "${output}" ]
 }
 
 @test "runheadless: always emits -v + quitOnSessionEnded=false" {
@@ -232,4 +249,11 @@ teardown() {
   [ "$status" -eq 0 ]
   echo "${output}" | grep -qx -- '/work/scene.usd'
   echo "${output}" | grep -qx -- '--extra-flag'
+}
+
+@test "runheadless: configured Kit arguments retain token boundaries" {
+  printf '[kit]\nextra_args = ["--/app/name=Two words", "--enable", "company.extension"]\n' > "${ISAAC_CONFIG}"
+  run --separate-stderr "${WRAP}"
+  [ "$status" -eq 0 ]
+  [[ $'\n'"${output}"$'\n' == *$'\n--/app/name=Two words\n--enable\ncompany.extension\n'* ]]
 }

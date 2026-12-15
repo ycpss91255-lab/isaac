@@ -1,0 +1,8 @@
+[physics]
+engine = "physx"
+
+[models]
+search_path = ["assets", "shared robots"]
+
+[kit]
+extra_args = ["--/app/name=Test Kit"]

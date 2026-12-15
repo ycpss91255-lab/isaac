@@ -18,7 +18,7 @@ docker run --rm --init --name "${run_id}" --gpus all --shm-size=2g \
   --label "com.docker.compose.project=${run_id}" \
   --tmpfs /isaac-sim/kit/logs:mode=1777 --tmpfs /var/cache/hub:mode=1777 \
   -e ACCEPT_EULA=Y -e PRIVACY_CONSENT=Y -e NVIDIA_DRIVER_CAPABILITIES=all \
-  -e GUI_TEST_MENU -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/tests \
+  -e GUI_TEST_MENU -e PYTHONDONTWRITEBYTECODE=1 --workdir /tests \
   -v "${PWD}/test:/tests:ro" --entrypoint xvfb-run "${run_id}:test" \
   -a -s '-screen 0 1920x1080x24 +extension GLX +render -noreset' \
   /usr/bin/python3 -m pytest -p group_markers -p no:cacheprovider -m gui -qs \

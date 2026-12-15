@@ -68,7 +68,7 @@ unverified = ["#834"]
 cmd = "just run scene <usd> --driver <file.py>"
 provider = "isaac"
 triggers = "script/local/run/justfile.run 從指定的 Python 檔載入 IsaacDriver"
-ci_needle = 'just run scene "$usd" --driver test/fixtures/headless_just_driver.py 2>&1'
+ci_needle = 'just run scene "$usd" --driver test/fixtures/headless_just_driver.py --config "$runtime" 2>&1'
 
 [[command]]
 cmd = "just docker build -t gui"

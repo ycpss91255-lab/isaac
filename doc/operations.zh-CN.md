@@ -11,7 +11,7 @@
 | 身份与存储（`sys`、`devel`） | 官方镜像使用 UID/GID 1234，主目录为 `/isaac-sim`。构建时对齐宿主机的 UID/GID，让挂载目录中的文件保留相同的所有者。用户有可写入的主目录、`~/.cache` 和 `~/.nv`，也能写入 Kit 数据、缓存和测试输出目录。 |
 | Kit 启动（`devel`） | 在 `/isaac-sim` 下预建 `extsUser`、`kit/exts` 和 `kit/extsPhysics`，让 Kit 能找到扩展目录，避免扫描工作目录。 |
 | 运行模式 | 官方入口执行 `runheadless.sh`。`gui`、`headless` 和 `stream` 三个阶段启动后待命，用户通过 `just docker exec` 启动驱动程序。只有 `gui` 挂载 X11。串流驱动程序使用官方的 `isaacsim.exp.full.streaming.kit`，可从 `config/host.yaml` 读取提供给客户端的连接地址。 |
-| 驱动程序扩展点 | `ISAAC_KIT_EXTRA_ARGS` 传入额外的 Kit 参数。`ISAAC_IO_PLUGIN` 在模拟时间轴开始前加载应用程序的插件。 |
+| 驱动程序扩展点 | `kit.extra_args` 传入额外的 Kit 参数。`ISAAC_IO_PLUGIN` 在模拟时间轴开始前加载应用程序的插件。 |
 | 开发与测试 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 软件包镜像站，并设置语言环境和时区。`devel-base` 加入 Git、Vim、tmux 等工具。Compose 的 `test` 服务构建 `devel-test`，提供 pytest、Bats、ShellCheck 和 Hadolint。 |
 
 在 `devel` 及其派生阶段，`/usr/local/lib/base/entrypoint.sh` 先启用日志，再在同一个 shell 中加载 `script/entrypoint.sh`（镜像内为 `/entrypoint.sh`）。下游可在这个 hook 中导出 watchdog 和工作命令所需的环境变量。hook 结束后将控制权交还给 base 入口，由它启用 watchdog 并执行指定命令。
@@ -98,10 +98,22 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 - 每个 instance 都必须有独立的 `isaac-sim/` 缓存和数据目录树。共享可写的缓存目录会损坏正在运行的 instance 的 Kit 缓存，而且不会出现警告。详见 [Cache 路径](#cache-路径)。
 - 并行运行 headless instance 无需覆盖端口配置。只有串流时才需要覆盖。
 
+## 运行时配置
+
+`gui`、`headless` 和 `stream` 三个阶段都会读取 `config/isaac/config.toml`。只将要修改的键写入 `config/isaac/config.local.toml`。单次运行可用 `just run scene robot.usd --config experiment.toml`，也可在驱动程序的环境中设置 `ISAAC_CONFIG=experiment.toml`。指定的文件会替代本地覆盖文件，命令行选项优先，相对配置文件路径从仓库根目录起算。
+
+| 配置键 | 默认值 | 用途 |
+| --- | --- | --- |
+| `physics.engine` | `"newton"` | 启动时选择物理引擎，可设为 `newton` 或 `physx`。 |
+| `models.search_path` | `["models"]` | 加载场景 YAML 时按顺序搜索这些目录。相对路径以仓库根目录为起点，绝对路径指向容器内的目录。 |
+| `kit.extra_args` | `[]` | 每个字符串作为一个 Kit 参数传入，字符串内的空格会保留。 |
+
+对于每个不存在的搜索目录，加载器都会向标准错误输出写入 `[config] warning: models.search_path entry <entry> does not exist`，然后继续加载。
+
 ## 模型挂载与场景 YAML
 
-挂载存放 USD 模型的目录。场景 YAML 中的相对模型路径会按 `MODEL_PATH` 从左到右依次在容器内的目录中查找。
-请将场景 YAML 放在自己的项目中，并将 `robot.model` 设为机器人 USD 相对于 `MODEL_PATH` 中某个目录的路径。
+挂载存放 USD 模型的目录。场景 YAML 中的相对模型路径会按 `models.search_path` 从左到右依次在容器内的目录中查找。
+请将场景 YAML 放在自己的项目中，并将 `robot.model` 设为机器人 USD 相对于 `models.search_path` 中某个目录的路径。
 
 如果场景 YAML 设置了 `environment.ground_plane: true`，请在 `environment.ground_overrides.usd_path` 中填写地面的 USD 路径。省略路径会引发 `ValueError`。请移除旧的 `ground_overrides.size` 设置，改在资产中定义尺寸。
 
@@ -113,7 +125,7 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 也可以使用 [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html)，输入服务器地址并省略端口。每次只连接一个客户端。
 
-将 `script/host.yaml.example` 复制到 `config/host.yaml`，即可创建由 Git 忽略的主机专用配置文件。post-run hook 会将它复制到 Isaac 容器，挂载到 viewer。web-viewer 的入口脚本使用 `network.public_ip` 设置 `SIGNALING_SERVER`。Isaac 端的 `runheadless-host-config.sh` 通过 Kit 参数 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 传入该地址。当 `ISAAC_LIVESTREAM` 为 `1` 或 `2` 时，Python 的 `IsaacDriver` 也会设置此参数。对于驱动程序，`PUBLIC_IP` 可覆盖文件中的值，而在 `ISAAC_KIT_EXTRA_ARGS` 中手动指定的地址优先于两者。
+将 `script/host.yaml.example` 复制到 `config/host.yaml`，即可创建由 Git 忽略的主机专用配置文件。post-run hook 会将它复制到 Isaac 容器，挂载到 viewer。web-viewer 的入口脚本使用 `network.public_ip` 设置 `SIGNALING_SERVER`。Isaac 端的 `runheadless-host-config.sh` 通过 Kit 参数 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 传入该地址。当 `ISAAC_LIVESTREAM` 为 `1` 或 `2` 时，Python 的 `IsaacDriver` 也会设置此参数。对于驱动程序，`PUBLIC_IP` 可覆盖文件中的值，而在 `kit.extra_args` 中手动指定的地址优先于两者。
 
 使用 `SimulationApp(config)` 的脚本可通过 `parse_livestream_env` 生成设置。`ISAAC_LIVESTREAM=1` 或 `2` 都会在无头模式下启用 WebRTC 扩展。`IsaacDriver` 在这两种模式下均使用 NVIDIA 随附的串流 experience。
 驱动程序使用 `PUBLIC_IP` 时，如果值含有 `[A-Za-z0-9.-]` 以外的字符，就会抛出 `ValueError`。
@@ -138,14 +150,12 @@ livestream:
 
 省略 `ui` 或将其设为 `scene` 时，只串流场景。串流启动脚本（`runheadless-host-config.sh`）直接启动 Kit，在 `scene` 模式下传入 `--/app/window/hideUi=true`，在 `ui` 模式下传入 `--/app/window/hideUi=false`。Python 的 `SimulationApp` 驱动程序在 `scene` 模式下将 `hide_ui` 设为 `True`，在 `ui` 模式下设为 `False`。 [NVIDIA SimulationApp 配置说明](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
 
-要使用 Newton，请在启动串流容器前，在 `config/host.yaml` 中设置顶层的 `physics_engine`（放在 `livestream:` 下的设置会被忽略）。
+所有阶段默认使用 Newton 并启用 `isaacsim.physics.newton` 扩展。要切换到 PhysX，请在 `config/isaac/config.local.toml` 中加入以下配置。
 
-```yaml
-physics_engine: newton
+```toml
+[physics]
+engine = "physx"
 ```
-
-省略此设置或将其设为 `physx` 即使用 PhysX。选择 `newton` 也会启用 Kit 扩展 `isaacsim.physics.newton`。
-使用无头容器或直接运行脚本时会跳过串流的 post-run hook，请在运行环境中将环境变量 `ISAAC_PHYSICS_ENGINE` 设为 `physx` 或 `newton`。
 
 运行[驱动程序 GPU 测试](../test/integration/pytest/test_driver_joint_motion.py)，验证所选引擎已实际启用，且 Jetbot 的两个车轮均响应驱动指令。
 
@@ -157,19 +167,17 @@ driver 一节的 Python 命令在开发容器内执行。
 
 自定义 `IsaacDriver` 时，将 `USD` 设为容器内的场景路径，再调用 `run()`。需要在开始播放后初始化时可重写 `setup(stage)`，通过 `main()` 自定义更新循环，并在循环返回后用 `shutdown()` 释放资源。
 
-`IsaacDriver` 启动时默认只启用 `isaacsim.core.nodes`。要接入 ROS 2，将 `ISAAC_IO_PLUGIN` 设为外部插件的 `module:function`，并通过 `ISAAC_KIT_EXTRA_ARGS` 启用插件所需的 Kit 扩展。请在场景加载的机器人或物体 USD 中定义传感器。
+`IsaacDriver` 启动时默认只启用 `isaacsim.core.nodes`。要接入 ROS 2，将 `ISAAC_IO_PLUGIN` 设为外部插件的 `module:function`，并通过 `kit.extra_args` 启用插件所需的 Kit 扩展。请在场景加载的机器人或物体 USD 中定义传感器。
 
 驱动程序使用 `build_scene` 从 YAML 创建场景时，可在 `robot` 或 `objects` 的条目下用 `variant` 指定 USD 变体集名称与选项的映射。以 Robotiq 2F-85 夹爪为例，`variant: {Physics: Physx_Loop}` 会在引用资产时选用 `Physx_Loop`。如果 USD 未定义该变体集或选项，`build_scene` 会抛出 `ValueError`，列出 prim 路径、YAML 键和可用选项。
 
-### 额外 Kit 参数（`ISAAC_KIT_EXTRA_ARGS`）
+### 额外 Kit 参数（`kit.extra_args`）
 
-`IsaacDriver.run` 会读取 `ISAAC_KIT_EXTRA_ARGS`，按空白切开后接在启动 Kit 的现有参数（内置 boot 参数）之后。未设置、空字符串或只有空白时行为不变。只有 `IsaacDriver` 会读这个变量；`script/standalone_livestream_smoke.py` 不支持。
+在 `config/isaac/config.local.toml` 中将每个参数写成一个字符串，字符串内的空格会保留。
 
-```bash
-export ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1'
-/isaac-sim/python.sh my_driver.py
-# 或写成同一行：
-ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1' /isaac-sim/python.sh my_driver.py
+```toml
+[kit]
+extra_args = ["--/app/isaac_test/marker=1"]
 ```
 
 ### 供构建使用的插件源码安装工具

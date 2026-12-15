@@ -210,7 +210,11 @@ def test_container_suite_and_examples(
         'test "$2 $3 $4" = "--script-dir /workspace/framework --usd-path"\n'
         'test -s "$5"\n'
         'test "$ISAAC_LIVESTREAM" = ""\n'
-        'test "$ISAAC_KIT_EXTRA_ARGS" = "--/app/isaac_test/marker=1"\n'
+        'python3 - "$ISAAC_CONFIG" <<\'PY\'\n'
+        'import sys, tomllib\n'
+        'with open(sys.argv[1], "rb") as f:\n'
+        '    assert tomllib.load(f)["kit"]["extra_args"] == ["--/app/isaac_test/marker=1"]\n'
+        'PY\n'
         f'echo "[MARKER] {driver_marker}"\n'
     )
     python_sh.chmod(0o755)
@@ -230,7 +234,7 @@ def test_container_suite_and_examples(
     assert result.returncode == expected, result.stdout + result.stderr
     assert log.read_text().splitlines() == ["livestream", "hello_world"]
     assert (artifacts / "testing.xml").is_file()
-    assert (artifacts / "driver.log").read_text().strip() == f"[MARKER] {driver_marker}"
+    assert f"[MARKER] {driver_marker}" in (artifacts / "driver.log").read_text().splitlines()
     for sample in ("livestream", "hello_world"):
         assert (artifacts / f"{sample}.log").is_file()
 
@@ -256,6 +260,8 @@ def test_docker_mounts_and_network(tmp_path):
     assert args[args.index("--gpus") + 1] == "all"
     assert f"{tmp_path}/artifacts/{JOB}:/artifacts" in args
     assert f"{tmp_path}/framework:/workspace/framework:ro" in args
+    defaults = "config/isaac/config.toml"
+    assert ("-v", f"{tmp_path}/{defaults}:/workspace/{defaults}:ro") in pairwise(args)
     watchdog_mount = f"{tmp_path}/script/ci/bucket_watchdog.py:/tmp/bucket_watchdog.py:ro"
     assert ("-v", watchdog_mount) in pairwise(args)
     probe = "test/integration/pytest/_kit_extra_args_runner.py"

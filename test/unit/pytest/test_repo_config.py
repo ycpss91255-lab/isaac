@@ -1,4 +1,5 @@
 import re
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -55,3 +56,29 @@ def test_dockerfile_does_not_expose_ssh():
     dockerfile = (_REPO_ROOT / "Dockerfile").read_text().replace("\\\n", " ")
     for ports in re.findall(r"^[ \t]*EXPOSE[ \t]+(.+)$", dockerfile, re.I | re.M):
         assert {"22", "22/tcp"}.isdisjoint(ports.lower().split()), ports
+
+
+def test_runtime_defaults():
+    path = _REPO_ROOT / "config/isaac/config.toml"
+    assert tomllib.loads(path.read_text()) == {
+        "physics": {"engine": "newton"},
+        "models": {"search_path": ["models"]},
+        "kit": {"extra_args": []},
+    }
+
+
+def test_runtime_config_header_points_to_local_overrides():
+    text = (_REPO_ROOT / "config/isaac/config.toml").read_text()
+    header = text.lstrip().split("[", 1)[0]
+    assert any("config/isaac/config.local.toml" in line for line in header.splitlines() if line.startswith("#"))
+
+
+def test_local_runtime_config_is_gitignored():
+    result = subprocess.run(
+        ["git", "check-ignore", "--no-index",
+         "config/isaac/config.local.toml", "config/isaac/config.toml",
+         "config/shared/config.local.toml", "config/shared/config.toml"],
+        cwd=_REPO_ROOT, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["config/isaac/config.local.toml", "config/shared/config.local.toml"]

@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -20,22 +21,23 @@ def _run(tmp_path, extra_args):
         'def Xform "World"\n{\n}\n',
         encoding="utf-8",
     )
-    env = {k: v for k, v in os.environ.items() if k != "ISAAC_KIT_EXTRA_ARGS"}
-    if extra_args is not None:
-        env["ISAAC_KIT_EXTRA_ARGS"] = extra_args
+    config = tmp_path / "kit.toml"
+    config.write_text(f"[kit]\nextra_args = {json.dumps(extra_args)}\n")
+    env = {**os.environ, "ISAAC_CONFIG": str(config)}
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER_SCRIPT),
          "--script-dir", str(SCRIPT_DIR), "--usd-path", str(usd)],
         capture_output=True, text=True, timeout=SUBPROC_TIMEOUT_SEC, env=env,
     )
+    assert result.returncode == 0, result.stdout[-1000:] + result.stderr[-1000:]
     return result.stdout
 
 
 def test_extra_arg_is_visible_in_carb_settings(tmp_path):
-    out = _run(tmp_path, "--/app/isaac_test/marker=1")
+    out = _run(tmp_path, ["--/app/isaac_test/marker=1"])
     assert "[MARKER] 1" in out, out[-1000:]
 
 
-def test_marker_absent_without_variable(tmp_path):
-    out = _run(tmp_path, None)
+def test_marker_absent_with_empty_extra_args(tmp_path):
+    out = _run(tmp_path, [])
     assert "[MARKER] None" in out, out[-1000:]

@@ -9,21 +9,18 @@ def _main() -> None:
     parser.add_argument("--repo-root", required=True)
     parser.add_argument("--robot-usd")
     parser.add_argument("--object-usd")
-    parser.add_argument("--model-path-root")
     parser.add_argument("--robot-rel")
     parser.add_argument("--object-rel")
     args = parser.parse_args()
 
-    relative_args = (args.model_path_root, args.robot_rel, args.object_rel)
+    relative_args = (args.robot_rel, args.object_rel)
     if any(value is not None for value in relative_args):
         if not all(relative_args):
-            parser.error("--model-path-root, --robot-rel and --object-rel are required together")
+            parser.error("--robot-rel and --object-rel are required together")
         if Path(args.robot_rel).is_absolute() or Path(args.object_rel).is_absolute():
             parser.error("--robot-rel and --object-rel must be relative paths")
-        os.environ["MODEL_PATH"] = args.model_path_root
         robot_usd = args.robot_rel
         object_usd = args.object_rel
-        print(f"[ADAPTER MODEL_PATH] root={args.model_path_root}", flush=True)
     else:
         if not args.robot_usd or not args.object_usd:
             parser.error("--robot-usd and --object-usd are required in absolute mode")

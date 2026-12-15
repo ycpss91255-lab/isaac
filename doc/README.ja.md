@@ -23,6 +23,7 @@ NVIDIA Isaac Sim で USD シーンを再生し、関節やセンサーのデー�
 - [WebRTC ストリーミング](#webrtc-ストリーミング)
 - [実行例：NVIDIA 公式ロボット](#実行例nvidia-公式ロボット)
 - [モデルの読み込みと出力の確認](#モデルの読み込みと出力の確認)
+- [設定](#設定)
 - [ROS 2](#ros-2)
 - [開発とテスト](#開発とテスト)
 - [NVIDIA 公式コンテナとの違い](#nvidia-公式コンテナとの違い)
@@ -141,9 +142,9 @@ just docker stop
 cp setup.isaac_sample.toml setup.local.toml
 ```
 
-すでに `setup.local.toml` がある場合は、既存のイメージとプロジェクトの設定を残し、サンプルのすべての `[[volumes]]` 項目を統合して、`[environment]` に `env_10` を追加します。このテーブルがなければ作成してください。ローカル設定に `[[volumes]]` を定義すると、base はマウント一覧全体を置き換えるため、リポジトリのマウントはすべて残してください。不足があると、`just run` は `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` に続けて、不足しているマウントを列挙します。[base#1669](https://github.com/ycpss91255-lab/base/issues/1669) を参照してください。
+すでに `setup.local.toml` がある場合は、既存のイメージとプロジェクトの設定を残し、サンプルのすべての `[[volumes]]` 項目を統合してください。ローカル設定に `[[volumes]]` を定義すると、base はマウント一覧全体を置き換えるため、リポジトリのマウントはすべて残してください。不足があると、`just run` は `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` に続けて、不足しているマウントを列挙します。[base#1669](https://github.com/ycpss91255-lab/base/issues/1669) を参照してください。
 
-`setup.local.toml` で編集するのは、モデルのマウント元を指定する `source = "/path/to/models"` の 1 行です。引用符内の値を、USD とその `Payload/` ディレクトリを含む共通の親ディレクトリの絶対パスに置き換えます。ホスト側のパスには空白を含めないでください。このディレクトリを一度マウントすれば、相対参照を解決できます。マウント先は読み取り専用の `/home/${USER_NAME}/models` のままにし、`MODEL_PATH=/home/${USER_NAME}/models` も維持します。ほかのマウント済みモデルディレクトリも検索するには、コンテナ内のパスをコロン区切りで `MODEL_PATH` に追加してください。
+`setup.local.toml` で編集するのは、モデルのマウント元を指定する `source = "/path/to/models"` の 1 行です。引用符内の値を、USD とその `Payload/` ディレクトリを含む共通の親ディレクトリの絶対パスに置き換えます。ホスト側のパスには空白を含めないでください。このディレクトリを一度マウントすれば、相対参照を解決できます。マウントは読み取り専用のままにします。`config/isaac/config.local.toml` の `models.search_path` に、コンテナ内の絶対パスを検索順に指定します。コンテナのユーザー名が `user` なら、サンプルのマウント先は `/home/<user>/models` です。
 
 以下の `my robot.usd` をマウントしたディレクトリからの相対パスに置き換えてください。後でホスト側のパスが変わった場合は、同じ `source` の行を編集し、`just docker setup apply` を実行してからセッションを再起動します。
 
@@ -159,6 +160,29 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 モデルの読み込み時に、`Physics` バリアントセットを持つ prim でバリアントが未選択の場合、`just run scene` はその prim ごとに警告を表示し、選択できるバリアント名を列挙します。USD で必要なバリアントを選択してから、シーンを読み込み直してください。
 
 任意の OmniHub キャッシュを無効にして `Hub failed to launch` の警告を止めるには、マウント設定を適用する前に `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` を実行します。
+
+## 設定
+
+`gui`、`headless`、`stream` の各ステージで `config/isaac/config.toml` を読み込みます。`config/isaac/config.local.toml` には変更したいキーだけを記述してください。実行ごとに切り替えるには `just run scene robot.usd --config experiment.toml` を使うか、ドライバーの環境に `ISAAC_CONFIG=experiment.toml` を設定します。指定したファイルがローカル設定の代わりに読み込まれます。コマンドライン指定が優先され、設定ファイルの相対パスはリポジトリのルートを基準に解決されます。
+
+| 設定項目 | 既定値 | 用途 |
+| --- | --- | --- |
+| `physics.engine` | `"newton"` | 起動時の物理エンジンを `newton` または `physx` から選びます。 |
+| `models.search_path` | `["models"]` | シーン YAML の読み込み時に、指定順にディレクトリを検索します。相対パスの起点はリポジトリのルートで、絶対パスはコンテナ内のディレクトリを指します。 |
+| `kit.extra_args` | `[]` | 各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
+
+検索ディレクトリが存在しない場合は、その項目ごとに標準エラー出力に `[config] warning: models.search_path entry <entry> does not exist` と表示し、読み込みを続けます。
+
+```toml
+[physics]
+engine = "physx"
+
+[models]
+search_path = ["/home/<user>/models", "models"]
+
+[kit]
+extra_args = ["--/app/name=Robot Lab"]
+```
 
 ## ROS 2
 

@@ -69,10 +69,10 @@ def test_outputs_preserve_remote_usd(launcher, monkeypatch):
     run.assert_called_once_with(url)
 
 
-def test_scene_preserves_remote_robot_and_object_usds(tmp_path, monkeypatch):
+def test_scene_preserves_remote_robot_and_object_usds(tmp_path, runtime_config):
     from isaac_devkit.scene import to_spawn_specs
 
-    monkeypatch.delenv("MODEL_PATH", raising=False)
+    runtime_config(search_path=[])
     robot = "https://assets.example.org/models/robot.usd"
     crate = "omniverse://localhost/warehouse/crate.usd"
     pose = {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}
@@ -210,3 +210,24 @@ class Robot(IsaacDriver):
     )
     assert result.returncode == 0, result.stderr
     assert f"[USER DRIVER] {usd}" in result.stdout.splitlines()
+
+
+def test_script_entrypoint_selects_physics_from_config(tmp_path, runtime_config):
+    runtime_config(engine="physx")
+    selected = tmp_path / "selected engine.toml"
+    selected.write_text("[physics]\nengine = 'newton'\n")
+    (tmp_path / "isaacsim.py").write_text("""
+def SimulationApp(config, **kwargs):
+    print(*config["extra_args"], sep="\\n")
+    raise SystemExit(0)
+""")
+    result = subprocess.run(
+        [sys.executable, str(FRAMEWORK / "isaac_devkit/run_scene.py"), "robot.usd",
+         "--config", str(selected)],
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, (tmp_path, FRAMEWORK))),
+             "ISAAC_LIVESTREAM": "0"},
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    setting = "--/exts/isaacsim.core.simulation_manager/default_engine="
+    assert [arg for arg in result.stdout.splitlines() if arg.startswith(setting)] == [setting + "newton"]

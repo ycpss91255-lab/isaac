@@ -5,10 +5,10 @@ import sys
 import time
 from pathlib import Path
 
+from isaac_devkit.config import launch_arguments, load_config
 from isaac_devkit.driver import (
     parse_livestream_simulation_app,
     physics_engine_kit_args,
-    resolve_physics_engine,
     verify_active_physics_engine,
 )
 from isaacsim import SimulationApp
@@ -19,11 +19,13 @@ TICK_LOG_EVERY = 60
 SCRIPT_DIR = Path(__file__).resolve().parent
 LOG_PATH = SCRIPT_DIR / "standalone_livestream_smoke.log"
 
-engine = resolve_physics_engine()
-config, experience = parse_livestream_simulation_app(
-    "2", extra_args=physics_engine_kit_args(engine)
-)
-sim_app = SimulationApp(config, experience=experience)
+with launch_arguments():
+    settings = load_config()
+    engine = settings.physics_engine
+    config, experience = parse_livestream_simulation_app(
+        "2", extra_args=physics_engine_kit_args(engine) + settings.kit_extra_args
+    )
+    sim_app = SimulationApp(config, experience=experience)
 
 import omni.usd  # noqa: E402
 from isaacsim.core.simulation_manager import SimulationManager  # noqa: E402

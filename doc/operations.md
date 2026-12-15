@@ -11,7 +11,7 @@ The default `BASE_IMAGE` is `nvcr.io/nvidia/isaac-sim:6.2.0.1`. Its Isaac Sim Py
 | Identity and storage (`sys`, `devel`) | The official image runs with UID/GID 1234 and uses `/isaac-sim` as its home. At build time we match the host UID/GID so bind-mounted files keep their owner. The user gets a writable home with `~/.cache` and `~/.nv`, plus write access to Kit data, cache and test output. |
 | Kit startup (`devel`) | The build creates `extsUser`, `kit/exts` and `kit/extsPhysics` under `/isaac-sim` so Kit finds its extension directories without scanning the working directory. |
 | Launch modes | The official entrypoint runs `runheadless.sh`. Our `gui`, `headless` and `stream` stages start idle so you can launch the driver with `just docker exec`. Only `gui` mounts X11. The stream driver uses NVIDIA’s `isaacsim.exp.full.streaming.kit` and can read the advertised address from `config/host.yaml`. |
-| Driver hooks | `ISAAC_KIT_EXTRA_ARGS` passes extra arguments to Kit. `ISAAC_IO_PLUGIN` loads an application hook before the simulation timeline starts. |
+| Driver hooks | `kit.extra_args` passes extra arguments to Kit. `ISAAC_IO_PLUGIN` loads an application hook before the simulation timeline starts. |
 | Development and tests | `sys` uses the Ubuntu package mirror selected by `APT_MIRROR_UBUNTU` in `setup.toml` and configures locale and time zone. `devel-base` adds Git, Vim, tmux and other shell tools. The Compose service `test` builds `devel-test`, which adds pytest, Bats, ShellCheck and Hadolint. |
 
 In `devel` and its derived stages, `/usr/local/lib/base/entrypoint.sh` starts logging and sources `script/entrypoint.sh` (installed as `/entrypoint.sh`) in the same shell. Use this hook to export variables for the watchdog and workload. Return control to the base entrypoint so it can arm the watchdog and run the requested command.
@@ -98,10 +98,22 @@ Run one instance per checkout, using separate checkouts configured with `just se
 - Each instance needs its own isolated `isaac-sim/` cache and data tree. Sharing writable cache directories silently corrupts the Kit cache of an already running instance. See [Cache layout](#cache-layout).
 - Parallel headless runs need no port overrides. Override ports only for streaming.
 
+## Runtime configuration
+
+The `gui`, `headless` and `stream` stages all read `config/isaac/config.toml`. Put only the keys you want to change in `config/isaac/config.local.toml`. For one run, use `just run scene robot.usd --config experiment.toml` or set `ISAAC_CONFIG=experiment.toml` in the driver’s environment. The selected file replaces the local layer. The command-line option takes precedence, and relative configuration paths start at the checkout root.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `physics.engine` | `"newton"` | Selects the physics engine at launch. Accepts `newton` or `physx`. |
+| `models.search_path` | `["models"]` | Scene YAML searches these directories in order. Relative entries start at the checkout root. Absolute entries refer to the container. |
+| `kit.extra_args` | `[]` | Kit receives each string as one argument, preserving spaces. |
+
+For each missing search directory, the loader writes `[config] warning: models.search_path entry <entry> does not exist` to stderr and continues.
+
 ## Model mounts and scene YAML
 
-Mount a directory of USD models. Scene YAML resolves relative model paths under the container directories in `MODEL_PATH`, searching from left to right.
-Keep the scene YAML in your project. Set `robot.model` to the path of the robot USD relative to a directory in `MODEL_PATH`.
+Mount a directory of USD models. Scene YAML resolves relative model paths under the container directories in `models.search_path`, searching from left to right.
+Keep the scene YAML in your project. Set `robot.model` to the path of the robot USD relative to a directory in `models.search_path`.
 
 If your scene YAML sets `environment.ground_plane: true`, set `environment.ground_overrides.usd_path` to the ground USD as well. Omitting the path raises a `ValueError`. Remove the old `ground_overrides.size` setting and define the dimensions in the asset.
 
@@ -113,7 +125,7 @@ To validate a USD asset, use Isaac Sim’s [Asset Validation](https://docs.isaac
 
 The [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) also accepts the server hostname without a port. Connect one client at a time.
 
-To create the gitignored per-host file, copy `script/host.yaml.example` to `config/host.yaml`. The post-run hook copies it into Isaac and mounts it in the viewer. The web-viewer entrypoint uses `network.public_ip` for `SIGNALING_SERVER`. On the Isaac side, `runheadless-host-config.sh` passes the address to Kit as `--/exts/omni.kit.livestream.app/primaryStream/publicIp`. The Python `IsaacDriver` also sets this argument when `ISAAC_LIVESTREAM` is `1` or `2`. For the driver, `PUBLIC_IP` overrides the file value, and an explicit endpoint in `ISAAC_KIT_EXTRA_ARGS` takes precedence over both.
+To create the gitignored per-host file, copy `script/host.yaml.example` to `config/host.yaml`. The post-run hook copies it into Isaac and mounts it in the viewer. The web-viewer entrypoint uses `network.public_ip` for `SIGNALING_SERVER`. On the Isaac side, `runheadless-host-config.sh` passes the address to Kit as `--/exts/omni.kit.livestream.app/primaryStream/publicIp`. The Python `IsaacDriver` also sets this argument when `ISAAC_LIVESTREAM` is `1` or `2`. For the driver, `PUBLIC_IP` overrides the file value, and an explicit endpoint in `kit.extra_args` takes precedence over both.
 
 For `SimulationApp(config)` scripts, `parse_livestream_env` enables the WebRTC extension in headless mode for `ISAAC_LIVESTREAM=1` or `2`. `IsaacDriver` loads NVIDIA’s bundled streaming experience for both values.
 When the driver uses `PUBLIC_IP`, it raises `ValueError` if the value contains characters outside `[A-Za-z0-9.-]`.
@@ -138,14 +150,12 @@ For configured ports, `runheadless-host-config.sh` passes `ISAAC_SIGNAL_PORT` to
 
 Omit `ui` or set it to `scene` to stream only the scene. The stream wrapper (`runheadless-host-config.sh`) launches Kit directly and passes `--/app/window/hideUi=true` for `scene` or `--/app/window/hideUi=false` for `ui`. The Python `SimulationApp` driver sets the `hide_ui` config key to `True` for `scene` or `False` for `ui`. [NVIDIA SimulationApp configuration](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
 
-To use Newton, set the top-level `physics_engine` key in `config/host.yaml` before starting the stream container (the stream ignores this key under `livestream:`).
+All stages use Newton by default and enable the `isaacsim.physics.newton` extension. To select PhysX, put the following in `config/isaac/config.local.toml`.
 
-```yaml
-physics_engine: newton
+```toml
+[physics]
+engine = "physx"
 ```
-
-Omit the key or set it to `physx` to use PhysX. Selecting `newton` also enables the `isaacsim.physics.newton` Kit extension.
-Headless containers and scripts run directly skip the stream post-run hook, so set the `ISAAC_PHYSICS_ENGINE` environment variable to `physx` or `newton` in those environments.
 
 Run the [driver GPU test](../test/integration/pytest/test_driver_joint_motion.py) to verify that the selected engine is active and both Jetbot wheels respond to the driver.
 
@@ -157,19 +167,17 @@ Example commands in the driver section run inside the development container.
 
 For a custom `IsaacDriver`, set `USD` to the stage path inside the container and call `run()`. Override `setup(stage)` to initialize after playback starts, `main()` to run a custom update loop, and `shutdown()` to release resources when that loop returns.
 
-The base `IsaacDriver` enables only `isaacsim.core.nodes` at boot. To use ROS 2 with this driver, set `ISAAC_IO_PLUGIN` to the external plugin’s `module:function` and pass any Kit extensions it requires through `ISAAC_KIT_EXTRA_ARGS`. Define sensors in the robot or object USD loaded by the scene.
+The base `IsaacDriver` enables only `isaacsim.core.nodes` at boot. To use ROS 2 with this driver, set `ISAAC_IO_PLUGIN` to the external plugin’s `module:function` and pass any Kit extensions it requires through `kit.extra_args`. Define sensors in the robot or object USD loaded by the scene.
 
 When a driver builds a scene from YAML with `build_scene`, use `variant` under `robot` or an `objects` entry to map USD variant set names to selections. For the Robotiq 2F-85 gripper, `variant: {Physics: Physx_Loop}` selects `Physx_Loop` when the asset is referenced. If the asset does not define the set or selection, `build_scene` raises `ValueError` with the prim path, YAML key and available choices.
 
-### Extra Kit arguments (`ISAAC_KIT_EXTRA_ARGS`)
+### Extra Kit arguments (`kit.extra_args`)
 
-`IsaacDriver.run` reads `ISAAC_KIT_EXTRA_ARGS`, splits it on whitespace, and appends the tokens to the Kit arguments it boots with (after the built-in boot arguments). Unset, empty or whitespace-only leaves behaviour unchanged. Only `IsaacDriver` reads this variable; `script/standalone_livestream_smoke.py` does not support it.
+Add one string per argument in `config/isaac/config.local.toml`. Spaces inside a string are preserved.
 
-```bash
-export ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1'
-/isaac-sim/python.sh my_driver.py
-# or, on one line:
-ISAAC_KIT_EXTRA_ARGS='--/app/isaac_test/marker=1' /isaac-sim/python.sh my_driver.py
+```toml
+[kit]
+extra_args = ["--/app/isaac_test/marker=1"]
 ```
 
 ### Install plugin sources for a build

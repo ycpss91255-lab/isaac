@@ -145,7 +145,7 @@ def test_unreachable_remote_scene_searches_console_and_kit_logs():
 
 def test_custom_driver_reports_the_usd_it_receives():
     source = _script()
-    assert f'just run scene "$usd" --driver {_DRIVER}' in _commands(source)
+    assert f'just run scene "$usd" --driver {_DRIVER} --config "$runtime"' in _commands(source)
     fixture = _ROOT / _DRIVER
     assert fixture.is_file(), f"Missing custom driver fixture: {_DRIVER}"
     driver = _read(_DRIVER)
@@ -154,9 +154,9 @@ def test_custom_driver_reports_the_usd_it_receives():
 
 
 def test_custom_driver_command_has_a_timeout():
-    command = f'just run scene "$usd" --driver {_DRIVER}'
+    command = f'just run scene "$usd" --driver {_DRIVER} --config "$runtime"'
     step = _command_step(_script(), command)
-    assert re.match(rf"[ \t]*{_TIMEOUT}{re.escape(command)}\b", step), (
+    assert re.match(rf"[ \t]*{_TIMEOUT}{re.escape(command)}(?=\s)", step), (
         "Bound the custom driver invocation with timeout"
     )
 

@@ -1,6 +1,3 @@
-[environment]
-env_10 = "MODEL_PATH=/home/${USER_NAME}/models"
-
 [[volumes]]
 source = "${WS_PATH}"
 target = "/home/${USER_NAME}/work"

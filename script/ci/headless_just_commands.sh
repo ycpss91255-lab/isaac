@@ -279,7 +279,9 @@ if just run scene "$unreachable_url" >"$artifacts/unreachable.log" 2>&1; then
 fi
 grep -rF "open_stage failed for $unreachable_url" "$artifacts/unreachable.log" "$bundle/isaac-sim/kit/logs"
 
-timeout -k 30s 5m just run scene "$usd" --driver test/fixtures/headless_just_driver.py 2>&1 | tee "$artifacts/driver.log"
+runtime=$(mktemp config/just-commands.XXXXXXXX)
+printf '[kit]\nextra_args = []\n' > "$runtime"
+timeout -k 30s 5m just run scene "$usd" --driver test/fixtures/headless_just_driver.py --config "$runtime" 2>&1 | tee "$artifacts/driver.log"
 grep -Fx "[headless_just_driver] usd=$usd" "$artifacts/driver.log"
 
 just docker build -t stream -vv >"$artifacts/build.log" 2>&1

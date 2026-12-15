@@ -58,7 +58,7 @@ def example_commands(readme):
     assert "NVIDIA" in title
     if readme == READMES[0]:
         assert title == "Example: official NVIDIA robot"
-    assert "MODEL_PATH" in sections[stream + 2]
+    assert "search_path" in sections[stream + 2]
     return shell_lines(example)
 
 
@@ -175,7 +175,7 @@ def test_contents_link_to_each_workflow(readme):
         assert anchor == re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
     workflows = (
         "just docker build -t headless", "just docker build -t gui",
-        "just run stream", NOVA_CARTER_URL, "--ground --outputs", "isaac_ros_io",
+        "just run stream", NOVA_CARTER_URL, "--ground --outputs", "config/isaac/config.local.toml", "isaac_ros_io",
         "just test hosted",
     )
     assert len(sections) == len(workflows) + 2

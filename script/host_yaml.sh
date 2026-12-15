@@ -92,15 +92,3 @@ resolve_stream_ui() {
       return 1 ;;
   esac
 }
-
-resolve_physics_engine() {
-  local file="$1" value
-  value="$(_hy_block_scalar "${file}" physics_engine)" || return 1
-  case "${value}" in
-    ''|physx|newton) printf '%s' "${value}" ;;
-    *)
-      printf '[host.yaml] ERROR: invalid physics_engine %s in %s (expected physx, newton).\n' \
-        "'${value}'" "${file}" >&2
-      return 1 ;;
-  esac
-}

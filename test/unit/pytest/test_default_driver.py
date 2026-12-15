@@ -49,7 +49,7 @@ def test_inherits_stage_open_and_lifecycle_hooks():
         assert getattr(DefaultSceneDriver, name) is getattr(id_mod.IsaacDriver, name)
 
 
-def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
+def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch, runtime_config):
     calls = []
     usd = tmp_path / "robot.usda"
     usd.touch()
@@ -96,13 +96,13 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "omni.usd", omni.usd)
 
     manager = types.SimpleNamespace(
-        SimulationManager=types.SimpleNamespace(get_active_physics_engine=lambda: "physx"),
+        SimulationManager=types.SimpleNamespace(get_active_physics_engine=lambda: "newton"),
     )
     monkeypatch.setitem(sys.modules, "isaacsim.core.simulation_manager", manager)
     monkeypatch.setattr(id_mod.signal, "signal", lambda *_: None)
     monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
     monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
-    monkeypatch.delenv("ISAAC_PHYSICS_ENGINE", raising=False)
+    runtime_config(engine="newton")
     monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(tmp_path / "absent.env"))
     driver = DefaultSceneDriver(usd)
     monkeypatch.setattr(driver, "_ensure_scene_defaults",

@@ -16,10 +16,12 @@ RUNNER = Path(__file__).with_name("_driver_joint_motion_runner.py")
 
 
 @pytest.fixture(scope="module", params=["physx", "newton"])
-def driver_run(request):
+def driver_run(request, tmp_path_factory):
     if not Path(PYTHON_SH).is_file():
         pytest.skip("requires Isaac Sim")
     engine = request.param
+    config = tmp_path_factory.mktemp(engine) / "runtime.toml"
+    config.write_text(f'[physics]\nengine = "{engine}"\n[kit]\nextra_args = []\n')
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER), "--engine", engine,
          "--robot-usd", str(fetch_test_asset("jetbot"))],
@@ -27,8 +29,7 @@ def driver_run(request):
             **os.environ,
             "ISAAC_LIVESTREAM": "0",
             "ISAAC_IO_PLUGIN": "",
-            "ISAAC_KIT_EXTRA_ARGS": "",
-            "ISAAC_PHYSICS_ENGINE": engine,
+            "ISAAC_CONFIG": str(config),
         },
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900,
     )
