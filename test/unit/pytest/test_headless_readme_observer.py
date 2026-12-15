@@ -1,6 +1,7 @@
 import json
 import signal
 import subprocess
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -104,4 +105,18 @@ def test_mounted_rgb_time(tmp_path, load_ci_script, scene_process, stamps, passe
     else:
         with pytest.raises(RuntimeError, match=r"PayloadCamera.*1\.0.*1\.0"):
             observer.observe(tmp_path / "scene.log", USD, True, values=True)
+    stop.assert_called_once_with(child.pid, signal.SIGINT)
+
+
+def test_nova_values_wait_for_sensor_evidence(tmp_path, load_ci_script, scene_process):
+    observer = load_ci_script("headless_readme_acceptance.py")
+    launch, child, stop = scene_process
+    fixture = Path(__file__).resolve().parents[2] / "fixtures/nova_readme.jsonl"
+    samples = [json.loads(line) for line in fixture.read_text().splitlines()]
+    for sample in samples:
+        if sample["kind"] == "imu" and "chassis_imu" in sample["prim"]:
+            sample["lin_acc"] = [0.0, 0.0, 0.0]
+    launch([playback("/nova_carter"), *map(json.dumps, samples)])
+    with pytest.raises(RuntimeError, match=r"imu.*chassis_imu.*norm=0\.0"):
+        observer.observe(tmp_path / "scene.log", USD, False, values=True)
     stop.assert_called_once_with(child.pid, signal.SIGINT)

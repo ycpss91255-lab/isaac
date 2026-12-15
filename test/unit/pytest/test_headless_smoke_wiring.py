@@ -93,3 +93,4 @@ def test_readme_acceptance_applies_the_documented_omnihub_setting():
     assert 'search_path = ["%s"]' in source
     assert 'env ISAAC_CONFIG="$runtime"' in source
     assert 'resolve_model_path("sample rig.usda", REPO_ROOT)' in source
+    assert '"$artifacts/mounted.log" "$mounted_usd" --mounted --values' in source

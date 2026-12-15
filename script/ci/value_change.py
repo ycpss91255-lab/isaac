@@ -41,6 +41,10 @@ def check_imu_gravity(records):
     for prim, samples in streams(records, "imu").items():
         norms = []
         for sample in samples:
+            for field, size in (("ang_vel", 3), ("orientation", 4)):
+                vector = sample.get(field)
+                if not isinstance(vector, list) or len(vector) != size or not all(map(finite, vector)):
+                    raise ValueError(f"imu {prim} stamp={sample.get('stamp')} {field}={vector}")
             acc = sample.get("lin_acc")
             norm = math.hypot(*acc) if isinstance(acc, list) and len(acc) == 3 and all(map(finite, acc)) else math.nan
             if not 9.3 <= norm <= 10.3:
@@ -102,19 +106,22 @@ def check_wheels_moved(records):
     targets = [(r.get("left"), r.get("right")) for r in commands]
     if not targets or targets[0] != (0, 0) or any(not all(map(finite, pair)) for pair in targets):
         raise ValueError(f"wheel_command left/right={targets}, expected initial zero and finite targets")
-    switch = next((r for r, pair in zip(commands, targets) if all(pair)), None)
-    if switch is None:
-        raise ValueError(f"wheel_command left/right={targets}, expected nonzero targets on both wheels")
-    prim = switch["prim"]
+    prim = commands[0].get("prim")
     samples = streams(records, "joint_state").get(prim, [])
-    before = [s for s in samples if s["stamp"] <= switch["stamp"]]
-    after = [s for s in samples if s["stamp"] > switch["stamp"]]
-    if not before or not after:
-        raise ValueError(f"wheels {prim} command stamp={switch['stamp']} joint stamps={[s['stamp'] for s in samples]}")
-    rows = [f"wheel_command {prim}\tleft/right={targets[0]} -> {(switch['left'], switch['right'])} deg/s"]
+    stamps = [r.get("stamp") for r in commands if r.get("prim") == prim]
+    joint_stamps = [s.get("stamp") for s in samples]
+    if len(stamps) != len(commands) or stamps != joint_stamps:
+        raise ValueError(f"wheel_command {prim} stamps={stamps} joint_state stamps={joint_stamps}")
+    switch = next((i for i, target in enumerate(targets) if all(target)), 0)
+    if switch == len(samples) - 1:
+        raise ValueError(f"wheels {prim} command stamp={stamps[switch]} subsequent joint samples=0")
+    rows = [f"wheel_command {prim}\tleft/right={targets[0]} -> {targets[-1]} deg/s"]
+    failures = []
+    if not all(targets[-1]):
+        failures.append(f"{rows[0]}, expected nonzero final targets on both wheels")
     for name in WHEELS:
         positions = []
-        for sample in (before[-1], after[-1]):
+        for sample in (samples[switch], samples[-1]):
             names, values = sample.get("names", []), sample.get("positions", [])
             if name not in names or names.index(name) >= len(values):
                 raise ValueError(f"{name} {prim} names={names} positions={values}")
@@ -123,8 +130,10 @@ def check_wheels_moved(records):
         delta = b - a if all(map(finite, positions)) else math.nan
         row = f"{name} {prim}\tbefore={a} after={b} delta={delta} rad"
         if not abs(delta) > 0.5:
-            raise ValueError(f"{row}, expected |delta| > 0.5 rad")
+            failures.append(f"{row}, expected |delta| > 0.5 rad")
         rows.append(row)
+    if failures:
+        raise ValueError("\n".join(failures))
     return rows
 
 

@@ -10,8 +10,6 @@ from value_change import KINDS, analyze, check_stamps_increase, streams
 
 
 OUTPUTS = ("joint_state", "rgb", "depth", "imu", "lidar_3d", "lidar_2d")
-
-
 CAMERA = "/MountedFixture/PayloadCamera"
 
 
@@ -22,7 +20,8 @@ def enough_samples(records, mounted, driver):
         return False
     for kind in KINDS:
         groups = streams(records, kind)
-        if not groups or any(len(samples) < (4 if kind == "joint_state" else 2) for samples in groups.values()):
+        minimum = 4 if kind == "joint_state" else 2
+        if not groups or any(len(samples) < minimum for samples in groups.values()):
             return False
     if driver:
         commands = [r for r in records if r["kind"] == "wheel_command"]
@@ -110,7 +109,8 @@ if __name__ == "__main__":
     parser.add_argument("command", nargs="*", help="Scene command after --")
     args = parser.parse_args()
     try:
-        observe(args.log, args.usd, args.mounted, args.command or None, values=args.values, driver_values=args.driver_values)
+        observe(args.log, args.usd, args.mounted, args.command or None,
+                values=args.values, driver_values=args.driver_values)
     finally:
         if args.log.exists():
             print(args.log.read_text(encoding="utf-8", errors="replace")[-8000:])

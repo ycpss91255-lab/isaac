@@ -4,6 +4,8 @@
 
 ### Added
 
+- Headless README 驗收逐來源檢查模擬時間、IMU 重力與光達範圍。Nova Carter 測試 driver 另比對施加速度指令前後的雙輪位置，並從各相機影格計算通道內的像素標準差。掛載模型的 RGB 相機也必須回報遞增的時間戳記。
+
 - 四份 README 的設定章節改按使用情境編排，涵蓋預設值啟動、變更串流連接埠或 IP 位址、切換設定檔、使用 ROS 2 外掛與傳入 Kit 參數。遷移步驟說明 PhysX 仍是預設引擎，以及如何選用 Newton，切換設定檔的小節也說明空白或只有註解的覆寫檔在啟動時的行為。
 - `.gitignore` 與 `.dockerignore` 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔，`config/config.toml` 維持追蹤。`kit.extra_args` 標示為進階設定。`public_ip` 的 `auto` 只接受小寫，`AUTO` 等混用大小寫會回報錯誤。檢視器啟動失敗時 post-run hook 不再執行 `docker stop`。
 - 串流位址、三個連接埠、畫面模式與啟動逾時統一在 `config/config.toml` 設定。預設顯示預設路由的 IPv4，埠被占用時會回報使用者並停止啟動。`just stream check` 可查詢設定與可用埠。原有 `config/host.yaml` 須手動遷移到 `config/config.local.toml`。錯誤訊息說明頂層的 `physics_engine` 應移到 `[physics]` 的 `engine`，預設值仍為 `physx`。要使用 Newton，請設定 `engine = "newton"`。
