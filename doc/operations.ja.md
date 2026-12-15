@@ -100,9 +100,9 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 実行時設定
 
-Isaac とビューアーは `config/config.toml` の既定値を使います。変更するキーは Git の管理対象外の `config/config.local.toml` に記述します。六つの `stream.*` 設定は stream ステージで使います。物理エンジン、モデル、Kit の設定は gui、headless、stream で使います。
+Isaac とビューアーは `config/config.toml` の既定値を使います。変更するキーは Git の管理対象外の `config/config.local.toml` に記述します。六つの `stream.*` 設定は stream ステージで使います。物理エンジン、モデル、Kit の設定は gui、headless、stream で使います。 Git と Docker は `config/*.local.toml` または `config/config.*.toml` に一致する上書きファイル（例：`config/lab.local.toml`、`config/config.lab.toml`）を無視します。`config/config.toml` は引き続き Git の管理対象です。
 
-起動ごとに切り替えるには `just run stream --config lab.toml` または `just run scene robot.usd --config lab.toml` を使います。優先順位はコマンドライン、シェルの `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml` の順です。setup ファイルの `[environment]` に `env_12 = "ISAAC_CONFIG=lab.toml"` を追加すると、base がコンテナに渡します。指定ファイルは `config/config.local.toml` に代わって読み込まれ、必要なキーだけを上書きできます。相対パスの起点はリポジトリのルートです。読み込んだファイル名が表示され、指定ファイルが存在しない場合や設定に誤りがある場合はエラーで終了します。
+起動ごとに切り替えるには `just run stream --config lab.toml` または `just run scene robot.usd --config lab.toml` を使います。優先順位はコマンドライン、シェルの `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml` の順です。setup ファイルの `[environment]` に `env_12 = "ISAAC_CONFIG=lab.toml"` を追加すると、base がコンテナに渡します。指定ファイルは `config/config.local.toml` に代わって読み込まれ、必要なキーだけを上書きできます。相対パスの起点はリポジトリのルートです。上書きファイルが空の場合やコメントだけの場合は、すべての既定値が適用され、ファイル名も `[config] read:` の行に表示されます。読み込んだファイル名が表示され、指定ファイルが存在しない場合や設定に誤りがある場合はエラーで終了します。
 
 | 設定項目 | 既定値 | 用途 |
 | --- | --- | --- |
@@ -133,7 +133,7 @@ USD アセットの検証には Isaac Sim 公式の [Asset Validation](https://d
 
 [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) も利用できます。サーバーのアドレスだけを入力し、ポートは省略してください。同時に接続できるクライアントは一つです。
 
-旧 `config/host.yaml` の `network.public_ip`、`livestream.ports.serve/signal/media`、`livestream.ui` を以下の `config/config.local.toml` に移し、旧ファイルを別の場所に移動してください。HTTP 拡張機能のポートは Kit が管理します（既定は 8011）。
+旧 `config/host.yaml` の `network.public_ip`、`livestream.ports.serve/signal/media`、`livestream.ui` を以下の `config/config.local.toml` に移してください。トップレベルの `physics_engine` は `[physics]` の `engine` に移します。既定値は `physx` から `newton` に変わりました。移行後は旧ファイルを別の場所に移動してください。HTTP 拡張機能のポートは Kit が管理します（既定は 8011）。
 
 ```toml
 [stream]

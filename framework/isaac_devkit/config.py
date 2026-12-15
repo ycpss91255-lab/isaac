@@ -195,8 +195,6 @@ def _read_layer(path, *, defaults):
                 field = f"{section}.{key}"
                 if field not in layer:
                     raise _invalid(path, field, "<missing>", expected)
-    elif not layer:
-        raise _invalid(path, "TOML", "<empty>", "at least one setting")
     return layer
 
 
@@ -233,8 +231,10 @@ def load_config(argv=None, environ=None, repo_root=None, *, check_model_paths=Tr
     legacy = root / "config/host.yaml"
     if legacy.exists() or legacy.is_symlink():
         raise ConfigError(
-            f"{legacy}: migrate settings to config/config.local.toml under [stream]. "
-            "Move network.public_ip to public_ip and livestream.ports.serve/signal/media "
+            f"{legacy}: migrate settings to config/config.local.toml. "
+            "Move top-level physics_engine to [physics] engine. The old default was physx "
+            "and the new default is newton. "
+            "Under [stream], move network.public_ip to public_ip and livestream.ports.serve/signal/media "
             "to serve_port/signal_port/media_port. Move livestream.ui to ui. "
             "Set startup_timeout_s here to change the viewer timeout. "
             "livestream.ports.api was dropped. Move the legacy file aside after migration."

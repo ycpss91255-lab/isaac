@@ -67,7 +67,7 @@ docker exec -d "${cid}" sh -c 'exec "$@" > "$0" 2>&1' \
 smoke_wait_for "${kit_log}" "${SMOKE_TIMEOUT:-600}" "${SMOKE_POLL:-5}" \
   'Started primary stream server' 'App is loaded.' '[SBF] scene ready'
 
-printf -v viewer_host '%d.%d.%d.%d' 127 0 0 1
+viewer_host=localhost
 url="http://${viewer_host}:${serve}"
 docker run -d --rm --name "${viewer}" --network host \
   -e "SIGNALING_SERVER=${viewer_host}" \

@@ -163,9 +163,9 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ## 設定
 
-Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，請將需要修改的鍵寫入 Git 忽略的 `config/config.local.toml`。六個 `stream.*` 設定用於 stream 階段，物理引擎、模型與 Kit 設定適用於 gui、headless 與 stream。 自行建立的覆寫檔（例如 `config/lab.local.toml`、`config/config.lab.toml`）同樣被 Git 忽略；`config/config.toml` 維持追蹤。`public_ip` 的 `auto` 只接受小寫。
+Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，請將需要修改的鍵寫入 Git 忽略的 `config/config.local.toml`。六個 `stream.*` 設定用於 stream 階段，物理引擎、模型與 Kit 設定適用於 gui、headless 與 stream。 Git 和 Docker 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔，例如 `config/lab.local.toml` 和 `config/config.lab.toml`。Git 繼續追蹤 `config/config.toml`。`public_ip` 的 `auto` 只接受小寫。
 
-單次執行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。優先順序為命令列、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 檔的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 會將它傳入容器。指定的檔案取代 `config/config.local.toml`，可只列出要修改的鍵。相對路徑從儲存庫根目錄起算。載入時會印出讀取的檔名，指定檔不存在或內容錯誤時會結束並回報錯誤。
+單次執行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。優先順序為命令列、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 檔的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 會將它傳入容器。指定的檔案取代 `config/config.local.toml`，可只列出要修改的鍵。相對路徑從儲存庫根目錄起算。覆寫檔若為空白或只有註解，會沿用所有預設值，檔名仍會列在 `[config] read:` 這一行。載入時會印出讀取的檔名，指定檔不存在或內容錯誤時會結束並回報錯誤。
 
 | 設定鍵 | 預設值 | 用途 |
 | --- | --- | --- |

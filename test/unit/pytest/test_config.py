@@ -310,12 +310,15 @@ def test_invalid_config_diagnostics(repo, config, content, key, received, allowe
 
 
 @pytest.mark.parametrize("source", ["local", "argument"])
-def test_empty_layer_is_an_error(repo, config, source):
+@pytest.mark.parametrize("content", ["", "# Local settings\n"], ids=["zero-byte", "comments-only"])
+def test_empty_override_preserves_defaults(repo, config, capsys, source, content):
+    defaults = config.load_config(argv=[], environ={}, repo_root=repo)
+    capsys.readouterr()
     path = repo / (LOCAL if source == "local" else "empty.toml")
-    path.touch()
+    path.write_text(content)
     options = [] if source == "local" else ["--config", str(path)]
-    assert_config_error(repo, config, path, "TOML", ("empty",), ("setting",),
-                        options=options, query="physics.engine")
+    assert config.load_config(argv=options, environ={}, repo_root=repo) == defaults
+    assert capsys.readouterr().err.splitlines() == [f"[config] read: {repo / BASE}, {path}"]
 
 
 def test_invalid_base_cannot_be_masked(repo, config):
@@ -404,7 +407,8 @@ def test_legacy_config_requires_manual_migration(repo):
     result = cli(repo, "physics.engine")
     assert result.returncode != 0
     for field in (str(legacy), "config/config.local.toml", "startup_timeout_s", "public_ip",
-                  "signal_port", "media_port", "serve_port", "livestream.ports.api", "livestream.ui"):
+                  "signal_port", "media_port", "serve_port", "livestream.ports.api", "livestream.ui",
+                  "physics_engine", "[physics] engine", "physx", "newton"):
         assert field in result.stderr
     assert not list(repo.rglob("config.local.toml"))
 

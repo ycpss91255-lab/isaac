@@ -77,22 +77,21 @@ def test_runtime_config_header_points_to_local_overrides():
 
 
 @pytest.mark.parametrize("ignore_file", [".gitignore", ".dockerignore"])
-def test_local_runtime_config_is_ignored(ignore_file):
-    lines = (_REPO_ROOT / ignore_file).read_text().splitlines()
-    assert "config/config.local.toml" in lines
-    assert "config/*.local.toml" not in lines
-    assert "config/config.*.toml" not in lines
-
-
-def test_local_runtime_config_is_gitignored():
-    kept = ["config/config.toml", "config/config.lab.toml", "config/lab.local.toml",
-            "config/other/config.local.toml"]
+def test_local_runtime_configs_are_ignored(ignore_file, tmp_path):
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / ".gitignore").write_bytes((_REPO_ROOT / ignore_file).read_bytes())
+    ignored = ["config/config.local.toml", "config/config.lab.toml", "config/lab.local.toml"]
+    kept = ["config/config.toml", "config/other/config.local.toml"]
     result = subprocess.run(
-        ["git", "check-ignore", "--no-index", "config/config.local.toml", *kept],
-        cwd=_REPO_ROOT, capture_output=True, text=True,
+        ["git", "check-ignore", "--no-index", *ignored, *kept],
+        cwd=tmp_path, capture_output=True, text=True, check=True,
     )
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == ["config/config.local.toml"]
+    assert result.stdout.splitlines() == ignored
+
+
+def test_runtime_defaults_are_tracked():
+    subprocess.run(["git", "ls-files", "--error-unmatch", "config/config.toml"],
+                   cwd=_REPO_ROOT, check=True)
 
 
 def test_kit_extra_args_is_marked_advanced():
