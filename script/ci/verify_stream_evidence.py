@@ -81,7 +81,6 @@ def _unfilter(raw, width, height, channels):
 
 
 def decode_png(data):
-    """Decode an 8-bit, non-interlaced grayscale, RGB or RGBA PNG for pixel_stats."""
     chunks = _chunks(data)
     kind, header = next(chunks)
     if kind != b"IHDR" or len(header) != 13:
@@ -149,11 +148,6 @@ def _last_passing_rtc(result):
 
 
 def verify(directory, sha, run_id, run_attempt=None):
-    """run_attempt=None accepts any attempt the artifact itself attests.
-
-    A release-only "Re-run failed jobs" keeps the GPU job's attempt-1 artifact
-    while the release job runs as attempt 2, so the full lane cannot pin it.
-    """
     directory = Path(directory)
     problems = []
     try:

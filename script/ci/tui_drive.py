@@ -13,7 +13,6 @@ import time
 
 
 def claim_terminal():
-    """Give the new session a controlling terminal so dialog can open /dev/tty."""
     fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
 

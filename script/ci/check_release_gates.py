@@ -93,7 +93,6 @@ def _check_gate(gate: dict, jobs: dict) -> list[str]:
 
 
 def check(workflow: dict) -> list[str]:
-    """Reports violations of the release and gate job requirements."""
     jobs = workflow.get("jobs", {})
     violations = []
     for name in ("gate", "release"):
@@ -140,7 +139,6 @@ def check(workflow: dict) -> list[str]:
 
 
 def main() -> int:
-    """Checks a workflow file and prints each violation."""
     parser = argparse.ArgumentParser(
         description="Check that releases depend on a successful gate covering all upstream jobs.",
     )
