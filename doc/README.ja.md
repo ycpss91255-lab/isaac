@@ -89,7 +89,7 @@ just docker stop
 
 ## デスクトップ GUI
 
-`DISPLAY` または `WAYLAND_DISPLAY` を設定したローカルのデスクトップで GUI コンテナを起動し、Isaac Sim のウィンドウを開きます。どちらも未設定の場合、setup は `GUI=false` を算出しますが、gui ステージは `setup.toml` で強制的に有効になります（`gui.mode = "force"`）。コンテナは起動しますが、`isaac-sim.sh` は `GLFW initialization failed` で失敗し、ウィンドウは開きません。
+X11 の `DISPLAY` を設定したローカルのデスクトップ（XWayland も可）で GUI コンテナを起動し、Isaac Sim のウィンドウを開きます。GUI CI が検証するのは X11 のみです。setup は `GUI` を算出するときに `WAYLAND_DISPLAY` も検出しますが、Wayland のみのセッションは未検証です。どちらも未設定の場合、setup は `GUI=false` を算出しますが、gui ステージは `setup.toml` で強制的に有効になります（`gui.mode = "force"`）。コンテナは起動しますが、`isaac-sim.sh` は `GLFW initialization failed` で失敗し、ウィンドウは開きません。
 
 ```bash
 just docker build -t gui

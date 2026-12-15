@@ -89,7 +89,7 @@ just docker stop
 
 ## Desktop GUI
 
-From a local desktop with `DISPLAY` or `WAYLAND_DISPLAY` set, start the GUI container and open the Isaac Sim window. When neither is set, setup computes `GUI=false`, but the gui stage is forced on (`gui.mode = "force"` in `setup.toml`). The container still starts, but `isaac-sim.sh` fails with `GLFW initialization failed` and no window opens.
+From a local desktop with an X11 `DISPLAY` set (XWayland counts), start the GUI container and open the Isaac Sim window. The GUI CI exercises X11 only. Setup also detects `WAYLAND_DISPLAY` when it computes `GUI`, but a Wayland-only session is not verified. When neither is set, setup computes `GUI=false`, but the gui stage is forced on (`gui.mode = "force"` in `setup.toml`). The container still starts, but `isaac-sim.sh` fails with `GLFW initialization failed` and no window opens.
 
 ```bash
 just docker build -t gui

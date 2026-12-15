@@ -81,6 +81,15 @@ def test_gui_auto_detection_mentions_wayland_and_the_forced_gui_stage(readme):
 
 
 @pytest.mark.parametrize("readme", READMES)
+def test_gui_condition_is_the_verified_x11_display_not_wayland_alone(readme):
+    paragraph, = (p for p in _paragraphs(readme) if "`GUI=false`" in p)
+    assert "X11" in paragraph and "XWayland" in paragraph
+    assert "`DISPLAY` or `WAYLAND_DISPLAY`" not in paragraph
+    assert "`DISPLAY` または `WAYLAND_DISPLAY`" not in paragraph
+    assert not any(f"`DISPLAY` {conj} `WAYLAND_DISPLAY`" in paragraph for conj in ("或", "或者"))
+
+
+@pytest.mark.parametrize("readme", READMES)
 def test_hardware_lists_the_official_minimum_spec_column(readme):
     prerequisites = next(p for p in _paragraphs(readme) if "NVIDIA Container Toolkit" in p)
     for term in ("Ubuntu 22.04", "24.04", "Ryzen 5", "32 GB", "50 GB SSD", "RTX 4080", "16 GB", "595.58.03", "6.2.0"):

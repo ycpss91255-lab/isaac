@@ -89,7 +89,7 @@ just docker stop
 
 ## 桌面 GUI
 
-在設有 `DISPLAY` 或 `WAYLAND_DISPLAY` 的本機桌面啟動 GUI 容器，開啟 Isaac Sim 視窗。兩者都沒有設定時，setup 會算出 `GUI=false`，但 gui 階段由 `setup.toml` 強制啟用（`gui.mode = "force"`）。容器仍能啟動，但 `isaac-sim.sh` 會出現 `GLFW initialization failed`，不會開啟視窗。
+在設有 X11 `DISPLAY` 的本機桌面（XWayland 亦可）啟動 GUI 容器，開啟 Isaac Sim 視窗。GUI CI 只驗證 X11。setup 計算 `GUI` 時也會偵測 `WAYLAND_DISPLAY`，但僅有 Wayland 的工作階段尚未驗證。兩者都沒有設定時，setup 會算出 `GUI=false`，但 gui 階段由 `setup.toml` 強制啟用（`gui.mode = "force"`）。容器仍能啟動，但 `isaac-sim.sh` 會出現 `GLFW initialization failed`，不會開啟視窗。
 
 ```bash
 just docker build -t gui
