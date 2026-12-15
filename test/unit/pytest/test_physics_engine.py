@@ -1,8 +1,11 @@
 import importlib
 import ipaddress
 import itertools
+import json
+import os
 import re
 import runpy
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -48,33 +51,19 @@ def test_physics_engine_kit_args(engine):
     assert args == [ENGINE_SETTING + engine]
 
 
-@pytest.mark.parametrize("caller, file_engine, expected", [
-    (None, None, "physx"),
-    (None, "newton", "newton"),
-    ("newton", "physx", "newton"),
-    ("physx", "newton", "physx"),
-    ("", "newton", "physx"),
-])
-def test_resolve_physics_engine(handoff, monkeypatch, caller, file_engine, expected):
-    if file_engine is not None:
-        handoff.write_text(f"ISAAC_SIGNAL_PORT=49200\nISAAC_PHYSICS_ENGINE={file_engine}\n")
-    if caller is not None:
-        monkeypatch.setenv("ISAAC_PHYSICS_ENGINE", caller)
-    assert driver.resolve_physics_engine() == expected
-
-
-@pytest.mark.parametrize("source", ["helper", "caller", "handoff"])
-def test_invalid_engine_lists_valid_choices(handoff, monkeypatch, source):
-    if source == "caller":
+@pytest.mark.parametrize("source", ["environment", "handoff"])
+def test_engine_ignores_legacy_source(handoff, monkeypatch, runtime_config, source):
+    runtime_config(engine="newton")
+    if source == "environment":
+        monkeypatch.setenv("ISAAC_PHYSICS_ENGINE", "physx")
+    else:
         handoff.write_text("ISAAC_PHYSICS_ENGINE=physx\n")
-        monkeypatch.setenv("ISAAC_PHYSICS_ENGINE", "bullet")
-    elif source == "handoff":
-        handoff.write_text("ISAAC_PHYSICS_ENGINE=bullet\n")
+    assert driver.resolve_physics_engine() == "newton"
+
+
+def test_invalid_engine_argument_lists_choices():
     with pytest.raises(ValueError) as error:
-        if source == "helper":
-            driver.physics_engine_kit_args("bullet")
-        else:
-            driver.resolve_physics_engine()
+        driver.physics_engine_kit_args("bullet")
     assert {"physx", "newton"} <= set(re.findall(r"\w+", str(error.value)))
 
 
@@ -89,15 +78,15 @@ def test_verify_active_engine_rejects_mismatch(configured, active):
         driver.verify_active_physics_engine(configured, active)
 
 
-@pytest.mark.parametrize("engine", [None, "physx", "newton", "bullet"])
-def test_standalone_smoke_engine_at_boot(handoff, monkeypatch, engine):
+@pytest.mark.parametrize("engine", ["physx", "newton"])
+def test_standalone_smoke_engine_at_boot(runtime_config, monkeypatch, engine):
     class BootReached(Exception):
         pass
 
     def capture_launch(config, experience=None):
         args = config.get("extra_args", [])
         assert [arg for arg in args if arg.startswith(ENGINE_SETTING)] == [
-            ENGINE_SETTING + (engine or "physx")
+            ENGINE_SETTING + engine
         ]
         if engine == "newton":
             assert ("--enable", NEWTON_EXTENSION) in itertools.pairwise(args)
@@ -105,15 +94,23 @@ def test_standalone_smoke_engine_at_boot(handoff, monkeypatch, engine):
             assert NEWTON_EXTENSION not in args
         raise BootReached
 
-    if engine is not None:
-        handoff.write_text(f"ISAAC_PHYSICS_ENGINE={engine}\n")
+    runtime_config(engine=engine)
     monkeypatch.setenv("ISAAC_STREAM_UI", "scene")
     monkeypatch.syspath_prepend(str(SCRIPT_DIR))
     monkeypatch.setitem(sys.modules, "isaacsim", SimpleNamespace(SimulationApp=capture_launch))
-    with pytest.raises(ValueError if engine == "bullet" else BootReached) as error:
+    with pytest.raises(BootReached):
         runpy.run_path(str(SCRIPT_DIR / "standalone_livestream_smoke.py"))
-    if engine == "bullet":
-        assert {"physx", "newton"} <= set(re.findall(r"\w+", str(error.value)))
+
+
+def test_standalone_rejects_invalid_engine_before_boot(monkeypatch, runtime_config):
+    from isaac_devkit.config import ConfigError
+
+    runtime_config(engine="bullet")
+    launch = Mock(side_effect=AssertionError("Kit started with invalid physics.engine"))
+    monkeypatch.setitem(sys.modules, "isaacsim", SimpleNamespace(SimulationApp=launch))
+    with pytest.raises(ConfigError, match=r"physics\.engine"):
+        runpy.run_path(str(SCRIPT_DIR / "standalone_livestream_smoke.py"))
+    launch.assert_not_called()
 
 
 @pytest.mark.parametrize("configured, active", [
@@ -121,7 +118,7 @@ def test_standalone_smoke_engine_at_boot(handoff, monkeypatch, engine):
     ("newton", "newton"),
     ("newton", "physx"),
 ])
-def test_standalone_smoke_verifies_active_engine(handoff, monkeypatch, configured, active):
+def test_standalone_smoke_verifies_active_engine(runtime_config, monkeypatch, configured, active):
     class SignalSetupReached(Exception):
         pass
 
@@ -134,7 +131,7 @@ def test_standalone_smoke_verifies_active_engine(handoff, monkeypatch, configure
                             SimpleNamespace(SimulationManager=manager))
         return SimpleNamespace()
 
-    handoff.write_text(f"ISAAC_PHYSICS_ENGINE={configured}\n")
+    runtime_config(engine=configured)
     monkeypatch.setenv("ISAAC_STREAM_UI", "scene")
     monkeypatch.setattr(driver, "verify_active_physics_engine", verify)
     monkeypatch.setitem(sys.modules, "isaacsim", SimpleNamespace(SimulationApp=launch))
@@ -149,3 +146,28 @@ def test_standalone_smoke_verifies_active_engine(handoff, monkeypatch, configure
 
     get_active.assert_called_once_with()
     verify.assert_called_once_with(configured, active)
+
+
+@pytest.mark.parametrize("engine,engine_args", [
+    ("newton", [ENGINE_SETTING + "newton", "--enable", NEWTON_EXTENSION]),
+    ("physx", [ENGINE_SETTING + "physx"]),
+])
+def test_kit_launcher_executes_configured_argv(tmp_path, engine, engine_args):
+    executable = tmp_path / "kit launcher"
+    executable.write_text("#!/usr/bin/env python3\nimport json, sys\nprint(json.dumps(sys.argv[1:]))\n")
+    executable.chmod(0o755)
+    selected = tmp_path / "chosen config.toml"
+    tokens = ["--/app/name=Two words", "", "--enable", "example.ext"]
+    selected.write_text(f"[physics]\nengine='{engine}'\n[kit]\nextra_args={json.dumps(tokens)}")
+    result = subprocess.run(
+        [sys.executable, "-m", "isaac_devkit.launch_kit", str(executable), "--built-in", "--",
+         "my scene.usd",
+         "--config", str(selected), "--verbose"],
+        env={**os.environ, "ISAAC_CONFIG": "missing.toml", "PYTHONPATH": str(REPO_ROOT / "framework")},
+        capture_output=True, text=True, check=True,
+    )
+    assert json.loads(result.stdout) == [
+        "--built-in", *engine_args, *tokens, "my scene.usd", "--verbose",
+    ]
+    base = REPO_ROOT / "config/isaac/config.toml"
+    assert f"[config] read: {base}, {selected}" in result.stderr.splitlines()

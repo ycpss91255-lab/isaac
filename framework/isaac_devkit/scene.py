@@ -1,10 +1,9 @@
 import math
 import os
 import re
+from functools import cache
 from pathlib import Path
 from typing import NamedTuple, Optional
-
-import yaml
 
 
 class SpawnSpec(NamedTuple):
@@ -17,6 +16,8 @@ class SpawnSpec(NamedTuple):
 
 
 def load_scene(path, repo_root):
+    import yaml
+
     p = Path(path).expanduser().resolve()
     if not p.exists():
         raise FileNotFoundError(f"scene config not found: {p}")
@@ -73,11 +74,10 @@ def _validate_scene(scene, source):
         _spawn_options(obj.get("spawn_overrides", {}), "usd")
 
 
-def _model_search_roots():
-    env = os.environ.get("MODEL_PATH")
-    if not env:
-        raise ValueError("Set MODEL_PATH to the mounted model directories")
-    return [Path(p) for p in env.split(":") if p]
+def _model_search_roots(repo_root):
+    from isaac_devkit.config import load_config
+
+    return load_config(repo_root=repo_root).model_roots(Path(repo_root))
 
 
 def _resolve_package_uri(uri, roots):
@@ -104,6 +104,10 @@ def _resolve_package_uri(uri, roots):
 
 
 def resolve_model_path(model_rel, repo_root):
+    return _resolve_model_path(model_rel, lambda: _model_search_roots(repo_root))
+
+
+def _resolve_model_path(model_rel, get_roots):
     model_rel = str(model_rel)
     if _is_remote_uri(model_rel):
         return model_rel
@@ -114,7 +118,7 @@ def resolve_model_path(model_rel, repo_root):
             return p
         raise FileNotFoundError(f"model not found: {p}")
 
-    roots = _model_search_roots()
+    roots = get_roots()
 
     if model_rel.startswith("package://"):
         return _resolve_package_uri(model_rel, roots)
@@ -205,13 +209,17 @@ def _is_remote_uri(value):
 
 
 def to_spawn_specs(scene, repo_root):
+    @cache
+    def get_roots():
+        return _model_search_roots(repo_root)
+
     specs = []
 
     environment = scene.get("environment", {}) or {}
     ground_kwargs = _ground_options(environment)
     if environment.get("ground_plane"):
         usd_path = ground_kwargs["usd_path"]
-        ground_kwargs["usd_path"] = str(resolve_model_path(usd_path, repo_root))
+        ground_kwargs["usd_path"] = str(_resolve_model_path(usd_path, get_roots))
         specs.append(
             SpawnSpec(
                 prim_path="/World/ground",
@@ -244,13 +252,13 @@ def to_spawn_specs(scene, repo_root):
     )
 
     robot = scene["robot"]
-    robot_usd = resolve_model_path(robot["model"], repo_root)
+    robot_usd = _resolve_model_path(robot["model"], get_roots)
     specs.append(_usd_spec("/World/Robot", robot, robot_usd))
 
     for idx, obj_entry in enumerate(scene.get("objects", [])):
         instances = generate_instances(obj_entry)
         for inst_idx, inst in enumerate(instances):
-            obj_usd = resolve_model_path(inst["model"], repo_root)
+            obj_usd = _resolve_model_path(inst["model"], get_roots)
             prim_name = re.sub(r"[^A-Za-z0-9_]", "_", Path(inst["model"]).stem)
             if prim_name[:1].isdigit():
                 prim_name = f"_{prim_name}"

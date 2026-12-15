@@ -27,6 +27,8 @@ _SHARED = (
     "setup.toml",
     ".dockerignore",
     "config/*",
+    "framework/isaac_devkit/config.py",
+    "framework/isaac_devkit/launch_kit.py",
     ".base/*",
     "script/entrypoint.sh",
     "script/hooks/pre/*",
@@ -73,7 +75,9 @@ _PATH_RULES = (
         "script/standalone_livestream_smoke.py",
         ".github/workflows/ci-stream-*",
     )),
-    (("gui",), ("script/ci/gui_*", "test/gui/*", ".github/workflows/ci-gui-*")),
+    (("gui",), (
+        "script/run-gui-config.sh", "script/ci/gui_*", "test/gui/*", ".github/workflows/ci-gui-*",
+    )),
     (("headless",), (
         "script/ci/headless_*",
         ".github/workflows/ci-headless-*",

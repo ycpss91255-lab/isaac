@@ -23,6 +23,7 @@
 - [WebRTC 串流](#webrtc-串流)
 - [示例：NVIDIA 官方机器人](#示例nvidia-官方机器人)
 - [导入模型与读取输出](#导入模型与读取输出)
+- [配置](#配置)
 - [ROS 2](#ros-2)
 - [开发与测试](#开发与测试)
 - [与 NVIDIA 官方容器的差异](#与-nvidia-官方容器的差异)
@@ -141,9 +142,9 @@ just docker stop
 cp setup.isaac_sample.toml setup.local.toml
 ```
 
-如果已有 `setup.local.toml`，请保留现有的镜像和项目设置，将示例文件中的所有 `[[volumes]]` 条目合并到文件中，并将 `env_10` 加入 `[environment]` 段。如果没有该段，请一并创建。本地配置文件一旦定义了 `[[volumes]]`，base 就会替换整个挂载列表，因此必须保留仓库的所有挂载。如果有遗漏，`just run` 会打印 `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:`，并逐一列出缺少的挂载。详见 [base#1669](https://github.com/ycpss91255-lab/base/issues/1669)。
+如果已有 `setup.local.toml`，请保留现有的镜像和项目设置，将示例文件中的所有 `[[volumes]]` 条目合并到文件中。本地配置文件一旦定义了 `[[volumes]]`，base 就会替换整个挂载列表，因此必须保留仓库的所有挂载。如果有遗漏，`just run` 会打印 `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:`，并逐一列出缺少的挂载。详见 [base#1669](https://github.com/ycpss91255-lab/base/issues/1669)。
 
-在 `setup.local.toml` 中只需修改模型挂载的 `source = "/path/to/models"` 这一行。将引号内的值换成不含空格的主机绝对路径，指向 USD 和它的 `Payload/` 目录的共同父目录。挂载一次这个目录即可解析相对引用。挂载目标保持为只读的 `/home/${USER_NAME}/models`，并保留 `MODEL_PATH=/home/${USER_NAME}/models`。如需搜索其他已挂载的模型目录，可在 `MODEL_PATH` 后追加其容器内路径，用冒号分隔。
+在 `setup.local.toml` 中只需修改模型挂载的 `source = "/path/to/models"` 这一行。将引号内的值换成不含空格的主机绝对路径，指向 USD 和它的 `Payload/` 目录的共同父目录。挂载一次这个目录即可解析相对引用。保持只读挂载。在 `config/isaac/config.local.toml` 的 `models.search_path` 中，按搜索顺序列出容器内的绝对路径。例如容器用户为 `user` 时，示例的挂载点是 `/home/<user>/models`。
 
 将下方的 `my robot.usd` 换成模型相对于挂载目录的路径。以后如果主机路径发生变化，请修改同一行 `source`，运行 `just docker setup apply`，再重启会话。
 
@@ -159,6 +160,29 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 加载模型时，如果 prim 有 `Physics` 变体集但尚未选择变体，`just run scene` 会针对该 prim 发出警告，列出可用的变体名称。请在 USD 中选择所需的变体，再重新加载场景。
 
 如需禁用可选的 OmniHub 缓存并关闭 `Hub failed to launch` 警告，请在应用挂载设置前运行 `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"`。
+
+## 配置
+
+`gui`、`headless` 和 `stream` 三个阶段都会读取 `config/isaac/config.toml`。只将要修改的键写入 `config/isaac/config.local.toml`。单次运行可用 `just run scene robot.usd --config experiment.toml`，也可在驱动程序的环境中设置 `ISAAC_CONFIG=experiment.toml`。指定的文件会替代本地覆盖文件，命令行选项优先，相对配置文件路径从仓库根目录起算。
+
+| 配置键 | 默认值 | 用途 |
+| --- | --- | --- |
+| `physics.engine` | `"newton"` | 启动时选择物理引擎，可设为 `newton` 或 `physx`。 |
+| `models.search_path` | `["models"]` | 加载场景 YAML 时按顺序搜索这些目录。相对路径以仓库根目录为起点，绝对路径指向容器内的目录。 |
+| `kit.extra_args` | `[]` | 每个字符串作为一个 Kit 参数传入，字符串内的空格会保留。 |
+
+对于每个不存在的搜索目录，加载器都会向标准错误输出写入 `[config] warning: models.search_path entry <entry> does not exist`，然后继续加载。
+
+```toml
+[physics]
+engine = "physx"
+
+[models]
+search_path = ["/home/<user>/models", "models"]
+
+[kit]
+extra_args = ["--/app/name=Robot Lab"]
+```
 
 ## ROS 2
 

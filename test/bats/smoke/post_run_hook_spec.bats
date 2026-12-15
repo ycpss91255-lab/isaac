@@ -245,21 +245,19 @@ STUB
   grep -Fxq 'ISAAC_SIGNAL_PORT=49200' "${REPO}/livestream-ports.env"
 }
 
-@test "post-run: physics_engine alone is handed off to Isaac" {
-  for engine in physx newton; do
-    printf 'physics_engine: %s\n' "${engine}" > "${REPO}/config/host.yaml"
-    run_with_docker_stub 0
-    grep -Fxq "ISAAC_PHYSICS_ENGINE=${engine}" "${REPO}/livestream-ports.env"
-  done
+@test "post-run: physics_engine is omitted from the stream handoff" {
+  printf 'physics_engine: newton\nlivestream:\n  ui: ui\n' > "${REPO}/config/host.yaml"
+  run_with_docker_stub 0
+  grep -Fxq 'ISAAC_STREAM_UI=ui' "${REPO}/livestream-ports.env"
+  run grep -F 'ISAAC_PHYSICS_ENGINE=' "${REPO}/livestream-ports.env"
+  [ "$status" -eq 1 ]
 }
 
-@test "post-run: invalid physics engine aborts before copying host config" {
+@test "post-run: an obsolete physics_engine value does not prevent startup" {
   printf 'physics_engine: bullet\n' > "${REPO}/config/host.yaml"
   run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -ne 0 ]
-  grep -qw physx <<< "${stderr}"
-  grep -qw newton <<< "${stderr}"
-  [[ "${output}" != *"docker cp"* ]]
+  [ "$status" -eq 0 ]
+  [[ "${output}" == *"docker run "* ]]
 }
 
 assert_viewer_calls() {

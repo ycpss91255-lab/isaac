@@ -54,8 +54,8 @@ def test_sample_mounts_model_directory_read_only():
     }
 
 
-def test_sample_model_path_points_to_mount_target():
-    assert _read_toml(_SAMPLE)["environment"]["env_10"] == f"MODEL_PATH={_MODEL_TARGET}"
+def test_sample_only_configures_mounts():
+    assert set(_read_toml(_SAMPLE)) == {"volumes"}
 
 
 def _merge(local):
@@ -79,7 +79,7 @@ def test_merged_layer_preserves_repo_mounts_and_environment():
     merged = _merge(_SAMPLE)
     assert _mount_pairs(defaults) | {(_MODEL_SOURCE, _MODEL_TARGET)} <= _mount_pairs(merged)
     assert defaults["environment"].items() <= merged["environment"].items()
-    assert merged["environment"]["env_10"] == f"MODEL_PATH={_MODEL_TARGET}"
+    assert "MODEL_PATH=" not in "\n".join(merged["environment"].values())
 
 
 def test_sample_excludes_personal_paths_email_and_urdf_references():
@@ -128,13 +128,13 @@ def test_readme_documents_model_configuration(readme):
     text = (_REPO_ROOT / readme).read_text(encoding="utf-8")
     section = _model_section(text)
     for literal in (
-        f'source = "{_MODEL_SOURCE}"', f"MODEL_PATH={_MODEL_TARGET}",
+        f'source = "{_MODEL_SOURCE}"', "config/isaac/config.local.toml", "search_path",
         "https://github.com/ycpss91255-lab/base/issues/1669",
         "[run] WARNING: setup.local.toml is missing these mounts from setup.toml:",
     ):
         assert literal in section
     assert "volumes.mount" not in text
-    assert "environment.env_10" not in text
+    assert "MODEL_PATH=" not in text
 
 
 @pytest.mark.parametrize("existing", [False, True], ids=["new", "existing"])
@@ -142,7 +142,7 @@ def test_readme_mount_helper_preserves_repo_mounts(tmp_path, existing):
     shutil.copy2(_SAMPLE, tmp_path)
     local = tmp_path / "setup.local.toml"
     if existing:
-        local.write_text('[project]\nname = "isolated"\n', encoding="utf-8")
+        local.write_text('[project]\nname = "isolated"\n[environment]\nenv_11 = "KEEP=yes"\n', encoding="utf-8")
     subprocess.run(["bash", _HELPER, "/data/models"], cwd=tmp_path, check=True)
 
     if not existing:
@@ -154,13 +154,14 @@ def test_readme_mount_helper_preserves_repo_mounts(tmp_path, existing):
     assert _mount_pairs(_read_toml(_SETUP)) <= _mount_pairs(merged)
     assert {"source": "/data/models", "target": _MODEL_TARGET, "mode": "ro"} in merged["volumes"]
     assert all(volume["source"] != _MODEL_SOURCE for volume in merged["volumes"])
-    assert merged["environment"]["env_10"] == f"MODEL_PATH={_MODEL_TARGET}"
+    assert "MODEL_PATH=" not in "\n".join(merged["environment"].values())
     if existing:
+        assert merged["environment"]["env_11"] == "KEEP=yes"
         assert merged["project"]["name"] == "isolated"
 
 
-@pytest.mark.parametrize("header", ["[[volumes]]", "[environment]"])
-def test_readme_mount_helper_rejects_existing_table(tmp_path, header):
+def test_readme_mount_helper_rejects_existing_volume_table(tmp_path):
+    header = "[[volumes]]"
     shutil.copy2(_SAMPLE, tmp_path)
     local = tmp_path / "setup.local.toml"
     original = f"{header}\n".encode()
@@ -204,5 +205,6 @@ def test_headless_readme_acceptance_uses_mount_helper():
     script = (_REPO_ROOT / "script/ci/headless_readme_acceptance.sh").read_text(encoding="utf-8")
     assert 'bash script/ci/readme_mount_models.sh "$fixture"' in script.splitlines()
     assert "setup add --local volumes.mount" not in script
-    assert "environment.env_10" not in script
+    assert 'env ISAAC_CONFIG="$runtime"' in script
+    assert 'search_path = ["%s"]' in script
     assert 'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"' in script

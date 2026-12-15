@@ -23,6 +23,7 @@ Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](http
 - [WebRTC streaming](#webrtc-streaming)
 - [Example: official NVIDIA robot](#example-official-nvidia-robot)
 - [Import a model and read its outputs](#import-a-model-and-read-its-outputs)
+- [Configuration](#configuration)
 - [ROS 2](#ros-2)
 - [Development and tests](#development-and-tests)
 - [Differences from the NVIDIA container](#differences-from-the-nvidia-container)
@@ -141,9 +142,9 @@ Stop the current session. If `setup.local.toml` does not exist, copy the sample 
 cp setup.isaac_sample.toml setup.local.toml
 ```
 
-If `setup.local.toml` already exists, keep its image and project settings. Merge every `[[volumes]]` entry from the sample into the file and copy `env_10` into the `[environment]` table, creating that table if needed. Base replaces the entire volume list when the local file defines `[[volumes]]`. Keep all repository mounts. If any are missing, `just run` prints `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` followed by the missing mounts. See [base#1669](https://github.com/ycpss91255-lab/base/issues/1669).
+If `setup.local.toml` already exists, keep its image and project settings. Merge every `[[volumes]]` entry from the sample into the file. Base replaces the entire volume list when the local file defines `[[volumes]]`. Keep all repository mounts. If any are missing, `just run` prints `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` followed by the missing mounts. See [base#1669](https://github.com/ycpss91255-lab/base/issues/1669).
 
-Edit one line in `setup.local.toml`. On the model mount’s `source = "/path/to/models"` line, replace the quoted value with the absolute host path (no spaces) of the directory containing the USD and its `Payload/` directories. Mount this common parent once so relative references resolve. Keep the target `/home/${USER_NAME}/models` read-only and keep `MODEL_PATH=/home/${USER_NAME}/models`. To search additional mounted model directories, append their container paths to `MODEL_PATH`, separated by colons.
+Edit one line in `setup.local.toml`. On the model mount’s `source = "/path/to/models"` line, replace the quoted value with the absolute host path (no spaces) of the directory containing the USD and its `Payload/` directories. Mount this common parent once so relative references resolve. Keep the mount read-only. In `config/isaac/config.local.toml`, set `models.search_path` to the absolute directories inside the container, in search order. The sample mount is `/home/<user>/models`.
 
 Replace `my robot.usd` below with the model’s path relative to the mounted directory. If the host path changes later, edit the same source line, run `just docker setup apply`, and restart the session.
 
@@ -159,6 +160,29 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 When loading a model, `just run scene` warns for each prim whose `Physics` variant set has no selection. The warning lists the variants available on that prim. Select the variant you need in the USD before reloading the scene.
 
 To suppress `Hub failed to launch` warnings, disable the optional OmniHub cache with `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` before applying the mount.
+
+## Configuration
+
+The `gui`, `headless` and `stream` stages all read `config/isaac/config.toml`. Put only the keys you want to change in `config/isaac/config.local.toml`. For one run, use `just run scene robot.usd --config experiment.toml` or set `ISAAC_CONFIG=experiment.toml` in the driver’s environment. The selected file replaces the local layer. The command-line option takes precedence, and relative configuration paths start at the checkout root.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `physics.engine` | `"newton"` | Selects the physics engine at launch. Accepts `newton` or `physx`. |
+| `models.search_path` | `["models"]` | Scene YAML searches these directories in order. Relative entries start at the checkout root. Absolute entries refer to the container. |
+| `kit.extra_args` | `[]` | Kit receives each string as one argument, preserving spaces. |
+
+For each missing search directory, the loader writes `[config] warning: models.search_path entry <entry> does not exist` to stderr and continues.
+
+```toml
+[physics]
+engine = "physx"
+
+[models]
+search_path = ["/home/<user>/models", "models"]
+
+[kit]
+extra_args = ["--/app/name=Robot Lab"]
+```
 
 ## ROS 2
 

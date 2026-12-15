@@ -15,11 +15,13 @@ RUNNER = Path(__file__).with_name("_scene_default_driver_runner.py")
 PYTHON_SH = "/isaac-sim/python.sh"
 
 
-def test_default_scene_plays_jetbot_without_ros():
+def test_default_scene_plays_jetbot_without_ros(tmp_path):
+    config = tmp_path / "runtime.toml"
+    config.write_text("[kit]\nextra_args = []\n")
     usd = fetch_test_asset("jetbot").resolve()
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER), str(usd)],
-        env={**os.environ, "ISAAC_IO_PLUGIN": "", "ISAAC_KIT_EXTRA_ARGS": "",
+        env={**os.environ, "ISAAC_IO_PLUGIN": "", "ISAAC_CONFIG": str(config),
              "ISAAC_LIVESTREAM": "0"},
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=240,
     )

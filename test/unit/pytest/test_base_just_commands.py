@@ -43,6 +43,9 @@ def test_docker_setup_readme_local_overrides(setup_checkout):
     readme = (ROOT / "README.md").read_text()
     commands = shell_lines(readme) + re.findall(r"`([^`\n]+)`", readme)
     repo_config = (root / "setup.toml").read_bytes()
+    runtime = root / "config/isaac/config.local.toml"
+    runtime.parent.mkdir(parents=True, exist_ok=True)
+    runtime.write_text('[models]\nsearch_path = ["/mounted models"]\n')
     command = 'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"'
     assert command in commands
     result = just(root, *shlex.split(command)[1:])
@@ -52,18 +55,20 @@ def test_docker_setup_readme_local_overrides(setup_checkout):
         local = tomllib.load(file)
     assert local["environment"]["env_11"] == "OMNICLIENT_HUB_MODE=disabled"
     assert (root / "setup.toml").read_bytes() == repo_config
+    assert tomllib.loads(runtime.read_text()) == {"models": {"search_path": ["/mounted models"]}}
+    assert "MODEL_PATH=" not in "\n".join(local["environment"].values())
 
 
 def test_docker_setup_list_and_show(setup_checkout):
     root = setup_checkout
-    (root / "setup.local.toml").write_text('[environment]\nenv_10 = "MODEL_PATH=/models"\n')
+    (root / "setup.local.toml").write_text('[environment]\nenv_11 = "OMNICLIENT_HUB_MODE=disabled"\n')
     listed = just(root, "docker", "setup", "list")
     assert listed.returncode == 0, listed.stderr
     assert "[environment]" in listed.stdout.splitlines()
-    assert "env_10 = MODEL_PATH=/models" in listed.stdout.splitlines()
-    shown = just(root, "docker", "setup", "show", "environment.env_10")
+    assert "env_11 = OMNICLIENT_HUB_MODE=disabled" in listed.stdout.splitlines()
+    shown = just(root, "docker", "setup", "show", "environment.env_11")
     assert shown.returncode == 0, shown.stderr
-    assert shown.stdout.strip() == "MODEL_PATH=/models"
+    assert shown.stdout.strip() == "OMNICLIENT_HUB_MODE=disabled"
 
 
 def test_docker_setup_show_without_argument(setup_checkout):
@@ -75,7 +80,7 @@ def test_docker_setup_show_without_argument(setup_checkout):
 @pytest.fixture
 def synced_setup_checkout(setup_checkout):
     root = setup_checkout
-    (root / "setup.local.toml").write_text('[environment]\nenv_10 = "MODEL_PATH=/models"\n')
+    (root / "setup.local.toml").write_text('[environment]\nenv_11 = "OMNICLIENT_HUB_MODE=disabled"\n')
     layers = (".base/dist/setup.toml", "setup.toml", "setup.local.toml")
     digest = hashlib.sha256(b"".join((root / layer).read_bytes() for layer in layers))
     with (root / ".env.generated").open("a") as generated:
@@ -91,8 +96,8 @@ def test_docker_setup_check_drift_in_sync(synced_setup_checkout):
 
 def test_docker_setup_check_drift_after_local_edit(synced_setup_checkout):
     root = synced_setup_checkout
-    value = "MODEL_PATH=/updated-models"
-    (root / "setup.local.toml").write_text(f'[environment]\nenv_10 = "{value}"\n')
+    value = "OMNICLIENT_HUB_MODE=auto"
+    (root / "setup.local.toml").write_text(f'[environment]\nenv_11 = "{value}"\n')
 
     result = just(root, "docker", "setup", "check-drift")
     assert result.returncode == 1, result.stderr

@@ -6,6 +6,7 @@ import sys
 import threading
 from pathlib import Path
 
+from isaac_devkit.config import launch_arguments
 from isaac_devkit.default_driver import DefaultSceneDriver
 from isaac_devkit.driver import IsaacDriver, resolve_scene_usd
 from isaac_devkit.output_hub import KINDS
@@ -47,8 +48,14 @@ def build_driver(
 
 
 def main(argv: list[str] | None = None) -> None:
+    with launch_arguments(argv) as rest:
+        _run_scene(rest)
+
+
+def _run_scene(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(
-        description="Launch a USD scene with the default driver or a user-defined IsaacDriver."
+        description="Launch a USD scene with the default driver or a user-defined IsaacDriver.",
+        epilog="Use --config FILE to select runtime settings.",
     )
     parser.add_argument("usd", help="USD file path or remote URI to open")
     parser.add_argument("--ground", action="store_true",

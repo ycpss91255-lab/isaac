@@ -95,6 +95,14 @@ PY
 
 started=true
 just docker run -t headless -d
+runtime=$(mktemp config/readme-models.XXXXXXXX)
+printf '[models]\nsearch_path = ["%s"]\n' "$model_target" > "$runtime"
 mounted_usd="$model_target/sample rig.usda"
-python3 script/ci/headless_readme_acceptance.py "$artifacts/mounted.log" "$mounted_usd" --mounted
+just docker exec -T -t headless env ISAAC_CONFIG="$runtime" python3 -c '
+import sys
+from isaac_devkit.config import REPO_ROOT
+from isaac_devkit.scene import resolve_model_path
+assert str(resolve_model_path("sample rig.usda", REPO_ROOT)) == sys.argv[1]
+' "$mounted_usd"
+ISAAC_CONFIG="$runtime" python3 script/ci/headless_readme_acceptance.py "$artifacts/mounted.log" "$mounted_usd" --mounted
 stop_checkout

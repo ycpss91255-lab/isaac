@@ -12,7 +12,7 @@ if [ -f "${ports_env_file}" ]; then
     line="${line%$'\r'}"
     key="${line%%=*}"
     case "${line}" in
-      ISAAC_STREAM_UI=*|ISAAC_PHYSICS_ENGINE=*) [[ -v ${key} ]] && continue ;;
+      ISAAC_STREAM_UI=*) [[ -v ${key} ]] && continue ;;
       ISAAC_SIGNAL_PORT=*|ISAAC_MEDIA_PORT=*|ISAAC_API_PORT=*) [[ -n "${!key:-}" ]] && continue ;;
       *) continue ;;
     esac
@@ -24,16 +24,6 @@ kit_args=(
   -v
   --/app/livestream/nvcf/quitOnSessionEnded=false
 )
-
-physics_engine="${ISAAC_PHYSICS_ENGINE:-physx}"
-case "${physics_engine}" in
-  physx) ;;
-  newton) kit_args+=(--enable isaacsim.physics.newton) ;;
-  *)
-    printf 'ERROR: invalid ISAAC_PHYSICS_ENGINE %s (expected physx, newton).\n' "'${physics_engine}'" >&2
-    exit 1 ;;
-esac
-kit_args+=("--/exts/isaacsim.core.simulation_manager/default_engine=${physics_engine}")
 
 case "${ISAAC_STREAM_UI:-}" in
   ''|scene) kit_args+=(--/app/window/hideUi=true) ;;
@@ -56,9 +46,9 @@ if [ -n "${PUBLIC_IP}" ]; then
   kit_args+=("--/exts/omni.kit.livestream.app/primaryStream/publicIp=${PUBLIC_IP}")
 fi
 
-if [ "${RUNHEADLESS_DRYRUN:-0}" = "1" ]; then
-  printf '%s\n' "/isaac-sim/runheadless.sh" "${kit_args[@]}" "$@"
-  exit 0
+launcher=(python3 -m isaac_devkit.launch_kit)
+if [[ "${RUNHEADLESS_DRYRUN:-0}" == 1 ]]; then
+  "${launcher[@]}" --dry-run /isaac-sim/runheadless.sh "${kit_args[@]}" -- "$@"
+  exit
 fi
-
-exec /isaac-sim/runheadless.sh "${kit_args[@]}" "$@"
+exec "${launcher[@]}" /isaac-sim/runheadless.sh "${kit_args[@]}" -- "$@"

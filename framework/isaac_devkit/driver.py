@@ -71,21 +71,17 @@ def resolve_stream_hide_ui() -> bool:
     raise ValueError(f"invalid ISAAC_STREAM_UI {value!r} (expected scene, ui)")
 
 
-def _validate_physics_engine(engine: str) -> str:
-    if engine not in ("physx", "newton"):
-        raise ValueError(
-            f"invalid ISAAC_PHYSICS_ENGINE {engine!r} (expected physx, newton)"
-        )
-    return engine
-
-
 def resolve_physics_engine() -> str:
-    engine = _host_setting("ISAAC_PHYSICS_ENGINE") or "physx"
-    return _validate_physics_engine(engine)
+    from isaac_devkit.config import load_config
+
+    return load_config().physics_engine
 
 
 def physics_engine_kit_args(engine: str) -> list[str]:
-    _validate_physics_engine(engine)
+    from isaac_devkit.config import ENGINES
+
+    if engine not in ENGINES:
+        raise ValueError(f"invalid physics.engine {engine!r}, expected one of {', '.join(ENGINES)}")
     args = [f"--/exts/isaacsim.core.simulation_manager/default_engine={engine}"]
     if engine == "newton":
         args.extend(["--enable", "isaacsim.physics.newton"])
@@ -251,15 +247,20 @@ class IsaacDriver:
         self._app: Any = None
 
     def run(self) -> None:
+        from isaac_devkit.config import launch_arguments, load_config
+
+        with launch_arguments():
+            self._run_with_settings(load_config())
+
+    def _run_with_settings(self, settings) -> None:
         livestream = os.environ.get("ISAAC_LIVESTREAM")
-        user_args = os.environ.get("ISAAC_KIT_EXTRA_ARGS", "").split()
-        engine = resolve_physics_engine()
+        engine = settings.physics_engine
         config, experience = parse_livestream_simulation_app(
             livestream,
             extra_args=(
                 boot_extension_kit_args(self.BOOT_EXTENSIONS)
                 + physics_engine_kit_args(engine)
-                + user_args
+                + settings.kit_extra_args
             ),
         )
 

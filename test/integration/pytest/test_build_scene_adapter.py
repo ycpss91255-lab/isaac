@@ -1,3 +1,5 @@
+import json
+import os
 import re
 import shutil
 import subprocess
@@ -20,7 +22,7 @@ PYTHON_SH = "/isaac-sim/python.sh"
 RUN_TIMEOUT_SEC = 600
 
 
-def _run_adapter(robot_usd, object_usd, *extra_args):
+def _run_adapter(robot_usd, object_usd, *extra_args, config=None):
     result = subprocess.run(
         [
             PYTHON_SH,
@@ -33,6 +35,7 @@ def _run_adapter(robot_usd, object_usd, *extra_args):
             str(object_usd),
             *extra_args,
         ],
+        env={**os.environ, "ISAAC_CONFIG": str(config)} if config else None,
         capture_output=True,
         text=True,
         timeout=RUN_TIMEOUT_SEC,
@@ -62,13 +65,15 @@ def mount_root_run(tmp_path_factory):
         destination.parent.mkdir(parents=True)
         shutil.copy(source, destination)
 
+    config = root / "runtime.toml"
+    config.write_text(f"[models]\nsearch_path = {json.dumps([str(root)])}\n")
     result = _run_adapter(
         robot_usd, object_usd,
-        "--model-path-root", str(root),
         "--robot-rel", robot_rel,
         "--object-rel", object_rel,
+        config=config,
     )
-    return result, root
+    return result, config
 
 
 def test_mount_root_runner_clean_exit(mount_root_run):
@@ -87,9 +92,10 @@ def test_mount_root_spawns_robot_and_object(mount_root_run):
     assert "[ADAPTER CHASSIS] valid=True" in result.stdout.splitlines()
 
 
-def test_mount_root_reports_model_path(mount_root_run):
-    result, root = mount_root_run
-    assert f"[ADAPTER MODEL_PATH] root={root}" in result.stdout.splitlines()
+def test_mount_root_reports_config_file(mount_root_run):
+    result, config = mount_root_run
+    assert any(line.startswith("[config] read:") and config.name in line
+               for line in result.stderr.splitlines())
 
 
 def test_adapter_runner_clean_exit(adapter_run):

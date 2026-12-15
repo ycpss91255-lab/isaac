@@ -24,8 +24,8 @@ existing = ""
 if local.exists():
     existing = local.read_text(encoding="utf-8")
     config = tomllib.loads(existing)
-    if "volumes" in config or "environment" in config:
-        sys.exit("setup.local.toml already defines [[volumes]] or [environment]. Merge the sample manually.")
+    if "volumes" in config:
+        sys.exit("setup.local.toml already defines [[volumes]]. Merge the sample manually.")
     existing += "\n"
 
 lines = sample.split("\n")

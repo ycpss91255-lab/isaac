@@ -1,0 +1,9 @@
+[physics]
+engine = 'newton'
+
+[kit]
+extra_args = [
+    '--enable',
+    'company.extension',
+    '--/app/name=Local Kit',
+]

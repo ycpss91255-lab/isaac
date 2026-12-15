@@ -89,3 +89,7 @@ def test_readme_acceptance_applies_the_documented_omnihub_setting():
     config = 'docker compose --env-file .env.generated --profile headless config --format json > "$compose"'
     check = """jq -e '.services.headless.environment.OMNICLIENT_HUB_MODE == "disabled"'"""
     assert f'{config}\n{check} "$compose"' in before_run
+
+    assert 'search_path = ["%s"]' in source
+    assert 'env ISAAC_CONFIG="$runtime"' in source
+    assert 'resolve_model_path("sample rig.usda", REPO_ROOT)' in source

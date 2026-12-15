@@ -99,6 +99,7 @@ RUN apt-get update && \
         wget \
         python3 \
         python3-pip \
+        python3-tomli \
         && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
@@ -140,6 +141,10 @@ RUN mkdir -p "${HOME}/.cache" "${HOME}/.nv" && \
     chown "${USER}":"${GROUP}" "${HOME}/.cache" "${HOME}/.nv"
 
 WORKDIR "${HOME}/work"
+
+COPY framework/isaac_devkit/*.py ./framework/isaac_devkit/
+COPY config/isaac/config.toml ./config/isaac/config.toml
+ENV PYTHONPATH="${HOME}/work/framework"
 
 HEALTHCHECK NONE
 
@@ -220,6 +225,9 @@ WORKDIR "${HOME}/work"
 CMD ["sleep", "infinity"]
 
 FROM devel AS gui
+
+RUN sudo mv /isaac-sim/isaac-sim.sh /isaac-sim/isaac-sim-desktop.sh
+COPY --chmod=0755 script/run-gui-config.sh /isaac-sim/isaac-sim.sh
 
 ENV ISAAC_LIVESTREAM=0
 CMD ["sleep", "infinity"]

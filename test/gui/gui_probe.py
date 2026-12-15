@@ -30,6 +30,7 @@ def exercise_desktop(app, ready, result, menu, started):
 
     import omni.kit.menu.utils as kit_menus
     import omni.kit.ui_test as ui_test
+    from isaacsim.core.simulation_manager import SimulationManager
     from isaacsim.test.utils import menu_utils
     from pxr import UsdGeom
 
@@ -62,17 +63,26 @@ def exercise_desktop(app, ready, result, menu, started):
         if set(after).difference(before) or time.monotonic() >= deadline:
             break
         app.update()
-    result.write_text(json.dumps({"prim_paths_before": before, "cube_paths_after": after}))
+    result.write_text(json.dumps({
+        "prim_paths_before": before,
+        "cube_paths_after": after,
+        "physics_engine": SimulationManager.get_active_physics_engine(),
+    }))
 
 
 def main():
     from isaacsim import SimulationApp
 
-    ready, result, menu = sys.argv[1:]
+    from isaac_devkit.config import load_config, parse_config_arg
+    from isaac_devkit.driver import physics_engine_kit_args
+
+    settings = load_config()
+    _, (ready, result, menu) = parse_config_arg(sys.argv[1:])
     del sys.argv[1:]
     started = time.monotonic()
     app = SimulationApp(
-        {"headless": True, "hide_ui": False},
+        {"headless": True, "hide_ui": False,
+         "extra_args": physics_engine_kit_args(settings.physics_engine) + settings.kit_extra_args},
         experience="/isaac-sim/apps/isaacsim.exp.full.kit",
     )
     try:

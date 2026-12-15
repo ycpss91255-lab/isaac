@@ -1,4 +1,5 @@
 import math
+import shutil
 import sys
 from contextlib import nullcontext
 from pathlib import Path
@@ -24,7 +25,20 @@ GROUND_ENVIRONMENT = {
 
 
 @pytest.fixture
-def model_root(tmp_path, monkeypatch):
+def model_search_path(tmp_path, runtime_config):
+    directory = tmp_path / "config/isaac"
+    directory.mkdir(parents=True)
+    defaults = Path(__file__).resolve().parents[2] / "fixtures/config/defaults.toml"
+    shutil.copyfile(defaults, directory / "config.toml")
+
+    def configure(*roots):
+        runtime_config(search_path=roots)
+
+    return configure
+
+
+@pytest.fixture
+def model_root(tmp_path, model_search_path):
     root = tmp_path / "models"
     robot = root / ROBOT_USD_PATH
     robot.parent.mkdir(parents=True)
@@ -36,13 +50,13 @@ def model_root(tmp_path, monkeypatch):
     for filename in OBJECT_FILENAMES:
         (obj_dir / filename).write_text("#usda 1.0")
 
-    monkeypatch.setenv("MODEL_PATH", str(root))
+    model_search_path(root)
     return root
 
 
 @pytest.fixture
 def repo_root(tmp_path, model_root):
-    root = tmp_path / "isaac"
+    root = tmp_path
     (root / "model" / "usd" / "object" / "pallet").mkdir(parents=True)
     return root
 
@@ -174,53 +188,58 @@ class TestResolveModelPath:
 
 class TestModelPathSearch:
 
-    def test_model_path_search_order(self, tmp_path, monkeypatch):
+    def test_model_path_search_order(self, tmp_path, model_search_path):
         root_a = tmp_path / "a"
         root_b = tmp_path / "b"
         (root_a / "bot").mkdir(parents=True)
         (root_a / "bot" / "bot.usd").write_text("#usda 1.0")
         (root_b / "bot").mkdir(parents=True)
         (root_b / "bot" / "bot.usd").write_text("#usda 1.0 (second)")
-        monkeypatch.setenv("MODEL_PATH", f"{root_a}:{root_b}")
+        model_search_path(root_a, root_b)
         resolved = scene_builder.resolve_model_path("bot/bot.usd", tmp_path)
         assert resolved == root_a / "bot" / "bot.usd"
 
-    def test_model_path_second_root_found(self, tmp_path, monkeypatch):
+    def test_model_path_second_root_found(self, tmp_path, model_search_path):
         root_a = tmp_path / "a"
         root_a.mkdir()
         root_b = tmp_path / "b"
         (root_b / "bot").mkdir(parents=True)
         (root_b / "bot" / "bot.usd").write_text("#usda 1.0")
-        monkeypatch.setenv("MODEL_PATH", f"{root_a}:{root_b}")
+        model_search_path(root_a, root_b)
         resolved = scene_builder.resolve_model_path("bot/bot.usd", tmp_path)
         assert resolved == root_b / "bot" / "bot.usd"
 
-    def test_model_path_absolute_bypasses_search(self, tmp_path, monkeypatch):
+    def test_model_path_absolute_bypasses_search(self, tmp_path, model_search_path):
         abs_model = tmp_path / "direct" / "my.usd"
         abs_model.parent.mkdir(parents=True)
         abs_model.write_text("#usda 1.0")
-        monkeypatch.setenv("MODEL_PATH", "/nonexistent")
+        model_search_path("/nonexistent")
         resolved = scene_builder.resolve_model_path(str(abs_model), tmp_path)
         assert resolved == abs_model
 
-    @pytest.mark.parametrize("model_path", [None, ""], ids=["unset", "empty"])
-    def test_relative_model_requires_model_path(self, tmp_path, monkeypatch, model_path):
-        legacy_dir = tmp_path / "model" / "usd"
-        legacy_dir.mkdir(parents=True)
-        (legacy_dir / "bot.usd").write_text("#usda 1.0")
-        if model_path is None:
-            monkeypatch.delenv("MODEL_PATH", raising=False)
-        else:
-            monkeypatch.setenv("MODEL_PATH", model_path)
-        with pytest.raises(ValueError, match="MODEL_PATH"):
+    def test_relative_root_is_resolved_against_repo(self, tmp_path, monkeypatch, model_search_path):
+        model = tmp_path / "mounted assets/bot.usd"
+        model.parent.mkdir()
+        model.touch()
+        elsewhere = tmp_path / "elsewhere"
+        elsewhere.mkdir()
+        monkeypatch.chdir(elsewhere)
+        model_search_path("mounted assets")
+        assert scene_builder.resolve_model_path("bot.usd", tmp_path) == model
+
+    def test_empty_search_path_ignores_legacy_env(self, tmp_path, monkeypatch, model_search_path):
+        (tmp_path / "bot.usd").touch()
+        monkeypatch.setenv("MODEL_PATH", str(tmp_path))
+        model_search_path()
+        with pytest.raises(FileNotFoundError, match="bot.usd"):
             scene_builder.resolve_model_path("bot.usd", tmp_path)
 
-    def test_model_path_error_lists_all_roots(self, tmp_path, monkeypatch):
+    def test_model_path_error_lists_all_roots(self, tmp_path, model_search_path):
         root_a = tmp_path / "a"
         root_b = tmp_path / "b"
         root_a.mkdir()
         root_b.mkdir()
-        monkeypatch.setenv("MODEL_PATH", f"{root_a}:{root_b}")
+        model_search_path(root_a, root_b)
         with pytest.raises(FileNotFoundError, match=str(root_a)) as exc_info:
             scene_builder.resolve_model_path("no/such.usd", tmp_path)
         assert str(root_b) in str(exc_info.value)
@@ -239,41 +258,41 @@ class TestPackageUriResolve:
         )
         return pkg_dir
 
-    def test_package_uri_resolved_from_model_path(self, tmp_path, monkeypatch):
+    def test_package_uri_resolved_from_model_path(self, tmp_path, model_search_path):
         root = tmp_path / "models"
         self._make_pkg(root, "my_robot", "urdf/robot.usd")
-        monkeypatch.setenv("MODEL_PATH", str(root))
+        model_search_path(root)
         resolved = scene_builder.resolve_model_path(
             "package://my_robot/urdf/robot.usd", tmp_path
         )
         assert resolved == root / "my_robot" / "urdf" / "robot.usd"
 
-    def test_package_uri_requires_package_xml(self, tmp_path, monkeypatch):
+    def test_package_uri_requires_package_xml(self, tmp_path, model_search_path):
         root = tmp_path / "models"
         pkg_dir = root / "fake_pkg"
         (pkg_dir / "urdf").mkdir(parents=True)
         (pkg_dir / "urdf" / "robot.usd").write_text("#usda 1.0")
-        monkeypatch.setenv("MODEL_PATH", str(root))
+        model_search_path(root)
         with pytest.raises(FileNotFoundError):
             scene_builder.resolve_model_path(
                 "package://fake_pkg/urdf/robot.usd", tmp_path
             )
 
-    def test_package_uri_searches_multiple_roots(self, tmp_path, monkeypatch):
+    def test_package_uri_searches_multiple_roots(self, tmp_path, model_search_path):
         root_a = tmp_path / "a"
         root_a.mkdir()
         root_b = tmp_path / "b"
         self._make_pkg(root_b, "bot_desc", "meshes/bot.usd")
-        monkeypatch.setenv("MODEL_PATH", f"{root_a}:{root_b}")
+        model_search_path(root_a, root_b)
         resolved = scene_builder.resolve_model_path(
             "package://bot_desc/meshes/bot.usd", tmp_path
         )
         assert resolved == root_b / "bot_desc" / "meshes" / "bot.usd"
 
-    def test_package_uri_error_names_package(self, tmp_path, monkeypatch):
+    def test_package_uri_error_names_package(self, tmp_path, model_search_path):
         root = tmp_path / "models"
         root.mkdir()
-        monkeypatch.setenv("MODEL_PATH", str(root))
+        model_search_path(root)
         with pytest.raises(FileNotFoundError, match="no_such_pkg"):
             scene_builder.resolve_model_path(
                 "package://no_such_pkg/model.usd", tmp_path
