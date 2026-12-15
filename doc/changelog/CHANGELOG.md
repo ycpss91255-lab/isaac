@@ -7,7 +7,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
-- `gui-readme-acceptance` 會判定桌面 GUI 截圖的像素。sidecar 以已安裝的 ImageMagick 輸出 RGBA，新增的 `script/ci/gui_window_luma.py` 以與串流驗證相同的公式計算 mean luma 與亮像素比例（luma 大於 16），寫入 `artifacts/gui-readme-acceptance/window-luma.json`。門檻為 mean luma 至少 8、最大 luma 至少 32、亮像素比至少 0.1，全黑或過暗的畫面會使工作失敗。run 49540830383 的實測截圖為 mean luma 19.64、亮像素比 38.6%。新增 7 項 gui 測試，hosted 基準由 2402 增至 2409，gui 由 26 增至 33。
+- `gui-readme-acceptance` 會判定桌面 GUI 截圖的像素。sidecar 以已安裝的 ImageMagick 輸出 RGBA，新增的 `script/ci/gui_window_luma.py` 以與串流驗證相同的公式計算 mean luma 與亮像素比例（luma 大於 16），寫入 `artifacts/gui-readme-acceptance/window-luma.json`。門檻為 mean luma 至少 8、最大 luma 至少 32、亮像素比至少 0.1，全黑、過暗或整面單一灰階（最大 luma 未超過平均 8 以上）的畫面會使工作失敗。run 49540830383 的實測截圖為 mean luma 19.64、亮像素比 38.6%。新增 7 項 gui 測試。
 - Headless README 驗收逐來源檢查模擬時間、IMU 重力與光達範圍。各 IMU 的加速度必須逐筆有限，並以模長中位數檢查 9.3–10.3 m/s² 範圍，以容許啟動時的短暫震動。掛載模型的 RGB 相機也必須回報遞增的時間戳記。另以官方會自己動的 `nova_carter_nav_only.usd` 播放 30 秒以上，要求左右輪位置單調變化且累積至少 0.1 rad，靜止的 `nova_carter.usd` 實測紀錄必須判為失敗。
 
 - 四份 README 的設定章節改按使用情境編排，涵蓋預設值啟動、變更串流連接埠或 IP 位址、切換設定檔、使用 ROS 2 外掛與傳入 Kit 參數。遷移步驟說明 PhysX 仍是預設引擎，以及如何選用 Newton，切換設定檔的小節也說明空白或只有註解的覆寫檔在啟動時的行為。
@@ -405,7 +405,7 @@
 - **Isolated the former cross-container ROS test from manual stream stacks (owv#55).** The test used a dedicated Compose project so its teardown could leave a co-hosted stream running. The host test and its isolation guard were removed in isaac#276.
 
 ### Docs
-- 修正 README 在 v1.0.0-rc1 前審查中發現的七處問題。安裝 just 後補上 `export PATH` 步驟，並改正 `--force` 的原因說明（安裝程式只檢查 `~/.local/bin/just` 是否存在）。主機 Python 最低版本統一為 3.10，不再要求另外安裝 `tomli`。TOML 完整範例改為照抄即可通過模型目錄驗證。ROS 2 外掛改用 `isaac_ros_io:attach`，並說明只有 `just run scene` 會呼叫外掛、`just run stream` 與 gui 容器不會。`just stream check` 補上沒有預設路由時回傳 1。GUI 說明補上 `WAYLAND_DISPLAY` 與強制啟用的 gui 階段。硬體需求改為逐項列出 NVIDIA 官方 Isaac Sim 6.2.0 需求頁 Minimum Spec 欄。新增 `test_readme_review_fixes.py` 32 項測試，hosted 基準由 2370 增至 2402，docs 由 305 增至 337。
+- 修正 README 在 v1.0.0-rc1 前審查中發現的七處問題。安裝 just 後補上 `export PATH` 步驟，並改正 `--force` 的原因說明（安裝程式只檢查 `~/.local/bin/just` 是否存在）。主機 Python 最低版本統一為 3.10，不再要求另外安裝 `tomli`。TOML 完整範例改為照抄即可通過模型目錄驗證。ROS 2 外掛改用 `isaac_ros_io:attach`，並說明只有 `just run scene` 會呼叫外掛、`just run stream` 與 gui 容器不會。`just stream check` 補上沒有預設路由時回傳 1。GUI 說明補上 `WAYLAND_DISPLAY` 與強制啟用的 gui 階段。硬體需求改為逐項列出 NVIDIA 官方 Isaac Sim 6.2.0 需求頁 Minimum Spec 欄。新增 `test_readme_review_fixes.py` 32 項測試。本分支合併後 hosted 基準為 2460（core 1877、gui 35、stream 129、headless 78、docs 341）。GUI 說明改為已驗證的 X11 `DISPLAY` 條件（XWayland 亦可），並說明 setup 也偵測 `WAYLAND_DISPLAY`。
 - **PRD convergence draft annotated for moved CONTEXT.md and ADRs (isaac#361).** A note at the top of `doc/PRD-template-convergence.draft.md` states that `CONTEXT.md` and the forklift ADRs it mentions were being moved out of this repository.
 
 ## [0.0.2] - 2026-08-28
