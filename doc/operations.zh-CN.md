@@ -73,7 +73,7 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 - 每个 checkout 首次设置时运行 `just setup slug`。如果 guard 检测到共用名称，也会提示运行 `just setup slug`。该命令将镜像与 Compose 项目名称写入 Git 忽略的 `setup.local.toml`。两个名称都由 `isaac-` 加上 checkout 根目录下 `pwd -P` 输出（含末尾换行符）的 SHA-256 前 12 位组成。`./script/checkout_identity.sh isolate` 是该命令的别名。用 `./script/checkout_identity.sh show` 查看解析出的名称，用 `./script/checkout_identity.sh --help` 列出各子命令及其参数。
 - pre build / run / stop hook 会拒绝对共用名称操作。`ISAAC_ALLOW_SHARED_IDENTITY=1` 可以跳过；CI 的 build 步骤就是这样用。
 - `just docker run` 不会重新 build 已存在的 image（base#1552）。pull 新变更后，先 `just docker build -t <stage>` 再 `just docker run -t <stage>`。
-- 磁盘占用：每个会 build 的 checkout 或 worktree 都有自己的 image tag（`<hub>/<slug>:<stage>`）。`docker images` 显示每个 stage tag 名义上约 21 GB。因为有共享层，移除 tag 时实际回收的空间较少。删掉 checkout 目录后，image 仍留在 Docker daemon。
+- 磁盘占用：每个会 build 的 checkout 或 worktree 都有自己的 image tag（`<hub>/<slug>:<stage>`）。`docker images` 显示每个 stage tag 名义上至少 31.9 GB，这是 [README](README.zh-CN.md) 记录的 `6.2.0.1` 基础镜像单独占用的磁盘空间。因为有共享层，移除 tag 时实际回收的空间较少，另一个 checkout 只会为未共享的层额外占用空间。删掉 checkout 目录后，image 仍留在 Docker daemon。
 - 删除 checkout 前，先运行 `./script/checkout_identity.sh show`（需要 `.env.generated`），清理时以输出中 `image: <hub>/<slug>:<stage>` 的 slug 为准。如果 checkout 已删除，可用 `docker images` 查询，不要从目录名推测 slug 格式。自定义的 `PROJECT_NAME` 可能与 `<hub>-<slug>` 不同。请在标签输出中找到已删除 checkout 的 image，复制同一行的 project 名称。
 
   ```bash
@@ -90,9 +90,9 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 - 有一个 image 仍然共用：每次 build 也会 build lint/bats 工具 image `test-tools:<base 版本>`，名称只由 pin 住的 base 版本决定。host 上所有 pin 同一个 base 版本的 checkout 与 repo 都写同一个 tag，所以别的 checkout 可能正在 build 时不要删它。`just docker build --clean-tools` 会替所有人把它删掉。它来自 base 的 `build.sh`，上游追踪在 [base#1551](https://github.com/ycpss91255-lab/base/issues/1551)。
 - isolate 之前启动的 container 还留在共用 project 里。用 `docker compose -p <hub>-isaac ps -a` 列出，按名称停掉自己的。`ISAAC_ALLOW_SHARED_IDENTITY=1 just docker stop` 会停掉整个共用 project，包含别的 checkout 的 container。
 
-## 运行多个 instance
+## 每个 checkout 运行一个模拟
 
-每个 checkout 运行一个 instance，并行运行时请使用独立的 checkout，并在各自的目录运行 `just setup slug`（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)）。
+每个 checkout 运行一个模拟，并行运行时请使用独立的 checkout，并在各自的目录运行 `just setup slug`（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)）。
 
 - 手动通过 Compose 启动的项目，请用 `docker compose -p <name> down` 停止，其中 `<name>` 须与启动时的项目名称相同。
 - 每个 instance 都必须有独立的 `isaac-sim/` 缓存和数据目录树。共享可写的缓存目录会损坏正在运行的 instance 的 Kit 缓存，而且不会出现警告。详见 [Cache 路径](#cache-路径)。
@@ -164,7 +164,7 @@ driver 一节的 Python 命令在开发容器内执行。
 
 自定义 `IsaacDriver` 时，将 `USD` 设为容器内的场景路径，再调用 `run()`。需要在开始播放后初始化时可重写 `setup(stage)`，通过 `main()` 自定义更新循环，并在循环返回后用 `shutdown()` 释放资源。
 
-`IsaacDriver` 启动时默认只启用 `isaacsim.core.nodes`。要接入 ROS 2，将 `io.plugin` 设为外部插件的 `module:function`，并通过 `kit.extra_args` 启用插件所需的 Kit 扩展。请在场景加载的机器人或物体 USD 中定义传感器。
+`IsaacDriver.BOOT_EXTENSIONS` 的默认值为 `("isaacsim.core.nodes",)`。Kit 还会收到物理引擎参数和 `kit.extra_args`。默认的 Newton 引擎会添加 `--enable isaacsim.physics.newton`。串流阶段会在这些参数前加上串流参数。要接入 ROS 2，将 `io.plugin` 设为外部插件的 `module:function`，并通过 `kit.extra_args` 启用插件所需的 Kit 扩展。请在场景加载的机器人或物体 USD 中定义传感器。
 
 驱动程序使用 `build_scene` 从 YAML 创建场景时，可在 `robot` 或 `objects` 的条目下用 `variant` 指定 USD 变体集名称与选项的映射。以 Robotiq 2F-85 夹爪为例，`variant: {Physics: Physx_Loop}` 会在引用资产时选用 `Physx_Loop`。如果 USD 未定义该变体集或选项，`build_scene` 会抛出 `ValueError`，列出 prim 路径、YAML 键和可用选项。
 
@@ -246,17 +246,17 @@ Kit 将运行状态写入 `${WS_PATH}/isaac-sim/`。请在 `.env.generated` 确�
 
 自托管 GPU 作业在 runner 容器内执行 setup，容器的软件包数据库无法反映 Docker 主机是否安装了 NVIDIA Container Toolkit。每个作业都会先在当前检出目录的 `setup.local.toml` 中将 `deploy.gpu_mode` 设为 `force`，使生成的 Compose 配置请求 GPU 设备。
 
-自托管 GPU CI 会为每次运行挂载独立的 Kit 和 CUDA 计算缓存。Runner 优先使用 `ISAAC_CI_CACHE_ROOT` 指定的目录，未指定时使用 `$RUNNER_TEMP/isaac-ci-cache`，若 `RUNNER_TEMP` 也未设置，则使用 `$HOME/isaac-ci-cache`。GitHub Actions 会在作业之间清空 `RUNNER_TEMP`，因此默认缓存仅在单个作业内有效。
+使用共享缓存脚本的 GPU 作业会为每次运行挂载独立的 Kit 和 CUDA 计算缓存。Runner 优先使用 `ISAAC_CI_CACHE_ROOT` 指定的目录，未指定时使用 `$RUNNER_TEMP/isaac-ci-cache`，若 `RUNNER_TEMP` 也未设置，则使用 `$HOME/isaac-ci-cache`。GitHub Actions 会在作业之间清空 `RUNNER_TEMP`，因此默认缓存仅在单个作业内有效。
 
 缓存种子保存在缓存根目录下的 `<key>/seed`。缓存键由 Dockerfile 的 `BASE_IMAGE` 标签（可用 `ISAAC_CI_CACHE_KEY` 覆盖）和 NVIDIA 驱动版本组成，无法获取驱动版本时使用 `nodriver`。
 
-常规作业会将种子复制到同级的 `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>`。作业成功时加锁并替换种子，失败或取消时丢弃副本。发布标签、手动勾选 **final_acceptance** 或设置 `ISAAC_CI_COLD_CACHE=1` 都会使用空缓存，结束后直接丢弃。Runner 会清理超过一天的残留运行目录，并保留最近使用的两组缓存键。
+常规作业会将种子复制到同级的 `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>[-<part>]`。拆分的作业会附上分项名称，例如 `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>-pytest`。作业成功时加锁并替换种子，失败或取消时丢弃副本。RC 或补丁标签、手动勾选 **final_acceptance** 或设置 `ISAAC_CI_COLD_CACHE=1` 都会使用空缓存，结束后直接丢弃。Runner 会清理超过一天的残留运行目录，并保留最近使用的两组缓存键。
 
-推送 RC 标签（`vX.Y.Z-rcN`）或补丁标签（`vX.Y.Z`，Z > 0）会执行所有 CI 分组，并将 `ISAAC_CI_COLD_CACHE=1` 传给 GPU 作业。`gate` 中每个作业都须成功，包括 `stream-visual-e2e`；缺少结果或跳过作业都会阻止发布。
+推送 RC 标签（`vX.Y.Z-rcN`）或补丁标签（`vX.Y.Z`，Z > 0）会执行所有 CI 分组。除以下三项外，GPU 作业都会收到 `ISAAC_CI_COLD_CACHE=1`。`stream-readme-acceptance` 每次运行都配置独立的 Compose 项目。`headless-readme-acceptance` 和 `headless-just-commands` 各自在临时目录中使用全新的发布包。`gate` 中每个作业都须成功，包括 `stream-visual-e2e`；缺少结果或跳过作业都会阻止发布。
 
-`stream-visual-e2e` 在成功或失败时都会上传证据。发布前，发布作业下载本次运行的产物，核对其中记录的提交 SHA 与运行 ID（尝试次数以产物记录为准，因此只重跑失败的发布作业也能通过），并使用保存的视频帧及最后一个通过的 WebRTC 样本重新检查红色方块。
+`stream-visual-e2e` 在成功或失败时都会上传证据。发布 RC 或补丁版本时，发布作业下载本次运行的产物，核对其中记录的提交 SHA 与运行 ID（尝试次数以产物记录为准，因此只重跑失败的发布作业也能通过），并使用保存的视频帧及最后一个通过的 WebRTC 样本重新检查红色方块。
 
-Pull request 与合并队列不执行 GPU 作业，`gate` 在这些事件只判定 hosted 作业，并逐项列出 GPU 作业为依策略跳过。推送到 main 与版本标签会执行 GPU 作业，`gate` 要求它们成功。修改到 GPU 路径的 PR 须附上本机 GPU 实跑结果（isaac#858）。
+Pull request 与合并队列不执行 GPU 作业，`gate` 会检查 hosted 结果，并列出按策略跳过的 GPU 作业。推送到 main 会执行所有分组，包括 `docs-unit` 和 GPU 作业。晋升正式版（`vX.Y.0`）时，CI 会核对已通过验证的 RC，跳过测试分组和镜像构建。修改到 GPU 路径的 PR 须附上本机 GPU 实跑结果（isaac#858）。
 
 当 `isaac-sim/documents/Kit/shared/screenshots` 尚不存在时，Kit 会以 mode 000 创建它。`init_isaac_dirs.sh` 会预先以 0755 创建，并修复已是 mode 000 的目录。
 
@@ -293,7 +293,7 @@ cap = "MKNOD"
 
 ## EULA
 
-Setup 默认通过 `ACCEPT_EULA=Y` 接受许可条款。遥测需要单独同意。如需加入，请在 `setup.toml` 的 `[environment]` 中添加 `env_2 = "PRIVACY_CONSENT=Y"`，运行 `./script/setup.sh apply` 后再启动新容器。[NVIDIA 容器环境变量](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html#environment-variables)
+Setup 默认通过 `ACCEPT_EULA=Y` 接受许可条款。遥测需要单独同意。如需加入，请在 `setup.toml` 的 `[environment]` 中添加 `env_2 = "PRIVACY_CONSENT=Y"`，运行 `just docker setup apply` 后再启动新容器。[NVIDIA 容器环境变量](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html#environment-variables)
 
 ## 将候选版升为正式版
 

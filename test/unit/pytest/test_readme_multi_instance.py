@@ -10,19 +10,19 @@ _ADR = Path("adr/0019-remove-same-repo-multi-instance.md")
 _READMES = (
     (
         "doc/operations.md",
-        "multiple instances",
+        "one simulation per checkout",
     ),
     (
         "doc/operations.zh-TW.md",
-        "多個 instance",
+        "每個 checkout 執行一個模擬",
     ),
     (
         "doc/operations.zh-CN.md",
-        "多个 instance",
+        "每个 checkout 运行一个模拟",
     ),
     (
         "doc/operations.ja.md",
-        "複数 instance",
+        "checkout ごとに 1 つのシミュレーション",
     ),
 )
 
@@ -159,3 +159,10 @@ def test_section_omits_personal_identifiers(readme):
     )
     for pattern in patterns:
         assert not re.search(pattern, section)
+
+
+def test_operations_uses_just_for_setup_apply(readme):
+    _, lines, _ = readme
+    guide = "\n".join(lines)
+    assert "./script/setup.sh apply" not in guide
+    assert "just docker setup apply" in guide

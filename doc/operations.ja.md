@@ -73,7 +73,7 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 - 各 checkout の初回設定では `just setup slug` を実行する。guard が共有名を検出した場合も `just setup slug` の実行を案内する。このコマンドは、イメージ名と Compose プロジェクト名を Git の管理対象外の `setup.local.toml` に保存する。どちらの名前も、checkout のルートでの `pwd -P` の出力（末尾の改行を含む）から求めた SHA-256 の先頭 12 桁に `isaac-` を前置したものになる。`./script/checkout_identity.sh isolate` はこのコマンドのエイリアスである。`./script/checkout_identity.sh show` で実際の名前を、`./script/checkout_identity.sh --help` で各サブコマンドと引数を確認できる。
 - pre build / run / stop hook は共有名のままでは実行を拒否する。`ISAAC_ALLOW_SHARED_IDENTITY=1` で上書きできる（CI の build ステップが使用）。
 - `just docker run` は既存の image を再 build しない（base#1552）。変更を pull したら `just docker run -t <stage>` の前に `just docker build -t <stage>` を実行する。
-- ディスク使用量：build する checkout または worktree ごとに独自の image tag（`<hub>/<slug>:<stage>`）を持つ。`docker images` に表示される stage tag あたり約 21 GB は名目上のサイズ。共有レイヤーがあるため、tag を削除して実際に回収できる容量はそれより少ない。checkout ディレクトリを削除しても image は Docker daemon に残る。
+- ディスク使用量：build する checkout または worktree ごとに独自の image tag（`<hub>/<slug>:<stage>`）を持つ。`docker images` に表示される stage tag あたりのサイズは名目上、少なくとも 31.9 GB である。これは [README](README.ja.md) が記録する `6.2.0.1` ベースイメージ単体のディスク使用量。共有レイヤーがあるため、tag を削除して実際に回収できる容量はそれより少なく、別の checkout が追加で使うのは共有しないレイヤー分だけ。checkout ディレクトリを削除しても image は Docker daemon に残る。
 - checkout を削除する前に `./script/checkout_identity.sh show` を実行し（`.env.generated` が必要）、後始末には出力の `image: <hub>/<slug>:<stage>` にある slug をそのまま使う。すでに削除した場合は、ディレクトリ名から形式を推測せず、`docker images` で確認する。`PROJECT_NAME` を独自に設定すると `<hub>-<slug>` と異なる場合がある。ラベルの出力から削除済み checkout の image を探し、その行の project 名をコピーする。
 
   ```bash
@@ -90,9 +90,9 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 - 1 つの image はまだ共有される：毎回の build で lint/bats 用ツール image `test-tools:<base バージョン>`も build され、その名前は pin した base バージョンだけで決まる。同じ base バージョンを pin する host 上のすべての checkout と repo が同じ tag を書き込むため、別の checkout が build 中かもしれないときは削除しないこと。`just docker build --clean-tools` は全員の分をまとめて削除する。これは base の `build.sh` に由来し、上流では [base#1551](https://github.com/ycpss91255-lab/base/issues/1551) で追跡している。
 - isolate 前に起動した container は共有 project に残る。`docker compose -p <hub>-isaac ps -a` で一覧し、自分のものを名前で停止する。`ISAAC_ALLOW_SHARED_IDENTITY=1 just docker stop` は共有 project 全体（別の checkout の container を含む）を停止する。
 
-## 複数 instance の並列実行
+## checkout ごとに 1 つのシミュレーションを実行
 
-1 つの checkout につき 1 つの instance を実行するため、並列実行には別々の checkout を用意し、それぞれで `just setup slug` を実行します（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)）。
+1 つの checkout につき 1 つのシミュレーションを実行するため、並列実行には別々の checkout を用意し、それぞれで `just setup slug` を実行します（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)）。
 
 - Compose で手動起動したプロジェクトは、`docker compose -p <name> down` で停止します。`<name>` には起動時と同じプロジェクト名を指定します。
 - 各 instance にはキャッシュとデータを格納する専用の `isaac-sim/` ディレクトリツリーが必要になる。書き込み可能なキャッシュディレクトリを共有すると、実行中の instance の Kit キャッシュが警告なしに破損する。[Cache レイアウト](#cache-レイアウト)を参照。
@@ -164,7 +164,7 @@ viewer イメージを指定するには、ストリームコンテナの起動�
 
 `IsaacDriver` を継承する場合は、コンテナ内のステージのパスを `USD` に設定して `run()` を呼び出します。再生開始後の初期化には `setup(stage)` を、独自の更新ループには `main()` をオーバーライドします。ループが戻った後のリソース解放には `shutdown()` を使います。
 
-`IsaacDriver` が起動時に既定で有効にする拡張は `isaacsim.core.nodes` のみ。ROS 2 を利用する場合は、外部プラグインの `module:function` を `io.plugin` に指定し、必要な Kit 拡張を `kit.extra_args` で有効にする。シーンが読み込むロボットやオブジェクトの USD にセンサーを定義します。
+`IsaacDriver.BOOT_EXTENSIONS` の既定値は `("isaacsim.core.nodes",)` です。Kit には物理エンジンの引数と `kit.extra_args` も渡されます。既定の Newton エンジンでは `--enable isaacsim.physics.newton` が加わります。ストリーミング用の stage では、これらの引数の先頭に配信用の引数が加わります。ROS 2 を利用する場合は、外部プラグインの `module:function` を `io.plugin` に指定し、必要な Kit 拡張を `kit.extra_args` で有効にする。シーンが読み込むロボットやオブジェクトの USD にセンサーを定義します。
 
 ドライバーが `build_scene` で YAML からシーンを構築する場合は、`robot` または `objects` の各項目の `variant` で USD のバリアントセット名と選択肢の対応を指定します。例えば Robotiq 2F-85 グリッパーで `variant: {Physics: Physx_Loop}` と書くと、アセットの参照時に `Physx_Loop` が選択されます。セットまたは選択肢が USD に定義されていない場合、`build_scene` は `ValueError` を送出し、prim パス、YAML キー、利用可能な選択肢を示します。
 
@@ -246,17 +246,17 @@ Kit は実行時の状態を `${WS_PATH}/isaac-sim/` に保存します。`.env.
 
 セルフホスト GPU ジョブはランナーコンテナ内で setup を実行します。コンテナのパッケージ情報からは、Docker ホストに NVIDIA Container Toolkit がインストールされているか判断できません。各ジョブは Compose 設定を生成する前に、チェックアウト先の `setup.local.toml` で `deploy.gpu_mode` を `force` に設定し、GPU デバイスを要求します。
 
-セルフホスト GPU CI では、ジョブごとに Kit と CUDA 計算キャッシュのコピーをマウントします。ランナーは `ISAAC_CI_CACHE_ROOT` で指定したディレクトリを優先し、未設定の場合は `$RUNNER_TEMP/isaac-ci-cache` を使います。`RUNNER_TEMP` も未設定の場合は `$HOME/isaac-ci-cache` を使います。GitHub Actions はジョブ間で `RUNNER_TEMP` を空にするため、デフォルトのキャッシュはそのジョブ内でのみ有効です。
+共通のキャッシュスクリプトを使う GPU ジョブは、実行のたびに Kit と CUDA 計算キャッシュのコピーをマウントします。ランナーは `ISAAC_CI_CACHE_ROOT` で指定したディレクトリを優先し、未設定の場合は `$RUNNER_TEMP/isaac-ci-cache` を使います。`RUNNER_TEMP` も未設定の場合は `$HOME/isaac-ci-cache` を使います。GitHub Actions はジョブ間で `RUNNER_TEMP` を空にするため、デフォルトのキャッシュはそのジョブ内でのみ有効です。
 
 キャッシュのコピー元はキャッシュルート配下の `<key>/seed` です。キーには Dockerfile の `BASE_IMAGE` タグ（`ISAAC_CI_CACHE_KEY` で上書き可能）と NVIDIA ドライバーのバージョンを使います。ドライバーのバージョンを取得できない場合は `nodriver` を使います。
 
-通常のジョブは同じ階層の `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>` にシードをコピーします。成功時にロックを取得してシードを置き換え、失敗時やキャンセル時にはコピーを破棄します。リリースタグ、手動実行の **final_acceptance**、または `ISAAC_CI_COLD_CACHE=1` を指定した場合は空のキャッシュで開始し、終了時に破棄します。ランナーは 1 日を過ぎた未使用の実行ディレクトリを削除し、最近使った 2 つのキーを保持します。
+通常のジョブは同じ階層の `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>[-<part>]` にシードをコピーします。分割ジョブでは `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>-pytest` のように末尾に分割名が付きます。成功時にロックを取得してシードを置き換え、失敗時やキャンセル時にはコピーを破棄します。RC タグ、パッチタグ、手動実行の **final_acceptance**、または `ISAAC_CI_COLD_CACHE=1` を指定した場合は空のキャッシュで開始し、終了時に破棄します。ランナーは 1 日を過ぎた未使用の実行ディレクトリを削除し、最近使った 2 つのキーを保持します。
 
-RC タグ（`vX.Y.Z-rcN`）またはパッチタグ（`vX.Y.Z`、Z > 0）を push すると、全 CI グループが実行され、GPU ジョブに `ISAAC_CI_COLD_CACHE=1` が渡されます。公開には `stream-visual-e2e` を含む `gate` の全ジョブの成功が必要です。結果の欠落やスキップがあれば公開を停止します。
+RC タグ（`vX.Y.Z-rcN`）またはパッチタグ（`vX.Y.Z`、Z > 0）を push すると、全 CI グループが実行されます。次の 3 件を除く GPU ジョブに `ISAAC_CI_COLD_CACHE=1` が渡されます。`stream-readme-acceptance` は実行のたびに専用の Compose プロジェクトを設定します。`headless-readme-acceptance` と `headless-just-commands` はそれぞれ一時ディレクトリに用意した新しいリリースパッケージを使います。公開には `stream-visual-e2e` を含む `gate` の全ジョブの成功が必要です。結果の欠落やスキップがあれば公開を停止します。
 
-`stream-visual-e2e` は成功時も失敗時も証跡をアップロードします。公開前にリリースジョブは今回の成果物を取得し、記録されたコミット SHA と実行 ID を照合します（試行番号は成果物の記録に従うため、失敗したリリースジョブだけの再実行でも通ります）。保存された映像フレームと最後に合格した WebRTC サンプルを使って、赤い立方体の判定を再実行します。
+`stream-visual-e2e` は成功時も失敗時も証跡をアップロードします。RC またはパッチ版の公開時には、リリースジョブが今回の成果物を取得し、記録されたコミット SHA と実行 ID を照合します（試行番号は成果物の記録に従うため、失敗したリリースジョブだけの再実行でも通ります）。保存された映像フレームと最後に合格した WebRTC サンプルを使って、赤い立方体の判定を再実行します。
 
-Pull request とマージキューでは GPU ジョブを実行しません。これらのイベントでは `gate` は hosted ジョブのみを判定し、GPU ジョブは方針によるスキップとして一覧表示します。main への push とリリースタグでは GPU ジョブを実行し、`gate` はその成功を必須とします。GPU 関連パスを変更する PR にはローカルの GPU 実行結果を添付してください（isaac#858）。
+Pull request とマージキューでは GPU ジョブを実行しません。`gate` は hosted ジョブの結果を確認し、方針に従ってスキップした GPU ジョブを一覧表示します。main への push では全グループが選ばれ、`docs-unit` と GPU ジョブも実行されます。正式版（`vX.Y.0`）への昇格時は検証済みの RC と照合し、テストとイメージビルドを省略します。GPU 関連パスを変更する PR にはローカルの GPU 実行結果を添付してください（isaac#858）。
 
 Kit は `isaac-sim/documents/Kit/shared/screenshots` がまだ存在しない場合、mode 000 で作成する。`init_isaac_dirs.sh` はこれを 0755 で事前作成し、mode 000 になっているものは修復する。
 
@@ -293,7 +293,7 @@ cap = "MKNOD"
 
 ## EULA
 
-セットアップでは既定で `ACCEPT_EULA=Y` を設定し、ライセンス条項に同意します。テレメトリへの参加には別途同意が必要です。参加する場合は `setup.toml` の `[environment]` に `env_2 = "PRIVACY_CONSENT=Y"` を追加し、`./script/setup.sh apply` を実行してから新しいコンテナを起動してください。[NVIDIA のコンテナ環境変数](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html#environment-variables)
+セットアップでは既定で `ACCEPT_EULA=Y` を設定し、ライセンス条項に同意します。テレメトリへの参加には別途同意が必要です。参加する場合は `setup.toml` の `[environment]` に `env_2 = "PRIVACY_CONSENT=Y"` を追加し、`just docker setup apply` を実行してから新しいコンテナを起動してください。[NVIDIA のコンテナ環境変数](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html#environment-variables)
 
 ## リリース候補から正式版を公開する
 

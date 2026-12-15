@@ -1,6 +1,6 @@
 # TEST.md
 
-**216 tests** total (bats). Hosted pytest collects **2292 tests**.
+The project owns **216 Bats tests** in `test/bats/smoke/`. An unfiltered `devel-test` build includes **255 Bats tests**, counting 32 vendored `devel-test` cases and 7 vendored `shared` cases. Hosted pytest collects **2296 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -12,7 +12,7 @@ To check the Python CLI descriptions with docstrings stripped, run `python -m py
 
 In the test container, run `/isaac-sim/python.sh -m pytest --fixtures -v test/unit/pytest/` to find the file and line where each hosted fixture is defined.
 
-The [user command table](COMMANDS.md) links each covered command to its CI workflow and records known gaps. Edit `doc/test/commands.toml` and run `python3 script/ci/commands_table.py --write` to regenerate it.
+The [user command table](COMMANDS.md) links each covered command to its CI workflow and records known gaps. Edit `doc/test/commands.toml`, then run `python3 script/ci/commands_table.py --write` with Python 3.11 or newer to regenerate it.
 
 ## Runtime configuration coverage
 
@@ -43,7 +43,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 | gui | 0 | 26 | 2 | 28 |
 | stream | 74 | 129 | 0 | 203 |
 | headless | 13 | 48 | 0 | 61 |
-| docs | 0 | 289 | 0 | 289 |
+| docs | 0 | 293 | 0 | 293 |
 
 The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 48 wiring tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
 
@@ -129,6 +129,8 @@ just docker stop -vv
 
 ## Local pre-push timing (#672)
 
+Use a Git clone for the pre-push hook and the hosted tests that call `git ls-files`. The release archive omits both `.githooks/` and the repository’s `.git` metadata.
+
 Run `./script/test --changed` from the checkout root for lint and the affected hosted groups, or `./script/test --all` for the full hosted suite. To check each outgoing branch before pushing, enable the hook with `git config --local core.hooksPath .githooks`. The hook compares existing branches to their remote tip and new branches to the remote main branch. Set `ISAAC_TEST_BASE` to override the comparison base.
 
 The `test` service includes pytest, PyYAML and pytest-cov in Isaac Sim's bundled Python. To build the test image and run one GPU integration case:
@@ -138,9 +140,9 @@ just docker build -t test
 just docker run -t test -- /isaac-sim/python.sh -m pytest test/integration/pytest/test_camera_headless.py
 ```
 
-A dry-run push of a stream change to a local filesystem remote took 65.48 seconds
-with the standard `python:3.12` image already present (one sample, exit 0).
-The hook checks stream and docs tests against the group floors above. The 1–2 minute target includes
+A historical dry-run push changing `script/host_yaml.sh` took 65.48 seconds
+with a local filesystem remote and the standard `python:3.12` image already present (one sample, exit 0).
+A change to the current `framework/isaac_devkit/stream.py` selects the stream, headless and docs groups. See the [group table](#tests-by-group-isaac434) for their floors. The 1–2 minute target includes
 worktree creation, Docker startup, dependency installation and cleanup.
 
 ## RC and patch release checks (#673)
@@ -149,7 +151,7 @@ On a tag push such as `v1.2.0-rc1` or `v1.2.3`, inspect the following results be
 
 - `changes` selects all five groups. The docs, core, GUI, stream and headless hosted jobs and the full stage build with Bats succeed.
 - GUI runtime, headless smoke and headless just command acceptance succeed. Both `core-gpu` (functional pytest and UID matrix) and `core-gpu-perf` (exclusive timing checks) succeed. The official startup, asset/deprecated, core, sensors and native Python suites succeed.
-- Both `stream-smoke` and `stream-visual-e2e` succeed. Each GPU caller receives `ISAAC_CI_COLD_CACHE=1`. Jobs using the shared cache helper log `cache mode: cold`, start empty and preserve the seed. GUI already uses disposable container state.
+- Both `stream-smoke` and `stream-visual-e2e` succeed. Release CI passes `ISAAC_CI_COLD_CACHE=1` to all GPU jobs except `stream-readme-acceptance`, `headless-readme-acceptance` and `headless-just-commands`. The stream acceptance job configures a Compose project for each run attempt. The two headless acceptance jobs use fresh release bundles in temporary directories. Jobs using the shared cache helper log `cache mode: cold`, start empty and preserve the seed.
 - `gate` reports success for every required result before `release` can run. A missing, skipped, cancelled or failed job blocks publication.
 - Before creating the GitHub Release, `release` downloads the current run’s `stream-visual-e2e` artifact. It checks the commit SHA and run ID in `attestation.json` (the attempt is taken from the artifact, so re-running only the failed `release` job works), requires a passing `result.json`, and checks the decoded `video_frame.png` against the red-cube thresholds using the last passing sample’s WebRTC fields. Missing or expired evidence blocks publication.
 
@@ -184,8 +186,7 @@ For the negative control, prefix the GPU command with `GUI_TEST_MENU=Create/Shap
 
 ## Sensor sample time (#607)
 
-The default driver calls `SimulationApp.update()` once per iteration
-(`framework/isaac_devkit/driver.py`, lines 360–363). The 60 Hz moving-wall
+`IsaacDriver.main` calls `SimulationApp.update()` once per iteration. The 60 Hz moving-wall
 experiment decodes scene time from camera depth and lidar range independently
 of the callback stamp. Each lidar reader delivers a sample once per GMO timestampNs.
 Each camera reader delivers once per render-product fabric time.
@@ -350,7 +351,7 @@ Behavioral guard for `script/ci/stream_smoke.sh` compose-project isolation (the 
 | `stream_smoke: project defaults to '<derived>-smoke' when SMOKE_PROJECT is unset (owv#55)` | With the override unset, the dedicated default project is `<derived>-smoke` (`alice-isaac-smoke`): it is written into `.env.generated`, teardown targets `compose -p alice-isaac-smoke ... down` + `alice-isaac-owv-smoke`, so a bare manual `run.sh -t stream -d` (project `alice-isaac`) never collides with the nightly smoke. |
 | `stream_smoke: the stream container gets a per-run name, compose.yaml is restored (isaac#291)` | base v0.42.0 emits a fixed `container_name: ${USER_NAME}-isaac-stream` that ignores `PROJECT_NAME`. During the run, `run.sh` sees the stream service renamed to `${USER_NAME}-isaac-stream-isaac-smoke-7-1` (other services untouched) and `ISAAC_STREAM_CONTAINER=alice-isaac-stream-isaac-smoke-7-1` for the post-run hook; afterwards the derived `compose.yaml` is byte-identical to what setup generated. |
 | `stream_smoke: teardown activates every profile so the profiled stream service is removed (isaac#291)` | Every project `down` runs with `COMPOSE_PROFILES='*'`; without it `compose down` skips the `profiles: [stream]` service and leaked the stream container + its Kit on every run. |
-| `stream_smoke: reaps only OTHER projects under SMOKE_REAP_PROJECT_PREFIX, never a developer stack (isaac#291)` | With prefix `isaac-smoke-` and run project `isaac-smoke-9-1`, the leftover `isaac-smoke-8-1` project, its `alice-isaac-owv-isaac-smoke-8-1` viewer and `isaac-smoke-8-1-client-browser` are removed; the developer project `alice-isaac`, a foreign `isaac-perf`, this run's own project, `alice-isaac-stream` and `alice-isaac-owv` are never sweep targets. |
+| `stream_smoke: reaps only finished OTHER runs under SMOKE_REAP_PROJECT_PREFIX, never a running run or a developer stack (isaac#291, isaac#754)` | Removes the finished `isaac-smoke-7-1` project, its viewer and its browser. Preserves the running `isaac-smoke-8-1` project and its clients, the current run, and projects outside the prefix. |
 | `stream_smoke: no stale-project sweep unless SMOKE_REAP_PROJECT_PREFIX owns the run (isaac#291)` | Unset prefix (local runs) -> no project listing at all; a prefix that does not cover this run's own project is not trusted either. |
 | `stream_smoke: a Kit 110 log with a connected peer passes on the default markers (isaac#291)` | A Kit 110 (Isaac Sim 6.0.1) log, lines verbatim from the GPU host, drives the real driver through the ready wait (`Started primary stream server` -> `App is loaded.`), the attach wait (`signaling headers` -> `Client connected to WebRTC server`) and the dwell to `PASS`. The pre-#291 defaults waited for the Kit 107 `Streaming server started.` line Isaac Sim 6.x never prints. |
 | `stream_smoke: a peer that never completes the WebRTC handshake fails the attach (isaac#291)` | The same log cut after `Processing N signaling headers` (as far as a peer that never answers the SDP offer gets, i.e. the old curl probe at best) fails with `streams did not start`. |
@@ -512,7 +513,7 @@ Behavioral guard for the self-hosted GPU job scripts (`gpu_integration_job.sh`, 
 | `gpu integration job: works from any cwd (resolves the repo root itself)` | Invoked from `/`, the script resolves its own repo root. |
 | `gpu integration job: a failed build fails the job before the GPU suite` | A build failure (`BUILD_RC=3`) exits non-zero and does not reach the baseline step. |
 | `stream smoke job: force GPU locally, apply, pin WS_PATH, build stream, caches, smoke -- in order` | The job sets the local GPU override before applying the configuration, then builds and runs the smoke test with the pinned workspace and writable caches. |
-| `gpu_job_cache_dirs makes the workspace world-writable (rootless Docker)` | Creates a restricted-permission file and directory, runs the integration job, and asserts both are widened to include other-read-write (and execute for directories) by the `chmod -R a+rwX` at the end of `gpu_job_cache_dirs`. On a rootless Docker daemon the container's non-root user maps to a host subuid, so the mounted workspace must be world-writable. |
+| `gpu_job_cache_dirs grants rootless Docker write access only to runtime paths` | Checks that `isaac-sim/kit/data/`, `test/` and `artifacts/` are writable by the container user. A repository file and `.git/config` retain mode 600, even with a symlink to the Git config under Kit data. |
 | `stream smoke job: a failed smoke fails the job and prints the full kit log` | A failing smoke exits with its status and prints the kit log. |
 | `stream smoke job: a failed smoke with no kit log still fails with the smoke's status` | A failing smoke with no log file still exits with the smoke's exit code. |
 | `gpu integration job: replaces existing cache dirs with run links keyed by BASE_IMAGE and first GPU driver` | Both workspace mounts resolve to the run directory for the image tag and first reported driver. The initial run starts empty. |
@@ -756,7 +757,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_adr_drop_isaac_lab.py` | 3 | `docs`. Checks the replacement backend and URDF owner in ADR-0026, the amendment in ADR-0017 and the archived ROS templates. |
 | `test_adr_layout.py` | 5 | `docs`. Resolves local links in the retained decisions and checks the base-contract link in all four README languages. |
 | `test_no_ros_isaaclab_residue.py` | 8 | `docs` (#475, #576). Checks that the convergence PRD draft is absent and scans tracked text files for its filename stem, excluding the changelog and this test inventory. Checks that the retired Action Graph guide is absent and scans active repository text files for references to it. Checks the no-ROS integration README for ROS and Isaac Lab terms, the image smoke test for the ROS extension, and both UID matrix files for the Lab path variable. |
-| `test_readme_multi_instance.py` | 32 | `docs`. Eight checks per language (isaac#289, isaac#754) cover slug naming and lookup in the first-launch guide, the guard remedy and isolation alias in both guides, the link between the guides, the ADR-0019 link and the removal of historical migration and multi-instance notes, per-instance cache and project guidance, headless ports, and the absence of personal identifiers. |
+| `test_readme_multi_instance.py` | 36 | `docs`. Nine checks per language (isaac#289, isaac#754) cover slug naming and lookup in the first-launch guide, the guard remedy and isolation alias in both guides, the link between the guides, the ADR-0019 link and the removal of historical migration and multi-instance notes, per-instance cache and project guidance, headless ports, and the absence of personal identifiers. |
 | `test_no_ai_attribution.py` | 30 | PR commit checks (isaac#413, isaac#414). Clean commits, ordinary mentions, and human co-author names containing Claude pass. Model names and versions, anthropic.com co-author, author, or committer addresses, generation notices (including Markdown links), and session trailers flag the offending commit SHAs. Coverage includes indentation, mixed case, and versions written without a space (`Claude Sonnet4.5`, `Claude Opus4`, and `Claude-3`). With a stubbed git log, an empty range succeeds and an invalid range reports an error with exit code 2. Omitting both the range and `--stdin` is a usage error. |
 | `test_model_mount_docs.py` | 8 | `docs`. Checks that the model mount section of each README identifies the sample config, its volume entries, `config/config.local.toml`, `models.search_path` and the scene command. |
 | `test_no_private_repo_links.py` | 4 | `docs`. Scans tracked files for GitHub links to repositories under the organization and fails on any repository outside the allowlist (isaac, isaac_ros_io, base, its former name template, and omniverse_web_viewer). A second case scans `repository#number` and `organization/repository#number` references with the same allowlist plus the public short names owv, multi_run, IsaacSim and ros1_bridge. Hyphenated names without an organization prefix are skipped so prose such as a hyphenated prefix before an issue number is not flagged. A third case checks the reference pattern on sample text, and a fourth checks that the test source holds no 64-digit hex digests. This file and `.base/` are skipped. |

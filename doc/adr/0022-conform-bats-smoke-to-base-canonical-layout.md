@@ -1,16 +1,16 @@
 # Conform the bats smoke layer to base's canonical `test/bats/` layout
 
-The base v0.41.0 -> v0.42.0 subtree upgrade (isaac#246) pulls in base's
+The base v0.41.0 -> v0.42.0 subtree upgrade (isaac#246) introduced base's
 tool-first test layout (base ADR-00000012, base#650 / base#835): the
-shipped smoke templates now live under `.base/dist/test/bats/smoke/`
+shipped smoke templates moved under `.base/dist/test/bats/smoke/`
 (`shared/`, `devel-test/`, `runtime-test/`), and `release-worker.yaml`'s
-release-archive keep-list hard-expects the consumer's repo-local smoke
+release-archive keep-list required the consumer's repo-local smoke
 specs at `test/bats/smoke/`. isaac had its repo-local bats smoke specs at
 `test/smoke/bats/` -- the **category-first** sublayer ADR-0013 chose
 (Layout B) and ADR-0017 declared "untouched". Under v0.42.0 that path no
-longer matches what base ships next to or what the release archive globs,
-so keeping it would mean a per-upgrade reconciliation seam (the `cp -r`
-in the release job fails on the missing `test/bats/smoke/`, exactly the
+longer matched the shipped layout or the release archive glob,
+so keeping it would have required a workaround on each upgrade (the `cp -r`
+in the release job failed on a missing `test/bats/smoke/`, exactly the
 class of breakage that reddened the v0.0.1 release run).
 
 **Decision**: move isaac's repo-local bats smoke specs from
@@ -28,8 +28,10 @@ The governing principle this lands on:
 - The **bats smoke** layer is *co-owned* with base: base ships the shared
   + stage baseline specs into it (`.base/dist/test/bats/smoke/{shared,
   devel-test}/`, COPY'd alongside the repo's own specs into `/smoke_test/`),
-  and `release-worker.yaml` archives it by a fixed path. base's canonical
-  tool-first location therefore governs -> `test/bats/smoke/`.
+  and the v0.42 release worker expected `test/bats/smoke/`. That remains
+  isaac's canonical path. The current [archive manifest](../../.base/script/ci/release/archive.manifest)
+  marks `smoke-specs` optional. It archives each of `test/bats/smoke/` and
+  `test/smoke/` that exists and skips the item if both are absent.
 - The **pytest unit / integration** layers are *purely isaac-owned*: base
   ships no pytest tests and dictates no sublayer for them. ADR-0013's
   category-first ergonomics (a single `test/<category>/` walk answers

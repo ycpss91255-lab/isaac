@@ -73,7 +73,7 @@ Every checkout of this repo on a host used to resolve the same image tag (`<hub>
 - Run `just setup slug` when setting up a checkout. If a shared name is detected later, the guard suggests `just setup slug` again. The recipe saves the image and Compose project names in the gitignored `setup.local.toml`. Both names start with `isaac-` followed by the first 12 hex digits of the SHA-256 hash of the checkout root’s `pwd -P` output, including its trailing newline. `./script/checkout_identity.sh isolate` is an alias for the same recipe. `./script/checkout_identity.sh show` prints the resolved names. Run `./script/checkout_identity.sh --help` to list the commands and their arguments.
 - The pre build / run / stop hooks refuse to act on the shared names. `ISAAC_ALLOW_SHARED_IDENTITY=1` overrides that; CI's build steps use it.
 - `just docker run` does not rebuild an image that already exists (base#1552). After pulling changes, run `just docker build -t <stage>` before `just docker run -t <stage>`.
-- Disk cost: each checkout or worktree that builds has its own image tags (`<hub>/<slug>:<stage>`). The nominal size shown by `docker images` is about 21 GB per stage tag. Shared layers mean removing a tag reclaims less disk space. Deleting the checkout directory leaves the images in the Docker daemon.
+- Disk cost: each checkout or worktree that builds has its own image tags (`<hub>/<slug>:<stage>`). The nominal size shown by `docker images` for a stage tag is at least 31.9 GB, the on-disk size the [README](../README.md#quick-start-headless) records for the pinned `6.2.0.1` base image alone. Shared layers mean removing a tag reclaims less disk space, and another checkout adds disk space only for layers it does not share. Deleting the checkout directory leaves the images in the Docker daemon.
 - Before deleting a checkout, run `./script/checkout_identity.sh show` (requires `.env.generated`) and copy the slug from its `image: <hub>/<slug>:<stage>` line for cleanup. If the checkout is already gone, look up the image in `docker images`. Do not guess the slug from the directory name. A custom `PROJECT_NAME` can differ from `<hub>-<slug>`. Copy the project from the label output on the row for the deleted checkout's image.
 
   ```bash
@@ -90,9 +90,9 @@ Every checkout of this repo on a host used to resolve the same image tag (`<hub>
 - One image stays shared: every build also builds the lint/bats tool image `test-tools:<base version>`, named by the pinned base version only. Every checkout and every repo on the host that pins the same base version writes the same tag, so do not delete it while another checkout may be building. `just docker build --clean-tools` removes it for all of them. It comes from base's `build.sh` and is tracked upstream on [base#1551](https://github.com/ycpss91255-lab/base/issues/1551).
 - Containers started before isolating stay in the shared project. List them with `docker compose -p <hub>-isaac ps -a` and stop yours by name. `ISAAC_ALLOW_SHARED_IDENTITY=1 just docker stop` stops the whole shared project, other checkouts' containers included.
 
-## Running multiple instances
+## Running one simulation per checkout
 
-Run one instance per checkout, using separate checkouts configured with `just setup slug` for parallel runs ([ADR-0019](adr/0019-remove-same-repo-multi-instance.md)).
+Run one simulation per checkout, using separate checkouts configured with `just setup slug` for parallel runs ([ADR-0019](adr/0019-remove-same-repo-multi-instance.md)).
 
 - For a project started manually with Compose, run `docker compose -p <name> down` with the same project name used at startup.
 - Each instance needs its own isolated `isaac-sim/` cache and data tree. Sharing writable cache directories silently corrupts the Kit cache of an already running instance. See [Cache layout](#cache-layout).
@@ -164,7 +164,7 @@ Example commands in the driver section run inside the development container.
 
 For a custom `IsaacDriver`, set `USD` to the stage path inside the container and call `run()`. Override `setup(stage)` to initialize after playback starts, `main()` to run a custom update loop, and `shutdown()` to release resources when that loop returns.
 
-The base `IsaacDriver` enables only `isaacsim.core.nodes` at boot. To use ROS 2 with this driver, set `io.plugin` to the external plugin’s `module:function` and pass any Kit extensions it requires through `kit.extra_args`. Define sensors in the robot or object USD loaded by the scene.
+`IsaacDriver.BOOT_EXTENSIONS` defaults to `("isaacsim.core.nodes",)`. Kit also receives the physics engine arguments and `kit.extra_args`. The default Newton engine adds `--enable isaacsim.physics.newton`. The stream stage prepends its streaming arguments. To use ROS 2 with this driver, set `io.plugin` to the external plugin’s `module:function` and pass any Kit extensions it requires through `kit.extra_args`. Define sensors in the robot or object USD loaded by the scene.
 
 When a driver builds a scene from YAML with `build_scene`, use `variant` under `robot` or an `objects` entry to map USD variant set names to selections. For the Robotiq 2F-85 gripper, `variant: {Physics: Physx_Loop}` selects `Physx_Loop` when the asset is referenced. If the asset does not define the set or selection, `build_scene` raises `ValueError` with the prim path, YAML key and available choices.
 
@@ -246,17 +246,17 @@ Kit stores runtime state under `${WS_PATH}/isaac-sim/`. Check `WS_PATH` in `.env
 
 Self-hosted GPU jobs run setup inside the runner container, where the package database cannot report whether the Docker host has the NVIDIA Container Toolkit. Before generating Compose, each job sets `deploy.gpu_mode` to `force` in the checkout’s `setup.local.toml` so Compose requests GPU devices.
 
-Self-hosted GPU CI mounts a separate copy of the Kit and CUDA compute caches for each run. The runner uses `ISAAC_CI_CACHE_ROOT` when set. Otherwise it uses `$RUNNER_TEMP/isaac-ci-cache`, falling back to `$HOME/isaac-ci-cache` if `RUNNER_TEMP` is unset. GitHub Actions clears `RUNNER_TEMP` between jobs, so the default cache lasts for one job.
+GPU jobs that use the shared cache helper mount a separate copy of the Kit and CUDA compute caches for each run. The runner uses `ISAAC_CI_CACHE_ROOT` when set. Otherwise it uses `$RUNNER_TEMP/isaac-ci-cache`, falling back to `$HOME/isaac-ci-cache` if `RUNNER_TEMP` is unset. GitHub Actions clears `RUNNER_TEMP` between jobs, so the default cache lasts for one job.
 
 The seed lives under `<key>/seed` within the cache root. The key combines the Dockerfile `BASE_IMAGE` tag (overridable with `ISAAC_CI_CACHE_KEY`) and the NVIDIA driver version (`nodriver` if unavailable).
 
-A warm job copies the seed into `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>` beside it. A successful job replaces the seed under a lock. Failed and cancelled jobs discard their copy. Release tags, the manual **final_acceptance** input, and `ISAAC_CI_COLD_CACHE=1` start with empty caches and discard them on exit. The runner cleans up abandoned runs older than a day and retains the two most recent keys.
+A warm job copies the seed into `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>[-<part>]` beside it. Split jobs append their part name, as in `run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>-pytest`. A successful job replaces the seed under a lock. Failed and cancelled jobs discard their copy. RC and patch tags, the manual **final_acceptance** input, and `ISAAC_CI_COLD_CACHE=1` start with empty caches and discard them on exit. The runner cleans up abandoned runs older than a day and retains the two most recent keys.
 
-A push of an RC tag (`vX.Y.Z-rcN`) or a patch tag (`vX.Y.Z`, Z > 0) selects all CI groups and sends `ISAAC_CI_COLD_CACHE=1` to the GPU jobs. Release requires every job in `gate` to succeed, including `stream-visual-e2e`. A missing or skipped result blocks publication.
+A push of an RC tag (`vX.Y.Z-rcN`) or a patch tag (`vX.Y.Z`, Z > 0) selects all CI groups. GPU jobs receive `ISAAC_CI_COLD_CACHE=1` with three exceptions. `stream-readme-acceptance` configures a Compose project for each run attempt. `headless-readme-acceptance` and `headless-just-commands` start from fresh release bundles in temporary directories. Release requires every job in `gate` to succeed, including `stream-visual-e2e`. A missing or skipped result blocks publication.
 
-The stream visual job uploads its evidence on success and failure. Before publication, the release job downloads this run’s artifact, checks its attested commit SHA and run ID (the attempt is whatever the artifact attests, so re-running only the failed release job still passes), and recomputes the red-cube verdict from the saved video frame and the last passing WebRTC sample.
+The stream visual job uploads its evidence on success and failure. For RC and patch tags, the release job downloads this run’s artifact, checks its attested commit SHA and run ID (the attempt is whatever the artifact attests, so re-running only the failed release job still passes), and recomputes the red-cube verdict from the saved video frame and the last passing WebRTC sample.
 
-Pull requests and the merge queue do not run the GPU jobs. `gate` judges only the hosted jobs for those events and lists each GPU job as skipped by policy. A push to main and a release tag run the GPU jobs, and `gate` requires them to succeed. Attach local GPU results to a PR that touches GPU paths (isaac#858).
+Pull requests and the merge queue do not run the GPU jobs. `gate` checks the hosted results and lists the expected GPU skips. Pushes to main run all groups, including `docs-unit` and the GPU jobs. For formal promotion (`vX.Y.0`), CI checks the tag against the validated RC and skips the tests and image builds. Attach local GPU results to a PR that touches GPU paths (isaac#858).
 
 Kit creates `isaac-sim/documents/Kit/shared/screenshots` with mode 000 when the directory does not exist yet. `init_isaac_dirs.sh` pre-creates it as 0755 and repairs a mode-000 one.
 
@@ -293,7 +293,7 @@ cap = "MKNOD"
 
 ## EULA
 
-Setup sets `ACCEPT_EULA=Y` by default to accept the license. Telemetry requires a separate opt-in. To opt in, add `env_2 = "PRIVACY_CONSENT=Y"` under `[environment]` in `setup.toml` and run `./script/setup.sh apply` before starting a new container. [NVIDIA container environment variables](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html#environment-variables)
+Setup sets `ACCEPT_EULA=Y` by default to accept the license. Telemetry requires a separate opt-in. To opt in, add `env_2 = "PRIVACY_CONSENT=Y"` under `[environment]` in `setup.toml` and run `just docker setup apply` before starting a new container. [NVIDIA container environment variables](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html#environment-variables)
 
 ## Promoting a release candidate
 

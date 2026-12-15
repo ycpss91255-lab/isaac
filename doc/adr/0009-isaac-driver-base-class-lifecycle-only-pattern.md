@@ -38,9 +38,9 @@ Isaac Sim 5.1 的 3-way signal handler 衝突（Kit handler + driver handler + r
 
 現有 3/4 driver hardcode 容器內的模型絕對路徑，綁死容器 mount 點。改為 subclass 設 repo-relative path（如 `"model/usd/robot/camera_bot/camera_bot.usda"`），base class 從 `__file__` 推算 repo root 後 resolve。
 
-### Scene defaults: base class 預設補建（opt-out）
+### Scene defaults（原決策）
 
-3/4 driver 在 stage open 後補建 SunLight + GroundPlane。Base class 預設補建，先 `GetPrimAtPath().IsValid()` 檢查再建 — 已存在時 skip，對自帶 scene 的 USD 無副作用。
+當時 3/4 的 driver 在開啟 stage 後補建 SunLight 與 GroundPlane，因此原決策將兩者列為 base class 的預設行為。現行 `IsaacDriver._ensure_scene_defaults` 會在 `/World/light` 與 `/World/SunLight` 都不存在時補建 SunLight。`IsaacDriver.ground` 預設為 `False`，執行場景時須加上 `--ground` 才會補建地面。
 
 ### 模組位置: `script/isaac_driver.py`（flat）
 
@@ -51,7 +51,7 @@ Isaac Sim 5.1 的 3-way signal handler 衝突（Kit handler + driver handler + r
 ## Consequences
 
 - 新 driver 只需 class + `USD` + `setup()` + `main()` 起步，不再複製 60 行 boilerplate
-- `ISAAC_LIVESTREAM` 邏輯集中在 `create_sim_app()`，Docker stage 切換自動生效
+- 原實作由 `create_sim_app()` 讀取 `ISAAC_LIVESTREAM`。現行 `parse_livestream_simulation_app` 依 `ISAAC_STAGE=stream` 選用串流設定，再由 `IsaacDriver._run_with_settings` 建立 `SimulationApp`。
 - Signal handling / stage open / shutdown 的 bug fix 只改一處
 - `main()` 提供預設實作（simple `app.update()` loop），但預期多數 driver 會 override
 
@@ -59,7 +59,7 @@ Isaac Sim 5.1 的 3-way signal handler 衝突（Kit handler + driver handler + r
 
 - **ycpss91255-lab/isaac#28**: Docker stage 整合（headless / headless-stream），`ISAAC_LIVESTREAM` env var 來源
 - **ycpss91255-lab/isaac#23**: 實作 issue
-- **ADR-0007**: custom streaming Kit experience（`isaacsim.exp.base.python.streaming.kit`），由 `create_sim_app()` 在 `ISAAC_LIVESTREAM=2` 時自動選用（此自訂 experience 已由 [isaac#484](https://github.com/ycpss91255-lab/isaac/issues/484) 取代。）
+- **ADR-0007**: 原實作的 `create_sim_app()` 在 `ISAAC_LIVESTREAM=2` 時選用自訂 Kit experience `isaacsim.exp.base.python.streaming.kit`。該 experience 已由 [isaac#484](https://github.com/ycpss91255-lab/isaac/issues/484) 取代。
 - 物理實驗儲存庫保存 L2/L3 的驗證紀錄。
 
 ## Editorial note (2026-06-11)
