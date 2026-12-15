@@ -29,13 +29,20 @@ def test_dim_grey_window_fails():
     assert _run(bytes([10, 10, 10, 255]) * 700).returncode == 1
 
 
+def test_uniform_gray_window_fails():
+    result = _run(bytes([32, 32, 32, 255]) * 700)
+    assert result.returncode == 1
+    assert json.loads(result.stdout)["meanLuma"] == pytest.approx(32)
+    assert b"luminance spread" in result.stderr
+
+
 def test_window_like_the_measured_acceptance_screenshot_passes():
-    dark, light = bytes([4, 4, 4, 255]), bytes([32, 32, 32, 255])
+    dark, light = bytes([4, 4, 4, 255]), bytes([44, 44, 44, 255])
     rgba = (light * 386 + dark * 614) * 7
     result = _run(rgba)
     assert result.returncode == 0, result.stderr
     stats = json.loads(result.stdout)
-    assert stats["meanLuma"] == pytest.approx(0.386 * 32 + 0.614 * 4)
+    assert stats["meanLuma"] == pytest.approx(19.6, abs=0.2)
     assert stats["brightFraction"] == pytest.approx(0.386)
 
 

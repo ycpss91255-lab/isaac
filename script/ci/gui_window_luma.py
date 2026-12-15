@@ -6,6 +6,7 @@ from pathlib import Path
 MIN_MEAN_LUMA = 8
 MIN_MAX_LUMA = 32
 MIN_BRIGHT_FRACTION = 0.1
+MIN_PEAK_ABOVE_MEAN = 8
 
 
 def main():
@@ -21,6 +22,11 @@ def main():
         print(f"GUI window is black or too dim: meanLuma {stats['meanLuma']:.2f} < {MIN_MEAN_LUMA}, "
               f"maxLuma {stats['maxLuma']:.2f} < {MIN_MAX_LUMA} or brightFraction "
               f"{stats['brightFraction']:.3f} < {MIN_BRIGHT_FRACTION}", file=sys.stderr)
+        return 1
+    spread = stats["maxLuma"] - stats["meanLuma"]
+    if spread < MIN_PEAK_ABOVE_MEAN:
+        print(f"GUI window has too little luminance spread: maxLuma - meanLuma = {spread:.2f} "
+              f"< {MIN_PEAK_ABOVE_MEAN}", file=sys.stderr)
         return 1
     return 0
 

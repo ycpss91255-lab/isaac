@@ -232,8 +232,12 @@ case "$1" in
   exec)
     if [[ " $* " == *" convert "* ]]; then
       cat > /dev/null
-      if [[ $OUTCOME == black-window ]]; then pixel='\x00\x00\x00\xff'; else pixel='\x20\x20\x20\xff'; fi
-      for _ in $(seq 700); do printf "$pixel"; done
+      case "$OUTCOME" in
+        black-window) dark='\x00\x00\x00\xff'; light=$dark ;;
+        uniform-gray) dark='\x20\x20\x20\xff'; light=$dark ;;
+        *) dark='\x04\x04\x04\xff'; light='\x2b\x2b\x2b\xff' ;;
+      esac
+      for ((i=0; i<140; i++)); do printf '%b' "$dark" "$dark" "$dark" "$light" "$light"; done
     fi
     ;;
   ps|ls)
@@ -334,4 +338,12 @@ def test_black_window_screenshot_fails_acceptance(checkout, tmp_path, monkeypatc
     returncode, output = run_acceptance(checkout)
     assert returncode != 0, output
     assert "GUI window is black or too dim" in output
+    assert not (tmp_path / "checkpoints").exists()
+
+
+def test_uniform_gray_screenshot_fails_acceptance(checkout, tmp_path, monkeypatch):
+    monkeypatch.setenv("OUTCOME", "uniform-gray")
+    returncode, output = run_acceptance(checkout)
+    assert returncode != 0, output
+    assert "luminance spread" in output
     assert not (tmp_path / "checkpoints").exists()
