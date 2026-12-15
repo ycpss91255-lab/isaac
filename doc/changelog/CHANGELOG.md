@@ -28,11 +28,13 @@
 
 ### Changed
 
+- `just run stream` 啟動的檢視器容器重新傳入 `VIEWER_UI_MODE=stream-only`（`script/hooks/post/run.sh` 與 `script/ci/stream_visual_e2e.sh`）。檢視器映像 0.3.0 仍保留 UI 選擇頁且預設為 `usd-viewer`，沒有此旗標時瀏覽器停在「UI Option」選擇頁、頁面沒有 `#remote-video`，永遠收不到畫面，`stream-readme-acceptance` 因此回報 `no frame`。post-run 與 stream visual e2e 的測試改為斷言此旗標存在。
+
 - v1.0.0 的預設物理引擎改回 PhysX，讓 `joint_state` 能讀取關節資料。v1.0.0 發佈後恢復以 Newton 為預設引擎的工作由 isaac#902 追蹤。
 
 - `framework/pyproject.toml` 與 `isaac_devkit.__version__` 的版本由 0.1.0 改為 1.0.0，與 v1.0.0 發佈一致。新增 `test_framework_version.py` 3 項測試，hosted 基準由 2296 增至 2299，core 由 1800 增至 1803。
 
-- `IsaacDriver.run` 依 `io.plugin` 指定的 `module:function` 在播放前載入外掛，預設空字串表示停用。串流腳本共用檢視器映像的預設版本，啟動時不再傳入舊的 UI 模式旗標。
+- `IsaacDriver.run` 依 `io.plugin` 指定的 `module:function` 在播放前載入外掛，預設空字串表示停用。串流腳本共用檢視器映像的預設版本。
 
 - 清理 `test/` 內給人看的註解與 docstring（測試程式、shell 腳本、Bats 規格），保留 shebang 與工具指令；只刪註解，測試數與行為不變。
 - 清除 `script/` 內給人看的註解與內部腳本的 docstring，保留 shebang 與 shellcheck 等工具指令；行為與測試數不變。原本只斷言註解存在的一行測試條件一併移除。

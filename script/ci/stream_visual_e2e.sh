@@ -70,7 +70,7 @@ smoke_wait_for "${kit_log}" "${SMOKE_TIMEOUT:-600}" "${SMOKE_POLL:-5}" \
 viewer_host=localhost
 url="http://${viewer_host}:${serve}"
 docker run -d --rm --name "${viewer}" --network host \
-  -e "SIGNALING_SERVER=${viewer_host}" \
+  -e VIEWER_UI_MODE=stream-only -e "SIGNALING_SERVER=${viewer_host}" \
   -e "SIGNALING_PORT=${signal}" -e "MEDIA_PORT=${media}" -e "SERVE_PORT=${serve}" \
   "${viewer_image}"
 deadline=$((SECONDS + 60))
