@@ -83,8 +83,6 @@ _PATH_RULES = (
         "script/ci/headless_*",
         ".github/workflows/ci-headless-*",
         "test/fixtures/headless_just_driver.py",
-        "test/fixtures/nova_*.jsonl",
-        "script/ci/value_change.py",
         "test/fixtures/readme-models/*",
     )),
 )
