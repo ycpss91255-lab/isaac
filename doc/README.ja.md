@@ -172,7 +172,7 @@ Isaac とビューアーは `config/config.toml` の既定値を使います。�
 | `physics.engine` | `"newton"` | 起動時の物理エンジンを `newton` または `physx` から選びます。 |
 | `models.search_path` | `["models"]` | シーン YAML の読み込み時に、指定順にディレクトリを検索します。相対パスの起点はリポジトリのルートで、絶対パスはコンテナ内のディレクトリを指します。 |
 | `io.plugin` | `""` | gui、headless、stream で `IsaacDriver.run` を使うと、再生前に呼び出します。空文字列で無効になります。 |
-| `kit.extra_args` | `[]` | 各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
+| `kit.extra_args` | `[]` | 上級設定。各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
 | `stream.public_ip` | `"auto"` | Kit とビューアーが使用するアドレス。`auto` は起動時にデフォルトルートのインターフェースの IPv4 を選びます。IPv4 またはホスト名を直接指定することもできます。 |
 | `stream.serve_port` | `5173` | ブラウザービューアーの HTTP ポート（TCP）。 |
 | `stream.signal_port` | `49100` | WebRTC シグナリングポート（TCP）。 |

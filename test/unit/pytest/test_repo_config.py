@@ -77,21 +77,32 @@ def test_runtime_config_header_points_to_local_overrides():
 
 
 @pytest.mark.parametrize("ignore_file", [".gitignore", ".dockerignore"])
-def test_local_runtime_configs_are_ignored(ignore_file):
+def test_local_runtime_config_is_ignored(ignore_file):
     lines = (_REPO_ROOT / ignore_file).read_text().splitlines()
-    assert "config/*.local.toml" in lines
-    assert "config/config.*.toml" in lines
+    assert "config/config.local.toml" in lines
+    assert "config/*.local.toml" not in lines
+    assert "config/config.*.toml" not in lines
 
 
-def test_local_runtime_configs_are_gitignored():
-    ignored = ["config/config.local.toml", "config/config.lab.toml", "config/lab.local.toml"]
-    kept = ["config/config.toml", "config/other/config.local.toml"]
+def test_local_runtime_config_is_gitignored():
+    kept = ["config/config.toml", "config/config.lab.toml", "config/lab.local.toml",
+            "config/other/config.local.toml"]
     result = subprocess.run(
-        ["git", "check-ignore", "--no-index", *ignored, *kept],
+        ["git", "check-ignore", "--no-index", "config/config.local.toml", *kept],
         cwd=_REPO_ROOT, capture_output=True, text=True,
     )
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == ignored
+    assert result.stdout.splitlines() == ["config/config.local.toml"]
+
+
+def test_kit_extra_args_is_marked_advanced():
+    text = (_REPO_ROOT / "config/config.toml").read_text()
+    comment = text.split("[kit]", 1)[1].split("extra_args", 1)[0]
+    assert "Advanced: additional Kit arguments, one token per string." in comment
+    for name in ("README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md"):
+        row = next(line for line in (_REPO_ROOT / name).read_text().splitlines()
+                   if line.startswith("| `kit.extra_args`"))
+        assert any(word in row for word in ("Advanced", "進階", "进阶", "上級")), name
 
 
 def test_runtime_config_lists_stream_settings_first():

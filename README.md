@@ -172,7 +172,7 @@ For one launch, use `just run stream --config lab.toml` or `just run scene robot
 | `physics.engine` | `"newton"` | Selects the physics engine at launch. Accepts `newton` or `physx`. |
 | `models.search_path` | `["models"]` | Scene YAML searches these directories in order. Relative entries start at the checkout root. Absolute entries refer to the container. |
 | `io.plugin` | `""` | On gui, headless or stream, `IsaacDriver.run` calls this hook before playback. An empty string disables it. |
-| `kit.extra_args` | `[]` | Kit receives each string as one argument, preserving spaces. |
+| `kit.extra_args` | `[]` | Advanced. Kit receives each string as one argument, preserving spaces. |
 | `stream.public_ip` | `"auto"` | Address advertised to Kit and the viewer. `auto` selects the IPv4 address of the default-route interface at startup. An explicit IPv4 address or hostname also works. |
 | `stream.serve_port` | `5173` | Browser viewer HTTP (TCP). |
 | `stream.signal_port` | `49100` | WebRTC signaling (TCP). |

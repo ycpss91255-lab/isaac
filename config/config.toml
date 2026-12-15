@@ -26,5 +26,5 @@ search_path = ["models"]
 plugin = ""
 
 [kit]
-# Additional Kit arguments, one token per string.
+# Advanced: additional Kit arguments, one token per string.
 extra_args = []
