@@ -136,15 +136,13 @@ just docker stop
 
 ## 导入模型与读取输出
 
-先停止当前会话。如果还没有 `setup.local.toml`，请在仓库根目录复制示例文件。
+先停止当前会话。首次设置时运行的 `just setup slug` 已在仓库根目录创建了 `setup.local.toml`，无需复制示例文件。
 
-```bash
-cp setup.isaac_sample.toml setup.local.toml
-```
+打开 `setup.local.toml`，保留现有的镜像和项目设置，将 `setup.isaac_sample.toml` 中的所有 `[[volumes]]` 条目追加到文件末尾。请勿用示例文件覆盖整个 `setup.local.toml`，否则会丢失 `just setup slug` 写入的镜像和项目名称。
 
-如果已有 `setup.local.toml`，请保留现有的镜像和项目设置，将示例文件中的所有 `[[volumes]]` 条目合并到文件中。本地配置文件一旦定义了 `[[volumes]]`，base 就会替换整个挂载列表，因此必须保留仓库的所有挂载。如果有遗漏，`just run` 会打印 `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:`，并逐一列出缺少的挂载。详见 [base#1669](https://github.com/ycpss91255-lab/base/issues/1669)。
+本地配置文件一旦定义了 `[[volumes]]`，base 就会替换整个挂载列表，因此必须保留仓库的所有挂载。如果有遗漏，`just docker run` 会打印 `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:`，并逐一列出缺少的挂载。
 
-在 `setup.local.toml` 中只需修改模型挂载的 `source = "/path/to/models"` 这一行。将引号内的值换成不含空格的主机绝对路径，指向 USD 和它的 `Payload/` 目录的共同父目录。挂载一次这个目录即可解析相对引用。保持只读挂载。在 `config/config.local.toml` 的 `models.search_path` 中，按搜索顺序列出容器内的绝对路径。例如容器用户为 `user` 时，示例的挂载点是 `/home/<user>/models`。
+在 `setup.local.toml` 中只需修改模型挂载的 `source = "/path/to/models"` 这一行。将引号内的值换成不含空格的主机绝对路径，指向 USD 和它的 `Payload/` 目录的共同父目录。挂载一次这个目录即可解析相对引用。保持只读挂载。在 `config/config.local.toml` 的 `models.search_path` 中，按搜索顺序列出容器内的绝对路径。示例的挂载点是 `/home/<user>/models`。
 
 将下方的 `my robot.usd` 换成模型相对于挂载目录的路径。以后如果主机路径发生变化，请修改同一行 `source`，运行 `just docker setup apply`，再重启会话。
 
@@ -209,7 +207,7 @@ extra_args = ["--/app/name=Robot Lab"]
 | `stream.ui` | `"ui"` | `ui` 或 `scene` | `ui` 显示完整界面，`scene` 只显示场景。 |
 | `stream.startup_timeout_s` | `60` | 正整数 | 等待查看器开始监听的秒数。 |
 
-端口被占用时，启动程序会停止，并列出占用者（无法识别时显示 `unknown`）和需要修改的配置键。运行 `just stream check` 查看局域网 IP、设置、端口占用者和建议的可用端口。此命令不会写入文件。将建议的端口号填入 `config/config.local.toml` 中对应的配置键，然后重新启动。例如，如果查看器的 HTTP 端口建议使用 5174，请在 `[stream]` 中设置 `serve_port = 5174`（示例见第一小节）。
+端口被占用时，启动程序会停止，并列出占用者（无法识别时显示 `unknown`）和需要修改的配置键。运行 `just stream check` 查看局域网 IP、设置、端口占用者和建议的可用端口。此命令不会写入文件。将建议的端口号填入 `config/config.local.toml` 中对应的配置键，然后重新启动。例如，如果查看器的 HTTP 端口建议使用 5174，请在 `[stream]` 中设置 `serve_port = 5174`（示例见第一小节）。如果有端口被占用，`just stream check` 仍会列出建议的可用端口，并返回退出码 1，否则返回退出码 0。
 
 如果其他工作目录的容器占用了该端口，可在该目录中运行 `just docker stop`。
 

@@ -114,7 +114,6 @@ def _mount_commands(readme):
 def test_readme_documents_scene_recipe(readme):
     commands = _mount_commands(readme)
     assert commands == [
-        ["cp", "setup.isaac_sample.toml", "setup.local.toml"],
         ["just", "docker", "setup", "apply"],
         ["just", "docker", "build", "-t", "headless"],
         ["just", "docker", "run", "-t", "headless", "-d"],
@@ -129,10 +128,12 @@ def test_readme_documents_model_configuration(readme):
     section = _model_section(text)
     for literal in (
         f'source = "{_MODEL_SOURCE}"', "config/config.local.toml", "search_path",
-        "https://github.com/ycpss91255-lab/base/issues/1669",
+        "`just docker run`",
         "[run] WARNING: setup.local.toml is missing these mounts from setup.toml:",
     ):
         assert literal in section
+    assert "base/issues" not in text
+    assert "cp setup.isaac_sample.toml" not in text
     assert "volumes.mount" not in text
     assert "MODEL_PATH=" not in text
 

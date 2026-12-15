@@ -136,15 +136,13 @@ just docker stop
 
 ## 匯入模型與讀取輸出
 
-先停止目前的工作階段。若尚無 `setup.local.toml`，請在儲存庫根目錄複製範例檔。
+先停止目前的工作階段。初次設定時執行的 `just setup slug` 已在儲存庫根目錄建立 `setup.local.toml`，無需複製範例檔。
 
-```bash
-cp setup.isaac_sample.toml setup.local.toml
-```
+開啟 `setup.local.toml`，保留現有的映像與專案設定，將 `setup.isaac_sample.toml` 中的所有 `[[volumes]]` 項目加到檔案末尾。請勿用範例檔覆寫整份 `setup.local.toml`，否則會失去 `just setup slug` 寫入的映像與專案名稱。
 
-若已有 `setup.local.toml`，請保留現有的映像與專案設定，將範例檔中的所有 `[[volumes]]` 項目合併到檔案中。本機設定檔只要定義了 `[[volumes]]`，base 就會替換整份掛載清單，因此必須保留儲存庫的所有掛載。若有遺漏，`just run` 會印出 `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:`，並逐一列出缺少的掛載。詳見 [base#1669](https://github.com/ycpss91255-lab/base/issues/1669)。
+本機設定檔只要定義了 `[[volumes]]`，base 就會替換整份掛載清單，因此必須保留儲存庫的所有掛載。若有遺漏，`just docker run` 會印出 `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:`，並逐一列出缺少的掛載。
 
-在 `setup.local.toml` 中只需修改模型掛載的 `source = "/path/to/models"` 這一行。將引號內的值換成不含空白的主機絕對路徑，指向 USD 與其 `Payload/` 目錄的共同上層目錄。一次掛載此目錄即可解析相對參照。維持唯讀掛載。在 `config/config.local.toml` 的 `models.search_path` 中，依搜尋順序列出容器內的絕對路徑。例如容器使用者為 `user` 時，範例的掛載點是 `/home/<user>/models`。
+在 `setup.local.toml` 中只需修改模型掛載的 `source = "/path/to/models"` 這一行。將引號內的值換成不含空白的主機絕對路徑，指向 USD 與其 `Payload/` 目錄的共同上層目錄。一次掛載此目錄即可解析相對參照。維持唯讀掛載。在 `config/config.local.toml` 的 `models.search_path` 中，依搜尋順序列出容器內的絕對路徑。範例的掛載點是 `/home/<user>/models`。
 
 將下方的 `my robot.usd` 換成模型相對於掛載目錄的路徑。日後若主機路徑變更，請修改同一行 `source`，執行 `just docker setup apply`，再重新啟動工作階段。
 
@@ -209,7 +207,7 @@ extra_args = ["--/app/name=Robot Lab"]
 | `stream.ui` | `"ui"` | `ui` 或 `scene` | `ui` 顯示完整介面，`scene` 只顯示場景。 |
 | `stream.startup_timeout_s` | `60` | 正整數 | 等待檢視器開始監聽的秒數。 |
 
-連接埠被占用時，啟動程序會停止，並列出占用者（無法辨識時顯示 `unknown`）及要修改的設定鍵。執行 `just stream check` 查看區網 IP、設定、連接埠占用者與建議的可用埠。此指令不會寫入檔案。將建議的埠號填入 `config/config.local.toml` 中對應的設定鍵，再重新啟動。例如，若檢視器的 HTTP 連接埠建議使用 5174，請在 `[stream]` 設定 `serve_port = 5174`（範例見第一小節）。
+連接埠被占用時，啟動程序會停止，並列出占用者（無法辨識時顯示 `unknown`）及要修改的設定鍵。執行 `just stream check` 查看區網 IP、設定、連接埠占用者與建議的可用埠。此指令不會寫入檔案。將建議的埠號填入 `config/config.local.toml` 中對應的設定鍵，再重新啟動。例如，若檢視器的 HTTP 連接埠建議使用 5174，請在 `[stream]` 設定 `serve_port = 5174`（範例見第一小節）。若有連接埠被占用，`just stream check` 仍會列出建議的可用埠，並傳回結束碼 1，否則傳回結束碼 0。
 
 若其他工作目錄的容器占用該埠，可在該目錄執行 `just docker stop`。
 
