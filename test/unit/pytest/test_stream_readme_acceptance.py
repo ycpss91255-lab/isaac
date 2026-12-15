@@ -98,6 +98,7 @@ case "$*" in
     port=$(sed -n 's/^serve_port *= *//p' "$4")
     grep -q '^signal_port *=' "$4"
     grep -q '^media_port *=' "$4"
+    grep -qF -- '--/exts/omni.services.transport.server.http/port=21004' "$4"
     host=localhost
     if [[ "$CASE" == stale-port ]]; then port=5173; fi
     echo "$$" > "$STATE/session"
@@ -202,7 +203,7 @@ case "$1" in
         cd "$STATE/playwright"
         exec "$1" "$2" "${3//\/probe\//"$probe/"}" ;;
       *curl*) exec curl "$@" ;;
-      *ports.py*) echo '21001 21002 21003' ;;
+      *ports.py*) echo '21001 21002 21003 21004' ;;
     esac ;;
 esac
 """

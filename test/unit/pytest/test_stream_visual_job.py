@@ -40,6 +40,7 @@ case "$1" in
                 if [[ "${!i}" == --config ]]; then j=$((i+1)); settings="${!j}"; break; fi
             done
             echo "stream settings: $(sed -n 's/^signal_port *= *//p' "$settings") $(sed -n 's/^media_port *= *//p' "$settings") $(sed -n 's/^serve_port *= *//p' "$settings")" >> "$CALLS"
+            echo "kit http port: $(sed -n 's|.*omni.services.transport.server.http/port=\([0-9]*\).*|\1|p' "$settings")" >> "$CALLS"
             if [[ "$*" =~ /isaac-sim/kit/logs/([a-zA-Z0-9._-]+\.log) ]]; then
                 cat "$KIT" > "isaac-sim/kit/logs/${BASH_REMATCH[1]}"
             fi
@@ -187,6 +188,8 @@ def test_job_uses_gpu_lib_and_tier_a_stream_bringup(run_job):
     assert "--config" in producer.split()
     media = _value(viewer, "MEDIA_PORT=")
     assert f"stream settings: {signal} {media} {serve}" in lines
+    http = int(next(l for l in lines if l.startswith("kit http port: ")).split(": ")[1])
+    assert 0 < http <= 65535 and len({signal, int(media), serve, http}) == 4
     browser = _one(lines, "docker run ", _BROWSER)
     assert _value(browser, "BASE_URL=") == f"http://{_LOOPBACK}:{serve}"
     assert "probe.mjs" in browser

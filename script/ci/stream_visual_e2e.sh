@@ -45,7 +45,7 @@ printf '{"sha":"%s","run_id":"%s","run_attempt":"%s"}\n' \
 chmod a+rwx "${out}"
 ports="$(smoke_host_run -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
   -v "${source_dir}:/probe:ro" --entrypoint python3 "${viewer_image}" /probe/ports.py)"
-read -r signal media serve <<< "${ports}"
+read -r signal media serve http <<< "${ports}"
 echo "Starting ${project} with signal=${signal} media=${media} viewer=${serve}"
 trap cleanup EXIT
 trap 'exit 143' TERM
@@ -56,7 +56,7 @@ cp .env.generated "${env_backup}"
 sed -i "s|^PROJECT_NAME=.*|PROJECT_NAME=${project}|" .env.generated
 
 stream_config=$(mktemp .stream-visual.XXXXXXXX.toml)
-write_stream_override "$stream_config" "$signal" "$media" "$serve"
+write_stream_override "$stream_config" "$signal" "$media" "$serve" "$http"
 ISAAC_CONFIG="$stream_config" ISAAC_SKIP_STREAM_POST_RUN=1 ./script/run.sh -t stream -d
 cid="$(compose ps -q stream)"
 [[ -n "${cid}" ]] || { echo "Stream container missing" >&2; exit 1; }

@@ -138,6 +138,7 @@ teardown() {
   grep -qxF 'signal_port = 20000' "${RUN_CFG_FILE}"
   grep -qxF 'media_port = 20001' "${RUN_CFG_FILE}"
   grep -qxF 'serve_port = 20002' "${RUN_CFG_FILE}"
+  grep -qxF 'extra_args = ["--/exts/omni.services.transport.server.http/port=20003"]' "${RUN_CFG_FILE}"
   loopback="$(printf '%d.%d.%d.%d' 127 0 0 1)"
   grep -qxF "public_ip = \"${loopback}\"" "${RUN_CFG_FILE}"
   grep -qE '^ISAAC_CONFIG=[^ ]+\.toml$' "${RUN_CFG_FILE}"
@@ -152,6 +153,7 @@ teardown() {
   grep -qxF 'signal_port = 20000' "${RUN_CFG_FILE}"
   grep -qxF 'media_port = 20002' "${RUN_CFG_FILE}"
   grep -qxF 'serve_port = 20004' "${RUN_CFG_FILE}"
+  grep -qxF 'extra_args = ["--/exts/omni.services.transport.server.http/port=20005"]' "${RUN_CFG_FILE}"
   grep -qxF 20001 "${FAKE}/probed"
   grep -qxF 20003 "${FAKE}/probed"
 }

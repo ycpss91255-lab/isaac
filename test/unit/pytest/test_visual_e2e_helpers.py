@@ -37,7 +37,8 @@ def test_port_selection_is_repeatable_and_respects_reservations(ports, monkeypat
     monkeypatch.setattr(ports, "port_available", lambda port: port != initial[1])
     selected = ports.select_ports()
     assert initial[1] not in selected
-    assert len(set(selected)) == 3
+    assert len(selected) == 4
+    assert len(set(selected)) == 4
     assert all(16000 <= p < 32000 for p in selected)
 
 

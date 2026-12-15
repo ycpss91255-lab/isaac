@@ -22,7 +22,7 @@ def select_ports():
     random.Random(seed).shuffle(candidates)
     free = (port for port in candidates if port_available(port))
     ports = []
-    for name in ("signal_port", "media_port", "serve_port"):
+    for name in ("signal_port", "media_port", "serve_port", "http_port"):
         port = next(free, None)
         if port is None:
             raise ValueError(f"no available port for {name}")

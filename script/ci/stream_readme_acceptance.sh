@@ -59,9 +59,9 @@ stop_session() {
 
 ports=$(smoke_host_run --label "$label" -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
   -v "$PWD/script/ci/visual_e2e:/probe:ro" --entrypoint python3 "$viewer_image" /probe/ports.py)
-read -r signal media serve <<< "$ports"
+read -r signal media serve http <<< "$ports"
 export stream_config="$bin/stream.toml"
-write_stream_override "$stream_config" "$signal" "$media" "$serve"
+write_stream_override "$stream_config" "$signal" "$media" "$serve" "$http"
 just stream check --config "$stream_config"
 open_viewer normal
 docker run --rm --network host --ipc host --label "$label" --user pwuser -w /tmp \
