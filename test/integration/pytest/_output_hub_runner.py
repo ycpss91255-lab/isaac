@@ -1,6 +1,5 @@
 import argparse
 import json
-import os
 import sys
 import time
 from collections import Counter
@@ -151,7 +150,6 @@ def _main():
                         help="absolute monotonic deadline for the fixture's warm-up")
     args = parser.parse_args()
 
-    os.environ["ISAAC_LIVESTREAM"] = "0"
     sys.path.insert(0, str(Path(args.repo_root).resolve() / "framework"))
     from _kit_boot import time_kit_boot
 

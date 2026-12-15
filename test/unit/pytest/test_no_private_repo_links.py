@@ -7,7 +7,7 @@ import pytest
 pytestmark = pytest.mark.docs
 
 ROOT = Path(__file__).resolve().parents[3]
-ALLOWED_REPOS = {"isaac", "isaac_ros_io", "base", "template"}
+ALLOWED_REPOS = {"isaac", "isaac_ros_io", "base", "template", "omniverse_web_viewer"}
 LINK = re.compile(r"github\.com/ycpss91255-(?:lab|docker)/([A-Za-z0-9_.-]+)")
 EXEMPT_PREFIXES = (".base/",)
 

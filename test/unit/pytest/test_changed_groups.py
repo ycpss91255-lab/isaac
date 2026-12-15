@@ -120,7 +120,7 @@ def test_pr_scope_and_build(cg, paths, expected, build):
         ("Dockerfile", ALL),
         ("framework/isaac_devkit/driver.py", ["core", "docs"]),
         ("script/ci/stream_smoke.sh", ["stream", "docs"]),
-        ("script/host.yaml.example", ["stream", "docs"]),
+        ("script/local/stream/settings.py", ["stream", "docs"]),
         ("script/ci/headless_smoke.sh", ["headless", "docs"]),
         ("script/ci/gui_smoke.sh", ["gui", "docs"]),
         ("script/local/run/justfile.run", ["core", "stream", "headless", "docs"]),
@@ -140,7 +140,7 @@ def test_stream_script_change_is_stream(cg):
     assert _pr(cg, "script/ci/stream_smoke.sh") == ["stream", "docs"]
     assert _pr(cg, "script/runheadless-host-config.sh") == ["stream", "docs"]
     assert _pr(cg, "script/hooks/post/run.sh") == ["stream", "headless", "docs"]
-    assert _pr(cg, "script/host_yaml.sh") == ["stream", "headless", "docs"]
+    assert _pr(cg, "framework/isaac_devkit/stream.py") == ["stream", "headless", "docs"]
 
 
 @pytest.mark.parametrize(

@@ -104,7 +104,7 @@ just docker build -t stream
 just run stream
 ```
 
-Isaac Sim と、`omniverse_web_viewer` が提供するブラウザービューアーが起動します。Chrome または Chromium で、`just run stream` が `Viewer:` の後に表示する URL を開いてください。既定の URL は <http://localhost:5173> です。5173 が使用中の場合は、ビューアーが実際に選んだポートが表示されます。
+`just run stream` が `Viewer:` の後に表示する URL を Chrome または Chromium で開いてください。既定ではデフォルトルートのインターフェースの IPv4 と TCP ポート 5173 を使います。ブラウザークライアントは [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) が提供します。 ホストのストリームコマンドには `iproute2` と Python 3.11 以上（または `tomli` を導入した Python 3.10）が必要です。
 
 ## 実行例：NVIDIA 公式ロボット
 
@@ -144,7 +144,7 @@ cp setup.isaac_sample.toml setup.local.toml
 
 すでに `setup.local.toml` がある場合は、既存のイメージとプロジェクトの設定を残し、サンプルのすべての `[[volumes]]` 項目を統合してください。ローカル設定に `[[volumes]]` を定義すると、base はマウント一覧全体を置き換えるため、リポジトリのマウントはすべて残してください。不足があると、`just run` は `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` に続けて、不足しているマウントを列挙します。[base#1669](https://github.com/ycpss91255-lab/base/issues/1669) を参照してください。
 
-`setup.local.toml` で編集するのは、モデルのマウント元を指定する `source = "/path/to/models"` の 1 行です。引用符内の値を、USD とその `Payload/` ディレクトリを含む共通の親ディレクトリの絶対パスに置き換えます。ホスト側のパスには空白を含めないでください。このディレクトリを一度マウントすれば、相対参照を解決できます。マウントは読み取り専用のままにします。`config/isaac/config.local.toml` の `models.search_path` に、コンテナ内の絶対パスを検索順に指定します。コンテナのユーザー名が `user` なら、サンプルのマウント先は `/home/<user>/models` です。
+`setup.local.toml` で編集するのは、モデルのマウント元を指定する `source = "/path/to/models"` の 1 行です。引用符内の値を、USD とその `Payload/` ディレクトリを含む共通の親ディレクトリの絶対パスに置き換えます。ホスト側のパスには空白を含めないでください。このディレクトリを一度マウントすれば、相対参照を解決できます。マウントは読み取り専用のままにします。`config/config.local.toml` の `models.search_path` に、コンテナ内の絶対パスを検索順に指定します。コンテナのユーザー名が `user` なら、サンプルのマウント先は `/home/<user>/models` です。
 
 以下の `my robot.usd` をマウントしたディレクトリからの相対パスに置き換えてください。後でホスト側のパスが変わった場合は、同じ `source` の行を編集し、`just docker setup apply` を実行してからセッションを再起動します。
 
@@ -163,15 +163,24 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ## 設定
 
-`gui`、`headless`、`stream` の各ステージで `config/isaac/config.toml` を読み込みます。`config/isaac/config.local.toml` には変更したいキーだけを記述してください。実行ごとに切り替えるには `just run scene robot.usd --config experiment.toml` を使うか、ドライバーの環境に `ISAAC_CONFIG=experiment.toml` を設定します。指定したファイルがローカル設定の代わりに読み込まれます。コマンドライン指定が優先され、設定ファイルの相対パスはリポジトリのルートを基準に解決されます。
+Isaac とビューアーは `config/config.toml` の既定値を使います。変更するキーは Git の管理対象外の `config/config.local.toml` に記述します。六つの `stream.*` 設定は stream ステージで使います。物理エンジン、モデル、Kit の設定は gui、headless、stream で使います。 Git と Docker は `config/*.local.toml` または `config/config.*.toml` に一致する上書きファイル（例：`config/lab.local.toml`、`config/config.lab.toml`）を無視します。`config/config.toml` は引き続き Git の管理対象です。`public_ip` の `auto` は小文字のみ有効です。
+
+起動ごとに切り替えるには `just run stream --config lab.toml` または `just run scene robot.usd --config lab.toml` を使います。優先順位はコマンドライン、シェルの `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml` の順です。setup ファイルの `[environment]` に `env_12 = "ISAAC_CONFIG=lab.toml"` を追加すると、base がコンテナに渡します。指定ファイルは `config/config.local.toml` に代わって読み込まれ、必要なキーだけを上書きできます。相対パスの起点はリポジトリのルートです。上書きファイルが空の場合やコメントだけの場合は、すべての既定値が適用され、ファイル名も `[config] read:` の行に表示されます。読み込んだファイル名が表示され、指定ファイルが存在しない場合や設定に誤りがある場合はエラーで終了します。
 
 | 設定項目 | 既定値 | 用途 |
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | 起動時の物理エンジンを `newton` または `physx` から選びます。 |
 | `models.search_path` | `["models"]` | シーン YAML の読み込み時に、指定順にディレクトリを検索します。相対パスの起点はリポジトリのルートで、絶対パスはコンテナ内のディレクトリを指します。 |
-| `kit.extra_args` | `[]` | 各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
+| `io.plugin` | `""` | gui、headless、stream で `IsaacDriver.run` を使うと、再生前に呼び出します。空文字列で無効になります。 |
+| `kit.extra_args` | `[]` | 上級設定。各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
+| `stream.public_ip` | `"auto"` | Kit とビューアーが使用するアドレス。`auto` は起動時にデフォルトルートのインターフェースの IPv4 を選びます。IPv4 またはホスト名を直接指定することもできます。 |
+| `stream.serve_port` | `5173` | ブラウザービューアーの HTTP ポート（TCP）。 |
+| `stream.signal_port` | `49100` | WebRTC シグナリングポート（TCP）。 |
+| `stream.media_port` | `47998` | WebRTC メディアポート（UDP）。 |
+| `stream.ui` | `"ui"` | `ui` は全画面要素を、`scene` はシーンだけを配信します。 |
+| `stream.startup_timeout_s` | `60` | ビューアーの待ち受け開始までのタイムアウト秒数。正の整数を指定します。 |
 
-検索ディレクトリが存在しない場合は、その項目ごとに標準エラー出力に `[config] warning: models.search_path entry <entry> does not exist` と表示し、読み込みを続けます。
+`just stream check` または `just stream check --config lab.toml` は LAN IP、各設定、ポートの使用者、空きポートの候補を表示します。ファイルへの書き込みはありません。ポートには 1 から 65535 までの整数を指定します。使用中の場合は、その checkout で `just docker stop` を実行するか、使用中の設定ファイルで表示されたキーを変更して再実行してください。モデルの検索ディレクトリが存在しない場合、Isaac はエラーで終了します。以下は Isaac の設定例です。
 
 ```toml
 [physics]
@@ -180,13 +189,16 @@ engine = "physx"
 [models]
 search_path = ["/home/<user>/models", "models"]
 
+[io]
+plugin = ""
+
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
 
 ## ROS 2
 
-`/clock`、関節状態、制御指令、センサートピックについては [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) を参照してください。ドライバーは再生前にオプションの `ISAAC_IO_PLUGIN` を読み込みます。ROS 2 Humble 用プラグインはプレリリース段階です。依存関係と統合状況はプラグインの README に記載されています。
+`/clock`、関節状態、制御指令、センサートピックについては [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) を参照してください。`config/config.local.toml` または `--config` や `ISAAC_CONFIG` で選んだファイルの `[io]` に `plugin = "module:function"` を指定します。ROS 2 Humble 用プラグインはプレリリース段階です。依存関係と統合状況はプラグインの README に記載されています。
 
 ## 開発とテスト
 
@@ -210,7 +222,7 @@ just test hosted
 
 `docs-base-commands` CPU ジョブは isaac の一時クローンで、設定の変更、TUI のキャンセル、テンプレートからのローカルコマンドグループ作成など、同梱の base コマンドを検証します。
 
-GPU CI では `just run stream` を実行し、表示されたビューアーの URL が HTTP 200 を返し、真っ黒ではない映像フレームが届くことを確認します。次にポート 5173 を使用中にして再起動し、代替 URL でも HTTP 200 が返ることを確認します。各起動後に `just docker stop` を実行し、ビューアーとストリームの両コンテナが削除されたことを確認します。
+GPU CI は空きポートを選び、一時設定を指定して `just run stream --config` を起動します。表示された URL の HTTP 200、黒一色でない映像フレーム、`just docker stop` によるコンテナの削除を確認します。
 
 [テストと GPU 検証](test/TEST.md) · [ユーザーコマンドと CI の検証状況](test/COMMANDS.md) · [運用とドライバーのリファレンス](operations.ja.md)
 

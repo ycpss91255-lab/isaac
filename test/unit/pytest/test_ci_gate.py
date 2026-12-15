@@ -58,7 +58,7 @@ def test_docs_only_pr_passes_with_all_gpu_jobs_skipped(gate):
 
 
 @pytest.mark.parametrize("event", _HOSTED_ONLY_EVENTS)
-@pytest.mark.parametrize("gpu_result", ["skipped", None, "failure"], ids=["skipped", "missing", "failed"])
+@pytest.mark.parametrize("gpu_result", ["skipped", None], ids=["skipped", "missing"])
 def test_hosted_only_gate_reports_gpu_jobs_as_skipped_by_policy(gate, event, gpu_result):
     needs = _needs(changes="success", **dict.fromkeys(_HOSTED_JOBS, "success"))
     if gpu_result is not None:
@@ -67,6 +67,17 @@ def test_hosted_only_gate_reports_gpu_jobs_as_skipped_by_policy(gate, event, gpu
     assert ok, lines
     policy_report = "\n".join(line for line in lines if "skipped-by-policy" in line)
     assert GPU_JOBS <= set(re.findall(r"[\w-]+", policy_report))
+
+
+@pytest.mark.parametrize("event", _HOSTED_ONLY_EVENTS)
+@pytest.mark.parametrize("bad", ["failure", "cancelled"])
+@pytest.mark.parametrize("job", sorted(GPU_JOBS))
+def test_explicit_gpu_failure_fails_hosted_only_gate(gate, event, job, bad):
+    needs = _needs(changes="success", **dict.fromkeys(_HOSTED_JOBS, "success"))
+    needs.update(_needs(**{job: bad}))
+    ok, lines = gate.evaluate(needs, event=event)
+    assert not ok
+    assert any(job in line and bad in line and line.startswith("FAIL") for line in lines)
 
 
 @pytest.mark.parametrize("event", _HOSTED_ONLY_EVENTS)
@@ -161,7 +172,7 @@ def test_cli_exit_codes():
 
 
 @pytest.mark.parametrize(("event", "expected_rc"), [
-    ("pull_request", 0), ("merge_group", 0), ("push", 1), ("", 1),
+    ("pull_request", 1), ("merge_group", 1), ("push", 1), ("", 1),
 ])
 def test_cli_uses_event_name_to_judge_a_failed_gpu_job(event, expected_rc):
     proc = _cli(_needs(changes="success", **{"core-unit": "success", "core-gpu": "failure"}), event)

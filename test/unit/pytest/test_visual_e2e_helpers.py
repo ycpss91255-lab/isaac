@@ -6,13 +6,8 @@ import pytest
 
 pytestmark = pytest.mark.core
 
-PORT_ENV = ("ISAAC_SIGNAL_PORT", "ISAAC_MEDIA_PORT", "ISAAC_API_PORT", "SERVE_PORT")
-
-
 @pytest.fixture
 def ports(monkeypatch, load_ci_script):
-    for name in PORT_ENV:
-        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("GITHUB_RUN_ID", "17")
     monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
     return load_ci_script("visual_e2e/ports.py")
@@ -39,27 +34,16 @@ def test_port_selection_is_repeatable_and_respects_reservations(ports, monkeypat
     monkeypatch.setattr(ports, "port_available", lambda port: True)
     initial = ports.select_ports()
     assert ports.select_ports() == initial
-    monkeypatch.setenv("ISAAC_API_PORT", str(initial[0]))
     monkeypatch.setattr(ports, "port_available", lambda port: port != initial[1])
     selected = ports.select_ports()
-    assert selected[2] == initial[0]
     assert initial[1] not in selected
-    assert len(set(selected)) == 4
+    assert len(set(selected)) == 3
     assert all(16000 <= p < 32000 for p in selected)
-
-
-@pytest.mark.parametrize("override", ["0", "65536", "18000", "18001"])
-def test_invalid_duplicate_or_busy_override_fails(ports, monkeypatch, override):
-    monkeypatch.setenv("ISAAC_SIGNAL_PORT", "18000")
-    monkeypatch.setenv("SERVE_PORT", override)
-    monkeypatch.setattr(ports, "port_available", lambda port: port != 18001)
-    with pytest.raises(ValueError, match=f"SERVE_PORT={override} is unavailable"):
-        ports.select_ports()
 
 
 def test_exhausted_candidates_name_the_missing_port(ports, monkeypatch):
     monkeypatch.setattr(ports, "port_available", lambda port: False)
-    with pytest.raises(ValueError, match="no available port for ISAAC_SIGNAL_PORT"):
+    with pytest.raises(ValueError, match="no available port for signal_port"):
         ports.select_ports()
 
 
