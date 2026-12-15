@@ -209,7 +209,6 @@ def test_container_suite_and_examples(
         'test "$1" = /workspace/test/integration/pytest/_kit_extra_args_runner.py\n'
         'test "$2 $3 $4" = "--script-dir /workspace/framework --usd-path"\n'
         'test -s "$5"\n'
-        'test "$ISAAC_LIVESTREAM" = ""\n'
         'python3 - "$ISAAC_CONFIG" <<\'PY\'\n'
         'import sys, tomllib\n'
         'with open(sys.argv[1], "rb") as f:\n'
@@ -260,8 +259,7 @@ def test_docker_mounts_and_network(tmp_path):
     assert args[args.index("--gpus") + 1] == "all"
     assert f"{tmp_path}/artifacts/{JOB}:/artifacts" in args
     assert f"{tmp_path}/framework:/workspace/framework:ro" in args
-    defaults = "config/isaac/config.toml"
-    assert ("-v", f"{tmp_path}/{defaults}:/workspace/{defaults}:ro") in pairwise(args)
+    assert ("-v", f"{tmp_path}/config/config.toml:/workspace/config/config.toml:ro") in pairwise(args)
     watchdog_mount = f"{tmp_path}/script/ci/bucket_watchdog.py:/tmp/bucket_watchdog.py:ro"
     assert ("-v", watchdog_mount) in pairwise(args)
     probe = "test/integration/pytest/_kit_extra_args_runner.py"

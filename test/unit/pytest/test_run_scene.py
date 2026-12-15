@@ -224,8 +224,7 @@ def SimulationApp(config, **kwargs):
     result = subprocess.run(
         [sys.executable, str(FRAMEWORK / "isaac_devkit/run_scene.py"), "robot.usd",
          "--config", str(selected)],
-        env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, (tmp_path, FRAMEWORK))),
-             "ISAAC_LIVESTREAM": "0"},
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, (tmp_path, FRAMEWORK)))},
         capture_output=True, text=True, timeout=30,
     )
     assert result.returncode == 0, result.stderr

@@ -29,9 +29,14 @@ def _scene_sources(stage, kinds):
                 path = str(prim.GetPath())
                 yield ("joint_state",), path, {"joint": JointOutput(path)}
 
-    if set(kinds) == {"joint_state"}:
+    requested = set(kinds)
+    sensor_types = {
+        sensor_type for sensor_type, outputs in _SENSOR_KINDS.items()
+        if not requested.isdisjoint(outputs)
+    }
+    if not sensor_types:
         return
-    for sensor in classify_sensors(stage):
+    for sensor in classify_sensors(stage, types=sensor_types):
         selected = tuple(kind for kind in kinds if kind in _SENSOR_KINDS[sensor.type])
         path = sensor.path
         if not selected or path in _KIT_CAMERAS:

@@ -1,0 +1,30 @@
+# Run just stream check when unsure. Override keys in config/config.local.toml.
+[stream]
+# Viewer address: default-route IPv4, or an explicit IPv4 or hostname.
+public_ip = "auto"
+# Viewer HTTP (TCP).
+serve_port = 5173
+# WebRTC signaling (TCP).
+signal_port = 49100
+# WebRTC media (UDP).
+media_port = 47998
+# Full interface (ui) or scene only (scene).
+ui = "ui"
+# Seconds to wait for the viewer listener.
+startup_timeout_s = 60
+
+[physics]
+# Physics backend: newton or physx.
+engine = "newton"
+
+[models]
+# Model directories in search order, relative to the checkout or absolute.
+search_path = ["models"]
+
+[io]
+# Optional startup hook (module:function). Empty disables it.
+plugin = ""
+
+[kit]
+# Advanced: additional Kit arguments, one token per string.
+extra_args = []

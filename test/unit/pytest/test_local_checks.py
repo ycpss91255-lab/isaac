@@ -67,7 +67,7 @@ def repo(tmp_path, monkeypatch):
     ("mode", "path", "expected"),
     [
         ("--changed", "notes.md", {"docs"}),
-        ("--changed", "script/host_yaml.sh", {"docs", "stream", "headless"}),
+        ("--changed", "framework/isaac_devkit/stream.py", {"docs", "stream", "headless"}),
         ("--changed", "Dockerfile", GROUPS),
         ("--all", "notes.md", GROUPS),
     ],
@@ -106,3 +106,14 @@ def test_push_checks_the_outgoing_commit(repo, failure):
         assert push.returncode == 0, push.stderr
         assert outgoing in remote_ref
         assert "::test_docs PASSED" in push.stdout + push.stderr
+
+
+def test_push_runs_the_script_of_the_outgoing_commit(repo):
+    with (repo / "script/test").open("a") as script:
+        script.write("echo OUTGOING_SCRIPT_RAN\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "change the test script")
+    git(repo, "switch", "main")
+    push = git(repo, "push", "origin", "topic", check=False)
+    assert push.returncode == 0, push.stderr
+    assert "OUTGOING_SCRIPT_RAN" in push.stdout + push.stderr

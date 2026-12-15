@@ -25,12 +25,7 @@ def driver_run(request, tmp_path_factory):
     result = subprocess.run(
         [PYTHON_SH, str(RUNNER), "--engine", engine,
          "--robot-usd", str(fetch_test_asset("jetbot"))],
-        env={
-            **os.environ,
-            "ISAAC_LIVESTREAM": "0",
-            "ISAAC_IO_PLUGIN": "",
-            "ISAAC_CONFIG": str(config),
-        },
+        env={**os.environ, "ISAAC_CONFIG": str(config)},
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900,
     )
     assert result.returncode == 0, result.stdout[-4000:]

@@ -1,4 +1,5 @@
 import os
+import shutil
 import re
 import shlex
 import subprocess
@@ -27,16 +28,21 @@ def test_viewer_guide_launches_one_interactive_session(readme, tmp_path):
     assert build == ["just", "docker", "build", "-t", "stream"]
     assert launch == ["just", "run", "stream"]
 
+    shutil.copytree(_REPO_ROOT / "config", tmp_path / "config", ignore=shutil.ignore_patterns("config.local.toml"))
+    (tmp_path / "config/config.local.toml").write_text('[stream]\npublic_ip="example.org"')
+    shutil.copytree(_REPO_ROOT / "framework", tmp_path / "framework")
+    shutil.copytree(_REPO_ROOT / "script/local", tmp_path / "script/local")
+    shutil.copy(_REPO_ROOT / "script/owv_image.sh", tmp_path / "script/owv_image.sh")
     hook = subprocess.run(
         ["bash", _REPO_ROOT / "script/hooks/post/run.sh", "-t", "stream", "-d"],
         env={
             "PATH": os.environ["PATH"],
             "POST_RUN_DRYRUN": "1",
             "FILE_PATH": str(tmp_path),
-            "HOST_YAML_LIB": str(_REPO_ROOT / "script/host_yaml.sh"),
         },
         capture_output=True, check=True, text=True,
     )
     port = re.search(r"\bSERVE_PORT=(\d+)\b", hook.stdout)
     assert port
-    assert f"http://localhost:{port[1]}" in guide
+    assert port[1] in guide
+    assert "https://github.com/ycpss91255-lab/omniverse_web_viewer" in guide

@@ -21,7 +21,7 @@ docker run --rm --gpus all --network bridge \
   -e ACCEPT_EULA=Y -e PRIVACY_CONSENT=Y -e CASE_TIMEOUT_SECONDS \
   -v "${PWD}/isaac-sim/kit/cache:/isaac-sim/kit/cache" \
   -v "${artifacts}:/artifacts" \
-  -v "${PWD}/config/isaac/config.toml:/workspace/config/isaac/config.toml:ro" \
+  -v "${PWD}/config/config.toml:/workspace/config/config.toml:ro" \
   -v "${PWD}/framework:/workspace/framework:ro" \
   -v "${PWD}/${probe}:/workspace/${probe}:ro" \
   -v "${PWD}/${timing_helper}:/workspace/${timing_helper}:ro" \

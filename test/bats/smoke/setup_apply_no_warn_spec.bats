@@ -11,23 +11,27 @@ setup() {
 
 _report() {
   local base="$1"
-  # shellcheck disable=SC1090
+  local GLOBIGNORE="${base}/config/config.toml:${base}/config/config.local.toml"
   source "${DEPLOY_LIB}"
   _log_info() { printf 'INFO %s\n' "$2" >> "${EVENTS}"; }
-  _log_warn() { printf 'WARN %s\n' "$2" >> "${EVENTS}"; }
+  _log_warn() { printf 'WARN %s %s\n' "$2" "${@: -1}" >> "${EVENTS}"; }
   _report_config_components "${base}"
 }
 
-@test "committed config/ has no file the config channel leaves unprovisioned (isaac#776)" {
+@test "committed config root exception for config.toml and config.local.toml until base#3030 ships (isaac#776)" {
   [[ -f "${DEPLOY_LIB}" ]]
   _report "${ROOT}"
-  ! grep -q '^WARN config_files_unprovisioned' "${EVENTS}"
+  run grep -q '^WARN config_files_unprovisioned' "${EVENTS}"
+  [ "$status" -eq 1 ]
 }
 
-@test "the report still warns for a regular file directly under config/ (isaac#776)" {
+@test "config root exception still warns for another file alongside config.toml and config.local.toml until base#3030 ships (isaac#776)" {
   local fake="${BATS_TEST_TMPDIR}/repo"
   mkdir -p "${fake}/config"
-  : > "${fake}/config/host.yaml.example"
+  touch "${fake}/config/"{config.toml,config.local.toml}
   _report "${fake}"
-  grep -q '^WARN config_files_unprovisioned' "${EVENTS}"
+  if grep -q '^WARN config_files_unprovisioned' "${EVENTS}"; then return 1; fi
+  touch "${fake}/config/host.yaml.example" "${fake}/config/extra.toml"
+  _report "${fake}"
+  grep -Fxq 'WARN config_files_unprovisioned count=2' "${EVENTS}"
 }

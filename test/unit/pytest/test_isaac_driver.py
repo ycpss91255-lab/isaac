@@ -13,14 +13,12 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "framework"))
 
 from isaac_devkit import driver as id_mod  # noqa: E402
+from isaac_devkit.config import ConfigError, load_config
 
 pytestmark = pytest.mark.core
 
 OMWR_MODEL = "usd/robot/custom/omwr/omwr.usd"
 STAGE_UPDATE_LIMIT = 600
-HOST_YAML_LIB = REPO_ROOT / "script" / "host_yaml.sh"
-PUBLIC_ENDPOINT_ARG = "--/exts/omni.kit.livestream.app/primaryStream/publicIp"
-LEGACY_PUBLIC_ENDPOINT_ARG = "--/app/livestream/publicEndpointAddress"
 
 
 def test_no_imports_from_legacy_driver_shim():
@@ -35,150 +33,6 @@ def test_no_imports_from_legacy_driver_shim():
         text=True,
     )
     assert result.returncode == 1, result.stdout or result.stderr
-
-
-class TestParseLivestreamEnv:
-    def test_unset_returns_headless(self):
-        assert id_mod.parse_livestream_env(None) == {"headless": True}
-
-    def test_empty_string_returns_headless(self):
-        assert id_mod.parse_livestream_env("") == {"headless": True}
-
-    def test_zero_returns_headless(self):
-        assert id_mod.parse_livestream_env("0") == {"headless": True}
-
-    @pytest.mark.parametrize("mode", ["1", "2"])
-    @pytest.mark.parametrize("picture, hidden", [("scene", True), ("ui", False)])
-    def test_streaming_config_enables_webrtc(self, mode, picture, hidden, monkeypatch):
-        monkeypatch.setenv("ISAAC_STREAM_UI", picture)
-        monkeypatch.setenv("PUBLIC_IP", "192.0.2.8")
-        config = id_mod.parse_livestream_env(mode)
-        assert "livestream" not in config
-        assert config["headless"] is True
-        assert config["hide_ui"] is hidden
-        args = config["extra_args"]
-        assert args[args.index("--enable") + 1] == "omni.kit.livestream.app"
-        assert f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8" in args
-
-    def test_unknown_value_raises(self):
-        with pytest.raises(ValueError) as ei:
-            id_mod.parse_livestream_env("3")
-        assert "'3'" in str(ei.value)
-        assert "'0'" in str(ei.value) or "'1'" in str(ei.value)
-
-    def test_garbage_value_raises(self):
-        with pytest.raises(ValueError):
-            id_mod.parse_livestream_env("yes")
-
-
-STREAM_EXPERIENCE = "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
-
-
-class TestParseLivestreamSimulationApp:
-    @pytest.fixture(autouse=True)
-    def isolate_stream_config(self, monkeypatch, tmp_path, host_yaml):
-        monkeypatch.delenv("ISAAC_STREAM_UI", raising=False)
-        monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(tmp_path / "missing.env"))
-
-    @pytest.mark.parametrize("value", [None, "", "0", "1", "2"])
-    def test_launch_config_and_experience(self, value, monkeypatch):
-        monkeypatch.setenv("PUBLIC_IP", "192.0.2.8")
-        config, experience = id_mod.parse_livestream_simulation_app(value)
-        assert config["headless"] is True
-        assert "disable_viewport_updates" not in config
-        assert experience == (STREAM_EXPERIENCE if value in ("1", "2") else None)
-        if experience is None:
-            assert config == {"headless": True}
-        else:
-            assert config == {
-                "headless": True,
-                "hide_ui": True,
-                "extra_args": [f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8"],
-            }
-
-    @pytest.mark.parametrize("mode", ["1", "2"])
-    def test_generated_args_omit_legacy_endpoint(self, monkeypatch, mode):
-        monkeypatch.setenv("PUBLIC_IP", "192.0.2.8")
-        config, _ = id_mod.parse_livestream_simulation_app(mode)
-        assert all(LEGACY_PUBLIC_ENDPOINT_ARG not in arg for arg in config["extra_args"])
-
-    @pytest.mark.parametrize("mode", ["1", "2"])
-    def test_ui_includes_panels_in_stream(self, monkeypatch, mode):
-        monkeypatch.setenv("ISAAC_STREAM_UI", "ui")
-        config, _ = id_mod.parse_livestream_simulation_app(mode)
-        assert config["hide_ui"] is False
-
-    def test_streaming_modes_return_identical_config_and_experience(self):
-        assert (
-            id_mod.parse_livestream_simulation_app("1")
-            == id_mod.parse_livestream_simulation_app("2")
-        )
-
-    @pytest.mark.parametrize("value", ["3", "yes"])
-    def test_unknown_value_raises(self, value):
-        with pytest.raises(ValueError, match=repr(value)):
-            id_mod.parse_livestream_simulation_app(value)
-
-
-@pytest.fixture
-def host_yaml(tmp_path, monkeypatch):
-    path = tmp_path / "host.yaml"
-    monkeypatch.setenv("HOST_YAML_FILE", str(path))
-    monkeypatch.setenv("HOST_YAML_LIB", str(HOST_YAML_LIB))
-    monkeypatch.delenv("PUBLIC_IP", raising=False)
-    return path
-
-
-class TestLivestreamPublicEndpointArgs:
-    @pytest.mark.parametrize("mode", ["1", "2"])
-    @pytest.mark.parametrize("scalar", ["192.0.2.8", '"192.0.2.8"'])
-    def test_matches_shell_resolver(self, host_yaml, mode, scalar):
-        host_yaml.write_text(f"network:\n  public_ip: {scalar}  # stream host\n")
-        resolved_ip = subprocess.run(
-            ["bash", "-c", '. "$1" && resolve_public_ip "$2"', "bash",
-             str(HOST_YAML_LIB), str(host_yaml)],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
-        args = id_mod.livestream_public_endpoint_args(mode)
-        assert args == [f"{PUBLIC_ENDPOINT_ARG}={resolved_ip}"]
-        assert args == [f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8"]
-
-    def test_missing_file(self, host_yaml):
-        assert id_mod.livestream_public_endpoint_args("2") == []
-
-    def test_empty_value(self, host_yaml):
-        host_yaml.write_text("network:\n  public_ip:\n")
-        assert id_mod.livestream_public_endpoint_args("2") == []
-
-    @pytest.mark.parametrize("mode", [None, "", "0"])
-    def test_livestream_disabled(self, host_yaml, mode):
-        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
-        assert id_mod.livestream_public_endpoint_args(mode) == []
-
-    @pytest.mark.parametrize("endpoint", [PUBLIC_ENDPOINT_ARG, LEGACY_PUBLIC_ENDPOINT_ARG])
-    def test_manual_endpoint_takes_precedence(self, host_yaml, endpoint):
-        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
-        user_args = ["--/app/livestream/port=49100", f"{endpoint}=192.0.2.9"]
-        assert id_mod.livestream_public_endpoint_args("2", user_args=user_args) == []
-
-    def test_public_ip_env_overrides_yaml(self, host_yaml, monkeypatch):
-        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
-        monkeypatch.setenv("PUBLIC_IP", "192.0.2.9")
-        assert id_mod.livestream_public_endpoint_args("2") == [
-            f"{PUBLIC_ENDPOINT_ARG}=192.0.2.9",
-        ]
-
-    @pytest.mark.parametrize("value", ["bad ip!", "192.0.2. 8", "1.2.3.4;rm"])
-    def test_invalid_public_ip_env_raises(self, value):
-        with pytest.raises(ValueError):
-            id_mod.livestream_public_endpoint_args("2", environ={"PUBLIC_IP": value})
-
-    def test_invalid_yaml_ip_raises(self, host_yaml):
-        host_yaml.write_text('network:\n  public_ip: "bad ip!"\n')
-        with pytest.raises(ValueError):
-            id_mod.livestream_public_endpoint_args("2")
 
 
 class TestResolveRepoRelativeUsd:
@@ -312,8 +166,7 @@ def _install_simulation_app(monkeypatch, calls, *, active_engine="physx"):
     isaacsim.SimulationApp = SimulationApp
     monkeypatch.setitem(sys.modules, "isaacsim", isaacsim)
     monkeypatch.setattr(id_mod.signal, "signal", lambda *_: None)
-    monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
-    monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", "/no/such/livestream-ports.env")
+    monkeypatch.delenv("ISAAC_STAGE", raising=False)
     return SimulationApp
 
 
@@ -418,18 +271,18 @@ class TestOpenStage:
         ("https://assets.example.org/r.usd", "https://assets.example.org/r.usd"),
     ], ids=["repo-relative", "https"])
     def test_custom_driver_shares_usd_path_with_io_plugin(
-        self, stage_env, monkeypatch, usd, expected_path
+        self, stage_env, monkeypatch, runtime_config, usd, expected_path
     ):
         class RobotDriver(id_mod.IsaacDriver):
             USD = usd
 
         _, stage_utils, _, _ = stage_env
         plugin = Mock()
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", "robot:setup")
+        runtime_config(engine="physx", plugin="robot:setup")
         monkeypatch.setattr(id_mod, "load_io_plugin", Mock(return_value=plugin))
 
         driver = RobotDriver()
-        driver._run_io_plugin(driver._open_stage())
+        driver._run_io_plugin(driver._open_stage(), load_config())
 
         stage_utils.open_stage.assert_called_once_with(expected_path)
         plugin.assert_called_once()
@@ -709,7 +562,6 @@ class TestLifecycleOrderSpy:
         if authored:
             stage.SetTimeCodesPerSecond(24)
         simulation_app = _install_simulation_app(monkeypatch, calls)
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         monkeypatch.setattr(
             id_mod.signal, "signal",
             lambda signum, handler: calls.append((signum, handler)),
@@ -765,7 +617,6 @@ class TestLifecycleOrderSpy:
     ):
         calls = []
         app = _install_simulation_app(monkeypatch, calls)
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         stderr_at_close = []
 
         def close(self, *, exit_code):
@@ -790,7 +641,6 @@ class TestLifecycleOrderSpy:
     @pytest.mark.parametrize("hook", ["setup", "main"])
     def test_hook_failure_flushes_output_and_closes_with_code_1(self, monkeypatch, hook):
         app = _install_simulation_app(monkeypatch, [])
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         driver = _HostedDriver()
         message = f"{hook} failed"
         stdout = io.BytesIO()
@@ -816,10 +666,73 @@ class TestLifecycleOrderSpy:
             driver.run()
         assert codes == [1]
 
-    def test_clean_run_prints_no_traceback(self, monkeypatch, capsys):
+    def test_main_failure_still_runs_shutdown_and_keeps_original_error(
+        self, monkeypatch, capsys
+    ):
         calls = []
         _install_simulation_app(monkeypatch, calls)
         monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+
+        class _Driver(_HostedDriver):
+            def setup(self, stage):
+                calls.append("setup")
+
+            def main(self):
+                raise RuntimeError("main failed")
+
+            def shutdown(self):
+                calls.append("shutdown")
+
+        driver = _Driver()
+        with pytest.raises(RuntimeError, match="main failed"):
+            driver.run()
+
+        assert calls == ["simulation_app", "setup", "shutdown", "close"]
+        assert driver._app.exit_code == 1
+
+    def test_shutdown_failure_after_main_failure_keeps_main_error(
+        self, monkeypatch, capsys
+    ):
+        calls = []
+        _install_simulation_app(monkeypatch, calls)
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+
+        class _Driver(_HostedDriver):
+            def main(self):
+                raise RuntimeError("main failed")
+
+            def shutdown(self):
+                calls.append("shutdown")
+                raise OSError("shutdown failed")
+
+        driver = _Driver()
+        with pytest.raises(RuntimeError, match="main failed"):
+            driver.run()
+
+        assert calls == ["simulation_app", "shutdown", "close"]
+        assert driver._app.exit_code == 1
+        assert "shutdown failed" in capsys.readouterr().err
+
+    def test_setup_failure_does_not_run_shutdown(self, monkeypatch):
+        calls = []
+        _install_simulation_app(monkeypatch, calls)
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+
+        class _Driver(_HostedDriver):
+            def setup(self, stage):
+                raise RuntimeError("setup failed")
+
+            def shutdown(self):
+                calls.append("shutdown")
+
+        with pytest.raises(RuntimeError, match="setup failed"):
+            _Driver().run()
+
+        assert calls == ["simulation_app", "close"]
+
+    def test_clean_run_prints_no_traceback(self, monkeypatch, capsys):
+        calls = []
+        _install_simulation_app(monkeypatch, calls)
         driver = _HostedDriver()
         driver.run()
         assert calls == ["simulation_app", "close"]
@@ -829,7 +742,6 @@ class TestLifecycleOrderSpy:
     def test_sigterm_exits_loop_and_closes_with_code_0(self, monkeypatch, capsys):
         calls = []
         app = _install_simulation_app(monkeypatch, calls)
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         driver = _HostedDriver()
         handlers = {}
         monkeypatch.setattr(id_mod.signal, "signal", handlers.__setitem__)
@@ -852,25 +764,8 @@ class TestLifecycleOrderSpy:
 
 
 class TestSimulationAppLaunch:
-    def test_run_appends_livestream_public_endpoint(self, monkeypatch, host_yaml, runtime_config):
-        _install_simulation_app(monkeypatch, [])
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
-        monkeypatch.setenv("ISAAC_LIVESTREAM", "2")
-        monkeypatch.setenv("ISAAC_STREAM_UI", "scene")
-        runtime_config(engine="physx", extra_args=["--/app/livestream/port=49100"])
-        host_yaml.write_text("network:\n  public_ip: 192.0.2.8\n")
-
-        driver = _HostedDriver()
-        driver.run()
-
-        assert driver._app.config["extra_args"][-2:] == [
-            "--/app/livestream/port=49100",
-            f"{PUBLIC_ENDPOINT_ARG}=192.0.2.8",
-        ]
-
     def test_newton_from_config_reaches_kit(self, monkeypatch, runtime_config):
         _install_simulation_app(monkeypatch, [], active_engine="newton")
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         runtime_config(engine="newton")
         driver = _HostedDriver()
         driver.run()
@@ -882,7 +777,6 @@ class TestSimulationAppLaunch:
     def test_driver_rejects_kit_fallback_before_opening_stage(self, monkeypatch, runtime_config):
         calls = []
         _install_simulation_app(monkeypatch, calls, active_engine="physx")
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         runtime_config(engine="newton")
         driver = _HostedDriver()
         monkeypatch.setattr(
@@ -896,8 +790,6 @@ class TestSimulationAppLaunch:
         manager.get_active_physics_engine.assert_called_with()
 
     def test_invalid_physics_engine_fails_before_kit_starts(self, monkeypatch, runtime_config):
-        from isaac_devkit.config import ConfigError
-
         calls = []
         _install_simulation_app(monkeypatch, calls)
         runtime_config(engine="bullet")
@@ -912,8 +804,6 @@ class TestSimulationAppLaunch:
     ])
     def test_kit_args_use_launch_config(self, monkeypatch, runtime_config, tokens):
         _install_simulation_app(monkeypatch, [])
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
-        monkeypatch.setenv("ISAAC_KIT_EXTRA_ARGS", "--obsolete")
         runtime_config(engine="physx", extra_args=tokens)
         monkeypatch.setattr(sys, "argv", ["driver.py", "--caller-option"])
 
@@ -929,49 +819,23 @@ class TestSimulationAppLaunch:
         assert driver._app.argv_at_init == ["driver.py", "--caller-option"]
         assert sys.argv == ["driver.py", "--caller-option"]
 
-    @pytest.mark.parametrize("mode", ["0", "1", "2"])
-    @pytest.mark.parametrize("endpoint", [PUBLIC_ENDPOINT_ARG, LEGACY_PUBLIC_ENDPOINT_ARG])
-    def test_run_passes_livestream_and_experience(self, monkeypatch, tmp_path, runtime_config, mode, endpoint):
+    @pytest.mark.parametrize("stage", ["headless", "stream"])
+    def test_stage_selects_stream_experience(self, monkeypatch, runtime_config, stage):
         _install_simulation_app(monkeypatch, [])
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
-        monkeypatch.setenv("ISAAC_LIVESTREAM", mode)
-        monkeypatch.setenv("PUBLIC_IP", "192.0.2.9")
-        runtime_config(engine="physx", extra_args=[f"{endpoint}=192.0.2.8"])
-        handoff = tmp_path / "livestream-ports.env"
-        handoff.write_text("ISAAC_STREAM_UI=ui\n", encoding="utf-8")
-        monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(handoff))
-        monkeypatch.delenv("ISAAC_STREAM_UI", raising=False)
+        monkeypatch.setenv("ISAAC_STAGE", stage)
+        path = runtime_config(engine="physx")
+        with path.open("a") as override:
+            override.write("[stream]\npublic_ip='stream.example'\nui='scene'\nsignal_port=49231\nmedia_port=48021")
         driver = _HostedDriver()
         driver.run()
-        assert driver._app.config["headless"] is True
-        assert "livestream" not in driver._app.config
-        assert driver._app.experience == (STREAM_EXPERIENCE if mode != "0" else None)
-        if mode != "0":
-            assert driver._app.config["hide_ui"] is False
-        assert driver._app.config["extra_args"] == [
-            *id_mod.boot_extension_kit_args(driver.BOOT_EXTENSIONS),
-            "--/exts/isaacsim.core.simulation_manager/default_engine=physx",
-            f"{endpoint}=192.0.2.8",
-        ]
-
-    def test_invalid_stream_ui_fails_before_kit_starts(self, monkeypatch):
-        calls = []
-        _install_simulation_app(monkeypatch, calls)
-        monkeypatch.setenv("ISAAC_LIVESTREAM", "2")
-        monkeypatch.setenv("ISAAC_STREAM_UI", "panels")
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
-        with pytest.raises(ValueError) as error:
-            _HostedDriver().run()
-        assert {"scene", "ui"} <= set(re.findall(r"\w+", str(error.value)))
-        assert calls == []
-
-    def test_invalid_livestream_fails_before_kit_starts(self, monkeypatch):
-        calls = []
-        _install_simulation_app(monkeypatch, calls)
-        monkeypatch.setenv("ISAAC_LIVESTREAM", "3")
-        with pytest.raises(ValueError, match="'3'"):
-            _HostedDriver().run()
-        assert calls == []
+        if stage == "stream":
+            assert driver._app.experience.endswith("/isaacsim.exp.full.streaming.kit")
+            assert driver._app.config["hide_ui"] is True
+            for suffix in ("/signalPort=49231", "/streamPort=48021", "/publicIp=stream.example"):
+                assert any(arg.endswith(suffix) for arg in driver._app.config["extra_args"])
+        else:
+            assert driver._app.experience is None
+            assert all("primaryStream" not in arg for arg in driver._app.config["extra_args"])
 
 
 class TestIoPlugin:
@@ -1013,26 +877,27 @@ class TestIoPlugin:
             calls.append(("plugin", stage, robot_prim, config))
 
         mod.plugin = plugin
+        mod.Hooks = types.SimpleNamespace(setup=plugin)
         monkeypatch.setitem(sys.modules, name, mod)
 
     def test_unset_does_not_call_plugin(self, monkeypatch):
         calls = []
         self._install_plugin(monkeypatch, calls)
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         self._run(monkeypatch, calls)
         assert not [c for c in calls if isinstance(c, tuple)]
 
-    def test_empty_does_not_call_plugin(self, monkeypatch):
+    def test_empty_does_not_call_plugin(self, runtime_config, monkeypatch):
         calls = []
         self._install_plugin(monkeypatch, calls)
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", "")
+        runtime_config(engine="physx", plugin="")
         self._run(monkeypatch, calls)
         assert not [c for c in calls if isinstance(c, tuple)]
 
-    def test_called_once_before_play_with_expected_args(self, monkeypatch):
+    @pytest.mark.parametrize("entry", ["fake_io_plugin:plugin", "fake_io_plugin:Hooks.setup"])
+    def test_called_once_before_play_with_expected_args(self, runtime_config, monkeypatch, entry):
         calls = []
         self._install_plugin(monkeypatch, calls)
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", "fake_io_plugin:plugin")
+        runtime_config(engine="physx", plugin=entry)
         stage = self._run(monkeypatch, calls)
 
         plugin_calls = [c for c in calls if isinstance(c, tuple)]
@@ -1050,24 +915,30 @@ class TestIoPlugin:
     @pytest.mark.parametrize("value", [
         "no_colon", ":func", "mod:", "a:b:c", "mod :func",
     ])
-    def test_bad_format_fails_with_clear_message(self, monkeypatch, value):
+    def test_bad_format_fails_with_clear_message(self, runtime_config, monkeypatch, value):
         calls = []
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", value)
-        with pytest.raises(RuntimeError, match="ISAAC_IO_PLUGIN.*module:function"):
+        runtime_config(engine="physx", plugin=value)
+        with pytest.raises(ConfigError, match=r"runtime override\.toml: io\.plugin.*module:function"):
             self._run(monkeypatch, calls)
         assert "play_timeline" not in calls
 
-    def test_missing_module_fails_with_clear_message(self, monkeypatch):
+    def test_missing_module_fails_with_clear_message(self, runtime_config, monkeypatch):
         calls = []
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", "no_such_io_module_423:f")
-        with pytest.raises(RuntimeError, match="no_such_io_module_423.*import"):
+        spec = "no_such_io_module_423:f"
+        path = runtime_config(engine="physx", plugin=spec)
+        with pytest.raises(RuntimeError) as error:
             self._run(monkeypatch, calls)
+        assert f"{path}: io.plugin received {spec!r}, expected module:function" in str(error.value)
+        assert "import failed" in str(error.value)
         assert "play_timeline" not in calls
 
-    def test_missing_function_fails_with_clear_message(self, monkeypatch):
+    def test_missing_function_fails_with_clear_message(self, runtime_config, monkeypatch):
         calls = []
         self._install_plugin(monkeypatch, calls)
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", "fake_io_plugin:nope")
-        with pytest.raises(RuntimeError, match="nope.*fake_io_plugin"):
+        spec = "fake_io_plugin:nope"
+        path = runtime_config(engine="physx", plugin=spec)
+        with pytest.raises(RuntimeError) as error:
             self._run(monkeypatch, calls)
+        assert f"{path}: io.plugin received {spec!r}, expected module:function" in str(error.value)
+        assert "callable 'nope' not found" in str(error.value)
         assert "play_timeline" not in calls

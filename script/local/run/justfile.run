@@ -10,10 +10,5 @@ scene usd *args:
     @exec python3 script/local/run/foreground.py "$PPID" ./script/exec.sh -T -t headless env ISAAC_SCENE_CONTROL_STDIN=1 ${ISAAC_CONFIG+"ISAAC_CONFIG=$ISAAC_CONFIG"} /isaac-sim/python.sh framework/isaac_devkit/run_scene.py "$@"
 
 [doc('Start the WebRTC session for this checkout.')]
-stream:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
-    : "${project:?Run just docker setup apply first}"
-    ISAAC_PRINT_VIEWER_URL=1 ISAAC_STREAM_CONTAINER="${project}-stream-1" ./script/run.sh -t stream -d
-    exec ./script/exec.sh -t stream /usr/local/bin/runheadless-host-config.sh ${ISAAC_CONFIG+"--config=$ISAAC_CONFIG"}
+stream *args:
+    @exec python3 -B script/local/stream/settings.py run "$@"
