@@ -49,6 +49,8 @@ def _resolve_joint_drive_gains(stiffness, damping):
         )
     stiffness = float(stiffness)
     damping = float(damping)
+    if not math.isfinite(stiffness) or not math.isfinite(damping):
+        raise ValueError(f"joint drive gains must be finite (got stiffness={stiffness}, damping={damping})")
     if stiffness < 0.0 or damping < 0.0:
         raise ValueError(
             f"joint drive gains must be non-negative (got stiffness="
