@@ -1,6 +1,6 @@
 # TEST.md
 
-**216 tests** total (bats). Hosted pytest collects **2276 tests**.
+**216 tests** total (bats). Hosted pytest collects **2290 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -39,7 +39,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 129 | 1786 | 57 | 1972 |
+| core | 129 | 1800 | 57 | 1986 |
 | gui | 0 | 26 | 2 | 28 |
 | stream | 74 | 129 | 0 | 203 |
 | headless | 13 | 48 | 0 | 61 |
@@ -720,6 +720,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_ci_gate.py` | 116 | `core`. The required-check summary job (isaac#434), `script/ci/gate_result.py`: success and skipped jobs pass; failure or cancelled fails; `changes` not succeeding fails even when everything else is skipped (nothing was checked); empty needs fails; CLI exit codes 0 / 1 / 2. Checks that the CLI reads `EVENT_NAME`, PR and merge queue runs report all 15 GPU jobs as skipped by policy when results are skipped or missing, while an explicit failure or cancellation of any GPU job fails the gate, and hosted failures still fail the gate. Pushes evaluate scoped GPU results, and a full release requires GPU success on every event (isaac#858). Checks the printed job name and status for a cancelled hosted job. |
 | `test_release_promotion.py` | 14 | `core`. Checks which refs trigger promotion and whether the release tree matches the latest validated RC. |
 | `test_release_stream_evidence_wiring.py` | 13 | `core`. Checks release step order, token permissions and artifact upload. Removing the verification step breaks the wiring assertion. A GitHub CLI stub exercises full and formal downloads, a release-only re-run whose artifact attests an earlier attempt in both lanes (full and formal pin only SHA and run ID, and a wrong SHA or run ID still blocks), missing RC validation, bad evidence and an invalid lane. |
+| `test_release_notes.py` | 14 | `core`. `script/ci/release_notes.py` extracts one version section of the changelog for the GitHub release body: `vX.Y.Z` and `vX.Y.Z-rcN` select the `X.Y.Z` section without its heading, a missing version falls back to `Unreleased`, an unreadable version or a missing or empty section exits 1 with nothing on stdout, a section over 120000 characters is cut at a line boundary with a closing notice, the repository changelog yields a body under the limit without older versions, and the `release` job publishes the extracted file instead of the whole changelog. |
 | `test_release_gate.py` | 33 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility and follow the cold-cache input through all direct and nested GPU calls. The gate CLI receives `EVENT_NAME=push` (isaac#858) and requires successful results from every job on a full release, including exclusive GPU timing, stream visual E2E (#673) and the headless hosted tests (#716). |
 | `test_release_gate_structure.py` | 166 | `core` (isaac#861). Parses `main.yaml` with a YAML parser and runs `script/ci/check_release_gates.py`: `release` must need `gate`, require `needs.gate.result == 'success'`, and carry no `continue-on-error` or `always()`; `gate` must need every other job (each of the 15 GPU jobs, including `core-gpu-perf`) and run `gate_result.py` as a single unconditional command (no extra lines, `||`, `;`, shell override or `exit`) with `NEEDS_JSON` and `EVENT_NAME` forwarded. The gate must be a top-level `&&` factor of `release.if` (`|| true`, `|| failure()`, negation and parenthesised alternatives all fail), and no upstream job may use `continue-on-error` or a job-level `failure()` condition. Each mutated workflow copy (dependency removed, bypass added) must fail the check, and the CLI exits 1 on a mutated file. |
 | `test_physics_engine.py` | 15 | Checks startup engine selection, active-engine verification, and preservation of Kit argument boundaries. |
