@@ -7,6 +7,7 @@
 感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
 
 ### Added
+- `gui-readme-acceptance` 會判定桌面 GUI 截圖的像素。sidecar 以已安裝的 ImageMagick 輸出 RGBA，新增的 `script/ci/gui_window_luma.py` 以與串流驗證相同的公式計算 mean luma 與亮像素比例（luma 大於 16），寫入 `artifacts/gui-readme-acceptance/window-luma.json`。門檻為 mean luma 至少 8、最大 luma 至少 32、亮像素比至少 0.1，全黑或過暗的畫面會使工作失敗。run 49540830383 的實測截圖為 mean luma 19.64、亮像素比 38.6%。新增 7 項 gui 測試，hosted 基準由 2402 增至 2409，gui 由 26 增至 33。
 - 四份 README 的設定章節改按使用情境編排，涵蓋預設值啟動、變更串流連接埠或 IP 位址、切換設定檔、使用 ROS 2 外掛與傳入 Kit 參數。遷移步驟說明 PhysX 仍是預設引擎，以及如何選用 Newton，切換設定檔的小節也說明空白或只有註解的覆寫檔在啟動時的行為。
 - `.gitignore` 與 `.dockerignore` 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔，`config/config.toml` 維持追蹤。`kit.extra_args` 標示為進階設定。`public_ip` 的 `auto` 只接受小寫，`AUTO` 等混用大小寫會回報錯誤。檢視器啟動失敗時 post-run hook 不再執行 `docker stop`。
 - 串流位址、三個連接埠、畫面模式與啟動逾時統一在 `config/config.toml` 設定。預設顯示預設路由的 IPv4，埠被占用時會回報使用者並停止啟動。`just stream check` 可查詢設定與可用埠。原有 `config/host.yaml` 須手動遷移到 `config/config.local.toml`。錯誤訊息說明頂層的 `physics_engine` 應移到 `[physics]` 的 `engine`，預設值仍為 `physx`。要使用 Newton，請設定 `engine = "newton"`。

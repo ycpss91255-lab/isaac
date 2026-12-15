@@ -224,6 +224,13 @@ case "$1" in
       fi
     done
     ;;
+  exec)
+    if [[ " $* " == *" convert "* ]]; then
+      cat > /dev/null
+      if [[ $OUTCOME == black-window ]]; then pixel='\x00\x00\x00\xff'; else pixel='\x20\x20\x20\xff'; fi
+      for _ in $(seq 700); do printf "$pixel"; done
+    fi
+    ;;
   ps|ls)
     if [[ -f "$STATE/service" ]]; then echo gui-id; fi
     if [[ -f "$STATE/sidecar" && "$*" != *com.docker.compose.service=* ]]; then echo sidecar-id; fi
@@ -315,3 +322,11 @@ def test_acceptance_rejects_invalid_controls_and_leftover_containers(
     returncode, output = run_acceptance(checkout)
     assert checkpoint in (tmp_path / "checkpoints").read_text().splitlines(), output
     assert returncode != 0, output
+
+
+def test_black_window_screenshot_fails_acceptance(checkout, tmp_path, monkeypatch):
+    monkeypatch.setenv("OUTCOME", "black-window")
+    returncode, output = run_acceptance(checkout)
+    assert returncode != 0, output
+    assert "GUI window is black or too dim" in output
+    assert not (tmp_path / "checkpoints").exists()
