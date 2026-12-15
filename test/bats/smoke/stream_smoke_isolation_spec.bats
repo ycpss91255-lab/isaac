@@ -29,7 +29,9 @@ smoke_port_in_use() {
 STUB
   printf '#!/bin/sh\nexit 0\n' > "${FAKE}/bin/ss"
   chmod +x "${FAKE}/bin/ss"
-  export HOST_YAML_LIB="${BATS_TEST_DIRNAME}/host_yaml.sh"
+  cp -r "${SETUP_TEST_ROOT}/framework" "${SETUP_TEST_ROOT}/config" "${FAKE}/"
+  cp -r "${SETUP_TEST_ROOT}/script/local" "${FAKE}/script/"
+  printf '[stream]\npublic_ip="localhost"\n' > "${FAKE}/config/config.local.toml"
   export SMOKE_TIMEOUT=1 SMOKE_POLL=1
 
   export RUN_ARGS_FILE="${FAKE}/run-args.txt"
@@ -38,8 +40,6 @@ STUB
   cat > "${FAKE}/script/run.sh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >> "${RUN_ARGS_FILE:?}"
-printf 'ISAAC_STREAM_CONTAINER=%s\n' "${ISAAC_STREAM_CONTAINER:-}" \
-  >> "${RUN_ENV_FILE:?}"
 grep 'container_name:' compose.yaml >> "${RUN_ENV_FILE}" 2>/dev/null || true
 grep '^PROJECT_NAME=' .env.generated >> "${RUN_PROJ_FILE:?}"
 exit 0
@@ -107,8 +107,8 @@ STUB
   chmod +x "${FAKE}/bin/docker"
   export PATH="${FAKE}/bin:${PATH}"
   unset SMOKE_REAP_PROJECT_PREFIX SMOKE_CLIENT_CMD STUB_ALIVE STUB_RESTARTS STUB_KIT_LOG \
-    STUB_PROJECTS STUB_NAMES STUB_RUNNING_PROJECTS STUB_RUNNING_NAMES ISAAC_STREAM_CONTAINER SMOKE_SKIP_PORT_PREFLIGHT \
-    STUB_BUSY_PORT STUB_PORT_MAPPINGS ISAAC_SIGNAL_PORT ISAAC_MEDIA_PORT
+    STUB_PROJECTS STUB_NAMES STUB_RUNNING_PROJECTS STUB_RUNNING_NAMES SMOKE_SKIP_PORT_PREFLIGHT \
+    STUB_BUSY_PORT STUB_PORT_MAPPINGS ISAAC_CONFIG
 }
 
 write_kit110_log() {
@@ -127,37 +127,17 @@ teardown() {
   rm -rf "${FAKE}"
 }
 
-assert_kit_launch_ports() {
-  local signal_port="$1" media_port="$2" launch
+@test "stream_smoke: passes the selected config to Kit and checks its signal and media ports" {
   write_kit110_log "${FAKE}/kit.log"
   export STUB_KIT_LOG="${FAKE}/kit.log" STUB_ALIVE=1 SMOKE_CLIENT_CMD=true SMOKE_DWELL=1
+  export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
+  export ISAAC_CONFIG=lab.toml
+  printf '[stream]\npublic_ip="localhost"\nsignal_port=49291\nmedia_port=47291\n' > "${FAKE}/lab.toml"
   run "${FAKE}/script/ci/stream_smoke.sh"
   [ "${status}" -eq 0 ]
-
-  launch="$(grep -E '\] exec -d .*cid0 sh -c .*runheadless-host-config\.sh' "${DOCKER_ARGS_FILE}")"
-  local options="${launch%% cid0 *} "
-  [[ "${options}" == *" -e ISAAC_SIGNAL_PORT=${signal_port} "* ]]
-  [[ "${options}" == *" -e ISAAC_MEDIA_PORT=${media_port} "* ]]
-}
-
-@test "stream_smoke: passes custom signal and media ports to Kit (isaac#563)" {
-  export ISAAC_SIGNAL_PORT=49200 ISAAC_MEDIA_PORT=47999
-  assert_kit_launch_ports 49200 47999
-}
-
-@test "stream_smoke: passes default signal and media ports to Kit (isaac#563)" {
-  assert_kit_launch_ports 49100 47998
-}
-
-@test "stream_smoke: host.yaml overrides the environment signal port passed to Kit (isaac#563)" {
-  export ISAAC_SIGNAL_PORT=49200
-  mkdir -p "${FAKE}/config"
-  cat > "${FAKE}/config/host.yaml" <<'YAML'
-livestream:
-  ports:
-    signal: 49291
-YAML
-  assert_kit_launch_ports 49291 47998
+  grep -qF 'exec -d -e ISAAC_CONFIG cid0' "${DOCKER_ARGS_FILE}"
+  grep -qxF 49291 "${FAKE}/probed"
+  grep -qxF 47291 "${FAKE}/probed"
 }
 
 @test "stream_smoke: brings the stack up under a distinct PROJECT_NAME, no --instance (owv#55)" {
@@ -211,7 +191,7 @@ YAML
   grep -qE 'rm -f alice-isaac-owv-smoke' "${DOCKER_ARGS_FILE}"
 }
 
-@test "stream_smoke: the stream container gets a per-run name, the hook is told, compose.yaml is restored (isaac#291)" {
+@test "stream_smoke: the stream container gets a per-run name, compose.yaml is restored (isaac#291)" {
   cat > "${FAKE}/compose.yaml" <<'YAML'
 name: ${PROJECT_NAME}
 services:
@@ -227,7 +207,6 @@ YAML
   [ -f "${RUN_ENV_FILE}" ]
   grep -qxF '    container_name: ${USER_NAME}-isaac-stream-isaac-smoke-7-1' "${RUN_ENV_FILE}"
   grep -qxF '    container_name: ${USER_NAME}-isaac' "${RUN_ENV_FILE}"
-  grep -qxF 'ISAAC_STREAM_CONTAINER=alice-isaac-stream-isaac-smoke-7-1' "${RUN_ENV_FILE}"
   cmp -s "${FAKE}/compose.orig" "${FAKE}/compose.yaml"
 }
 
@@ -305,7 +284,8 @@ YAML
 }
 
 @test "stream_smoke: a busy signal port stops bring-up and names the holder (isaac#497)" {
-  export ISAAC_SIGNAL_PORT=49291 STUB_BUSY_PORT=49291
+  echo 'signal_port=49291' >> "${FAKE}/config/config.local.toml"
+  export STUB_BUSY_PORT=49291
   export STUB_PORT_MAPPINGS='other-stream 0.0.0.0:49291->49100/tcp'
   run "${FAKE}/script/ci/stream_smoke.sh"
 
@@ -315,7 +295,8 @@ YAML
 }
 
 @test "stream_smoke: a busy media port stops bring-up with an unknown holder (isaac#497)" {
-  export ISAAC_MEDIA_PORT=47291 STUB_BUSY_PORT=47291
+  echo 'media_port=47291' >> "${FAKE}/config/config.local.toml"
+  export STUB_BUSY_PORT=47291
   run "${FAKE}/script/ci/stream_smoke.sh"
 
   [ "${status}" -ne 0 ]
@@ -327,7 +308,7 @@ YAML
 @test "stream_smoke: a media port busy in the host network namespace stops bring-up (isaac#497)" {
   export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
   local held_port=47998
-  export ISAAC_MEDIA_PORT="${held_port}" STUB_BUSY_PORTS="${held_port}"
+  export STUB_BUSY_PORTS="${held_port}"
   run "${FAKE}/script/ci/stream_smoke.sh"
 
   [[ "${status}" -ne 0 ]]
@@ -353,7 +334,8 @@ YAML
 }
 
 @test "stream_smoke: skipping preflight reaches bring-up with a busy signal port (isaac#497)" {
-  export ISAAC_SIGNAL_PORT=49291 STUB_BUSY_PORT=49291 SMOKE_SKIP_PORT_PREFLIGHT=1
+  echo 'signal_port=49291' >> "${FAKE}/config/config.local.toml"
+  export STUB_BUSY_PORT=49291 SMOKE_SKIP_PORT_PREFLIGHT=1
   export STUB_PORT_MAPPINGS='other-stream 0.0.0.0:49291->49100/tcp'
   run "${FAKE}/script/ci/stream_smoke.sh"
 

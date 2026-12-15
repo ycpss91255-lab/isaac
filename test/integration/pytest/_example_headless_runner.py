@@ -1,6 +1,5 @@
 import argparse
 import ctypes
-import os
 import signal
 import sys
 from pathlib import Path
@@ -58,7 +57,6 @@ def _main() -> None:
     parser.add_argument("--camera-robot-usd", required=True)
     args = parser.parse_args()
 
-    os.environ["ISAAC_LIVESTREAM"] = "0"
 
     repo_root = Path(args.repo_root).resolve()
     framework_dir = repo_root / "framework"
@@ -67,10 +65,7 @@ def _main() -> None:
     robot_usd = str(Path(args.robot_usd).resolve())
 
     try:
-        from isaac_devkit.driver import (  # noqa: E402
-            IsaacDriver,
-            parse_livestream_env,
-        )
+        from isaac_devkit.driver import IsaacDriver
         from isaac_devkit.usd_model import (  # noqa: E402
             _summarize_prim_records,
         )
@@ -84,11 +79,8 @@ def _main() -> None:
             def run(self) -> None:
                 from _kit_boot import time_kit_boot
 
-                kwargs = parse_livestream_env(
-                    os.environ.get("ISAAC_LIVESTREAM")
-                )
                 with time_kit_boot() as SimulationApp:
-                    self._app = SimulationApp(kwargs)
+                    self._app = SimulationApp({"headless": True})
                 signal.signal(signal.SIGINT, self._on_signal)
                 signal.signal(signal.SIGTERM, self._on_signal)
                 try:

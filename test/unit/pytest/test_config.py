@@ -4,7 +4,6 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import pytest
@@ -13,8 +12,8 @@ pytestmark = pytest.mark.core
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "test/fixtures/config"
-BASE = Path("config/isaac/config.toml")
-LOCAL = Path("config/isaac/config.local.toml")
+BASE = Path("config/config.toml")
+LOCAL = Path("config/config.local.toml")
 ENGINE_CHOICES = ("newton", "physx")
 SEARCH_PATH_RULE = ("list", "non-empty", "strings")
 EXTRA_ARGS_RULE = ("list", "strings")
@@ -117,19 +116,10 @@ class TestModelsSearchPath:
         assert_invalid_local_value(repo, config, "models.search_path", value, SEARCH_PATH_RULE)
 
     @pytest.mark.parametrize("absolute", [False, True], ids=["relative", "absolute"])
-    def test_models_search_path_warns_for_missing_directory(self, repo, config, capsys, absolute):
+    def test_models_search_path_rejects_missing_directory(self, repo, config, absolute):
         missing = str(repo.parent / "missing robots") if absolute else "missing robots"
-        (repo / LOCAL).write_text(f"[models]\nsearch_path = {json.dumps(['assets', missing])}\n")
-        result = cli(repo, "models.search_path")
-        assert result.returncode == 0, result.stderr
-        assert result.stdout.splitlines() == ["assets", missing]
-        settings = config.load_config(argv=[], environ={}, repo_root=repo)
-        assert settings.models_search_path == ["assets", missing]
-        for stderr in (result.stderr, capsys.readouterr().err):
-            warnings = [line for line in stderr.splitlines() if line.startswith("[config] warning:")]
-            assert len(warnings) == 1, stderr
-            assert warnings[0].startswith("[config] warning: models.search_path entry ")
-            assert missing in warnings[0] and "does not exist" in warnings[0]
+        assert_invalid_local_value(repo, config, "models.search_path", ["assets", missing],
+                                   ("existing", "directories"))
 
     def test_models_search_path_reports_searched_roots_for_missing_model(self, repo, monkeypatch):
         monkeypatch.syspath_prepend(str(ROOT / "framework"))
@@ -259,10 +249,8 @@ def test_empty_base_reports_missing_key(repo, config):
     assert message in result.stderr
     assert str(base) in message
     assert "missing" in message.replace(str(base), "")
-    assert any(key in message and all(word in message for word in rule) for key, rule in (
-        ("physics.engine", ENGINE_CHOICES), ("models.search_path", SEARCH_PATH_RULE),
-        ("kit.extra_args", EXTRA_ARGS_RULE),
-    ))
+    assert "stream.public_ip" in message
+    assert all(word in message for word in ("auto", "IPv4", "hostname"))
 
 
 @pytest.mark.parametrize("source", ["argument", "environment"])
@@ -298,16 +286,15 @@ def test_invalid_config_diagnostics(repo, config, content, key, received, allowe
 
 
 @pytest.mark.parametrize("source", ["local", "argument"])
-def test_empty_file_inherits_defaults(repo, config, source):
-    local = source == "local"
-    path = repo / (LOCAL if local else "empty.toml")
-    path.touch()
-    settings = config.load_config(argv=[] if local else ["--config", str(path)], environ={}, repo_root=repo)
-    assert settings.physics_engine == "physx"
-    assert settings.models_search_path == ["assets", "shared robots"]
-    assert settings.kit_extra_args == ["--/app/name=Test Kit"]
-    with pytest.raises(FrozenInstanceError):
-        settings.physics_engine = "newton"
+@pytest.mark.parametrize("content", ["", "# Local settings\n"], ids=["zero-byte", "comments-only"])
+def test_empty_override_preserves_defaults(repo, config, capsys, source, content):
+    defaults = config.load_config(argv=[], environ={}, repo_root=repo)
+    capsys.readouterr()
+    path = repo / (LOCAL if source == "local" else "empty.toml")
+    path.write_text(content)
+    options = [] if source == "local" else ["--config", str(path)]
+    assert config.load_config(argv=options, environ={}, repo_root=repo) == defaults
+    assert capsys.readouterr().err.splitlines() == [f"[config] read: {repo / BASE}, {path}"]
 
 
 def test_invalid_base_cannot_be_masked(repo, config):
@@ -329,3 +316,127 @@ def test_unknown_query(repo):
     assert result.returncode != 0
     assert result.stdout == ""
     assert "models.path" in result.stderr and "models.search_path" in result.stderr
+
+
+@pytest.mark.parametrize("key", ["serve_port", "signal_port", "media_port"])
+@pytest.mark.parametrize("value", [1, 65535, 0, 65536, -1, "5173", 5.5, True])
+def test_stream_port(repo, config, key, value):
+    check_stream_field(repo, config, key, value, type(value) is int and 1 <= value <= 65535,
+                       ("integer", "1", "65535"))
+
+
+VALID_IPV4 = ".".join(("192", "0", "2", "1"))
+INVALID_IPV4 = ".".join(("999", "2", "3", "4"))
+
+
+@pytest.mark.parametrize("value", ["auto", VALID_IPV4, "viewer", "sim-2.example.org", "",
+                                   "two words", "bad_name", INVALID_IPV4, "-host", 8, True,
+                                   "AUTO", "Auto"])
+def test_public_ip(repo, config, value):
+    check_stream_field(repo, config, "public_ip", value,
+                       value in ("auto", VALID_IPV4, "viewer", "sim-2.example.org"),
+                       ("auto", "IPv4", "hostname"))
+
+
+@pytest.mark.parametrize("value", ["ui", "scene", "", "panels", 3, True])
+def test_stream_ui(repo, config, value):
+    check_stream_field(repo, config, "ui", value, value in ("ui", "scene"), ("ui", "scene"))
+
+
+@pytest.mark.parametrize("value", [1, 1200, 0, -2, 1.2, True, "60"])
+def test_startup_timeout(repo, config, value):
+    check_stream_field(repo, config, "startup_timeout_s", value, type(value) is int and value > 0,
+                       ("positive integer",))
+
+
+def check_stream_field(repo, config, key, value, valid, allowed):
+    path = repo / "chosen.toml"
+    path.write_text(f"[stream]\n{key} = {json.dumps(value)}")
+    query = f"stream.{key}"
+    options = ["--config", str(path)]
+    if valid:
+        result = cli(repo, query, *options)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.splitlines() == [str(value)]
+    else:
+        assert_config_error(repo, config, path, query, (repr(value),), allowed, options=options)
+
+
+@pytest.mark.parametrize("source", ["local", "argument", "environment"])
+def test_stream_override_selection(repo, config, source):
+    (repo / LOCAL).write_text("[stream]\nserve_port=32123\nui='ui'")
+    path = repo / "override.toml"
+    path.write_text("[stream]\npublic_ip='example.org'\nstartup_timeout_s=77")
+    args = ["--config", str(path)] if source == "argument" else []
+    env = {"ISAAC_CONFIG": str(path)} if source == "environment" else {}
+    settings = config.load_config(args, env, repo)
+    if source == "local":
+        assert (settings.stream_serve_port, settings.stream_ui) == (32123, "ui")
+    else:
+        assert (settings.stream_serve_port, settings.stream_ui) == (5217, "scene")
+        assert (settings.stream_public_ip, settings.stream_startup_timeout_s) == ("example.org", 77)
+
+
+def test_legacy_config_requires_manual_migration(repo):
+    legacy = repo / "config/host.yaml"
+    legacy.touch()
+    result = cli(repo, "physics.engine")
+    assert result.returncode != 0
+    for field in (str(legacy), "config/config.local.toml", "startup_timeout_s", "public_ip",
+                  "signal_port", "media_port", "serve_port", "livestream.ports.api", "livestream.ui",
+                  "physics_engine", "[physics] engine", "physx", "newton"):
+        assert field in result.stderr
+    assert not list(repo.rglob("config.local.toml"))
+
+
+@pytest.mark.parametrize("source,port", [("setup", 5101), ("setup.local", 5102),
+                                         ("environment", 5103), ("cli", 5104)])
+def test_setup_override_priority(repo, source, port):
+    (repo / LOCAL).write_text("broken local")
+    for number in range(5101, 5105):
+        (repo / f"{number}.toml").write_text(f"[stream]\nserve_port={number}")
+    (repo / "setup.toml").write_text('[environment]\nenv_10="ISAAC_CONFIG=5101.toml"')
+    if source != "setup":
+        (repo / "setup.local.toml").write_text('[environment]\nenv_2="ISAAC_CONFIG=5102.toml"')
+    env = {"ISAAC_CONFIG": "5103.toml"} if source in ("environment", "cli") else {}
+    args = ["--config", "5104.toml"] if source == "cli" else []
+    result = cli(repo, "stream.serve_port", *args, environ=env)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == str(port)
+    assert str(repo / f"{port}.toml") in result.stderr
+
+
+def test_setup_replaced_environment_slot(repo):
+    (repo / "setup.toml").write_text('[environment]\nenv_1="ISAAC_CONFIG=gone.toml"')
+    (repo / "setup.local.toml").write_text('[environment]\nenv_1="OTHER=ok"')
+    result = cli(repo, "physics.engine")
+    assert result.returncode == 0, result.stderr
+
+
+def test_missing_setup_override(repo):
+    (repo / "setup.toml").write_text('[environment]\nenv_1="ISAAC_CONFIG=missing.toml"')
+    result = cli(repo, "physics.engine")
+    assert result.returncode != 0
+    assert str(repo / "missing.toml") in result.stderr
+
+
+@pytest.mark.parametrize("section,key,allowed", [
+    ("physics", "ui", "engine"),
+    ("stream", "engine", "ui"),
+    ("stream", "api_port", "serve_port"),
+])
+def test_local_rejects_unknown_keys(repo, config, section, key, allowed):
+    path = repo / LOCAL
+    path.write_text(f"[{section}]\n{key}='unexpected'")
+    assert_config_error(repo, config, path, f"{section}.{key}", ("unexpected",), (allowed,),
+                        query="physics.engine")
+
+
+def test_partial_override_cannot_supply_missing_committed_defaults(repo, config):
+    base = repo / "config/config.toml"
+    base.write_text("[stream]\nserve_port=5173")
+    (repo / "config/config.local.toml").write_text(
+        '[stream]\npublic_ip="auto"\nsignal_port=49100\nmedia_port=47998'
+    )
+    assert_config_error(repo, config, base, "stream.public_ip", ("missing",),
+                        ("auto", "IPv4", "hostname"))

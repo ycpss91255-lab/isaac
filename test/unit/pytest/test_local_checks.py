@@ -67,7 +67,7 @@ def repo(tmp_path, monkeypatch):
     ("mode", "path", "expected"),
     [
         ("--changed", "notes.md", {"docs"}),
-        ("--changed", "script/host_yaml.sh", {"docs", "stream", "headless"}),
+        ("--changed", "framework/isaac_devkit/stream.py", {"docs", "stream", "headless"}),
         ("--changed", "Dockerfile", GROUPS),
         ("--all", "notes.md", GROUPS),
     ],

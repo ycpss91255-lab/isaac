@@ -258,7 +258,7 @@
       <span class="source">來源　<a href="../../Dockerfile">Dockerfile</a> · <a href="../../setup.toml">setup.toml</a> · <a href="../../script/hooks/post/run.sh">script/hooks/post/run.sh</a> · <a href="#adr-0014">ADR-0014</a></span>
     </figcaption>
   </figure>
-  <p><code>headless</code> 與 <code>stream</code> 啟動後都會等待使用者執行 driver。前者設定 <code>ISAAC_LIVESTREAM=0</code>，後者設定 <code>2</code>。串流冒煙腳本選用 NVIDIA 的 <code>isaacsim.exp.full.streaming.kit</code>。以 <code>just docker run -t stream -d</code> 啟動時，post-run hook 預設也會啟動 web-viewer；之後可在同一個容器啟動 Kit，讓瀏覽器連線觀察。</p>
+  <p><code>headless</code> 與 <code>stream</code> 啟動後都會等待使用者執行 driver。串流階段以 <code>ISAAC_STAGE=stream</code> 選用 WebRTC 設定。串流冒煙腳本選用 NVIDIA 的 <code>isaacsim.exp.full.streaming.kit</code>。以 <code>just docker run -t stream -d</code> 啟動時，post-run hook 預設也會啟動 web-viewer；之後可在同一個容器啟動 Kit，讓瀏覽器連線觀察。</p>
 </section>
 
 <section id="ci">

@@ -6,21 +6,18 @@ bats_require_minimum_version 1.5.0
 setup() {
   load "${BATS_TEST_DIRNAME}/test_helper"
   HOOK="${BATS_TEST_DIRNAME}/post_run_hook.sh"
-  REPO="$(mktemp -d)"
+  REPO="${BATS_TEST_TMPDIR}/repo"
   export FILE_PATH="${REPO}"
   export POST_RUN_DRYRUN=1
-  unset OWV_IMAGE ISAAC_PHYSICS_ENGINE
+  unset OWV_IMAGE ISAAC_CONFIG
   PINNED_IMAGE="ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0"
-  export HOST_YAML_LIB="${BATS_TEST_DIRNAME}/host_yaml.sh"
   unset PROJECT_NAME
-  unset ISAAC_STREAM_CONTAINER
-  mkdir -p "${REPO}/config"
+  mkdir -p "${REPO}/script"
+  cp -r "${SETUP_TEST_ROOT}/framework" "${SETUP_TEST_ROOT}/config" "${REPO}"
+  cp -r "${SETUP_TEST_ROOT}/script/local" "${REPO}/script/"
+  printf '[stream]\npublic_ip="localhost"\n' > "${REPO}/config/config.local.toml"
   printf 'USER_NAME=alice\nIMAGE_NAME=isaac\nDOCKER_HUB_USER=alice\n' \
     > "${REPO}/.env.generated"
-}
-
-teardown() {
-  rm -rf "${REPO}"
 }
 
 @test "post-run: non-stream target is a no-op" {
@@ -50,80 +47,23 @@ teardown() {
   ! echo "${output}" | grep -qE 'VIEWER_AUTO_LAUNCH'
 }
 
-@test "post-run: omitted ports fall back to viewer defaults 49100/5173 (#231)" {
+@test "post-run: all shared settings reach the viewer environment" {
+  printf '[stream]\npublic_ip="robot.local"\nsignal_port=49200\nmedia_port=48000\nserve_port=5273\n' > "${REPO}/lab.toml"
+  printf '[environment]\nenv_1="ISAAC_CONFIG=lab.toml"\n' > "${REPO}/setup.local.toml"
   run --separate-stderr "${HOOK}" -t stream -d
   [ "$status" -eq 0 ]
-  echo "${output}" | grep -qE 'docker run .*-e SIGNALING_PORT=49100'
-  echo "${output}" | grep -qE 'docker run .*-e SERVE_PORT=5173'
-  ! echo "${output}" | grep -qE 'docker run .*-e MEDIA_PORT='
-  ! echo "${output}" | grep -qE 'docker run .*--env-file'
+  for setting in SIGNALING_SERVER=robot.local SIGNALING_PORT=49200 MEDIA_PORT=48000 SERVE_PORT=5273; do
+    [[ "${output}" == *" -e ${setting} "* ]]
+  done
+  [[ "${output}" != *"/etc/host.yaml"* ]]
 }
 
-@test "post-run: viewer signal/serve ports sourced from host.yaml (#231)" {
-  printf 'network:\n  public_ip: "127.0.0.1"\nlivestream:\n  ports:\n    signal: 49200\n    serve: 5273\n' \
-    > "${REPO}/config/host.yaml"
+@test "post-run: legacy host.yaml stops viewer startup with migration instructions" {
+  touch "${REPO}/config/host.yaml"
   run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 0 ]
-  echo "${output}" | grep -qE 'docker run .*-e SIGNALING_PORT=49200'
-  echo "${output}" | grep -qE 'docker run .*-e SERVE_PORT=5273'
-  ! echo "${output}" | grep -qE 'docker run .*-e SIGNALING_PORT=49100'
-  ! echo "${output}" | grep -qE 'docker run .*-e SERVE_PORT=5173'
-}
-
-@test "post-run: media port omitted -> no MEDIA_PORT on the viewer (#231)" {
-  printf 'network:\n  public_ip: "127.0.0.1"\nlivestream:\n  ports:\n    signal: 49200\n' \
-    > "${REPO}/config/host.yaml"
-  run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 0 ]
-  ! echo "${output}" | grep -qE 'MEDIA_PORT'
-}
-
-@test "post-run: media port set -> MEDIA_PORT wired to the viewer (#231, PRD:94)" {
-  printf 'network:\n  public_ip: "127.0.0.1"\nlivestream:\n  ports:\n    media: 47998\n' \
-    > "${REPO}/config/host.yaml"
-  run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 0 ]
-  echo "${output}" | grep -qE 'docker run .*-e MEDIA_PORT=47998'
-}
-
-@test "post-run: isaac ports are copied into the Isaac container as an env file (#231)" {
-  printf 'network:\n  public_ip: "127.0.0.1"\nlivestream:\n  ports:\n    signal: 49200\n    media: 47998\n    api: 8111\n' \
-    > "${REPO}/config/host.yaml"
-  run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 0 ]
-  echo "${output}" | grep -qE 'docker cp .*alice-isaac-stream:/etc/isaac/livestream-ports.env'
-}
-
-@test "post-run: omitted ports and stream picture skip the env file copy" {
-  printf 'network:\n  public_ip: "127.0.0.1"\n' > "${REPO}/config/host.yaml"
-  run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 0 ]
-  [[ "${output}" != *livestream-ports.env* ]]
-}
-
-@test "post-run: a stream picture alone triggers the env file handoff" {
-  printf 'livestream:\n  ui: ui\n' > "${REPO}/config/host.yaml"
-  run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 0 ]
-  grep -Eq '^docker cp .+ alice-isaac-stream:/etc/isaac/livestream-ports\.env$' <<< "${output}"
-  run_with_docker_stub 0
-  grep -Fxq 'ISAAC_STREAM_UI=ui' "${REPO}/livestream-ports.env"
-}
-
-@test "post-run: invalid stream picture aborts before env handoff or viewer startup" {
-  printf 'livestream:\n  ui: panels\n  ports:\n    signal: 49200\n' > "${REPO}/config/host.yaml"
-  run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 1 ]
-  grep -qw scene <<< "${stderr}"
-  grep -qw ui <<< "${stderr}"
-  [[ "${output}" != *livestream-ports.env* && "${output}" != *"docker run "* ]]
-}
-
-@test "post-run: invalid livestream port aborts with rc 1 (#231)" {
-  printf 'network:\n  public_ip: "127.0.0.1"\nlivestream:\n  ports:\n    signal: nope\n' \
-    > "${REPO}/config/host.yaml"
-  run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 1 ]
+  [ "$status" -ne 0 ]
+  [[ "${stderr}" == *config/config.local.toml* ]]
+  [ -z "${output}" ]
 }
 
 @test "post-run: viewer container name derives from IMAGE_NAME (per-stack)" {
@@ -134,73 +74,11 @@ teardown() {
   ! echo "${output}" | grep -qE 'owv-'
 }
 
-@test "post-run: a distinct PROJECT_NAME suffixes the viewer and selects its Compose stream container" {
-  printf 'USER_NAME=alice\nIMAGE_NAME=isaac\nDOCKER_HUB_USER=alice\nPROJECT_NAME=alice-isaac-demo\n' \
-    > "${REPO}/.env.generated"
-  printf 'network:\n  public_ip: "127.0.0.1"\n' > "${REPO}/config/host.yaml"
-  run_with_docker_stub 0 alice-isaac-demo-stream-1
-  diff -u <(echo "cp ${REPO}/config/host.yaml alice-isaac-demo-stream-1:/etc/host.yaml") \
-    <(awk '$1 == "cp"' "${DOCKER_LOG}")
-  : > "${DOCKER_LOG}"
-  POST_RUN_DRYRUN=1 run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 0 ]
-  [ ! -s "${DOCKER_LOG}" ]
-  echo "${output}" | grep -qE 'docker rm -f alice-isaac-owv-demo'
-  echo "${output}" | grep -qE 'docker run .*--name alice-isaac-owv-demo'
-  echo "${output}" | grep -qE 'docker cp .*alice-isaac-stream:/etc/host.yaml'
-  run grep -qE 'docker cp .*alice-isaac-stream-demo:/etc/host.yaml' <<< "${output}"
-  [ "$status" -ne 0 ]
-}
-
-@test "post-run: ISAAC_STREAM_CONTAINER retargets the Isaac cp (per-run smoke name, isaac#291)" {
-  printf 'network:\n  public_ip: "127.0.0.1"\nlivestream:\n  ports:\n    signal: 49291\n' \
-    > "${REPO}/config/host.yaml"
-  ISAAC_STREAM_CONTAINER=alice-isaac-stream-isaac-smoke-7-1 \
-    run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 0 ]
-  echo "${output}" | grep -qE 'docker cp .* alice-isaac-stream-isaac-smoke-7-1:/etc/host.yaml'
-  echo "${output}" | grep -qE 'docker cp .* alice-isaac-stream-isaac-smoke-7-1:/etc/isaac/livestream-ports.env'
-  run grep -qE 'docker cp .* alice-isaac-stream:/' <<< "${output}"
-  [ "$status" -ne 0 ]
-  PROJECT_NAME=alice-isaac-demo ISAAC_STREAM_CONTAINER=alice-isaac-stream-isaac-smoke-7-1 \
-    run_with_docker_stub 0 alice-isaac-demo-stream-1
-  grep -Fxq "cp ${REPO}/config/host.yaml alice-isaac-stream-isaac-smoke-7-1:/etc/host.yaml" "${DOCKER_LOG}"
-  grep -Eq '^cp .* alice-isaac-stream-isaac-smoke-7-1:/etc/isaac/livestream-ports\.env$' "${DOCKER_LOG}"
-  [[ "$(<"${DOCKER_LOG}")" != *"ps "* ]]
-}
-
-@test "post-run: host.yaml present is copied into the default Isaac container" {
-  printf 'network:\n  public_ip: "127.0.0.1"\n' > "${REPO}/config/host.yaml"
-  run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 0 ]
-  echo "${output}" | grep -qE 'docker cp .*alice-isaac-stream:/etc/host.yaml'
-  ! echo "${output}" | grep -qE 'docker cp .*alice-isaac-stream-[^:]'
-  PROJECT_NAME=alice-isaac-demo run_with_docker_stub 0
-  grep -Fxq "cp ${REPO}/config/host.yaml alice-isaac-stream:/etc/host.yaml" "${DOCKER_LOG}"
-}
-
-@test "post-run: invalid host.yaml aborts with rc 1" {
-  printf 'network:\n  public_ip: "a;rm -rf /"\n' > "${REPO}/config/host.yaml"
-  run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 1 ]
-}
-
-@test "post-run: identity is read from .env.generated, not .env (base A2 model)" {
-  rm -f "${REPO}/.env"
-  printf 'network:\n  public_ip: "127.0.0.1"\n' > "${REPO}/config/host.yaml"
-  run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 0 ]
-  echo "${output}" | grep -qE 'docker cp .*alice-isaac-stream:/etc/host.yaml'
-  ! echo "${output}" | grep -qE 'docker cp .*[ ]-isaac-stream:'
-  [ "$(awk '/^docker run / {print $NF}' <<< "${output}")" = "${PINNED_IMAGE}" ]
-}
-
-@test "post-run: .env overlays .env.generated identity (user override wins)" {
+@test "post-run: .env overlays the generated viewer identity" {
   printf 'USER_NAME=bob\n' > "${REPO}/.env"
-  printf 'network:\n  public_ip: "127.0.0.1"\n' > "${REPO}/config/host.yaml"
   run --separate-stderr "${HOOK}" -t stream -d
   [ "$status" -eq 0 ]
-  echo "${output}" | grep -qE 'docker cp .*bob-isaac-stream:/etc/host.yaml'
+  [[ "${output}" == *"--name bob-isaac-owv "* ]]
 }
 
 @test "post-run: dry-run plans the pinned published viewer image (#121, #284)" {
@@ -215,19 +93,12 @@ teardown() {
 run_with_docker_stub() {
   unset POST_RUN_DRYRUN
   export INSPECT_STATUS="$1"
-  export STUB_STREAM_CONTAINER="${2:-}"
   export DOCKER_LOG="${REPO}/docker.log"
   mkdir -p "${REPO}/bin"
   cat > "${REPO}/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${DOCKER_LOG}"
-if [[ "$1" == ps && " $* " == *" --filter label=com.docker.compose.project=alice-isaac-demo "* &&
-      " $* " == *" --filter label=com.docker.compose.service=stream "* && " $* " == *" --format {{.Names}} "* ]]; then
-  printf '%s\n' "${STUB_STREAM_CONTAINER}"
-fi
-if [[ "$1" == cp && "$3" == *:/etc/isaac/livestream-ports.env ]]; then
-  cp "$2" "${FILE_PATH}/livestream-ports.env"
-fi
+if [[ "$1" == logs ]]; then echo "Accepting connections at http://localhost:5173"; fi
 if [[ "$1" == image && "$2" == inspect ]]; then
   exit "${INSPECT_STATUS}"
 fi
@@ -238,26 +109,22 @@ STUB
   [ "$status" -eq 0 ]
 }
 
-@test "post-run: the copied env file contains the configured stream picture and ports" {
-  printf 'livestream:\n  ui: scene\n  ports:\n    signal: 49200\n' > "${REPO}/config/host.yaml"
-  run_with_docker_stub 0
-  grep -Fxq 'ISAAC_STREAM_UI=scene' "${REPO}/livestream-ports.env"
-  grep -Fxq 'ISAAC_SIGNAL_PORT=49200' "${REPO}/livestream-ports.env"
-}
-
-@test "post-run: physics_engine is omitted from the stream handoff" {
-  printf 'physics_engine: newton\nlivestream:\n  ui: ui\n' > "${REPO}/config/host.yaml"
-  run_with_docker_stub 0
-  grep -Fxq 'ISAAC_STREAM_UI=ui' "${REPO}/livestream-ports.env"
-  run grep -F 'ISAAC_PHYSICS_ENGINE=' "${REPO}/livestream-ports.env"
-  [ "$status" -eq 1 ]
-}
-
-@test "post-run: an obsolete physics_engine value does not prevent startup" {
-  printf 'physics_engine: bullet\n' > "${REPO}/config/host.yaml"
+@test "post-run: a viewer that never reports its port fails without stopping the container" {
+  export DOCKER_LOG="${REPO}/docker.log"
+  mkdir -p "${REPO}/bin"
+  cat > "${REPO}/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${DOCKER_LOG}"
+if [[ "$1" == logs ]]; then echo "Accepting connections at http://localhost:9"; fi
+exit 0
+STUB
+  chmod +x "${REPO}/bin/docker"
+  export PATH="${REPO}/bin:${PATH}"
+  export POST_RUN_DRYRUN=0
   run --separate-stderr "${HOOK}" -t stream -d
-  [ "$status" -eq 0 ]
-  [[ "${output}" == *"docker run "* ]]
+  [ "$status" -ne 0 ]
+  grep -q '^run ' "${DOCKER_LOG}"
+  ! grep -qE '^(stop|kill) ' "${DOCKER_LOG}"
 }
 
 assert_viewer_calls() {

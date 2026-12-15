@@ -100,10 +100,8 @@ def test_run_opens_usd_plays_ticks_and_closes(tmp_path, monkeypatch, runtime_con
     )
     monkeypatch.setitem(sys.modules, "isaacsim.core.simulation_manager", manager)
     monkeypatch.setattr(id_mod.signal, "signal", lambda *_: None)
-    monkeypatch.delenv("ISAAC_LIVESTREAM", raising=False)
     monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
     runtime_config(engine="newton")
-    monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(tmp_path / "absent.env"))
     driver = DefaultSceneDriver(usd)
     monkeypatch.setattr(driver, "_ensure_scene_defaults",
                         lambda stage: calls.append(("defaults", stage)))

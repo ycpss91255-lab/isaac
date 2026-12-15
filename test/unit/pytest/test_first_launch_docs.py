@@ -175,7 +175,7 @@ def test_contents_link_to_each_workflow(readme):
         assert anchor == re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
     workflows = (
         "just docker build -t headless", "just docker build -t gui",
-        "just run stream", NOVA_CARTER_URL, "--ground --outputs", "config/isaac/config.local.toml", "isaac_ros_io",
+        "just run stream", NOVA_CARTER_URL, "--ground --outputs", "config/config.local.toml", "isaac_ros_io",
         "just test hosted",
     )
     assert len(sections) == len(workflows) + 2

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+launch_args=("$@")
 target="devel"; detach=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -32,8 +33,6 @@ else
 fi
 wv_container="${USER_NAME}-${IMAGE_NAME}-owv${_viewer_suffix}"
 wv_image="${OWV_IMAGE:-ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0}"
-host_yaml="${repo_root}/config/host.yaml"
-
 _docker() {
   if [ "${POST_RUN_DRYRUN:-0}" = "1" ]; then
     printf 'docker'; printf ' %s' "$@"; printf '\n'
@@ -42,40 +41,8 @@ _docker() {
   fi
 }
 
-# shellcheck source=/dev/null
-. "${HOST_YAML_LIB:-${repo_root}/script/host_yaml.sh}"
-
-viewer_host="$(resolve_public_ip "${host_yaml}")" || exit 1
-stream_ui="$(resolve_stream_ui "${host_yaml}")" || exit 1
-port_signal="$(resolve_port "${host_yaml}" signal)" || exit 1
-port_media="$(resolve_port "${host_yaml}" media)"   || exit 1
-port_serve="$(resolve_port "${host_yaml}" serve)"   || exit 1
-port_api="$(resolve_port "${host_yaml}" api)"       || exit 1
-
-hy_mount=()
-if [ -f "${host_yaml}" ]; then
-  isaac_container="${ISAAC_STREAM_CONTAINER:-}"
-  if [[ -z "${isaac_container}" && "${POST_RUN_DRYRUN:-0}" != 1 ]]; then
-    isaac_container="$(docker ps --filter "label=com.docker.compose.project=${PROJECT_NAME:-${_default_project}}" \
-      --filter label=com.docker.compose.service=stream --format '{{.Names}}')"
-    isaac_container="${isaac_container%%$'\n'*}"
-  fi
-  isaac_container="${isaac_container:-${USER_NAME}-${IMAGE_NAME}-stream}"
-  _docker cp "${host_yaml}" "${isaac_container}:/etc/host.yaml"
-  hy_mount=(-v "${host_yaml}:/etc/host.yaml:ro")
-fi
-isaac_env=()
-if [ -n "${stream_ui}" ];   then isaac_env+=("ISAAC_STREAM_UI=${stream_ui}"); fi
-if [ -n "${port_signal}" ]; then isaac_env+=("ISAAC_SIGNAL_PORT=${port_signal}"); fi
-if [ -n "${port_media}" ];  then isaac_env+=("ISAAC_MEDIA_PORT=${port_media}"); fi
-if [ -n "${port_api}" ];    then isaac_env+=("ISAAC_API_PORT=${port_api}"); fi
-if [ "${#isaac_env[@]}" -gt 0 ] && [ -f "${host_yaml}" ]; then
-  isaac_env_file="$(mktemp)"
-  printf '%s\n' "${isaac_env[@]}" > "${isaac_env_file}"
-  chmod 0644 "${isaac_env_file}"
-  _docker cp "${isaac_env_file}" "${isaac_container}:/etc/isaac/livestream-ports.env"
-  rm -f "${isaac_env_file}"
-fi
+settings="$(python3 -B "${repo_root}/script/local/stream/settings.py" viewer "${launch_args[@]}")"
+read -r viewer_host port_signal port_media port_serve startup_timeout <<< "${settings}"
 
 if [[ "${POST_RUN_DRYRUN:-0}" == 1 ]] || ! docker image inspect "${wv_image}" >/dev/null 2>&1; then
   _docker pull "${wv_image}"
@@ -87,18 +54,15 @@ else
   docker rm -f "${wv_container}" >/dev/null 2>&1 || true
 fi
 
-viewer_env=(-e "SIGNALING_PORT=${port_signal:-49100}" -e "SERVE_PORT=${port_serve:-5173}")
-if [ -n "${port_media}" ]; then viewer_env+=(-e "MEDIA_PORT=${port_media}"); fi
-
 _docker run --rm -d --name "${wv_container}" --network=host \
   --label "com.docker.compose.project=${PROJECT_NAME:-${_default_project}}" \
-  ${hy_mount[@]+"${hy_mount[@]}"} \
-  "${viewer_env[@]}" \
+  -e "PUBLIC_IP=${viewer_host}" -e "SIGNALING_SERVER=${viewer_host}" \
+  -e "SIGNALING_PORT=${port_signal}" -e "MEDIA_PORT=${port_media}" -e "SERVE_PORT=${port_serve}" \
   -e "VIEWER_UI_MODE=stream-only" \
   "${wv_image}"
 
-if [[ "${ISAAC_PRINT_VIEWER_URL:-0}" == 1 && "${POST_RUN_DRYRUN:-0}" != 1 ]]; then
-  "${repo_root}/script/local/run/viewer_url.sh" "${wv_container}" "${viewer_host:-localhost}" || true
+if [[ "${POST_RUN_DRYRUN:-0}" != 1 ]]; then
+  "${repo_root}/script/local/run/viewer_url.sh" "${wv_container}" "${viewer_host}" "${port_serve}" "${startup_timeout}" || exit 1
 fi
 
 exit 0
