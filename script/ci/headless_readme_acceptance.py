@@ -7,7 +7,8 @@ import time
 from pathlib import Path
 
 from value_change import (
-    KINDS, WHEEL_MIN_SAMPLES, WHEEL_MIN_SPAN_SECONDS, analyze, analyze_wheels, check_stamps_increase, streams,
+    FRONT_LIDAR, KINDS, README_SOURCE_COUNTS, WHEEL_MIN_SAMPLES, WHEEL_MIN_SPAN_SECONDS,
+    analyze, analyze_wheels, check_stamps_increase, depth_unavailable, streams,
 )
 
 
@@ -23,13 +24,20 @@ def enough_samples(records, mounted, values=True):
         )
     if mounted:
         return len(streams(records, "rgb").get(CAMERA, [])) >= 2
-    if not records or records[-1]["kind"] != "joint_state":
+    if not records or records[-1]["kind"] != "joint_state" or not depth_unavailable(records):
         return False
     for kind in KINDS:
         groups = streams(records, kind)
         minimum = 4 if kind == "joint_state" else 2
         if not groups or any(len(samples) < minimum for samples in groups.values()):
             return False
+        if kind in README_SOURCE_COUNTS and len(groups) < README_SOURCE_COUNTS[kind]:
+            return False
+        if kind in ("lidar_3d", "lidar_2d"):
+            required = groups if kind == "lidar_3d" else (FRONT_LIDAR,)
+            for prim in required:
+                if not any(isinstance(s.get("count"), int) and s["count"] > 0 for s in groups.get(prim, [])):
+                    return False
     return True
 
 

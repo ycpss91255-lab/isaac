@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -17,10 +18,48 @@ def records(checks):
         return checks.parse_records(log)
 
 
-def test_readme_measurements(checks, records):
-    summary = "\n".join(checks.analyze(records))
+def full_readme_records():
+    records = []
+    for line in (FIXTURES / "nova_readme.jsonl").read_text().splitlines():
+        sample = json.loads(line)
+        records.append(sample)
+        prim = sample.get("prim", "")
+        if "/back_hawk/Imu/" in prim:
+            for side in ("front", "left", "right"):
+                records.append(dict(sample, prim=prim.replace("back_hawk", f"{side}_hawk")))
+        if "/front_owl/camera" in prim:
+            for side in ("front", "back", "left", "right"):
+                if side != "front":
+                    records.append(dict(sample, prim=prim.replace("front_owl", f"{side}_owl")))
+                for eye in ("left", "right"):
+                    camera = f"{side}_hawk/{eye}/camera_{eye}"
+                    records.append(dict(sample, prim=prim.replace("front_owl/camera", camera)))
+    return records
+
+
+def test_readme_measurements(checks):
+    summary = "\n".join(checks.analyze(full_readme_records()))
     for item in ("joint_state", "chassis_imu", "back_hawk", "front_RPLidar", "rear_RPLidar", "PandarXT", "front_owl"):
         assert item in summary
+
+
+@pytest.mark.parametrize(("kind", "sensor"), [("imu", "chassis_imu"), ("rgb", "front_owl")])
+def test_readme_requires_each_sensor(checks, kind, sensor):
+    records = [r for r in full_readme_records() if sensor not in r.get("prim", "")]
+    with pytest.raises(ValueError, match=kind):
+        checks.analyze(records)
+
+
+@pytest.mark.parametrize("status", [None, "waiting for sample"])
+def test_readme_requires_depth_absence_status(checks, status):
+    records = full_readme_records()
+    depth = next(r for r in records if r["kind"] == "depth")
+    if status is None:
+        records.remove(depth)
+    else:
+        depth["status"] = status
+    with pytest.raises(ValueError, match="depth"):
+        checks.analyze(records)
 
 
 @pytest.mark.parametrize("stamps", [[1.0], [1.0, 1.0], [2.0, 1.0], [1.0, float("nan")]])
@@ -84,11 +123,13 @@ def test_imu_vectors_must_be_finite(checks, records, field):
         checks.check_imu_gravity(records)
 
 
-def test_cli_reports_real_measurements(checks):
+def test_cli_reports_real_measurements(checks, tmp_path):
     import subprocess
     import sys
 
-    run = subprocess.run([sys.executable, checks.__file__, "readme", FIXTURES / "nova_readme.jsonl"],
+    log = tmp_path / "nova.jsonl"
+    log.write_text("\n".join(map(json.dumps, full_readme_records())))
+    run = subprocess.run([sys.executable, checks.__file__, "readme", log],
                          capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
     assert "stamps=" in run.stdout and "gravity norm=" in run.stdout and "min=" in run.stdout
@@ -102,6 +143,33 @@ def _joints(checks, name):
 def test_navigating_robot_wheels_advance(checks):
     summary = "\n".join(checks.analyze_wheels(_joints(checks, "nova_nav_only.jsonl")))
     assert "joint_wheel_left" in summary and "joint_wheel_right" in summary
+
+
+def test_wheel_check_rejects_jump_then_stall(checks):
+    records = _joints(checks, "nova_nav_only.jsonl")
+    for name in checks.WHEELS:
+        index = records[0]["names"].index(name)
+        for sample in records[1:]:
+            sample["positions"][index] = records[0]["positions"][index] + 0.101
+    with pytest.raises(ValueError) as error:
+        checks.analyze_wheels(records)
+    assert all(name in str(error.value) for name in checks.WHEELS)
+
+
+def test_wheel_check_rejects_one_stalled_window(checks):
+    records = _joints(checks, "nova_nav_only.jsonl")
+    index = records[0]["names"].index("joint_wheel_right")
+    for sample in records[17:29]:
+        sample["positions"][index] = records[16]["positions"][index]
+    with pytest.raises(ValueError, match="joint_wheel_right.*window"):
+        checks.analyze_wheels(records)
+
+
+def test_wheel_check_allows_initial_settling(checks):
+    records = _joints(checks, "nova_nav_only.jsonl")
+    index = records[0]["names"].index("joint_wheel_left")
+    records[1]["positions"][index] = records[0]["positions"][index] + 0.101
+    assert checks.analyze_wheels(records)
 
 
 @pytest.mark.parametrize("wheel", ["joint_wheel_left", "joint_wheel_right"])

@@ -7,6 +7,8 @@ from statistics import median
 
 
 KINDS = ("joint_state", "imu", "lidar_2d", "lidar_3d", "rgb")
+README_SOURCE_COUNTS = {"imu": 5, "rgb": 12}
+FRONT_LIDAR = "/nova_carter/chassis_link/sensors/front_RPLidar/RPLidar_S2E"
 
 
 def parse_records(lines):
@@ -64,8 +66,12 @@ def check_imu_gravity(records):
 def check_lidar(records):
     rows = []
     for kind in ("lidar_3d", "lidar_2d"):
-        populated = False
-        for prim, samples in streams(records, kind).items():
+        groups = streams(records, kind)
+        if not groups:
+            raise ValueError(f"{kind} streams=0")
+        if kind == "lidar_2d" and FRONT_LIDAR not in groups:
+            raise ValueError(f"{kind} {FRONT_LIDAR} samples=0")
+        for prim, samples in groups.items():
             scans = []
             for sample in samples:
                 count, low, high = (sample.get(key) for key in ("count", "min", "max"))
@@ -75,22 +81,27 @@ def check_lidar(records):
                     raise ValueError(f"{kind} {prim} stamp={sample.get('stamp')} count={count} min={low} max={high}")
                 scans.append((count, low, high))
             if scans:
-                populated = True
                 count, low, high = scans[-1]
                 rows.append(f"{kind} {prim}\tcount={count} min={low:.5f} max={high:.5f}")
-            elif kind == "lidar_3d":
+            elif kind == "lidar_3d" or prim == FRONT_LIDAR:
                 raise ValueError(f"{kind} {prim} count=0 samples={len(samples)}")
             else:
                 rows.append(f"{kind} {prim}\tcount=0")
-        if not populated:
-            raise ValueError(f"{kind} {list(streams(records, kind))} populated scans=0")
     return rows
 
 
+def depth_unavailable(records):
+    return any(record["kind"] == "depth" and record.get("status") == "無此輸出" for record in records)
+
+
 def analyze(records):
-    rows = []
+    if not depth_unavailable(records):
+        raise ValueError("depth missing status 無此輸出")
+    rows = ["depth\t無此輸出"]
     for kind in KINDS:
         sources = streams(records, kind)
+        if kind in README_SOURCE_COUNTS and len(sources) != README_SOURCE_COUNTS[kind]:
+            raise ValueError(f"{kind} streams={len(sources)}, expected {README_SOURCE_COUNTS[kind]}")
         if not sources:
             raise ValueError(f"{kind} streams=0")
         for prim, samples in sources.items():
@@ -107,9 +118,17 @@ WHEEL_MIN_TOTAL_RAD = 0.1
 WHEEL_MIN_SPAN_SECONDS = 30.0
 WHEEL_MIN_SAMPLES = 10
 WHEEL_REVERSE_TOLERANCE_RAD = 1e-4
+WHEEL_SETTLING_SECONDS = 5.0
+WHEEL_WINDOWS = 3
+WHEEL_MIN_RAD_PER_SECOND = 0.004
 
 
 def check_wheels_advance(samples, name):
+    settled_at = samples[0]["stamp"] + WHEEL_SETTLING_SECONDS
+    end = samples[-1]["stamp"]
+    samples = [sample for sample in samples if sample["stamp"] >= settled_at]
+    if not samples:
+        raise ValueError(f"{name} has no samples after settling")
     values = []
     for sample in samples:
         names, positions = sample.get("names", []), sample.get("positions", [])
@@ -124,6 +143,17 @@ def check_wheels_advance(samples, name):
         raise ValueError(f"{row}, expected |total change| >= {WHEEL_MIN_TOTAL_RAD} rad")
     if reversed_steps:
         raise ValueError(f"{row}, not monotonic: {len(reversed_steps)} steps against the motion, first {reversed_steps[0]}")
+    width = (end - settled_at) / WHEEL_WINDOWS
+    minimum = width * WHEEL_MIN_RAD_PER_SECOND
+    start = settled_at
+    for index in range(1, WHEEL_WINDOWS + 1):
+        stop = end if index == WHEEL_WINDOWS else settled_at + index * width
+        window = [value for sample, value in zip(samples, values) if start <= sample["stamp"] <= stop]
+        advance = sign * (window[-1] - window[0]) if window else 0.0
+        if advance < minimum:
+            raise ValueError(f"{name} window {start:.3f}..{stop:.3f} s advanced {advance:.6f} rad "
+                             f"over {len(window)} samples, expected >= {minimum:.6f} rad")
+        start = stop
     return row
 
 
