@@ -179,7 +179,7 @@ def test_job_uses_gpu_lib_and_tier_a_stream_bringup(run_job):
     producer = _one(lines, "docker exec ", "runheadless-host-config.sh")
     assert "fake-stream" in producer and "--exec" in producer and "min_scene.py" in producer
     viewer = _one(lines, "docker run -d ", _VIEWER)
-    assert "VIEWER_UI_MODE" not in viewer
+    assert " -e VIEWER_UI_MODE=stream-only " in viewer
     assert _value(viewer, "SIGNALING_SERVER=") == "localhost"
     signal, serve = _ports(lines)
     assert 0 < signal <= 65535 and 0 < serve <= 65535 and signal != serve
