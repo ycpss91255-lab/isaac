@@ -104,7 +104,7 @@ just docker build -t stream
 just run stream
 ```
 
-This launches Isaac Sim and the browser viewer supplied by `omniverse_web_viewer`. Open the address printed after `Viewer:` by `just run stream` in Chrome or Chromium. The default is <http://localhost:5173>. If port 5173 is busy, the printed address uses the port the viewer selected.
+Open the `Viewer:` URL printed by `just run stream` in Chrome or Chromium. By default it uses the host’s default-route IPv4 address and TCP port 5173. The browser client comes from [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). Stream commands on the host require `iproute2` and Python 3.11+ (or Python 3.10 with `tomli`).
 
 ## Example: official NVIDIA robot
 
@@ -144,7 +144,7 @@ cp setup.isaac_sample.toml setup.local.toml
 
 If `setup.local.toml` already exists, keep its image and project settings. Merge every `[[volumes]]` entry from the sample into the file. Base replaces the entire volume list when the local file defines `[[volumes]]`. Keep all repository mounts. If any are missing, `just run` prints `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` followed by the missing mounts. See [base#1669](https://github.com/ycpss91255-lab/base/issues/1669).
 
-Edit one line in `setup.local.toml`. On the model mount’s `source = "/path/to/models"` line, replace the quoted value with the absolute host path (no spaces) of the directory containing the USD and its `Payload/` directories. Mount this common parent once so relative references resolve. Keep the mount read-only. In `config/isaac/config.local.toml`, set `models.search_path` to the absolute directories inside the container, in search order. The sample mount is `/home/<user>/models`.
+Edit one line in `setup.local.toml`. On the model mount’s `source = "/path/to/models"` line, replace the quoted value with the absolute host path (no spaces) of the directory containing the USD and its `Payload/` directories. Mount this common parent once so relative references resolve. Keep the mount read-only. In `config/config.local.toml`, set `models.search_path` to the absolute directories inside the container, in search order. The sample mount is `/home/<user>/models`.
 
 Replace `my robot.usd` below with the model’s path relative to the mounted directory. If the host path changes later, edit the same source line, run `just docker setup apply`, and restart the session.
 
@@ -163,15 +163,23 @@ To suppress `Hub failed to launch` warnings, disable the optional OmniHub cache 
 
 ## Configuration
 
-The `gui`, `headless` and `stream` stages all read `config/isaac/config.toml`. Put only the keys you want to change in `config/isaac/config.local.toml`. For one run, use `just run scene robot.usd --config experiment.toml` or set `ISAAC_CONFIG=experiment.toml` in the driver’s environment. The selected file replaces the local layer. The command-line option takes precedence, and relative configuration paths start at the checkout root.
+Isaac and the viewer use the defaults in `config/config.toml`. Put any local changes in `config/config.local.toml`, which Git ignores. The six `stream.*` settings apply to the stream stage. The physics, model and Kit settings apply to gui, headless and stream.
+
+For one launch, use `just run stream --config lab.toml` or `just run scene robot.usd --config lab.toml`. The CLI takes priority over the shell’s `ISAAC_CONFIG=lab.toml`, followed by `ISAAC_CONFIG` in the `[environment]` table of `setup.local.toml` and then `setup.toml` (for example, `env_12 = "ISAAC_CONFIG=lab.toml"`). Base passes setup environment entries into the container. A selected file replaces `config/config.local.toml` and can override any subset of keys. Relative paths start at the checkout root. The loader prints the files it reads and exits on an invalid or missing selected file.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | Selects the physics engine at launch. Accepts `newton` or `physx`. |
 | `models.search_path` | `["models"]` | Scene YAML searches these directories in order. Relative entries start at the checkout root. Absolute entries refer to the container. |
 | `kit.extra_args` | `[]` | Kit receives each string as one argument, preserving spaces. |
+| `stream.public_ip` | `"auto"` | Address advertised to Kit and the viewer. `auto` selects the IPv4 address of the default-route interface at startup. An explicit IPv4 address or hostname also works. |
+| `stream.serve_port` | `5173` | Browser viewer HTTP (TCP). |
+| `stream.signal_port` | `49100` | WebRTC signaling (TCP). |
+| `stream.media_port` | `47998` | WebRTC media (UDP). |
+| `stream.ui` | `"ui"` | Use `ui` for the full interface or `scene` for the scene only. |
+| `stream.startup_timeout_s` | `60` | Positive integer seconds to wait for the viewer listener. |
 
-For each missing search directory, the loader writes `[config] warning: models.search_path entry <entry> does not exist` to stderr and continues.
+Run `just stream check` (or `just stream check --config lab.toml`) to inspect the LAN IP, settings, port holders and suggested free ports without writing a file. Ports accept integers from 1 to 65535. If a port is busy, stop the owning checkout with `just docker stop` or change the named key in your active override and retry. Isaac exits on a missing model search directory. Example Isaac override:
 
 ```toml
 [physics]
@@ -210,7 +218,7 @@ just test hosted
 
 The `docs-base-commands` CPU job checks the vendored base commands in a temporary Isaac clone, including setup edits, TUI cancellation and template creation.
 
-GPU CI runs `just run stream` and checks that the printed viewer URL returns HTTP 200 and the browser receives a non-black video frame. It launches the stream again with port 5173 occupied and checks that the fallback URL also returns HTTP 200. After each launch, it verifies that `just docker stop` removes the viewer and stream containers.
+GPU CI selects free ports, launches `just run stream --config` with a temporary override, checks HTTP 200 and a non-black video frame at the printed URL, and verifies cleanup with `just docker stop`.
 
 [Test suites and GPU checks](doc/test/TEST.md) · [User commands and CI coverage](doc/test/COMMANDS.md) · [Operations and driver reference](doc/operations.md)
 

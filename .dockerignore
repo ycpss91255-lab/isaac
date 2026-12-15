@@ -1,5 +1,5 @@
 config/host.yaml
-config/*/config.local.toml
+config/config.local.toml
 
 .env
 .env.bak

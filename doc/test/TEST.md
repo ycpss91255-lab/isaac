@@ -1,6 +1,6 @@
 # TEST.md
 
-**269 tests** total (bats). Hosted pytest collects **2137 tests**.
+**215 tests** total (bats). Hosted pytest collects **2143 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -19,10 +19,16 @@ The [user command table](COMMANDS.md) links each covered command to its CI workf
 | Key | Tests in `test_config.py` | Runtime coverage |
 | --- | --- | --- |
 | `physics.engine` | `test_physics_engine_accepts_supported_values`, `test_physics_engine_rejects_invalid_values` | `test_kit_launcher_executes_configured_argv` checks both engines at Kit launch. The GPU tests in `test_driver_joint_motion.py` and `test_gui_runtime.py::test_create_cube` check the active engine. |
-| `models.search_path` | `test_models_search_path_preserves_entries_and_resolves_roots`, `test_models_search_path_rejects_invalid_values`, `test_models_search_path_warns_for_missing_directory`, `test_models_search_path_reports_searched_roots_for_missing_model` | `test_scene_resolves_robot_usd_from_mount` resolves the robot USD from a scene YAML file. |
+| `models.search_path` | `test_models_search_path_preserves_entries_and_resolves_roots`, `test_models_search_path_rejects_invalid_values`, `test_models_search_path_rejects_missing_directory`, `test_models_search_path_reports_searched_roots_for_missing_model` | `test_scene_resolves_robot_usd_from_mount` resolves the robot USD from a scene YAML file. |
 | `kit.extra_args` | `test_kit_extra_args_preserves_tokens`, `test_kit_extra_args_rejects_invalid_values` | `test_kit_args_use_launch_config` checks token boundaries. `test_extra_arg_is_visible_in_carb_settings` and `test_marker_absent_with_empty_extra_args` check the resulting Kit settings. |
+| `stream.public_ip` | `test_public_ip` | Default-route IPv4, explicit IPv4 and hostnames reach Kit and the printed viewer URL. |
+| `stream.serve_port` | `test_stream_port[...-serve_port]` | Browser HTTP uses TCP. The hook checks the configured port against the listener log. |
+| `stream.signal_port` | `test_stream_port[...-signal_port]` | TCP conflict detection and Kit/viewer signaling arguments. |
+| `stream.media_port` | `test_stream_port[...-media_port]` | UDP conflict detection and Kit/viewer media arguments. |
+| `stream.ui` | `test_stream_ui` | `test_stream_ui.py` checks both picture modes at SimulationApp startup. |
+| `stream.startup_timeout_s` | `test_startup_timeout` | `test_viewer_timeout_reports_error` exercises the viewer readiness deadline. |
 
-For all three keys, `test_config.py` checks base and local layers, explicit overrides, missing files and keys, empty files, parser errors and the one-line-per-value CLI.
+`test_config.py` checks TOML types, ranges, malformed or duplicate keys, empty files, partial overrides, the optional `config/config.local.toml`, and selection by CLI, environment or setup. `test_stream_check.py` checks the port, protocol, holder and suggested replacement, including read-only operation. `test_run_stream_just.py` checks the host hook, viewer environment, readiness and foreground Kit launch.
 
 ## Tests by group (isaac#434)
 
@@ -32,11 +38,11 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 129 | 1670 | 57 | 1856 |
+| core | 129 | 1683 | 57 | 1869 |
 | gui | 0 | 26 | 2 | 28 |
-| stream | 127 | 140 | 0 | 267 |
+| stream | 73 | 129 | 0 | 202 |
 | headless | 13 | 48 | 0 | 61 |
-| docs | 0 | 253 | 0 | 253 |
+| docs | 0 | 257 | 0 | 257 |
 
 The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 48 wiring tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
 
@@ -295,103 +301,13 @@ The Isaac Sim 6.2.0.1 baseline has two scoped exceptions.
   `torch not installed`. The gate accepts those skips with that reason. An unexpected
   actuator skip fails the gate.
 
-## test/bats/smoke/host_yaml_spec.bats (22)
+## test/bats/smoke/runheadless_host_config_spec.bats (11)
 
-The shared host.yaml parser (`script/host_yaml.sh`) resolves `network.public_ip` (#104), `livestream.ports` (#231), and `livestream.ui` (#280).
+Dry-run the stream wrapper to inspect the Kit argument list. Cases cover the CLI and environment selectors, invalid overrides, both engines, WebRTC endpoint settings, picture mode and argument boundaries.
 
-| Test | Description |
-|------|-------------|
-| `host_yaml: clean quoted value` | A quoted IPv4 is returned verbatim. |
-| `host_yaml: strips a trailing inline comment (#104)` | `public_ip: "1.2.3.4"  # note` yields `1.2.3.4`, not the comment. |
-| `host_yaml: trims whitespace on an unquoted value` | Leading/trailing whitespace is removed. |
-| `host_yaml: accepts a hostname` | A single-quoted DNS hostname passes validation. |
-| `host_yaml: absent file -> empty, rc 0` | A missing file resolves to empty (localhost-only), no error. |
-| `host_yaml: key absent -> empty, no warning` | An empty `public_ip` outside `network` resolves to an empty value without a warning. |
-| `host_yaml: key present but empty -> empty value + warning (#104)` | Distinguishes "not configured" from "configured but unparseable" -- warns on stderr. |
-| `host_yaml: invalid value (metacharacters) -> rc 1 + error (#104)` | A value with illegal characters fails fast with an error instead of passing garbage to Kit / the viewer. |
-| `host_yaml: resolve_port reads a numeric livestream port` | `livestream.ports.signal` and `network.public_ip` resolve even when earlier sections contain the same keys. |
-| `host_yaml: resolve_port resolves each of signal/media/serve/api` | All four port keys resolve independently. |
-| `host_yaml: resolve_port strips a trailing inline comment` | An inline `# override` comment is stripped from the port value. |
-| `host_yaml: resolve_port absent key -> empty, rc 0, no warning` | A missing port key resolves to empty (omit => default), no warning. |
-| `host_yaml: resolve_port present-but-empty -> empty, rc 0 (omit => default)` | A present-but-blank key (e.g. `media:`) is treated as omitted, no warning. |
-| `host_yaml: resolve_port absent file -> empty, rc 0` | A missing file resolves every port to empty. |
-| `host_yaml: resolve_port non-numeric -> rc 1 + error` | A non-numeric port fails fast with an error. |
-| `host_yaml: resolve_port out-of-range -> rc 1 + error` | Both endpoints of 1..65535 are valid. Out-of-range values and leading zeros produce a port validation error. |
-| `host_yaml: resolve_stream_ui accepts scene and ui` | Reads both modes from a quoted YAML scalar with a trailing comment. |
-| `host_yaml: resolve_stream_ui returns empty for a missing file` | A missing host.yaml leaves the mode unspecified. |
-| `host_yaml: resolve_stream_ui ignores ui outside livestream` | An unrelated section can contain its own `ui` key. |
-| `host_yaml: resolve_stream_ui returns empty for a blank value` | A blank scalar leaves the mode unspecified. |
-| `host_yaml: resolve_stream_ui rejects unknown values and lists both modes` | An invalid scalar returns status 1 and lists the choices on stderr. |
-| `host_yaml: no physics engine resolver is exported` | The host configuration library only handles the stream handoff. |
+## test/bats/smoke/post_run_hook_spec.bats (14)
 
-## test/bats/smoke/runheadless_host_config_spec.bats (26)
-
-The runheadless wrapper reads ports and the stream picture from the caller environment or the post-run hook's env file. It reads `public_ip` from `/etc/host.yaml`. The tests use `RUNHEADLESS_DRYRUN=1` to inspect the Kit invocation and exported settings.
-
-| Test | Description |
-|------|-------------|
-| `runheadless: first token is the Kit launcher` | The emitted command line starts with `/isaac-sim/runheadless.sh`. |
-| `runheadless: ISAAC_CONFIG selects Newton despite the legacy handoff` | Newton and its extension reach Kit from the selected override. |
-| `runheadless: --config file selects PhysX and forwards only Kit arguments` | An override path with spaces is consumed before Kit starts. |
-| `runheadless: --config=file selects PhysX and forwards only Kit arguments` | The joined option preserves the remaining argument order. |
-| `runheadless: missing explicit override aborts before Kit` | The missing file path appears on stderr. |
-| `runheadless: a Kit-only override inherits the shipped Newton engine` | Omitting physics.engine keeps the base selection. |
-| `runheadless: invalid configured engine aborts before Kit` | The error identifies physics.engine. |
-| `runheadless: always emits -v + quitOnSessionEnded=false` | The two unconditional Kit args are always present. |
-| `runheadless: port env -> livestream port kit-args` | Signal and media use `primaryStream/signalPort` and `primaryStream/streamPort`. The API uses the HTTP transport port. The wrapper omits both legacy stream port arguments. |
-| `runheadless: no port env -> no port kit-args (default instance)` | With no port env, the port args are omitted (Kit defaults). |
-| `runheadless: ports env file -> livestream port kit-args (#234)` | The ports the post-run hook copied in as `/etc/isaac/livestream-ports.env` reach the signal / media / api Kit args on any launch path, including the manual `exec`. |
-| `runheadless: absent ports env file -> no port kit-args (#234)` | No env file leaves the port args omitted (Kit defaults), the pre-#231 behavior preserved exactly. |
-| `runheadless: caller env wins over the ports env file (#234)` | An `ISAAC_*_PORT` already set by the caller overrides the file; keys the caller did not set still come from it. |
-| `runheadless: ignores unrelated keys in the ports env file (#234)` | The wrapper accepts a signal port alongside an unrelated key and a comment. |
-| `runheadless: default, empty and scene stream picture -> hideUi=true` | An unset, empty, or `scene` value emits only `--/app/window/hideUi=true` for the UI setting. |
-| `runheadless: ui stream picture -> hideUi=false` | The `ui` value emits only `--/app/window/hideUi=false` for the UI setting. |
-| `runheadless: exports the stream picture from the env file` | Checks the exported value for both modes at dry-run exit. |
-| `runheadless: caller stream picture overrides an invalid file value` | A caller can choose either mode or explicitly select the default with an empty value. |
-| `runheadless: invalid stream picture in the file aborts startup` | An invalid file value fails with both valid modes on stderr. |
-| `runheadless: invalid caller stream picture aborts despite a valid file` | Validation applies to the caller's override. |
-| `runheadless: host.yaml public_ip -> primaryStream/publicIp` | A valid `public_ip` is appended as `--/exts/omni.kit.livestream.app/primaryStream/publicIp`. |
-| `runheadless: host.yaml public_ip never emits the legacy endpoint setting` | A configured address omits the legacy Kit argument. |
-| `runheadless: no host.yaml -> no public endpoint setting` | Absent host.yaml omits the public-endpoint arg (localhost-only). |
-| `runheadless: invalid public_ip -> rc 1 (shared parser rejects)` | Garbage in host.yaml fails fast via the shared `resolve_public_ip`. |
-| `runheadless: forwards extra args after the built kit-args` | Trailing `"$@"` (e.g. a scene USD) is appended after the constructed args. |
-| `runheadless: configured Kit arguments retain token boundaries` | A setting with embedded spaces reaches Kit as one argument. |
-
-## test/bats/smoke/post_run_hook_spec.bats (29)
-
-Post-run hook (`script/hooks/post/run.sh`, base #440): on `run.sh -t stream -d`, copies host.yaml into the Isaac container and starts the per-project `${USER_NAME}-${IMAGE_NAME}-owv<suffix>` web-viewer (#237, isaac#238). The WebRTC livestream ports are sourced from `host.yaml` (#231), not hardcoded. base v0.42.0 removed `--instance` / `INSTANCE_SUFFIX` (base#666); the viewer suffix is now derived from the resolved `PROJECT_NAME` (empty when it equals the default `${DOCKER_HUB_USER}-${IMAGE_NAME}` -> byte-identical to today's names, `-<remainder>` for any distinct project; owv#55). A distinct `PROJECT_NAME` is the internal isolation seam for CI/tooling (a distinct compose project + per-project viewer name, so a CI actor never reaps a co-hosted manual stack), not a return of user-facing same-repo multi-instance, which ADR-0019 removed as a feature. The hook copies configuration to the explicit `ISAAC_STREAM_CONTAINER` or looks up the running stream service by Compose project and service labels. Dry runs and empty lookup results use the legacy name. The tests use a Docker stub for container lookup, copies, and image selection.
-
-| Test | Description |
-|------|-------------|
-| `post-run: non-stream target is a no-op` | A non-`stream` target produces no actions. |
-| `post-run: stream without -d is a no-op` | The stream stage without `-d/--detach` produces no actions. |
-| `post-run: stream + -d is a no-op with ISAAC_SKIP_STREAM_POST_RUN=1` | The hook exits 0 with empty stdout and stderr. |
-| `post-run: stream + -d starts the viewer with stream-only UI mode` | Viewer `docker run` carries `VIEWER_UI_MODE=stream-only`; negative guards that `usd-viewer` and the dropped `VIEWER_AUTO_LAUNCH` flag never appear (#123). |
-| `post-run: omitted ports fall back to viewer defaults 49100/5173 (#231)` | With no host.yaml, the viewer gets `SIGNALING_PORT=49100` + `SERVE_PORT=5173`, no `MEDIA_PORT` (negotiated), and no per-instance `--env-file` (ADR-0019) -- today's exact behavior. |
-| `post-run: viewer signal/serve ports sourced from host.yaml (#231)` | `livestream.ports.signal`/`serve` flow to the viewer as `SIGNALING_PORT`/`SERVE_PORT`; the old literal 49100/5173 no longer appear. |
-| `post-run: media port omitted -> no MEDIA_PORT on the viewer (#231)` | Omitting `media` passes no `MEDIA_PORT` -- the viewer negotiates via SDP. |
-| `post-run: media port set -> MEDIA_PORT wired to the viewer (#231, PRD:94)` | A set `media` port is passed as `-e MEDIA_PORT`, closing the un-wired media link. |
-| `post-run: isaac ports are copied into the Isaac container as an env file (#231)` | Set `ISAAC_*_PORT` are `docker cp`'d to `/etc/isaac/livestream-ports.env` for the later runheadless exec to source. |
-| `post-run: omitted ports and stream picture skip the env file copy` | Omitting both settings preserves the Kit defaults. |
-| `post-run: a stream picture alone triggers the env file handoff` | Checks the dry-run copy destination and the captured `ISAAC_STREAM_UI=ui` line. |
-| `post-run: invalid stream picture aborts before env handoff or viewer startup` | An invalid picture fails even when the signal port is valid. |
-| `post-run: invalid livestream port aborts with rc 1 (#231)` | A non-numeric / out-of-range port fails the hook via the shared resolver. |
-| `post-run: viewer container name derives from IMAGE_NAME (per-stack)` | The viewer name is `${USER_NAME}-${IMAGE_NAME}-owv<suffix>` (here, default project, `alice-isaac-owv`): `docker rm -f alice-isaac-owv` precedes `docker run --name alice-isaac-owv` (idempotent); the default project carries an empty suffix, while a distinct `PROJECT_NAME` appends `-<remainder>` (see the distinct-PROJECT_NAME test below, isaac#238/owv#55); two isolated stacks no longer collide (#237). |
-| `post-run: a distinct PROJECT_NAME suffixes the viewer and selects its Compose stream container` | With project `alice-isaac-demo`, the viewer is `alice-isaac-owv-demo` and the hook copies to `alice-isaac-demo-stream-1`. The dry run shows the legacy copy target. |
-| `post-run: ISAAC_STREAM_CONTAINER retargets the Isaac cp (per-run smoke name, isaac#291)` | An explicit container name bypasses discovery and receives both `/etc/host.yaml` and `/etc/isaac/livestream-ports.env`. |
-| `post-run: host.yaml present is copied into the default Isaac container` | An empty Compose lookup falls back to `${USER_NAME}-${IMAGE_NAME}-stream:/etc/host.yaml`. |
-| `post-run: invalid host.yaml aborts with rc 1` | Garbage in host.yaml fails the hook (validated on the host first). |
-| `post-run: identity is read from .env.generated, not .env (base A2 model)` | With only `.env.generated`, the hook targets `alice-isaac-stream` and runs the pinned published viewer image. |
-| `post-run: .env overlays .env.generated identity (user override wins)` | `.env` (sourced second) overrides `.env.generated`: a `USER_NAME=bob` overlay yields `bob-isaac-stream`. |
-| `post-run: dry-run plans the pinned published viewer image (#121, #284)` | The plan shows a pull and a run of the pinned 0.3.0 image. |
-| `post-run: the copied env file contains the configured stream picture and ports` | Captures the copy payload and checks the scene mode and signal port together. |
-| `post-run: physics_engine is omitted from the stream handoff` | Only stream settings are copied into the environment handoff. |
-| `post-run: an obsolete physics_engine value does not prevent startup` | A host file with a legacy engine value can still start the viewer. |
-| `post-run: a missing viewer image is pulled before it runs (#284)` | A failed image inspection triggers a pull before the viewer starts. |
-| `post-run: a locally present viewer image runs without a pull (#284)` | A successful inspection lets the viewer start directly from the cached image. |
-| `post-run: OWV_IMAGE overrides the image inspected, pulled and run (#284)` | All three operations use the image selected by `OWV_IMAGE`. |
-| `post-run: the viewer carries the Compose project label so a job reap filter selects it (isaac#812)` | The dry-run `docker run` for the viewer carries `--label com.docker.compose.project=alice-isaac` (the default project), so a `label=com.docker.compose.project=<project>` reap filter lists it. |
-| `post-run: a distinct PROJECT_NAME is the viewer's Compose project label (isaac#812)` | With `PROJECT_NAME=isaac-smoke-7-1` the viewer carries that project label. |
+Exercise detached stream startup with a Docker stand-in. The hook forwards the advertised host and ports in the viewer environment, uses the checkout's container name and project label, loads setup overrides, and rejects legacy YAML. Image inspection and pull behavior remain covered.
 
 ## test/bats/smoke/post_stop_hook_spec.bats (2)
 
@@ -422,17 +338,18 @@ Behavioral guard for the headless boot check (`script/ci/headless_smoke.sh`, isa
 | `headless smoke job: force GPU locally, apply, build headless, smoke under a per-run project -- in order` | job script order and per-run `SMOKE_PROJECT`. |
 | `headless smoke job: a failing smoke fails the job` | job exit status follows the smoke. |
 
-## test/bats/smoke/stream_smoke_isolation_spec.bats (23)
+## test/bats/smoke/stream_smoke_isolation_spec.bats (21)
 
 Behavioral guard for `script/ci/stream_smoke.sh` compose-project isolation (the remaining axis of `ycpss91255-lab/omniverse_web_viewer#55`). The nightly Tier A GPU smoke used to bring its stack up in the DEFAULT project and tear it down by name with `docker rm -f "${USER}-${IMAGE}-stream" owv` -- the exact name a manually-run DEFAULT stack uses, plus the stale pre-isaac#238 literal `owv` (which matched nothing, leaving the real viewer on the serve port). base v0.42.0 removed `--instance` (base#666); the smoke now pins a distinct `PROJECT_NAME` (default `<derived>-smoke`, overridable via `SMOKE_PROJECT`) in `.env.generated`, brings the stack up with a plain `run.sh -t stream -d`, resolves its stream container BY PROJECT (`docker compose -p <proj> ps -q stream`), and tears down project-scoped (`docker compose -p <proj> down`) plus the isaac-owned per-project viewer. The spec runs the real driver against a stub `run.sh` + stub `docker` (both record argv) -- behavioral, hermetic (no docker, no GPU). The driver is baked into `/smoke_test/` next to this spec by the devel-test stage.
 
 | Test | Description |
 |------|-------------|
+| `stream_smoke: passes the selected config to Kit and checks its signal and media ports` | The host probe and container launch use the same chosen file. |
 | `stream_smoke: brings the stack up under a distinct PROJECT_NAME, no --instance (owv#55)` | With `SMOKE_PROJECT=alice-isaac-demo`, the recorded `run.sh` argv carries `-t stream -d` with NO `--instance` (base#666), and the distinct project is written into `.env.generated` -- the bring-up is placed in a non-default compose project, never the default project a manual stream stack lives in. |
 | `stream_smoke: resolves the stream container BY PROJECT, not by a global name (owv#55)` | The recorded `docker` argv carries `compose -p alice-isaac-demo ... ps -q stream` -- the container id is resolved via the project's own compose ps, so a co-hosted stack's identically-named container is never addressed. |
 | `stream_smoke: teardown is project-scoped + the per-project viewer, not the bare name or literal owv (owv#55, isaac#238)` | Teardown runs `docker compose -p alice-isaac-demo ... down` plus `docker rm -f alice-isaac-owv-demo`; effective guards (`run ...; [ status -ne 0 ]`) that neither the bare default-project `alice-isaac-stream` nor the stale literal `owv` is ever a `docker rm -f` target. |
 | `stream_smoke: project defaults to '<derived>-smoke' when SMOKE_PROJECT is unset (owv#55)` | With the override unset, the dedicated default project is `<derived>-smoke` (`alice-isaac-smoke`): it is written into `.env.generated`, teardown targets `compose -p alice-isaac-smoke ... down` + `alice-isaac-owv-smoke`, so a bare manual `run.sh -t stream -d` (project `alice-isaac`) never collides with the nightly smoke. |
-| `stream_smoke: the stream container gets a per-run name, the hook is told, compose.yaml is restored (isaac#291)` | base v0.42.0 emits a fixed `container_name: ${USER_NAME}-isaac-stream` that ignores `PROJECT_NAME`. During the run, `run.sh` sees the stream service renamed to `${USER_NAME}-isaac-stream-isaac-smoke-7-1` (other services untouched) and `ISAAC_STREAM_CONTAINER=alice-isaac-stream-isaac-smoke-7-1` for the post-run hook; afterwards the derived `compose.yaml` is byte-identical to what setup generated. |
+| `stream_smoke: the stream container gets a per-run name, compose.yaml is restored (isaac#291)` | base v0.42.0 emits a fixed `container_name: ${USER_NAME}-isaac-stream` that ignores `PROJECT_NAME`. During the run, `run.sh` sees the stream service renamed to `${USER_NAME}-isaac-stream-isaac-smoke-7-1` (other services untouched) and `ISAAC_STREAM_CONTAINER=alice-isaac-stream-isaac-smoke-7-1` for the post-run hook; afterwards the derived `compose.yaml` is byte-identical to what setup generated. |
 | `stream_smoke: teardown activates every profile so the profiled stream service is removed (isaac#291)` | Every project `down` runs with `COMPOSE_PROFILES='*'`; without it `compose down` skips the `profiles: [stream]` service and leaked the stream container + its Kit on every run. |
 | `stream_smoke: reaps only OTHER projects under SMOKE_REAP_PROJECT_PREFIX, never a developer stack (isaac#291)` | With prefix `isaac-smoke-` and run project `isaac-smoke-9-1`, the leftover `isaac-smoke-8-1` project, its `alice-isaac-owv-isaac-smoke-8-1` viewer and `isaac-smoke-8-1-client-browser` are removed; the developer project `alice-isaac`, a foreign `isaac-perf`, this run's own project, `alice-isaac-stream` and `alice-isaac-owv` are never sweep targets. |
 | `stream_smoke: no stale-project sweep unless SMOKE_REAP_PROJECT_PREFIX owns the run (isaac#291)` | Unset prefix (local runs) -> no project listing at all; a prefix that does not cover this run's own project is not trusted either. |
@@ -446,9 +363,6 @@ Behavioral guard for `script/ci/stream_smoke.sh` compose-project isolation (the 
 | `stream_smoke: skipping preflight reaches bring-up with a busy signal port (isaac#497)` | With `SMOKE_SKIP_PORT_PREFLIGHT=1`, the same signal-port conflict allows `run.sh` to run. |
 | `stream_smoke: reports load at startup and elapsed time and load at readiness (isaac#497)` | Checks the three load averages before bring-up and again when Kit is ready, along with elapsed seconds. |
 | `stream_smoke: ready timeout reports load, marker progress and port holders (isaac#497)` | A live container logs only the first ready marker. The timeout diagnostic includes the wait duration, load, both markers and both ports' holders. |
-| `stream_smoke: passes custom signal and media ports to Kit (isaac#563)` | The Kit launch passes the exported ports 49200 and 47999 as Docker exec environment options. |
-| `stream_smoke: passes default signal and media ports to Kit (isaac#563)` | With both variables unset and no host.yaml, the launch passes 49100 and 47998. |
-| `stream_smoke: host.yaml overrides the environment signal port passed to Kit (isaac#563)` | With signal port 49291 in host.yaml and 49200 in the environment, the launch passes 49291. |
 | `stream_smoke: client viewer and browser carry the smoke project label so the job reap filter selects them (isaac#812)` | The default client viewer and browser `docker run` both carry `--label com.docker.compose.project=<smoke project>`. |
 | `stream_smoke: reaps a still-running viewer whose project has no running service container, keeps one whose project is alive (isaac#812)` | A running viewer or client container of another smoke project is removed when that project has no running Compose service container, and kept when it has one. |
 
@@ -655,7 +569,7 @@ Bats and hosted pytest parse job-level `uses` values with the same YAML reader. 
 
 ## test/bats/smoke/setup_apply_no_warn_spec.bats (2)
 
-Sources base `_report_config_components` with stubbed loggers (no Docker needed). One spec runs it on the committed `config/` and asserts no `config_files_unprovisioned` WARN, the other on a temporary tree with a regular file directly under `config/` and asserts the WARN still fires, so the first spec cannot pass vacuously (isaac#776). The remaining empty-restart WARN is base#2137/#2148.
+Exercises the base reporter with the two allowed root TOMLs excluded until base#3030 ships. A synthetic checkout containing both allowed files must warn about both `config/host.yaml.example` and `config/extra.toml` when they are added (isaac#776).
 
 ## test/bats/smoke/run_bats_spec.bats (8)
 
@@ -746,9 +660,9 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_bucket_watchdog.py` | 5 | `core`. Checks runner argument forwarding, captured case output, process-group termination at the case timeout, nonzero exits and conflicting stream options. |
 | `test_headless_readme_observer.py` | 6 | `core`. Verifies default and mounted playback, the mounted RGB camera and sample count, and scene shutdown on success or timeout. |
 | `test_official_report_checks.py` | 13 | `core`. Checks JUnit case totals, failure, error and skip counts, allowed actuator skips, and required RTX regression results in Kit reports. |
-| `test_stream_viewer_url.py` | 5 | `core`. Checks the default port probe, a viewer URL written across two log reads, a port taken during launch, and invalid fallback URLs. |
+| `test_stream_viewer_url.py` | 3 | Checks complete log lines, HTTP URLs and the configured viewer port. |
 | `test_tui_drive.py` | 4 | `core`. Uses a controlling terminal to check menu cancellation, exit status before the menu appears, and timeout handling. |
-| `test_visual_e2e_helpers.py` | 9 | `core`. Checks TCP and UDP availability, repeatable port selection, explicit reservations, invalid or occupied ports, and exhausted candidates. Rejects truncated RGBA frames. |
+| `test_visual_e2e_helpers.py` | 5 | Checks deterministic free-port selection, TCP/UDP probes, exhausted candidates and video frame validation. |
 | `test_visual_e2e_scene.py` | 1 | `core`. Builds the visual acceptance scene on an in-memory USD stage and checks its geometry, bound colors, lighting, active camera and readiness message. |
 | `test_coverage_badge.py` | 7 | `core`. Asserts `framework/pyproject.toml` keeps `include_namespace_packages = true` so untested scripts in directories without `__init__.py` (such as `script/ci/visual_e2e/`) count at 0%. Verifies the visible release version and measured percentage against a pytest-cov report, and rejects GPU and group-only badge runs. Checks the badge color at the 90% boundary before rounding. Runs coverage on a temporary tree and checks that an untested file in a nested directory without `__init__.py` appears at 0%. |
 | `test_readme_container_permissions.py` | 4 | `docs`. Checks that each operations guide explains the local privilege override in its container permissions section (isaac#549). |
@@ -768,8 +682,8 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_check_stale_naming.py` | 16 | `core`. Checks name boundaries, scoped exceptions and file/line diagnostics, including retired names in checkout identity and archived ADR redirects. Also covers working-tree scans, unavailable Git metadata and CI integration. |
 | `test_cli_help.py` | 9 | `core`. Each Python CLI prints its command description and exits successfully under `python -OO`. |
 | `test_check_forbidden_names.py` | 13 | `core`. Checks case-insensitive matches, redaction in filenames and matched lines, tracked-file scope, the skip reason when the secret is unavailable, Git errors, and the current checkout. Checks the workflow secret bindings for the standalone scan and hosted core tests (isaac#487). Checks that a dot in a configured name matches literally. |
-| `test_import_safety.py` | 16 | Imports the package and every module discovered by `pkgutil.iter_modules`, checks for leaked `omni`, `pxr` and `isaacsim` modules, and checks that the scene and sensor modules are included. |
-| `test_no_module_top_isaac_import.py` | 20 | Checks package sources for Isaac imports executed at module load. Regression cases cover try/except, nested control flow, class bodies and function-local imports. The deprecated LiDAR API check scans only `framework/`. |
+| `test_import_safety.py` | 17 | Imports the package and every module discovered by `pkgutil.iter_modules`, checks for leaked `omni`, `pxr` and `isaacsim` modules, and checks that the scene and sensor modules are included. |
+| `test_no_module_top_isaac_import.py` | 21 | Checks package sources for Isaac imports executed at module load. Regression cases cover try/except, nested control flow, class bodies and function-local imports. The deprecated LiDAR API check scans only `framework/`. |
 | `test_output_mode_warmup.py` | 11 | Exercises the first Jetbot RGB callback before, at, and after its deadline. Covers a cold renderer, a renderer that produces color without a callback, and a callback delivered before the drawable event or before a slow update returns (#636, #651). |
 | `test_output_hub_warmup.py` | 3 | Checks early completion, sources arriving after 900 fast renders, and missing sources at the wall-clock deadline (#609). |
 | `test_output_hub.py` | 31 | Fake sources exercise callback delivery for RGB, depth, joint state, IMU and both lidars (isaac#365, isaac#88). The float32 depth frame preserves both `+inf` and a finite input value (isaac#608). Lidar callbacks receive C-contiguous float32 `(N,3)` points or paired float32 `(N,)` ranges and angles. Tests cover filtered registration with a list or one-shot iterator, idle readers, unregistering, a shared copy for multiple consumers, skipped `None` readings, and `ValueError` for unknown kinds or malformed data, including non-finite lidar values. |
@@ -780,10 +694,11 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_output.py` | 8 | Checks spec defaults, keyword-only sensor arguments, Python reader creation, callback delivery and unregistration. With `ISAAC_OUTPUT_MODE` unset or set to `ros` or `both`, checks the output type and calls the same registered reader. Checks the absence of the mode resolver module and the `mode` and `environ` parameters. |
 | `test_no_custom_exceptions.py` | 7 | Checks the public sensor error base, removal of five unused exports, and references to the removed classes in framework and test sources (isaac#593). |
 | `test_removed_modules.py` | 4 | Checks that both retired devkit helpers have no source file and cannot be found by Python’s import machinery (isaac#593). |
-| `test_no_ros_import_in_devkit.py` | 30 | 逐檔檢查原始碼（含註解與 docstring）沒有 `rclpy` 或 `isaacsim.ros2`。在新的 Python 程序中匯入整個套件及所有子模組，逐次確認未載入 ROS 模組。另檢查預設 Kit 擴充套件、已移除的兩個模組及三個公開名稱。 |
+| `test_no_ros_import_in_devkit.py` | 31 | 逐檔檢查原始碼（含註解與 docstring）沒有 `rclpy` 或 `isaacsim.ros2`。在新的 Python 程序中匯入整個套件及所有子模組，逐次確認未載入 ROS 模組。另檢查預設 Kit 擴充套件、已移除的兩個模組及三個公開名稱。 |
 | `test_default_driver.py` | 10 | Checks the required USD path, relative and package path resolution, verbatim HTTPS and Omniverse URLs, inherited stage and lifecycle hooks, playback with a fake Kit, and Kit-free imports of the driver and launcher. |
 | `test_run_scene_just.py` | 8 | Checks the subcommand listing for `just run`, scene recipe registration, argument forwarding for paths containing spaces and scene shutdown on interruption. |
-| `test_run_stream_just.py` | 4 | Runs `just run stream` with a Docker stub. Checks delayed viewer readiness, the default and fallback ports, a configured public host and foreground startup after a viewer URL timeout. |
+| `test_stream_check.py` | 10 | Checks protocol-specific conflicts, container and process ownership, free-port suggestions and route detection. |
+| `test_run_stream_just.py` | 6 | Checks configured viewer URLs, readiness deadlines, setup and CLI selection, and failure on a switched listener port. |
 | `test_run_scene.py` | 21 | Checks custom driver discovery, USD precedence, CLI dispatch and the Python script entry point. Covers remote USD URLs with the default driver, custom driver fallback, output selection, and YAML robot and object models. |
 | `test_scene_outputs.py` | 7 | `core`. Checks joint-state and camera JSON output, the latest frame after a burst, the waiting status on the next idle sample, missing sensor reports and invalid output selections. |
 | `test_sensor_removal.py` | 5 | Checks the scene YAML migration error, retired framework modules and active references. Scans YAML files and YAML examples throughout `config/` for the retired top-level `sensor` field (#612). |
@@ -792,7 +707,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_scene_builder.py` | 104 | Checks YAML loading and validation, model path resolution (including `models.search_path` and `package://`), instance expansion, and rejection of sensor settings in scene, robot and object entries. A temporary scene YAML is loaded and its robot spawn spec is checked against the USD under the model mount. Both `load_scene` and `to_spawn_specs` reject an enabled ground without a USD path (#592). Ground specs resolve the USD against `models.search_path` and report the searched roots when the file is missing. A ground `usd_path` with a URL scheme such as `https://` or `omniverse://` is passed to the spawn unchanged, while `package://` is still resolved (#798). The pure `to_spawn_specs` adapter checks ordered ground, light, robot and prop specs, scalar-first orientation, mobility, structural variants, and JSON serialization. The YAML `variant` must be a mapping with string set names and selections. Missing USD variant sets and selections raise errors that identify the YAML key, prim path and available choices (#650). Before resolving models, scene loading rejects material fields at the top level, in `robot`, `environment`, and `environment.light`, in object entries, and in spawn overrides (#567). It also checks the override allowlist and rejects five physics keys across robot, prop, light and ground settings, with an error directing authors to configure physics in the model. |
 | `test_sensor_dispatch.py` | 31 | `core` (isaac#610). In-memory USD stages exercise all five sensor types and their official APIs, depth RenderProduct targets across the stage, authored schema list operations, lidar emitter elevations, and errors for indeterminate lidars. Three cases cover depth cameras in referenced robots and in loaded and unloaded payloads. Also checks RTX extension enablement, host import safety, ambiguous multi-target depth products, and both hosted installs of `usd-core`. |
 | `test_no_urdf_import.py` | 4 | Enforces the USD-only boundary and verifies that the USD helpers remain importable. |
-| `test_isaac_driver.py` | 112 | Checks that the config-only API enables WebRTC for modes 1 and 2, honors both UI settings and passes the public endpoint. Checks that no code imports the former driver shim (#645). Checks the full streaming experience in both streaming modes, the default and explicit UI settings, and rejection of an invalid picture before Kit starts. Also checks that the physics engine arguments precede `kit.extra_args`, that the TOML override selects Newton, and that a Kit fallback or an invalid engine stops the run before the lifecycle starts. Also covers both livestream helpers, including a launch config without `disable_viewport_updates` (exactly `{"headless": True}` outside streaming, plus `hide_ui` in streaming), USD resolution against the repository root and verbatim remote URLs (a custom driver passes the same string to the stage API and the I/O plugin), boot extension ordering, Kit-free construction, and the absence of a `SCENE` class attribute. Endpoint tests cover shell resolver parity, missing or empty configuration, invalid values, disabled streaming, and overrides from `PUBLIC_IP` and explicit Kit arguments under either endpoint name. A fake `SimulationApp` records headless mode, streaming experience, and the boot arguments followed by whitespace-split `ISAAC_KIT_EXTRA_ARGS` in `extra_args`, including the injected endpoint. The tests check caller `sys.argv` during and after construction, invalid livestream rejection before startup, signal registration and lifecycle order, traceback output before close, and `ISAAC_IO_PLUGIN` invocation and error handling before timeline play. In-memory stages verify that the driver sets a missing `timeCodesPerSecond` in the session layer and synchronizes the Kit timeline before play. An authored rate is preserved, with a ratio logged only for a mismatch (#768). `TestPlayTimeline` checks implementation-first warm start, package fallback, and the warning when neither manager exposes `enable_default_callbacks`. It verifies the three 60 Hz pacing settings, timeline looping and end time, then `app_utils.play()` followed by one `app_utils.update_app(steps=10)` call. Direct `SimulationApp.update()` calls fail the test. Clean exit and SIGTERM close Kit with code 0 and no traceback. A failure in `setup()` or `main()` flushes the traceback before `close(exit_code=1)`. An engine mismatch also closes Kit with code 1 before the stage opens. `TestOpenStage` covers the official stage API, both readiness conditions, timeouts, and open errors. |
+| `test_isaac_driver.py` | 68 | Checks Kit startup, physics selection, model paths, stream-stage experience and arguments, timeline synchronization, lifecycle order, I/O plugins and shutdown. |
 | `test_prim_summary.py` | 3 | Checks the `PrimSummary` fields, link and joint classification from USD prim records, and empty-stage handling. |
 | `test_example_directory.py` | 1 | Checks that the repository root has no `example` directory. |
 | `test_dockerfile_entrypoint_orchestrator.py` | 7 | Runs the base orchestrator with a downstream hook that sources the repo bringup. Verifies logging order, hook exports reaching the watchdog and workload, an argument containing spaces, and the workload exit code. Also checks the bringup shebang, separation of base helpers and devel image wiring (isaac#249). |
@@ -807,15 +722,15 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_release_stream_evidence_wiring.py` | 13 | `core`. Checks release step order, token permissions and artifact upload. Removing the verification step breaks the wiring assertion. A GitHub CLI stub exercises full and formal downloads, a release-only re-run whose artifact attests an earlier attempt in both lanes (full and formal pin only SHA and run ID, and a wrong SHA or run ID still blocks), missing RC validation, bad evidence and an invalid lane. |
 | `test_release_gate.py` | 33 | `core`. Offline tag-push fixtures exercise scope selection and publication eligibility and follow the cold-cache input through all direct and nested GPU calls. The gate CLI receives `EVENT_NAME=push` (isaac#858) and requires successful results from every job on a full release, including exclusive GPU timing, stream visual E2E (#673) and the headless hosted tests (#716). |
 | `test_release_gate_structure.py` | 166 | `core` (isaac#861). Parses `main.yaml` with a YAML parser and runs `script/ci/check_release_gates.py`: `release` must need `gate`, require `needs.gate.result == 'success'`, and carry no `continue-on-error` or `always()`; `gate` must need every other job (each of the 15 GPU jobs, including `core-gpu-perf`) and run `gate_result.py` as a single unconditional command (no extra lines, `||`, `;`, shell override or `exit`) with `NEEDS_JSON` and `EVENT_NAME` forwarded. The gate must be a top-level `&&` factor of `release.if` (`|| true`, `|| failure()`, negation and parenthesised alternatives all fail), and no upstream job may use `continue-on-error` or a job-level `failure()` condition. Each mutated workflow copy (dependency removed, bypass added) must fail the check, and the CLI exits 1 on a mutated file. |
-| `test_physics_engine.py` | 18 | `core`. Parses the loopback-only host sample and checks the default engine, Kit arguments for `physx` and `newton`, isolation from legacy sources, invalid choices, and active engine verification at startup. |
+| `test_physics_engine.py` | 15 | Checks startup engine selection, active-engine verification, and preservation of Kit argument boundaries. |
 | `test_host_config_docs.py` | 12 | `docs`. Parses the YAML examples in each localized operations guide and checks the runtime TOML keys, UI override and all four port settings. Each guide also shows how to opt in to telemetry in the setup configuration. |
-| `test_stream_ui.py` | 17 | `stream`. Covers both picture modes, caller precedence, host-file fallback and invalid settings. Launches the smoke script against a Kit stand-in to check the picture selection, advertised endpoint and browser URL for default and per-host settings. |
+| `test_stream_ui.py` | 4 | Checks picture mode and the advertised endpoint used by the standalone stream driver. |
 | `test_verify_stream_evidence.py` | 34 | `stream`. Verifies the real GPU frame and result, run identity, WebRTC sample selection, PNG decoding and verdict thresholds. Covers missing, malformed and black evidence, a lit frame without red and a HUD-only frame (both fine for idle mode, rejected for release), and CLI error reporting. An unpinned attempt accepts any valid attested attempt but still pins SHA and run ID, and the GPU job must not set `VISUAL_E2E_REQUIRE_RED`, which the verifier assumes. |
-| `test_stream_visual_job.py` | 16 | Checks that a preflight failure preserves this attempt’s attestation, that stale output from an earlier attempt is cleared before it is written, and that the real attestation passes the verifier. Checks that port selection and the viewer HTTP readiness probe run in the host network namespace. Verifies that the producer receives the viewer's signal and media ports through the wrapper environment and that the E2E script omits direct Kit port arguments. Also covers per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
+| `test_stream_visual_job.py` | 14 | Checks that a preflight failure preserves this attempt’s attestation, that stale output from an earlier attempt is cleared before it is written, and that the real attestation passes the verifier. Checks that port selection and the viewer HTTP readiness probe run in the host network namespace. Verifies that the producer receives the viewer's signal and media ports through the wrapper environment and that the E2E script omits direct Kit port arguments. Also covers per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
 | `test_stream_visual_scene.py` | 3 | Kit startup, known scene content and recovery after a stage replacement. |
 | `test_stream_visual_probe.py` | 11 | Browser frame sampling, Chromium flags, session and timeout limits, Tier B alignment, and failure diagnostics. |
 | `test_stream_visual_verdict.py` | 25 | Checks pixel statistics, red-cube thresholds and WebRTC requirements. The README idle-stage probe accepts a clean-host HUD-only frame or a warm-host grid frame at mean luma ≥ 0.2, peak luma ≥ 32 and bright fraction ≥ 0.005. The HUD-only frame fails when red is required. All-black frames and uniform grey frames below the peak threshold fail even without the red requirement. |
-| `test_stream_readme_acceptance.py` | 25 | `stream` (isaac#830). Checks CI scope, release gating and evidence upload for `stream-readme-acceptance`. The driver sets `deploy.gpu_mode` to `force` locally before applying setup. Stubbed README launches verify HTTP 200 at the advertised viewer URL, a non-black video frame, and project cleanup. The Playwright shell runs the mounted probe through a Node stub, and a probe error fails acceptance. A session that dies as HTTP 200 is returned fails acceptance before Playwright starts. A session that dies during a successful probe fails at the start of `stop_session`. In both cases the exit trap stops the project. When the host already holds 5173, both launches must use alternate ports and the driver skips listener creation and removal. If 5173 was free before launch and the viewer advertises another port, the driver accepts it and skips the listener only if a fresh probe finds 5173 busy. When the first viewer uses 5173, the driver reserves it for the fallback check and removes its listener afterward. |
+| `test_stream_readme_acceptance.py` | 17 | Checks GPU workflow gating, free-port overrides, printed URLs, HTTP 200, browser video frames, session liveness and project cleanup. |
 | `test_stream_visual_wiring.py` | 5 | 驗證 stream 組觸發條件、GPU 工作流程、每次執行的產物上傳、必要檢查，以及容器清理篩選器只命中同一次執行與嘗試的容器。 |
 | `test_main_workflow_scope.py` | 48 | `core`. Structure of `main.yaml` after the split (isaac#434): exact job set; no `paths:` filter on any trigger and no `schedule`; PR / main / tag / dispatch triggers; `gate` needs every other job and runs `always()` and passes `toJSON(needs)` and the event name to `gate_result.py`; the ten job outputs forward their matching scope-step values; each scoped job needs `changes` and checks its own flag; `docs-unit` checks the docs flag; all six core GPU jobs need `core-unit` (isaac#626); `stream-smoke` (stream group, isaac#434 PR3) calls `./.github/workflows/ci-stream-smoke.yaml` and needs `stream-unit`; `core-build` receives `stages` and `BATS_SKIP_GROUPS`; `release` waits for `gate`. The merge queue requests checks (isaac#453). All 15 GPU callers carry the PR and merge queue guard, and hosted jobs follow their scope flags (isaac#858). |
 | `test_official_nativepython.py` | 16 | `core`. Scoped and manual GPU workflow, PR and merge queue exclusion (isaac#858), required CI gate, artifact upload, Docker network and mounts, the complete NVIDIA bucket, and failure propagation for JUnit, both examples and the driver launch probe (#437). Checks the step timeout and verifies that a timed-out case and its children are killed while the next case completes. Pins the 1500 s watchdog default in code and the test guide. Observes case output before allowing the case to exit and checks that both success and failure reach the runner (#558). |
@@ -841,13 +756,13 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_no_ros_isaaclab_residue.py` | 8 | `docs` (#475, #576). Checks that the convergence PRD draft is absent and scans tracked text files for its filename stem, excluding the changelog and this test inventory. Checks that the retired Action Graph guide is absent and scans active repository text files for references to it. Checks the no-ROS integration README for ROS and Isaac Lab terms, the image smoke test for the ROS extension, and both UID matrix files for the Lab path variable. |
 | `test_readme_multi_instance.py` | 32 | `docs`. Eight checks per language (isaac#289, isaac#754) cover slug naming and lookup in the first-launch guide, the guard remedy and isolation alias in both guides, the link between the guides, the ADR-0019 link and the removal of historical migration and multi-instance notes, per-instance cache and project guidance, headless ports, and the absence of personal identifiers. |
 | `test_no_ai_attribution.py` | 30 | PR commit checks (isaac#413, isaac#414). Clean commits, ordinary mentions, and human co-author names containing Claude pass. Model names and versions, anthropic.com co-author, author, or committer addresses, generation notices (including Markdown links), and session trailers flag the offending commit SHAs. Coverage includes indentation, mixed case, and versions written without a space (`Claude Sonnet4.5`, `Claude Opus4`, and `Claude-3`). With a stubbed git log, an empty range succeeds and an invalid range reports an error with exit code 2. Omitting both the range and `--stdin` is a usage error. |
-| `test_model_mount_docs.py` | 4 | `docs`. Checks that the model mount section of each README identifies the sample config, its volume entries, `config/isaac/config.local.toml`, `models.search_path` and the scene command. |
+| `test_model_mount_docs.py` | 8 | `docs`. Checks that the model mount section of each README identifies the sample config, its volume entries, `config/config.local.toml`, `models.search_path` and the scene command. |
 | `test_no_private_repo_links.py` | 2 | `docs`. Scans tracked files for links to repositories under the organization and fails on any repository other than isaac, isaac_ros_io and base (including its former name). A second case hashes every word in tracked files and fails when one matches a withheld repository name, so the test source holds only digests. The README files, operations guides, sample setup file and `.base/` are skipped until their own cleanup lands. |
 | `test_standalone_scripts.py` | 2 | Checks that the retired workspace directory stays absent and tracked Python files contain no references to the retired control extension. |
 | `test_ros_scripts_removed.py` | 11 | Guards against references to retired ROS scripts and the return of cross-container tests, checks the no-ROS integration layout, and verifies the documentation updates. |
 | `test_shell_startup.py` | 1 | `core`. Checks that interactive Bash loads `.bashrc.d` scripts and leaves the retired `swc` function undefined. |
-| `test_config.py` | 62 | Exercises TOML layers, validation, diagnostics, repository-relative paths and the module CLI. |
-| `test_repo_config.py` | 9 | `core`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. Verifies default EULA acceptance, the absence of telemetry consent from the default environment, and the absence of an SSH port declaration in the Dockerfile. |
+| `test_config.py` | 124 | Validates every TOML key, diagnostics and layer selection. See the per-key mapping above. |
+| `test_repo_config.py` | 10 | `core`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. Verifies default EULA acceptance, the absence of telemetry consent from the default environment, and the absence of an SSH port declaration in the Dockerfile. |
 | `test_test_assets.py` | 15 | Checks the Isaac Sim 4.2 Jetbot and NVIDIA cube asset pins, adapter use of the fetch helper, hits, misses, offline errors and unknown names. Interrupted downloads leave the cache empty on both attempts. A corrupt cache triggers one download, and only a replacement with the expected digest takes its place. |
 | `test_headless_smoke_wiring.py` | 8 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. Smoke and README acceptance run for the headless scope outside PRs and the merge queue. A full release always selects README acceptance (isaac#858). Checks that headless CI applies the model config and validates the OmniHub setting before launch. |
 | `test_headless_just_commands_wiring.py` | 40 | `headless`. Checks detached headless startup with `--build`, foreground teardown and retention, start help and build/run behavior, no-cache forwarding, exec arguments and status, the opt-in guard for daemon-wide pruning and its fixtures, decoy survival, the driver timeout, the missing-URL diagnostic in the console or Kit logs, scene and stream hook evidence, failure logs for project containers, workflow scope and gate, Compose cleanup label, and verbatim command list. |

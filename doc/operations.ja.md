@@ -10,7 +10,7 @@
 |---|---|
 | 実行ユーザーとストレージ（`sys`、`devel`） | 公式イメージの UID/GID は 1234、ホームディレクトリは `/isaac-sim` です。ビルド時に UID/GID をホストに合わせ、マウントしたディレクトリ内でもファイルの所有者を維持します。ホーム、`~/.cache`、`~/.nv` に加え、Kit のデータ、キャッシュ、テスト出力にも書き込めます。 |
 | Kit の起動（`devel`） | `/isaac-sim` 配下に `extsUser`、`kit/exts`、`kit/extsPhysics` をあらかじめ作成します。Kit は作業ディレクトリを走査せずに拡張機能のディレクトリを見つけられます。 |
-| 実行モード | 公式イメージのエントリーポイントは `runheadless.sh` を実行します。`gui`、`headless`、`stream` の各ステージは起動後に待機し、`just docker exec` でドライバーを起動できます。X11 をマウントするのは `gui` だけです。配信用ドライバーは公式の `isaacsim.exp.full.streaming.kit` を使用し、クライアントに通知するアドレスを `config/host.yaml` から読み取れます。 |
+| 実行モード | 公式イメージのエントリーポイントは `runheadless.sh` を実行します。`gui`、`headless`、`stream` の各ステージは起動後に待機し、`just docker exec` でドライバーを起動できます。X11 をマウントするのは `gui` だけです。配信用ドライバーは公式の `isaacsim.exp.full.streaming.kit` を使用し、クライアントに通知するアドレスを `config/config.toml` から読み取れます。 |
 | ドライバーの拡張 | `kit.extra_args` で Kit に追加の引数を渡せます。`ISAAC_IO_PLUGIN` で指定したプラグインはシミュレーションのタイムライン開始前に読み込まれます。 |
 | 開発・テスト環境 | `sys` は `setup.toml` の `APT_MIRROR_UBUNTU` で指定した Ubuntu パッケージミラーを使い、ロケールとタイムゾーンを設定します。`devel-base` で Git、Vim、tmux などを追加します。Compose の `test` サービスがビルドする `devel-test` には pytest、Bats、ShellCheck、Hadolint も含まれます。 |
 
@@ -100,15 +100,23 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 実行時設定
 
-`gui`、`headless`、`stream` の各ステージで `config/isaac/config.toml` を読み込みます。`config/isaac/config.local.toml` には変更したいキーだけを記述してください。実行ごとに切り替えるには `just run scene robot.usd --config experiment.toml` を使うか、ドライバーの環境に `ISAAC_CONFIG=experiment.toml` を設定します。指定したファイルがローカル設定の代わりに読み込まれます。コマンドライン指定が優先され、設定ファイルの相対パスはリポジトリのルートを基準に解決されます。
+Isaac とビューアーは `config/config.toml` の既定値を使います。変更するキーは Git の管理対象外の `config/config.local.toml` に記述します。六つの `stream.*` 設定は stream ステージで使います。物理エンジン、モデル、Kit の設定は gui、headless、stream で使います。
+
+起動ごとに切り替えるには `just run stream --config lab.toml` または `just run scene robot.usd --config lab.toml` を使います。優先順位はコマンドライン、シェルの `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml` の順です。setup ファイルの `[environment]` に `env_12 = "ISAAC_CONFIG=lab.toml"` を追加すると、base がコンテナに渡します。指定ファイルは `config/config.local.toml` に代わって読み込まれ、必要なキーだけを上書きできます。相対パスの起点はリポジトリのルートです。読み込んだファイル名が表示され、指定ファイルが存在しない場合や設定に誤りがある場合はエラーで終了します。
 
 | 設定項目 | 既定値 | 用途 |
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | 起動時の物理エンジンを `newton` または `physx` から選びます。 |
 | `models.search_path` | `["models"]` | シーン YAML の読み込み時に、指定順にディレクトリを検索します。相対パスの起点はリポジトリのルートで、絶対パスはコンテナ内のディレクトリを指します。 |
 | `kit.extra_args` | `[]` | 各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
+| `stream.public_ip` | `"auto"` | Kit とビューアーが使用するアドレス。`auto` は起動時にデフォルトルートのインターフェースの IPv4 を選びます。IPv4 またはホスト名を直接指定することもできます。 |
+| `stream.serve_port` | `5173` | ブラウザービューアーの HTTP ポート（TCP）。 |
+| `stream.signal_port` | `49100` | WebRTC シグナリングポート（TCP）。 |
+| `stream.media_port` | `47998` | WebRTC メディアポート（UDP）。 |
+| `stream.ui` | `"ui"` | `ui` は全画面要素を、`scene` はシーンだけを配信します。 |
+| `stream.startup_timeout_s` | `60` | ビューアーの待ち受け開始までのタイムアウト秒数。正の整数を指定します。 |
 
-検索ディレクトリが存在しない場合は、その項目ごとに標準エラー出力に `[config] warning: models.search_path entry <entry> does not exist` と表示し、読み込みを続けます。
+`just stream check` または `just stream check --config lab.toml` は LAN IP、各設定、ポートの使用者、空きポートの候補を表示します。ファイルへの書き込みはありません。ポートには 1 から 65535 までの整数を指定します。使用中の場合は、その checkout で `just docker stop` を実行するか、使用中の設定ファイルで表示されたキーを変更して再実行してください。モデルの検索ディレクトリが存在しない場合、Isaac はエラーで終了します。
 
 ## モデルのマウントとシーン YAML
 
@@ -125,32 +133,21 @@ USD アセットの検証には Isaac Sim 公式の [Asset Validation](https://d
 
 [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) も利用できます。サーバーのアドレスだけを入力し、ポートは省略してください。同時に接続できるクライアントは一つです。
 
-`script/host.yaml.example` を `config/host.yaml` にコピーすると、Git の管理対象外のホスト別設定ファイルを作成できます。post-run hook がこのファイルを Isaac コンテナにコピーし、viewer にマウントします。web-viewer のエントリーポイントは `network.public_ip` を `SIGNALING_SERVER` に設定する。Isaac 側では `runheadless-host-config.sh` が Kit 引数 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` にこのアドレスを渡す。`ISAAC_LIVESTREAM` が `1` または `2` の場合、Python の `IsaacDriver` もこの引数を設定する。ドライバーでは `PUBLIC_IP` がファイルの値より優先され、`kit.extra_args` で明示したアドレスが最優先となる。
+旧 `config/host.yaml` の `network.public_ip`、`livestream.ports.serve/signal/media`、`livestream.ui` を以下の `config/config.local.toml` に移し、旧ファイルを別の場所に移動してください。HTTP 拡張機能のポートは Kit が管理します（既定は 8011）。
 
-`SimulationApp(config)` を使うスクリプトでは、`ISAAC_LIVESTREAM=1` または `2` を指定すると `parse_livestream_env` がヘッドレスで WebRTC 拡張を有効にします。`IsaacDriver` はどちらの値でも NVIDIA 同梱のストリーミング experience を読み込みます。
-ドライバーが `PUBLIC_IP` を使用する場合、値に `[A-Za-z0-9.-]` 以外の文字が含まれていると `ValueError` が発生する。
-
-`config/host.yaml` の `livestream.ui` でメニュー、パネル、Stage ツリーも配信できます。次の例では四つのポートも指定しています。ストリームコンテナの起動前に必要な項目だけをコピーしてください。
-
-```yaml
-livestream:
-  ui: ui
-  ports:
-    signal: 49200
-    media: 48000
-    serve: 5174
-    api: 8222
+```toml
+[stream]
+public_ip = "sim.local"
+serve_port = 5174
+signal_port = 49200
+media_port = 48000
+ui = "scene"
+startup_timeout_s = 60
 ```
 
-ポートには 1 ～ 65535 の整数を指定します。省略時は WebRTC シグナリング（`signal`）が 49100、ブラウザービューアー（`serve`）が 5173 を使います。メディアポート（`media`）は SDP でネゴシエートし、HTTP API ポート（`api`）は Kit の既定値を使います。
+stream ステージは環境変数を通じてアドレスとポートをビューアーに渡します。
 
-`just run stream` が `Viewer:` の後に表示する URL を開いてください。URL には `network.public_ip`（既定は `localhost`）とビューアーが実際に待ち受けるポートが使われます。指定したポートが使用中の場合は、代わりに選ばれたポートが表示されます。
-
-ポートを指定すると、`runheadless-host-config.sh` は NVIDIA の Isaac Sim 6.2 公式起動スクリプトと同じ Kit 引数を使い、`ISAAC_SIGNAL_PORT` の値を `--/exts/omni.kit.livestream.app/primaryStream/signalPort` に、`ISAAC_MEDIA_PORT` の値を `--/exts/omni.kit.livestream.app/primaryStream/streamPort` に渡します。
-
-`ui` を省略するか `scene` を指定すると、シーンだけを配信します。配信用の起動スクリプト（`runheadless-host-config.sh`）は Kit を直接起動し、`scene` では `--/app/window/hideUi=true` を、`ui` では `--/app/window/hideUi=false` を渡します。Python の `SimulationApp` ドライバーは、設定キー `hide_ui` を `scene` では `True` に、`ui` では `False` に設定します。 [NVIDIA SimulationApp 設定リファレンス](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
-
-すべてのステージで既定の Newton と `isaacsim.physics.newton` 拡張を使用します。PhysX に切り替えるには、次の設定を `config/isaac/config.local.toml` に追加してください。
+すべてのステージで既定の Newton と `isaacsim.physics.newton` 拡張を使用します。PhysX に切り替えるには、次の設定を `config/config.local.toml` に追加してください。
 
 ```toml
 [physics]
@@ -159,7 +156,7 @@ engine = "physx"
 
 [ドライバーの GPU テスト](../test/integration/pytest/test_driver_joint_motion.py)では、選択したエンジンが実際に有効になり、Jetbot の両輪がドライバーの指令に応じて動くことを確認できます。
 
-viewer イメージを指定するには、ストリームコンテナの起動時に環境変数 `OWV_IMAGE` を設定します。LAN から見るには、クライアントとサーバー間で viewer の HTTP ポート、WebRTC シグナリング（TCP）、ネゴシエートされたメディアポート（UDP）を許可してください。
+viewer イメージを指定するには、ストリームコンテナの起動時に環境変数 `OWV_IMAGE` を設定します。LAN から見るには、クライアントとサーバー間で viewer の HTTP ポート、WebRTC シグナリング（TCP）、設定したメディアポート（UDP）を許可してください。
 
 ## ドライバー設定
 
@@ -173,7 +170,7 @@ viewer イメージを指定するには、ストリームコンテナの起動�
 
 ### 追加の Kit 引数（`kit.extra_args`）
 
-`config/isaac/config.local.toml` に引数を一つずつ文字列として記述します。文字列内の空白は保持されます。
+`config/config.local.toml` に引数を一つずつ文字列として記述します。文字列内の空白は保持されます。
 
 ```toml
 [kit]

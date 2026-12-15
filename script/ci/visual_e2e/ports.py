@@ -17,26 +17,17 @@ def port_available(port):
 
 
 def select_ports():
-    names = ("ISAAC_SIGNAL_PORT", "ISAAC_MEDIA_PORT", "ISAAC_API_PORT", "SERVE_PORT")
-    selected = {}
-    for name in names:
-        if os.environ.get(name):
-            port = int(os.environ[name])
-            if not 0 < port <= 65535 or port in selected.values() or not port_available(port):
-                raise ValueError(f"{name}={port} is unavailable")
-            selected[name] = port
-
     candidates = list(range(16000, 32000))
     seed = f"{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
     random.Random(seed).shuffle(candidates)
-    free = (p for p in candidates if p not in selected.values() and port_available(p))
-    for name in names:
-        if name not in selected:
-            port = next(free, None)
-            if port is None:
-                raise ValueError(f"no available port for {name}")
-            selected[name] = port
-    return [selected[name] for name in names]
+    free = (port for port in candidates if port_available(port))
+    ports = []
+    for name in ("signal_port", "media_port", "serve_port"):
+        port = next(free, None)
+        if port is None:
+            raise ValueError(f"no available port for {name}")
+        ports.append(port)
+    return ports
 
 
 if __name__ == "__main__":

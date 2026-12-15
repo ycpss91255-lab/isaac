@@ -35,6 +35,10 @@ case "$1" in
         ;;
     exec)
         if [[ "$*" == *runheadless-host-config.sh* ]]; then
+            for ((i=1; i<=$#; i++)); do
+                if [[ "${!i}" == --config ]]; then j=$((i+1)); settings="${!j}"; break; fi
+            done
+            echo "stream settings: $(sed -n 's/^signal_port *= *//p' "$settings") $(sed -n 's/^media_port *= *//p' "$settings") $(sed -n 's/^serve_port *= *//p' "$settings")" >> "$CALLS"
             if [[ "$*" =~ /isaac-sim/kit/logs/([a-zA-Z0-9._-]+\.log) ]]; then
                 cat "$KIT" > "isaac-sim/kit/logs/${BASH_REMATCH[1]}"
             fi
@@ -94,7 +98,6 @@ def run_job(tmp_path):
         assert (_ROOT / _JOB).is_file(), "missing stream visual GPU job entry point"
         root = tmp_path / f"{run_id}-{attempt}-{case}"
         shutil.copytree(_ROOT / "script/ci", root / "script/ci")
-        shutil.copy(_ROOT / "script/host_yaml.sh", root / "script")
         bin_dir = root / "bin"
         bin_dir.mkdir()
         _stub(root / "script/setup.sh", """
@@ -178,9 +181,9 @@ def test_job_uses_gpu_lib_and_tier_a_stream_bringup(run_job):
     assert "VIEWER_UI_MODE=stream-only" in viewer
     signal, serve = _ports(lines)
     assert 0 < signal <= 65535 and 0 < serve <= 65535 and signal != serve
-    assert f"ISAAC_SIGNAL_PORT={signal}" in producer.split()
+    assert "--config" in producer.split()
     media = _value(viewer, "MEDIA_PORT=")
-    assert f"ISAAC_MEDIA_PORT={media}" in producer.split()
+    assert f"stream settings: {signal} {media} {serve}" in lines
     browser = _one(lines, "docker run ", _BROWSER)
     assert f"http://127.0.0.1:{serve}" in browser and "probe.mjs" in browser
     assert (artifacts / "result.json").is_file() and (artifacts / "frame.png").is_file()
@@ -193,8 +196,7 @@ def test_port_selection_and_viewer_readiness_use_the_daemons_host_network(run_jo
     assert result.returncode == 0, result.stdout
     prefix = "docker run --rm --network host "
     select = _one(lines, prefix, f"--entrypoint python3 {_VIEWER} /probe/ports.py")
-    for name in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "ISAAC_SIGNAL_PORT",
-                 "ISAAC_MEDIA_PORT", "ISAAC_API_PORT", "SERVE_PORT"):
+    for name in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         assert f" -e {name} " in select
     _, serve = _ports(lines)
     ready = _one(lines, prefix, f"--entrypoint curl {_VIEWER} -fsS --max-time 2 http://127.0.0.1:{serve}")
@@ -289,25 +291,14 @@ def _occupied(port, kind):
         yield
 
 
-@pytest.mark.parametrize("key, index, kind", [
-    ("ISAAC_SIGNAL_PORT", 0, socket.SOCK_STREAM),
-    ("SERVE_PORT", 1, socket.SOCK_DGRAM),
-    ("ISAAC_MEDIA_PORT", None, socket.SOCK_DGRAM),
-])
-def test_occupied_port_is_reselected_or_fails_before_bringup(run_job, key, index, kind):
+def test_occupied_signal_port_is_reselected_before_bringup(run_job):
     result, lines, _ = run_job()
     assert result.returncode == 0, result.stdout
-    port = 47998 if index is None else _ports(lines)[index]
-    with _occupied(port, kind):
-        result, lines, _ = run_job(case="occupied", **{key: str(port)})
-    if result.returncode:
-        assert not any(line.startswith("up ") for line in lines)
-        assert str(port) in result.stdout, result.stdout
-    elif index is None:
-        producer = _one(lines, "docker exec ", "runheadless-host-config.sh")
-        assert int(_value(producer, "ISAAC_MEDIA_PORT=")) != port
-    else:
-        assert _ports(lines)[index] != port
+    port = _ports(lines)[0]
+    with _occupied(port, socket.SOCK_STREAM):
+        result, lines, _ = run_job(case="occupied")
+    assert result.returncode == 0, result.stdout
+    assert _ports(lines)[0] != port
 
 
 def test_port_preflight_handles_both_protocols_on_the_same_candidate():

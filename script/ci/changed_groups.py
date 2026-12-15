@@ -60,7 +60,7 @@ _PATH_RULES = (
     (("stream", "headless"), (
         "script/hooks/post/run.sh",
         "script/hooks/post/stop.sh",
-        "script/host_yaml.sh",
+        "framework/isaac_devkit/stream.py",
     )),
     (("stream",), (
         "script/ci/stream_smoke*",
@@ -70,7 +70,7 @@ _PATH_RULES = (
         "script/ci/visual_e2e/*",
         "test/fixtures/stream_visual_evidence/*",
         "script/runheadless-host-config.sh",
-        "script/host.yaml.example",
+        "script/local/stream/*",
         "script/hooks/post/*",
         "script/standalone_livestream_smoke.py",
         ".github/workflows/ci-stream-*",

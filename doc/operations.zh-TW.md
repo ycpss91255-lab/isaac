@@ -10,7 +10,7 @@
 |---|---|
 | 身分與儲存（`sys`、`devel`） | 官方映像使用 UID/GID 1234，家目錄為 `/isaac-sim`。建置時對齊主機的 UID/GID，讓掛載目錄中的檔案保有相同擁有者。使用者有可寫入的家目錄、`~/.cache` 與 `~/.nv`，也能寫入 Kit 資料、快取與測試輸出目錄。 |
 | Kit 啟動（`devel`） | 在 `/isaac-sim` 下預建 `extsUser`、`kit/exts` 和 `kit/extsPhysics`，讓 Kit 能找到擴充套件目錄，避免掃描工作目錄。 |
-| 執行模式 | 官方入口執行 `runheadless.sh`。`gui`、`headless` 和 `stream` 三個階段啟動後待命，使用者以 `just docker exec` 啟動 driver。只有 `gui` 掛載 X11。串流 driver 使用官方的 `isaacsim.exp.full.streaming.kit`，可從 `config/host.yaml` 讀取提供給用戶端的連線位址。 |
+| 執行模式 | 官方入口執行 `runheadless.sh`。`gui`、`headless` 和 `stream` 三個階段啟動後待命，使用者以 `just docker exec` 啟動 driver。只有 `gui` 掛載 X11。串流 driver 使用官方的 `isaacsim.exp.full.streaming.kit`，可從 `config/config.toml` 讀取提供給用戶端的連線位址。 |
 | Driver 對接點 | `kit.extra_args` 傳入額外的 Kit 參數。`ISAAC_IO_PLUGIN` 在模擬時間軸開始前載入應用程式的外掛。 |
 | 開發與測試 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 套件鏡像站，並設定語系與時區。`devel-base` 加入 Git、Vim、tmux 等工具。Compose 的 `test` 服務建置 `devel-test`，提供 pytest、Bats、ShellCheck 和 Hadolint。 |
 
@@ -100,15 +100,23 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 執行階段設定
 
-`gui`、`headless` 和 `stream` 三個 stage 都會讀取 `config/isaac/config.toml`。只將要修改的鍵寫入 `config/isaac/config.local.toml`。單次執行可用 `just run scene robot.usd --config experiment.toml`，也可在 driver 的環境中設定 `ISAAC_CONFIG=experiment.toml`。指定的檔案會取代本機覆蓋檔，命令列選項優先，相對設定檔路徑從儲存庫根目錄起算。
+Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，請將需要修改的鍵寫入 Git 忽略的 `config/config.local.toml`。六個 `stream.*` 設定用於 stream 階段，物理引擎、模型與 Kit 設定適用於 gui、headless 與 stream。
+
+單次執行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。優先順序為命令列、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 檔的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 會將它傳入容器。指定的檔案取代 `config/config.local.toml`，可只列出要修改的鍵。相對路徑從儲存庫根目錄起算。載入時會印出讀取的檔名，指定檔不存在或內容錯誤時會結束並回報錯誤。
 
 | 設定鍵 | 預設值 | 用途 |
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | 啟動時選擇物理引擎，可設為 `newton` 或 `physx`。 |
 | `models.search_path` | `["models"]` | 載入場景 YAML 時依序搜尋這些目錄。相對路徑從儲存庫根目錄起算，絕對路徑指向容器內的目錄。 |
 | `kit.extra_args` | `[]` | 每個字串會作為一個 Kit 參數傳入，字串內的空白會保留。 |
+| `stream.public_ip` | `"auto"` | Kit 與檢視器使用的位址。啟動時 `auto` 會選用預設路由網卡的 IPv4，也可指定 IPv4 或主機名稱。 |
+| `stream.serve_port` | `5173` | 瀏覽器檢視器的 HTTP 連接埠（TCP）。 |
+| `stream.signal_port` | `49100` | WebRTC 信令連接埠（TCP）。 |
+| `stream.media_port` | `47998` | WebRTC 媒體連接埠（UDP）。 |
+| `stream.ui` | `"ui"` | `ui` 顯示完整介面，`scene` 只顯示場景。 |
+| `stream.startup_timeout_s` | `60` | 等待檢視器開始監聽的秒數，須為正整數。 |
 
-每個不存在的搜尋目錄都會讓載入器在標準錯誤輸出寫出 `[config] warning: models.search_path entry <entry> does not exist`，然後繼續載入。
+執行 `just stream check` 或 `just stream check --config lab.toml` 可查看區網 IP、設定、連接埠使用者與建議的可用埠，不會寫入檔案。連接埠須為 1 到 65535 的整數。若已被占用，可在占用埠的 checkout 執行 `just docker stop`，或修改目前覆寫檔中提示的鍵後重試。模型搜尋目錄不存在時 Isaac 會回報錯誤。
 
 ## 模型掛載與場景 YAML
 
@@ -125,32 +133,21 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 也可使用 [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html)，輸入伺服器位址即可，省略連接埠。一次只連一個用戶端。
 
-將 `script/host.yaml.example` 複製到 `config/host.yaml`，即可建立由 Git 忽略的主機專用設定檔。post-run hook 會將它複製到 Isaac 容器，並掛載到 viewer。web-viewer 的進入點使用 `network.public_ip` 設定 `SIGNALING_SERVER`。Isaac 端的 `runheadless-host-config.sh` 透過 Kit 參數 `--/exts/omni.kit.livestream.app/primaryStream/publicIp` 傳入該位址。當 `ISAAC_LIVESTREAM` 為 `1` 或 `2` 時，Python 的 `IsaacDriver` 也會設定此參數。對驅動程式而言，`PUBLIC_IP` 可覆寫檔案中的值，而在 `kit.extra_args` 中手動指定的位址優先於兩者。
+請依下例將舊 `config/host.yaml` 的 `network.public_ip`、`livestream.ports.serve/signal/media` 與 `livestream.ui` 移到 `config/config.local.toml`，再將舊檔移開。Kit 自行管理 HTTP 擴充套件連接埠（預設 8011）。
 
-使用 `SimulationApp(config)` 的腳本可透過 `parse_livestream_env` 產生設定。`ISAAC_LIVESTREAM=1` 或 `2` 都會在無頭模式下啟用 WebRTC 擴充套件。`IsaacDriver` 在這兩種模式下均使用 NVIDIA 隨附的串流 experience。
-驅動程式採用 `PUBLIC_IP` 時，若值含有 `[A-Za-z0-9.-]` 以外的字元，就會拋出 `ValueError`。
-
-在 `config/host.yaml` 設定 `livestream.ui` 可顯示選單、面板與 Stage 樹。下例也示範如何覆寫四種連接埠，啟動串流容器前只需複製要調整的項目。
-
-```yaml
-livestream:
-  ui: ui
-  ports:
-    signal: 49200
-    media: 48000
-    serve: 5174
-    api: 8222
+```toml
+[stream]
+public_ip = "sim.local"
+serve_port = 5174
+signal_port = 49200
+media_port = 48000
+ui = "scene"
+startup_timeout_s = 60
 ```
 
-連接埠可設為 1 到 65535 的整數。省略對應欄位時，WebRTC 信令（`signal`）使用 49100，媒體連接埠（`media`）由 SDP 協商，瀏覽器檢視器（`serve`）使用 5173，Kit 則自行決定 HTTP API 連接埠（`api`）。
+stream 階段透過環境變數將位址與連接埠傳給檢視器。
 
-請開啟 `just run stream` 在 `Viewer:` 後印出的網址。網址使用 `network.public_ip`（預設為 `localhost`）與檢視器實際監聽的連接埠。若指定的連接埠已被佔用，網址會顯示替代連接埠。
-
-指定連接埠時，`runheadless-host-config.sh` 會使用 NVIDIA Isaac Sim 6.2 官方啟動腳本的 Kit 參數，將 `ISAAC_SIGNAL_PORT` 的值傳給 `--/exts/omni.kit.livestream.app/primaryStream/signalPort`，將 `ISAAC_MEDIA_PORT` 的值傳給 `--/exts/omni.kit.livestream.app/primaryStream/streamPort`。
-
-省略 `ui` 或設為 `scene` 時，只會串流場景。串流啟動腳本（`runheadless-host-config.sh`）直接啟動 Kit，在 `scene` 模式下傳入 `--/app/window/hideUi=true`，在 `ui` 模式下傳入 `--/app/window/hideUi=false`。Python 的 `SimulationApp` 驅動程式在 `scene` 模式下將 `hide_ui` 設為 `True`，在 `ui` 模式下設為 `False`。 [NVIDIA SimulationApp 設定說明](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
-
-所有 stage 預設使用 Newton 並啟用 `isaacsim.physics.newton` 擴充套件。要切換到 PhysX，請在 `config/isaac/config.local.toml` 加入下列設定。
+所有 stage 預設使用 Newton 並啟用 `isaacsim.physics.newton` 擴充套件。要切換到 PhysX，請在 `config/config.local.toml` 加入下列設定。
 
 ```toml
 [physics]
@@ -159,7 +156,7 @@ engine = "physx"
 
 執行 [driver GPU 測試](../test/integration/pytest/test_driver_joint_motion.py)，確認實際啟用的引擎符合設定，且 Jetbot 的兩個車輪都會依指令轉動。
 
-若要指定 viewer 映像，請在啟動串流容器時設定環境變數 `OWV_IMAGE`。區域網路觀看需要用戶端與伺服器之間放行 viewer 的 HTTP 連接埠、WebRTC 信令（TCP）與協商的媒體連接埠（UDP）。
+若要指定 viewer 映像，請在啟動串流容器時設定環境變數 `OWV_IMAGE`。區域網路觀看需要用戶端與伺服器之間放行 viewer 的 HTTP 連接埠、WebRTC 信令（TCP）與設定的媒體連接埠（UDP）。
 
 ## 驅動程式設定
 
@@ -173,7 +170,7 @@ driver 一節的 Python 指令在開發容器內執行。
 
 ### 額外 Kit 參數（`kit.extra_args`）
 
-在 `config/isaac/config.local.toml` 中每個參數寫成一個字串，字串內的空白會保留。
+在 `config/config.local.toml` 中每個參數寫成一個字串，字串內的空白會保留。
 
 ```toml
 [kit]

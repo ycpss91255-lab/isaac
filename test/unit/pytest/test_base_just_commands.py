@@ -43,7 +43,7 @@ def test_docker_setup_readme_local_overrides(setup_checkout):
     readme = (ROOT / "README.md").read_text()
     commands = shell_lines(readme) + re.findall(r"`([^`\n]+)`", readme)
     repo_config = (root / "setup.toml").read_bytes()
-    runtime = root / "config/isaac/config.local.toml"
+    runtime = root / "config/config.local.toml"
     runtime.parent.mkdir(parents=True, exist_ok=True)
     runtime.write_text('[models]\nsearch_path = ["/mounted models"]\n')
     command = 'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"'

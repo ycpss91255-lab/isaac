@@ -19,8 +19,8 @@ def Xform "World"
 }
 USD
 rc=0
-printf '[kit]\nextra_args = ["--/app/isaac_test/marker=1"]\n' > "${work_dir}/runtime.toml"
-ISAAC_LIVESTREAM='' ISAAC_CONFIG="${work_dir}/runtime.toml" \
+printf '[models]\nsearch_path = []\n[kit]\nextra_args = ["--/app/isaac_test/marker=1"]\n' > "${work_dir}/runtime.toml"
+ISAAC_CONFIG="${work_dir}/runtime.toml" \
   ./python.sh /workspace/test/integration/pytest/_kit_extra_args_runner.py \
   --script-dir /workspace/framework --usd-path "${usd}" 2>&1 \
   | tee "${artifacts}/driver.log" || rc=$?

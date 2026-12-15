@@ -13,7 +13,7 @@ isaac_ws/
 isaac-sim/
 
 config/host.yaml
-config/*/config.local.toml
+config/config.local.toml
 
 runtime.env
 

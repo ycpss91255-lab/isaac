@@ -43,6 +43,7 @@ selected_stage_section() {
   while (( $# )); do
     case "$1" in
       -t|--target) target="$2"; shift 2 ;;
+      --target=*) target="${1#*=}"; shift ;;
       -C|--chdir|--gui|--lang) shift 2 ;;
       -d|--detach|-s|--setup|--gui=*|--no-x11-cookie|--build|--no-rm|\
       --dry-run|-v|--verbose|-vv|--very-verbose) shift ;;
@@ -118,6 +119,10 @@ check_bind_sources() {
   return 1
 }
 
+stage="$(selected_stage_section "$@")"
+if [[ "${stage}" == stage:stream ]]; then
+  python3 -B "${repo_root}/script/local/stream/settings.py" preflight "$@"
+fi
 check_operator_volumes
 
 init_dirs="${repo_root}/script/init_isaac_dirs.sh"
@@ -125,4 +130,4 @@ if [[ -x "${init_dirs}" ]]; then
   "${init_dirs}" --quiet
 fi
 
-check_bind_sources "$(selected_stage_section "$@")"
+check_bind_sources "${stage}"

@@ -1,6 +1,7 @@
 import fnmatch
 import json
 import re
+import shutil
 import shlex
 import subprocess
 from pathlib import Path
@@ -55,13 +56,14 @@ def test_isaac_recipe_inventory():
                    "start", "stop"},
         "template": {"default", "help", "new"},
         "run": {"scene", "stream"},
+        "stream": {"check"},
         "setup": {"slug"},
         "test": {"hosted", "coverage-badge"},
     }
 
 
 @pytest.mark.parametrize(("args", "status", "diagnostic"), [
-    (("run", "stream", "--help"), 1, "justfile does not contain recipe `--help`"),
+    (("run", "stream", "--help"), 1, "Unexpected stream arguments"),
     (("setup", "slug", "--help"), 1, "justfile does not contain recipe `--help`"),
     (("test", "hosted", "--help"), 1, "justfile does not contain recipe `--help`"),
     (("test", "coverage-badge", "--help"), 2, "--coverage-badge needs a release version"),
@@ -97,8 +99,13 @@ def test_stream_hooks_start_and_remove_checkout_viewer(configured_checkout, dock
     (root / ".env.generated").write_text(
         f"USER_NAME=cc\nIMAGE_NAME=isaac\nPROJECT_NAME=local-isaac-demo\nWS_PATH={root}\n"
     )
-    (root / "config").mkdir()
-    (root / "config/host.yaml").write_text("livestream:\n  ports:\n    serve: 5123\n")
+    shutil.copytree(ROOT / "config", root / "config", ignore=shutil.ignore_patterns("config.local.toml"))
+    shutil.copytree(ROOT / "framework", root / "framework")
+    (root / "config/config.local.toml").write_text('[stream]\npublic_ip="localhost"\nserve_port=5123')
+
+    docker = Path(shutil.which("docker"))
+    with docker.open("a") as stub:
+        stub.write('if sys.argv[1] == "logs": print("Accepting connections at http://localhost:5123")\n')
     result = just(root, "docker", "run", "-t", "stream", "-d")
     assert result.returncode == 0, result.stderr
     assert (root / "isaac-sim/kit/cache").is_dir()

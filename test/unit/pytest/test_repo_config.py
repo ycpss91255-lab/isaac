@@ -59,8 +59,10 @@ def test_dockerfile_does_not_expose_ssh():
 
 
 def test_runtime_defaults():
-    path = _REPO_ROOT / "config/isaac/config.toml"
+    path = _REPO_ROOT / "config/config.toml"
     assert tomllib.loads(path.read_text()) == {
+        "stream": {"public_ip": "auto", "serve_port": 5173, "signal_port": 49100,
+                   "media_port": 47998, "ui": "ui", "startup_timeout_s": 60},
         "physics": {"engine": "newton"},
         "models": {"search_path": ["models"]},
         "kit": {"extra_args": []},
@@ -68,17 +70,27 @@ def test_runtime_defaults():
 
 
 def test_runtime_config_header_points_to_local_overrides():
-    text = (_REPO_ROOT / "config/isaac/config.toml").read_text()
+    text = (_REPO_ROOT / "config/config.toml").read_text()
     header = text.lstrip().split("[", 1)[0]
-    assert any("config/isaac/config.local.toml" in line for line in header.splitlines() if line.startswith("#"))
+    assert any("config/config.local.toml" in line for line in header.splitlines() if line.startswith("#"))
 
 
 def test_local_runtime_config_is_gitignored():
     result = subprocess.run(
         ["git", "check-ignore", "--no-index",
-         "config/isaac/config.local.toml", "config/isaac/config.toml",
-         "config/shared/config.local.toml", "config/shared/config.toml"],
+         "config/other/config.local.toml",
+         "config/config.local.toml", "config/config.toml"],
         cwd=_REPO_ROOT, capture_output=True, text=True,
     )
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == ["config/isaac/config.local.toml", "config/shared/config.local.toml"]
+    assert result.stdout.splitlines() == ["config/config.local.toml"]
+
+
+def test_runtime_config_lists_stream_settings_first():
+    text = (_REPO_ROOT / "config/config.toml").read_text()
+    assert "just stream check" in text.split("[stream]")[0]
+    defaults = tomllib.loads(text)
+    assert list(defaults) == ["stream", "physics", "models", "kit"]
+    assert list(defaults["stream"]) == [
+        "public_ip", "serve_port", "signal_port", "media_port", "ui", "startup_timeout_s",
+    ]
