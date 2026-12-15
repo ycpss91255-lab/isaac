@@ -24,7 +24,6 @@
 - [示例：NVIDIA 官方机器人](#示例nvidia-官方机器人)
 - [导入模型与读取输出](#导入模型与读取输出)
 - [ROS 2](#ros-2)
-- [物理实验](#物理实验)
 - [开发与测试](#开发与测试)
 - [与 NVIDIA 官方容器的差异](#与-nvidia-官方容器的差异)
 - [相关仓库](#相关仓库)
@@ -104,7 +103,7 @@ just docker build -t stream
 just run stream
 ```
 
-此流程会启动 Isaac Sim 和由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供的浏览器客户端。请用 Chrome 或 Chromium 打开 `just run stream` 在 `Viewer:` 后输出的网址。默认为 <http://localhost:5173>。若 5173 已被占用，网址会显示客户端实际选用的端口。
+此流程会启动 Isaac Sim 和由 `omniverse_web_viewer` 提供的浏览器客户端。请用 Chrome 或 Chromium 打开 `just run stream` 在 `Viewer:` 后输出的网址。默认为 <http://localhost:5173>。若 5173 已被占用，网址会显示客户端实际选用的端口。
 
 ## 示例：NVIDIA 官方机器人
 
@@ -136,15 +135,23 @@ just docker stop
 
 ## 导入模型与读取输出
 
-用 [asset_converter](https://github.com/ycpss91255-lab/asset_converter) 将 URDF 或场景 TOML 转为 USD，或使用 [sim_asset](https://github.com/ycpss91255-lab/sim_asset)（私有仓库）中的模型。先停止当前会话。将 `/path/to/models` 换成不含空格的主机绝对路径。一次挂载 USD 与 `Payload/` 的共同父目录，使相对引用可以解析。将 `my robot.usd` 换成模型相对于该目录的路径。
+先停止当前会话。如果还没有 `setup.local.toml`，请在仓库根目录复制示例文件。
 
 ```bash
-just docker setup add --local volumes.mount "/path/to/models:/models:ro"
-just docker setup set --local environment.env_10 "MODEL_PATH=/models"
+cp setup.isaac_sample.toml setup.local.toml
+```
+
+如果已有 `setup.local.toml`，请保留现有的镜像和项目设置，将示例文件中的所有 `[[volumes]]` 条目合并到文件中，并将 `env_10` 加入 `[environment]` 段。如果没有该段，请一并创建。本地配置文件一旦定义了 `[[volumes]]`，base 就会替换整个挂载列表，因此必须保留仓库的所有挂载。如果有遗漏，`just run` 会打印 `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:`，并逐一列出缺少的挂载。详见 [base#1669](https://github.com/ycpss91255-lab/base/issues/1669)。
+
+在 `setup.local.toml` 中只需修改模型挂载的 `source = "/path/to/models"` 这一行。将引号内的值换成不含空格的主机绝对路径，指向 USD 和它的 `Payload/` 目录的共同父目录。挂载一次这个目录即可解析相对引用。挂载目标保持为只读的 `/home/${USER_NAME}/models`，并保留 `MODEL_PATH=/home/${USER_NAME}/models`。如需搜索其他已挂载的模型目录，可在 `MODEL_PATH` 后追加其容器内路径，用冒号分隔。
+
+将下方的 `my robot.usd` 换成模型相对于挂载目录的路径。以后如果主机路径发生变化，请修改同一行 `source`，运行 `just docker setup apply`，再重启会话。
+
+```bash
 just docker setup apply
 just docker build -t headless
 just docker run -t headless -d
-just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
+just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
 `--ground` 会添加地面，并在机器人前方放置三个方块，供深度相机和激光雷达探测。每个有数据的来源每秒打印一行 JSON 摘要。比较不同时刻的 `names` 与 `positions` 可观察关节运动，也可查看传感器数据的形状和取值范围。「無此輸出」表示 USD 中没有该类型的数据源。
@@ -156,10 +163,6 @@ just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,i
 ## ROS 2
 
 需要 `/clock`、关节状态、控制命令或传感器话题时，请参阅 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。驱动程序会在播放前加载可选的 `ISAAC_IO_PLUGIN`。ROS 2 Humble 插件目前为预发布版，其 README 列出了依赖项和集成进度。
-
-## 物理实验
-
-PhysX 与 Newton 实验收录于 [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test)。[复现指南](https://github.com/ycpss91255-lab/isaac_physics_test/blob/main/doc/experiments/REPRODUCE.md) 列出了各实验的驱动程序、输入和验收条件。
 
 ## 开发与测试
 
@@ -204,9 +207,4 @@ GPU CI 运行 `just run stream`，确认输出的查看器网址返回 HTTP 200�
 
 | 仓库 | 用途 |
 | --- | --- |
-| [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) | 浏览器 WebRTC 客户端 |
-| [asset_converter](https://github.com/ycpss91255-lab/asset_converter) | 将 URDF 与场景 TOML 转为 USD |
-| [sim_asset](https://github.com/ycpss91255-lab/sim_asset) | 机器人模型来源（私有） |
 | [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) | ROS 2 I/O 插件 |
-| [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test) | 物理实验驱动程序与结果 |
-| [base](https://github.com/ycpss91255-lab/base) | 共享 Docker recipes 和 CI 工作流 |

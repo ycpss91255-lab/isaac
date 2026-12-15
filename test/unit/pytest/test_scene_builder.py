@@ -12,7 +12,9 @@ from isaac_devkit import scene as scene_builder
 
 pytestmark = pytest.mark.core
 
-ROBOT_MODEL = "usd/robot/test_robot.usda"
+ROBOT_USD_PATH = "usd/robot/test_robot.usda"
+MATERIAL_GUIDANCE = "configure materials in the robot asset's URDF before converting it to USD"
+PHYSICS_GUIDANCE = "configure physics in the model source before converting it to USD"
 OBJECT_FILENAMES = ("pallet.usd", "robot arm-v1.usd", "3d-box.usd")
 PREFIXED_OBJECT_MODEL = Path("model") / "usd" / "object/pallet/pallet.usd"
 GROUND_ENVIRONMENT = {
@@ -23,8 +25,8 @@ GROUND_ENVIRONMENT = {
 
 @pytest.fixture
 def model_root(tmp_path, monkeypatch):
-    root = tmp_path / "sim_asset"
-    robot = root / ROBOT_MODEL
+    root = tmp_path / "models"
+    robot = root / ROBOT_USD_PATH
     robot.parent.mkdir(parents=True)
     robot.write_text("#usda 1.0")
     (root / "ground.usd").write_text("#usda 1.0")
@@ -49,7 +51,7 @@ def repo_root(tmp_path, model_root):
 def minimal_scene(repo_root):
     cfg = {
         "robot": {
-            "model": ROBOT_MODEL,
+            "model": ROBOT_USD_PATH,
             "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
         },
     }
@@ -63,7 +65,7 @@ def minimal_scene(repo_root):
 def full_scene(repo_root):
     cfg = {
         "robot": {
-            "model": ROBOT_MODEL,
+            "model": ROBOT_USD_PATH,
             "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
         },
         "objects": [
@@ -86,18 +88,18 @@ def full_scene(repo_root):
     return path
 
 
-def test_scene_resolves_robot_model_from_mount(minimal_scene, repo_root, model_root):
+def test_scene_resolves_robot_usd_from_mount(minimal_scene, repo_root, model_root):
     scene = scene_builder.load_scene(minimal_scene, repo_root)
     specs = scene_builder.to_spawn_specs(scene, repo_root)
     robot = next(spec for spec in specs if spec.prim_path == "/World/Robot")
-    assert Path(robot.kwargs["usd_path"]) == model_root / ROBOT_MODEL
+    assert Path(robot.kwargs["usd_path"]) == model_root / ROBOT_USD_PATH
 
 
 class TestLoadScene:
     def test_loads_minimal_scene(self, minimal_scene, repo_root):
         scene = scene_builder.load_scene(minimal_scene, repo_root=repo_root)
         assert "robot" in scene
-        assert scene["robot"]["model"] == ROBOT_MODEL
+        assert scene["robot"]["model"] == ROBOT_USD_PATH
 
     def test_loads_full_scene(self, full_scene, repo_root):
         scene = scene_builder.load_scene(full_scene, repo_root=repo_root)
@@ -127,7 +129,7 @@ class TestValidateScene:
             scene_builder.load_scene(path, repo_root=repo_root)
 
     def test_rejects_robot_without_pose(self, repo_root):
-        cfg = {"robot": {"model": ROBOT_MODEL}}
+        cfg = {"robot": {"model": ROBOT_USD_PATH}}
         path = repo_root / "scene" / "bad.yaml"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(yaml.dump(cfg))
@@ -136,7 +138,7 @@ class TestValidateScene:
 
     def test_rejects_object_without_model(self, repo_root):
         cfg = {
-            "robot": {"model": ROBOT_MODEL, "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
+            "robot": {"model": ROBOT_USD_PATH, "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}},
             "objects": [{"pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}}],
         }
         path = repo_root / "scene" / "bad.yaml"
@@ -147,9 +149,9 @@ class TestValidateScene:
 
 
 class TestResolveModelPath:
-    def test_resolves_sim_asset(self, repo_root, model_root):
-        resolved = scene_builder.resolve_model_path(ROBOT_MODEL, repo_root)
-        assert resolved == model_root / ROBOT_MODEL
+    def test_resolves_robot_usd(self, repo_root, model_root):
+        resolved = scene_builder.resolve_model_path(ROBOT_USD_PATH, repo_root)
+        assert resolved == model_root / ROBOT_USD_PATH
 
     def test_resolves_object_model(self, repo_root, model_root):
         resolved = scene_builder.resolve_model_path("object/pallet/pallet.usd", repo_root)
@@ -358,7 +360,7 @@ def test_build_scene_reports_reference_variant_errors(repo_root, stub_module, va
     with pytest.raises(ValueError) as exc:
         scene_builder.build_scene(scene, stage=object(), repo_root=repo_root)
 
-    model = scene_builder.resolve_model_path(ROBOT_MODEL, repo_root)
+    model = scene_builder.resolve_model_path(ROBOT_USD_PATH, repo_root)
     stage.add_reference_to_stage.assert_called_once_with(
         str(model), "/World/Robot", variants=list(variant.items())
     )
@@ -409,7 +411,7 @@ def test_spawn_spec_orientation_is_scalar_first(repo_root, rpy, expected):
 
 def _scene_dict(robot=None, objects=None, environment=None):
     base_robot = {
-        "model": ROBOT_MODEL,
+        "model": ROBOT_USD_PATH,
         "pose": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
     }
     if robot:
@@ -435,7 +437,7 @@ class TestToSpawnSpecs:
             "ground_plane": True,
             "ground_overrides": overrides,
         })
-        message = r"ground_overrides\.usd_path.*USD.*sim_asset"
+        message = r"ground_overrides\.usd_path.*USD.*model source's env/room/ground"
         with pytest.raises(ValueError, match=message):
             scene_builder.to_spawn_specs(scene, repo_root)
 
@@ -443,7 +445,7 @@ class TestToSpawnSpecs:
         scene = _scene_dict(environment={"ground_plane": True})
         path = tmp_path / "scene.yaml"
         path.write_text(yaml.safe_dump(scene))
-        with pytest.raises(ValueError, match=r"ground_overrides\.usd_path.*USD.*sim_asset"):
+        with pytest.raises(ValueError, match=r"ground_overrides\.usd_path.*USD.*model source's env/room/ground"):
             scene_builder.load_scene(path, tmp_path)
 
     def test_ground_usd_not_found(self, repo_root, model_root):
@@ -550,7 +552,7 @@ class TestToSpawnSpecs:
         )
         robot = next(s for s in specs if s.prim_path == "/World/Robot")
         assert robot.kind == "usd"
-        assert robot.kwargs["usd_path"].endswith(ROBOT_MODEL)
+        assert robot.kwargs["usd_path"].endswith(ROBOT_USD_PATH)
         assert robot.translation == pytest.approx((1.0, 2.0, 3.0))
         assert robot.orientation == pytest.approx((1.0, 0.0, 0.0, 0.0))
         assert robot.mobility is None
@@ -713,7 +715,7 @@ def test_spawn_overrides_reject_asset_physics(repo_root, key, entry):
             ground_plane=True, ground_overrides={"usd_path": "ground.usd", **overrides}
         )
 
-    with pytest.raises(ValueError, match=rf"{key}.*sim_asset.*asset_converter"):
+    with pytest.raises(ValueError, match=f"{key}: {PHYSICS_GUIDANCE}"):
         scene_builder.to_spawn_specs(scene, repo_root)
 
 
@@ -731,7 +733,7 @@ def test_load_scene_rejects_asset_physics_before_resolving_models(repo_root, tmp
         "spawn_overrides": {"physics_material": None},
     })
     path.write_text(yaml.safe_dump(scene))
-    with pytest.raises(ValueError, match="physics_material.*sim_asset.*asset_converter"):
+    with pytest.raises(ValueError, match=f"physics_material: {PHYSICS_GUIDANCE}"):
         scene_builder.load_scene(path, repo_root)
 
 
@@ -750,9 +752,8 @@ def test_load_scene_rejects_object_material_before_resolving_models(tmp_path, fi
     }]
     path = tmp_path / "scene.yaml"
     path.write_text(yaml.safe_dump(scene))
-    with pytest.raises(ValueError, match="material.*sim_asset.*asset_converter") as exc:
+    with pytest.raises(ValueError, match=f"{next(iter(fields))}: {MATERIAL_GUIDANCE}"):
         scene_builder.load_scene(path, tmp_path)
-    assert "URDF" in str(exc.value) and "USD" in str(exc.value)
 
 
 @pytest.mark.parametrize("field", [
@@ -772,9 +773,8 @@ def test_load_scene_rejects_scene_material_before_resolving_models(tmp_path, fie
 
     path = tmp_path / "scene.yaml"
     path.write_text(yaml.safe_dump(scene))
-    with pytest.raises(ValueError, match="material.*sim_asset.*asset_converter") as exc:
+    with pytest.raises(ValueError, match=f"{key}: {MATERIAL_GUIDANCE}"):
         scene_builder.load_scene(path, tmp_path)
-    assert "URDF" in str(exc.value) and "USD" in str(exc.value)
 
 
 @pytest.mark.parametrize(("section", "key"), [
@@ -797,20 +797,19 @@ def test_load_scene_rejects_material_overrides_before_resolving_models(repo_root
 
     path = repo_root / "scene.yaml"
     path.write_text(yaml.safe_dump(scene))
-    with pytest.raises(ValueError, match="material.*sim_asset.*asset_converter") as exc:
+    with pytest.raises(ValueError, match=f"{key}: {MATERIAL_GUIDANCE}"):
         scene_builder.load_scene(path, repo_root)
-    assert "URDF" in str(exc.value) and "USD" in str(exc.value)
 
 
 def test_load_scene_distinguishes_physics_and_material_overrides(tmp_path):
     path = tmp_path / "scene.yaml"
     for key, guidance in (
-        ("physics_material", r"physics_material.*physics.*sim_asset.*asset_converter"),
-        ("material", r"material.*sim_asset.*asset_converter"),
+        ("physics_material", PHYSICS_GUIDANCE),
+        ("material", MATERIAL_GUIDANCE),
     ):
         scene = _scene_dict(robot={"model": "missing.usd", "spawn_overrides": {key: None}})
         path.write_text(yaml.safe_dump(scene))
-        with pytest.raises(ValueError, match=guidance):
+        with pytest.raises(ValueError, match=f"{key}: {guidance}"):
             scene_builder.load_scene(path, tmp_path)
 
 

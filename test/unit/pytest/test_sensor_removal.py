@@ -26,7 +26,7 @@ def test_scene_rejects_sensor_yaml_with_usd_migration_message(tmp_path, monkeypa
     with pytest.raises(ValueError) as exc:
         load_scene(scene, tmp_path)
     message = str(exc.value).lower()
-    for term in ("sensor", "usd", "sim_asset", "toml", "asset_converter"):
+    for term in ("sensors must come from usd", "model's toml", "before conversion"):
         assert term in message, message
 
 

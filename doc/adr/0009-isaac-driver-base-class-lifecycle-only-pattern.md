@@ -60,7 +60,7 @@ Isaac Sim 5.1 的 3-way signal handler 衝突（Kit handler + driver handler + r
 - **ycpss91255-lab/isaac#28**: Docker stage 整合（headless / headless-stream），`ISAAC_LIVESTREAM` env var 來源
 - **ycpss91255-lab/isaac#23**: 實作 issue
 - **ADR-0007**: custom streaming Kit experience（`isaacsim.exp.base.python.streaming.kit`），由 `create_sim_app()` 在 `ISAAC_LIVESTREAM=2` 時自動選用（此自訂 experience 已由 [isaac#484](https://github.com/ycpss91255-lab/isaac/issues/484) 取代。）
-- [isaac_physics_test#38](https://github.com/ycpss91255-lab/isaac_physics_test/issues/38) 保存 L2/L3 的物理驗證。
+- 物理實驗儲存庫保存 L2/L3 的驗證紀錄。
 
 ## Editorial note (2026-06-11)
 

@@ -88,7 +88,7 @@ def test_no_tracked_producer_references():
     result = subprocess.run(
         [
             "git", "grep", "-n", "-i", "-E",
-            "stream_source_producer|isaac-stream-source|AS producer|publish-stream-source",
+            "stream_source_producer|stream-source|AS producer|publish-stream-source",
             "--", ".",
             ":(exclude)doc/changelog/CHANGELOG.md",
             ":(exclude)doc/adr/**",
