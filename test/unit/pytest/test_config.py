@@ -327,7 +327,8 @@ INVALID_IPV4 = ".".join(("999", "2", "3", "4"))
 
 
 @pytest.mark.parametrize("value", ["auto", VALID_IPV4, "viewer", "sim-2.example.org", "",
-                                   "two words", "bad_name", INVALID_IPV4, "-host", 8, True])
+                                   "two words", "bad_name", INVALID_IPV4, "-host", 8, True,
+                                   "AUTO", "Auto"])
 def test_public_ip(repo, config, value):
     check_stream_field(repo, config, "public_ip", value,
                        value in ("auto", VALID_IPV4, "viewer", "sim-2.example.org"),
