@@ -37,10 +37,10 @@ def evaluate(needs, event=""):
     jobs = needs.keys() | (_RELEASE_JOBS if full else policy_skips)
     passing = ("success",) if full else _PASS
     for name in sorted(jobs):
-        if name in policy_skips:
+        result = needs.get(name, {}).get("result", "missing")
+        if name in policy_skips and (result in _PASS or result == "missing"):
             lines.append(f"skip {name}: not run on {event} (GPU, skipped-by-policy)")
             continue
-        result = needs.get(name, {}).get("result", "missing")
         if result in passing:
             lines.append(f"ok   {name}: {result}")
         elif name != "changes":
