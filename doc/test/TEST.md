@@ -1,6 +1,6 @@
 # TEST.md
 
-The project owns **216 Bats tests** in `test/bats/smoke/`. An unfiltered `devel-test` build includes **255 Bats tests**, counting 32 vendored `devel-test` cases and 7 vendored `shared` cases. Hosted pytest collects **2389 tests**.
+The project owns **216 Bats tests** in `test/bats/smoke/`. An unfiltered `devel-test` build includes **255 Bats tests**, counting 32 vendored `devel-test` cases and 7 vendored `shared` cases. Hosted pytest collects **2391 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -42,10 +42,10 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 | core | 129 | 1866 | 57 | 2052 |
 | gui | 0 | 26 | 2 | 28 |
 | stream | 75 | 129 | 0 | 204 |
-| headless | 13 | 63 | 0 | 76 |
+| headless | 13 | 65 | 0 | 78 |
 | docs | 0 | 305 | 0 | 305 |
 
-The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 63 headless tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
+The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 65 headless tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
 
 Run `python -m pytest test/unit/pytest/test_isaac_driver.py -k scene_summary` in the hosted test container to check the single startup line against a stage with two articulation roots and a stage without a default prim. The cases check the USD path, prim counts and timeline state after warm-up.
 
@@ -73,7 +73,7 @@ The job restores host networking for the `start`, scene and stream commands. It 
 
 Scene checks cover the missing-container error, playback of the percent-encoded HTTP fixture and the README’s Nova Carter scene, the stage-open error for a missing URL and the USD passed to the custom driver. The driver has a five-minute timeout. On failure, cleanup saves stdout and stderr from each remaining project container to `artifacts/headless-just-commands/<container-name>.log` before removing containers. The stream lifecycle checks `-vv` hook traces and verifies that the viewer shares the run-scoped Compose project label.
 
-The README Nova Carter run reports simulation time by source, IMU acceleration norms and lidar extrema. The mounted sample rig in the README acceptance job must produce two RGB frames with increasing simulation times.
+The README Nova Carter run reports simulation time by source, IMU acceleration norms and lidar extrema. Each IMU must report finite acceleration for every sample and a median norm in the range 9.3–10.3 m/s². The mounted sample rig in the README acceptance job must produce two RGB frames with increasing simulation times.
 
 ```bash
 just setup slug
@@ -776,7 +776,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_test_assets.py` | 15 | Checks the Isaac Sim 4.2 Jetbot and NVIDIA cube asset pins, adapter use of the fetch helper, hits, misses, offline errors and unknown names. Interrupted downloads leave the cache empty on both attempts. A corrupt cache triggers one download, and only a replacement with the expected digest takes its place. |
 | `test_headless_smoke_wiring.py` | 8 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. Smoke and README acceptance run for the headless scope outside PRs and the merge queue. A full release always selects README acceptance (isaac#858). Checks that headless CI applies the model config and validates the OmniHub setting before launch. |
 | `test_headless_just_commands_wiring.py` | 41 | `headless`. Checks detached headless startup with `--build`, foreground teardown and retention, start help and build/run behavior, no-cache forwarding, exec arguments and status, the opt-in guard for daemon-wide pruning and its fixtures, decoy survival, the driver timeout, the missing-URL diagnostic in the console or Kit logs, scene and stream hook evidence, failure logs for project containers, workflow scope and gate, Compose cleanup label, and verbatim command list. |
-| `test_value_change.py` | 14 | `headless`. Checks simulation timestamps, IMU norms and lidar returns. Replays captured README output through the CLI and checks item-specific diagnostics. |
+| `test_value_change.py` | 16 | `headless`. Checks simulation timestamps, IMU norms and lidar returns. Replays captured README output through the CLI and checks item-specific diagnostics. |
 | `test_producer_stage_removed.py` | 25 | `docs`. Checks the retired stream producer across build stages, CI, tracked files and the four workspace guides. |
 
 ## test/integration/ — GPU integration

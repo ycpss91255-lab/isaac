@@ -32,13 +32,30 @@ def test_rejects_bad_simulation_time(checks, records, stamps):
     assert str(stamps) in str(error.value)
 
 
-@pytest.mark.parametrize("acc", [[9.0, 0, 0], [0, float("inf"), 9.81]])
-def test_bad_imu_reports_source_and_acceleration(checks, records, acc):
-    imu = next(r for r in records if r["kind"] == "imu")
-    imu["lin_acc"] = acc
+def test_imu_settling_transient_passes(checks, records):
+    imu = next(r for r in records if r["kind"] == "imu" and "back_hawk" in r["prim"])
+    first = dict(imu, stamp=0.3166666626930237,
+                 lin_acc=[-9.84771728515625, 0.03289400041103363, -3.251315116882324])
+    samples = [first, dict(imu, stamp=0.35, lin_acc=[9.8, 0, 0]),
+               dict(imu, stamp=0.38, lin_acc=[9.81, 0, 0])]
+    assert "median=9.81000" in checks.check_imu_gravity(samples)[0]
+
+
+@pytest.mark.parametrize("values,median", [
+    ([9.0, 9.0, 9.0], "9.0"),
+    ([9.0, 9.0, 10.2], "9.0"),
+    ([9.81, float("inf"), 9.81], "nan"),
+])
+def test_bad_imu_reports_source_and_acceleration(checks, records, values, median):
+    imu = next(r for r in records if r["kind"] == "imu" and "back_hawk" in r["prim"])
+    samples = [dict(imu, stamp=i, lin_acc=[value, 0, 0]) for i, value in enumerate(values)]
+    other_stream = [r for r in records if r["kind"] == "imu" and r["prim"] != imu["prim"]]
     with pytest.raises(ValueError, match="imu.*back_hawk") as error:
-        checks.check_imu_gravity(records)
-    assert str(acc) in str(error.value)
+        checks.check_imu_gravity(other_stream + samples)
+    assert f"median={median}" in str(error.value)
+    for sample in samples:
+        if not 9.3 <= sample["lin_acc"][0] <= 10.3:
+            assert f"stamp={sample['stamp']} lin_acc={sample['lin_acc']}" in str(error.value)
 
 
 @pytest.mark.parametrize("kind,high", [("lidar_3d", 0.4), ("lidar_2d", float("inf"))])

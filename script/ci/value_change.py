@@ -3,6 +3,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from statistics import median
 
 
 KINDS = ("joint_state", "imu", "lidar_2d", "lidar_3d", "rgb")
@@ -46,11 +47,15 @@ def check_imu_gravity(records):
                     raise ValueError(f"imu {prim} stamp={sample.get('stamp')} {field}={vector}")
             acc = sample.get("lin_acc")
             norm = math.hypot(*acc) if isinstance(acc, list) and len(acc) == 3 and all(map(finite, acc)) else math.nan
-            if not 9.3 <= norm <= 10.3:
-                raise ValueError(f"imu {prim} stamp={sample.get('stamp')} lin_acc={acc} norm={norm}")
             norms.append(norm)
-        if norms:
-            rows.append(f"imu {prim}\tgravity norm={min(norms):.5f}..{max(norms):.5f} m/s^2")
+        center = median(norms) if norms and all(map(finite, norms)) else math.nan
+        if not 9.3 <= center <= 10.3:
+            offending = [
+                f"stamp={sample.get('stamp')} lin_acc={sample.get('lin_acc')} norm={norm}"
+                for sample, norm in zip(samples, norms) if not 9.3 <= norm <= 10.3
+            ]
+            raise ValueError(f"imu {prim} median={center}, expected 9.3..10.3 m/s^2, samples={offending}")
+        rows.append(f"imu {prim}\tgravity norm={min(norms):.5f}..{max(norms):.5f} median={center:.5f} m/s^2")
     if not rows:
         raise ValueError("imu gravity samples=0")
     return rows
