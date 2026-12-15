@@ -59,7 +59,7 @@ fixture="$bundle/test/fixtures/readme-models"
 bash script/ci/readme_mount_models.sh "$fixture"
 just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"
 just docker setup apply
-compose="$scratch/compose.json"
+compose="$bundle/compose.json"
 docker compose --env-file .env.generated --profile headless config --format json > "$compose"
 jq -e '.services.headless.environment.OMNICLIENT_HUB_MODE == "disabled"' "$compose"
 
@@ -67,16 +67,12 @@ user_name=$(id -un)
 model_target="/home/$user_name/models"
 ws_path=$(sed -n 's/^WS_PATH=//p' .env.generated)
 [[ -n "$ws_path" ]]
-python3 - "$compose" "$ws_path" "$user_name" "$fixture" "$model_target" <<'PY'
+bash script/ci/ci_python.sh - "$compose" "$ws_path" "$user_name" "$fixture" "$model_target" <<'PY'
 import json
 import sys
+import tomllib
 from pathlib import Path
 from string import Template
-
-try:
-    import tomllib
-except ModuleNotFoundError:
-    import tomli as tomllib
 
 compose, workspace, user, fixture, model_target = sys.argv[1:]
 variables = {"WS_PATH": workspace, "USER_NAME": user}

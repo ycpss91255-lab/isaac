@@ -10,6 +10,7 @@ from pathlib import Path
 try:
     import tomllib
 except ModuleNotFoundError:
+    sys.path.append(str(Path(__file__).resolve().parents[1] / "vendor" / "tomli"))
     import tomli as tomllib
 
 
