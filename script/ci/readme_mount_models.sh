@@ -8,15 +8,11 @@ fi
 
 output=$(mktemp setup.local.toml.XXXXXXXX)
 trap 'rm -f -- "$output"' EXIT
-python3 - "$1" > "$output" <<'PY'
+bash "$(dirname "${BASH_SOURCE[0]}")/ci_python.sh" - "$1" > "$output" <<'PY'
 import json
 import sys
+import tomllib
 from pathlib import Path
-
-try:
-    import tomllib
-except ModuleNotFoundError:
-    import tomli as tomllib
 
 local = Path("setup.local.toml")
 sample = Path("setup.isaac_sample.toml").read_text(encoding="utf-8")
