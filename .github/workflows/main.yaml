@@ -534,11 +534,15 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           RELEASE_LANE: ${{ needs.changes.outputs.release_lane }}
         run: bash script/ci/release_archives.sh "docker-$VERSION" "$RELEASE_LANE"
+      - name: Extract the release notes for this version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 script/ci/release_notes.py "$VERSION" > "$RUNNER_TEMP/release-notes.md"
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.version }}
-          body_path: doc/changelog/CHANGELOG.md
+          body_path: ${{ runner.temp }}/release-notes.md
           generate_release_notes: true
           prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
           fail_on_unmatched_files: true
