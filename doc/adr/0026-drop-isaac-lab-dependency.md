@@ -18,7 +18,7 @@ stays at `nvcr.io/nvidia/isaac-sim:6.2.0.1`.
 
 This supersedes ADR-0018's choice of the Isaac Lab `sim_utils` spawn backend
 and `AppLauncher` for startup. It also moves responsibility for URDF import
-(ADR-0020) to `asset_converter`. The input to `isaac` is the converted USD.
+(ADR-0020) to the model converter. The input to `isaac` is the converted USD.
 
 ## Consequences
 

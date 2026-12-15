@@ -4,4 +4,4 @@ Each simulation uses its own checkout, image tag and Compose project. The former
 
 The [pre-run hook](../../script/hooks/pre/run.sh) validates the checkout identity and bind mounts and prepares the cache. For a stream run, the [post-run hook](../../script/hooks/post/run.sh) starts the viewer for that stack. Follow the [launch guide](../../README.md) to start the simulator.
 
-Use the [checkout isolation guide](../operations.md#one-image-and-one-compose-project-per-checkout) for concurrent runs. The design for orchestrating multiple Compose projects lives in [multi_run#15](https://github.com/ycpss91255-lab/multi_run/issues/15).
+Use the [checkout isolation guide](../operations.md#one-image-and-one-compose-project-per-checkout) for concurrent runs. The design for orchestrating multiple Compose projects lives in multi_run#15.
