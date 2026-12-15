@@ -1,6 +1,6 @@
 # TEST.md
 
-**216 tests** total (bats). Hosted pytest collects **2147 tests**.
+**216 tests** total (bats). Hosted pytest collects **2149 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -28,7 +28,7 @@ The [user command table](COMMANDS.md) links each covered command to its CI workf
 | `stream.ui` | `test_stream_ui` | `test_stream_ui.py` checks both picture modes at SimulationApp startup. |
 | `stream.startup_timeout_s` | `test_startup_timeout` | `test_viewer_timeout_reports_error` exercises the viewer readiness deadline. |
 
-`test_config.py` checks TOML types, ranges, malformed or duplicate keys, empty files, partial overrides, the optional `config/config.local.toml`, and selection by CLI, environment or setup. `test_stream_check.py` checks the port, protocol, holder and suggested replacement, including read-only operation. `test_run_stream_just.py` checks the host hook, viewer environment, readiness and foreground Kit launch.
+`test_config.py` checks TOML types, ranges, malformed or duplicate keys, partial overrides, and selection by CLI, environment or setup. A zero-byte or comments-only override loaded via `config/config.local.toml` or `--config` preserves all defaults and appears in the `[config] read:` line. An empty `config/config.toml` reports a missing required key. The legacy migration test checks that the error maps `physics_engine` to `[physics] engine` and names the old `physx` and new `newton` defaults. `test_stream_check.py` checks the port, protocol, holder and suggested replacement, including read-only operation. `test_run_stream_just.py` checks the host hook, viewer environment, readiness and foreground Kit launch.
 
 ## Tests by group (isaac#434)
 
@@ -38,7 +38,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 129 | 1687 | 57 | 1873 |
+| core | 129 | 1689 | 57 | 1875 |
 | gui | 0 | 26 | 2 | 28 |
 | stream | 74 | 129 | 0 | 203 |
 | headless | 13 | 48 | 0 | 61 |
@@ -761,7 +761,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_standalone_scripts.py` | 2 | Checks that the retired workspace directory stays absent and tracked Python files contain no references to the retired control extension. |
 | `test_ros_scripts_removed.py` | 11 | Guards against references to retired ROS scripts and the return of cross-container tests, checks the no-ROS integration layout, and verifies the documentation updates. |
 | `test_shell_startup.py` | 1 | `core`. Checks that interactive Bash loads `.bashrc.d` scripts and leaves the retired `swc` function undefined. |
-| `test_config.py` | 126 | Validates every TOML key, diagnostics and layer selection. See the per-key mapping above. |
+| `test_config.py` | 128 | Validates every TOML key, layer selection, empty overrides and legacy migration diagnostics. See the per-key mapping above. |
 | `test_repo_config.py` | 12 | `core`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. Verifies default EULA acceptance, the absence of telemetry consent from the default environment, and the absence of an SSH port declaration in the Dockerfile. |
 | `test_test_assets.py` | 15 | Checks the Isaac Sim 4.2 Jetbot and NVIDIA cube asset pins, adapter use of the fetch helper, hits, misses, offline errors and unknown names. Interrupted downloads leave the cache empty on both attempts. A corrupt cache triggers one download, and only a replacement with the expected digest takes its place. |
 | `test_headless_smoke_wiring.py` | 8 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. Smoke and README acceptance run for the headless scope outside PRs and the merge queue. A full release always selects README acceptance (isaac#858). Checks that headless CI applies the model config and validates the OmniHub setting before launch. |

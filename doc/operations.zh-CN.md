@@ -102,7 +102,7 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 Isaac 与查看器使用 `config/config.toml` 中的默认值。要覆盖设置，请将需要修改的键写入 Git 忽略的 `config/config.local.toml`。六个 `stream.*` 设置用于 stream 阶段，物理引擎、模型与 Kit 设置适用于 gui、headless 和 stream。
 
-单次运行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。优先级由高到低依次为命令行、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 文件的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 会将它传入容器。指定文件取代 `config/config.local.toml`，可只列出需要修改的键。相对路径从仓库根目录算起。加载时会打印读取的文件名，指定文件不存在或内容错误时会报错退出。
+单次运行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。优先级由高到低依次为命令行、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 文件的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 会将它传入容器。指定文件取代 `config/config.local.toml`，可只列出需要修改的键。相对路径从仓库根目录算起。覆盖文件为空或仅含注释时，会沿用所有默认值，文件名仍会列在 `[config] read:` 这一行。加载时会打印读取的文件名，指定文件不存在或内容错误时会报错退出。
 
 | 配置键 | 默认值 | 用途 |
 | --- | --- | --- |
@@ -133,7 +133,7 @@ Isaac 与查看器使用 `config/config.toml` 中的默认值。要覆盖设置�
 
 也可以使用 [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html)，输入服务器地址并省略端口。每次只连接一个客户端。
 
-请按下例将旧 `config/host.yaml` 的 `network.public_ip`、`livestream.ports.serve/signal/media` 和 `livestream.ui` 移到 `config/config.local.toml`，再移走旧文件。Kit 自行管理其 HTTP 扩展端口（默认 8011）。
+请按下例将旧 `config/host.yaml` 的 `network.public_ip`、`livestream.ports.serve/signal/media` 和 `livestream.ui` 移到 `config/config.local.toml`。将顶层的 `physics_engine` 移到 `[physics]` 下的 `engine`。默认值已从 `physx` 改为 `newton`。完成后再移走旧文件。Kit 自行管理其 HTTP 扩展端口（默认 8011）。
 
 ```toml
 [stream]
