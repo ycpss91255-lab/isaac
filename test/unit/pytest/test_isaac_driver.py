@@ -816,6 +816,70 @@ class TestLifecycleOrderSpy:
             driver.run()
         assert codes == [1]
 
+    def test_main_failure_still_runs_shutdown_and_keeps_original_error(
+        self, monkeypatch, capsys
+    ):
+        calls = []
+        _install_simulation_app(monkeypatch, calls)
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+
+        class _Driver(_HostedDriver):
+            def setup(self, stage):
+                calls.append("setup")
+
+            def main(self):
+                raise RuntimeError("main failed")
+
+            def shutdown(self):
+                calls.append("shutdown")
+
+        driver = _Driver()
+        with pytest.raises(RuntimeError, match="main failed"):
+            driver.run()
+
+        assert calls == ["simulation_app", "setup", "shutdown", "close"]
+        assert driver._app.exit_code == 1
+
+    def test_shutdown_failure_after_main_failure_keeps_main_error(
+        self, monkeypatch, capsys
+    ):
+        calls = []
+        _install_simulation_app(monkeypatch, calls)
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+
+        class _Driver(_HostedDriver):
+            def main(self):
+                raise RuntimeError("main failed")
+
+            def shutdown(self):
+                calls.append("shutdown")
+                raise OSError("shutdown failed")
+
+        driver = _Driver()
+        with pytest.raises(RuntimeError, match="main failed"):
+            driver.run()
+
+        assert calls == ["simulation_app", "shutdown", "close"]
+        assert driver._app.exit_code == 1
+        assert "shutdown failed" in capsys.readouterr().err
+
+    def test_setup_failure_does_not_run_shutdown(self, monkeypatch):
+        calls = []
+        _install_simulation_app(monkeypatch, calls)
+        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
+
+        class _Driver(_HostedDriver):
+            def setup(self, stage):
+                raise RuntimeError("setup failed")
+
+            def shutdown(self):
+                calls.append("shutdown")
+
+        with pytest.raises(RuntimeError, match="setup failed"):
+            _Driver().run()
+
+        assert calls == ["simulation_app", "close"]
+
     def test_clean_run_prints_no_traceback(self, monkeypatch, capsys):
         calls = []
         _install_simulation_app(monkeypatch, calls)
