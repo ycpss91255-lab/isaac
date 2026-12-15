@@ -20,6 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 RUNNER_SCRIPT = Path(__file__).parent / "_build_scene_runner.py"
 PYTHON_SH = "/isaac-sim/python.sh"
 RUN_TIMEOUT_SEC = 600
+CONFIG_READ_RE = re.compile(r"(?:.*\[py stderr\]: )?\[config\] read: (.+)")
 
 
 def _run_adapter(robot_usd, object_usd, *extra_args, config=None):
@@ -94,8 +95,15 @@ def test_mount_root_spawns_robot_and_object(mount_root_run):
 
 def test_mount_root_reports_config_file(mount_root_run):
     result, config = mount_root_run
-    assert any(line.startswith("[config] read:") and config.name in line
-               for line in result.stderr.splitlines())
+    match = next(
+        (m for line in result.stderr.splitlines() if (m := CONFIG_READ_RE.fullmatch(line))),
+        None,
+    )
+    assert match, result.stderr
+    files = match.group(1).split(", ")
+    assert len(files) == 2
+    assert files[0].endswith("config/config.toml")
+    assert files[1] == str(config)
 
 
 def test_adapter_runner_clean_exit(adapter_run):
