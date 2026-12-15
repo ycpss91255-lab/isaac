@@ -33,7 +33,7 @@
 
 **先决条件**
 
-Linux x86_64 主机需要 NVIDIA 驱动程序 595.58.03 或更高版本、RTX 4080 或同级 GPU、至少 16 GB 显存，以及约 50 GB 可用磁盘空间。请安装 Docker Engine、Compose v2 和 NVIDIA Container Toolkit。下方安装 just 的命令需要 `curl` 或 `wget`，`just run scene` 需要主机上的 Python 3（`python3`）。Ubuntu 默认已安装 `python3`，但不一定有 `curl`；只有 `wget` 时请改用下方的 `wget` 命令。用户须能运行 Docker，并从 NGC 和 GHCR 拉取镜像。[NVIDIA 硬件要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Linux x86_64 主机须符合 NVIDIA Isaac Sim 6.2.0 要求页 Minimum Spec 列的规格：Ubuntu 22.04 或 24.04、Intel Core i7（第 7 代）或 AMD Ryzen 5、4 核心、32 GB RAM、50 GB SSD、GeForce RTX 4080（16 GB VRAM），以及 Linux 驱动程序 595.58.03。请安装 Docker Engine、Compose v2 和 NVIDIA Container Toolkit。下方安装 just 的命令需要 `curl` 或 `wget`，主机上的命令（`just run scene`、`just run stream`、`just stream check`）需要 Python 3.10 或更高版本（`python3`）。Ubuntu 默认已安装 `python3`，但不一定有 `curl`；只有 `wget` 时请改用下方的 `wget` 命令。用户须能运行 Docker，并从 NGC 和 GHCR 拉取镜像。[NVIDIA 硬件要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 将 [isaac](https://github.com/ycpss91255-lab/isaac) 克隆到名称以 `_ws` 结尾的目录之外，让容器将这份工作副本挂载到 `~/work`。
 
@@ -42,7 +42,7 @@ git clone https://github.com/ycpss91255-lab/isaac.git
 cd isaac
 ```
 
-后续命令都在仓库根目录运行。安装项目指定版本的 just，并确认 `~/.local/bin` 在 `PATH` 中。
+后续命令都在仓库根目录运行。安装项目指定版本的 just。
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
@@ -54,7 +54,9 @@ curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -
 wget --https-only --secure-protocol=TLSv1_2 -qO- https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
-若主机已安装 just，请比对 `just --version` 与 `./.base/dist/script/base/just-version.sh` 的输出。两者不同时，安装命令会以 `already exists` 结束并返回 1。在 `bash -s --` 后面加上 `--force` 即可覆盖。非交互式 shell 也需要在 `PATH` 中包含 `~/.local/bin`。
+请在同一个 shell 运行 `export PATH="$HOME/.local/bin:$PATH"`，让它找得到刚安装的 `just`。要让新开的 shell 也生效，请把这一行加入 shell 启动文件。
+
+安装程序只检查 `~/.local/bin/just` 是否存在，因此 `PATH` 其他位置的 just 不会触发错误。该文件存在时，无论版本如何，安装程序都会以 `already exists` 结束并返回 1。请比对 `just --version` 与 `./.base/dist/script/base/just-version.sh` 的输出，两者不同时，在 `bash -s --` 后面加上 `--force` 覆盖该文件。非交互式 shell 也需要在 `PATH` 中包含 `~/.local/bin`。
 
 所有启动模式共用以下设置，每份工作副本执行一次。
 
@@ -87,7 +89,7 @@ just docker stop
 
 ## 桌面 GUI
 
-在已设置 `DISPLAY` 的本地 X11 桌面启动 GUI 容器，打开 Isaac Sim 窗口。没有 `DISPLAY` 时，setup 会自动设为 `GUI=false`，容器仍能启动，但 `isaac-sim.sh` 会出现 `GLFW initialization failed`，不会打开窗口。
+在已设置 `DISPLAY` 或 `WAYLAND_DISPLAY` 的本地桌面启动 GUI 容器，打开 Isaac Sim 窗口。两者都没有设置时，setup 会算出 `GUI=false`，但 gui 阶段由 `setup.toml` 强制启用（`gui.mode = "force"`）。容器仍能启动，但 `isaac-sim.sh` 会出现 `GLFW initialization failed`，不会打开窗口。
 
 ```bash
 just docker build -t gui
@@ -104,7 +106,7 @@ just docker build -t stream
 just run stream
 ```
 
-请用 Chrome 或 Chromium 打开 `just run stream` 在 `Viewer:` 后打印的网址。默认使用主机默认路由网卡的 IPv4 和 TCP 端口 5173。浏览器客户端由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供。 主机上的串流命令需要 `iproute2` 和 Python 3.11 以上版本，或装有 `tomli` 的 Python 3.10。
+请用 Chrome 或 Chromium 打开 `just run stream` 在 `Viewer:` 后打印的网址。默认使用主机默认路由网卡的 IPv4 和 TCP 端口 5173。浏览器客户端由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供。 主机上的串流命令需要 `iproute2` 和 Python 3.10 或更高版本。
 
 ## 示例：NVIDIA 官方机器人
 
@@ -184,7 +186,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 engine = "newton"
 
 [models]
-search_path = ["/home/<user>/models", "models"]
+search_path = ["models"]
 
 [stream]
 serve_port = 5174
@@ -195,6 +197,8 @@ plugin = ""
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
+
+挂载模型目录后，请把它在容器内的绝对路径放在最前面，例如 `search_path = ["/home/<user>/models", "models"]`。列出的目录必须存在，否则启动时会报错。
 
 ### 更改端口或 IP 地址
 
@@ -209,7 +213,7 @@ extra_args = ["--/app/name=Robot Lab"]
 | `stream.ui` | `"ui"` | `ui` 或 `scene` | `ui` 显示完整界面，`scene` 只显示场景。 |
 | `stream.startup_timeout_s` | `60` | 正整数 | 等待查看器开始监听的秒数。 |
 
-端口被占用时，启动程序会停止，并列出占用者（无法识别时显示 `unknown`）和需要修改的配置键。运行 `just stream check` 查看局域网 IP、设置、端口占用者和建议的可用端口。此命令不会写入文件。将建议的端口号填入 `config/config.local.toml` 中对应的配置键，然后重新启动。例如，如果查看器的 HTTP 端口建议使用 5174，请在 `[stream]` 中设置 `serve_port = 5174`（示例见第一小节）。如果有端口被占用，`just stream check` 仍会列出建议的可用端口，并返回退出码 1，否则返回退出码 0。
+端口被占用时，启动程序会停止，并列出占用者（无法识别时显示 `unknown`）和需要修改的配置键。运行 `just stream check` 查看局域网 IP、设置、端口占用者和建议的可用端口。此命令不会写入文件。将建议的端口号填入 `config/config.local.toml` 中对应的配置键，然后重新启动。例如，如果查看器的 HTTP 端口建议使用 5174，请在 `[stream]` 中设置 `serve_port = 5174`（示例见第一小节）。如果有端口被占用，`just stream check` 仍会列出建议的可用端口，并返回退出码 1。当 `public_ip = "auto"` 而没有默认路由时，同样返回退出码 1。端口都可用且地址可解析时返回退出码 0。
 
 如果其他工作目录的容器占用了该端口，可在该目录中运行 `just docker stop`。
 
@@ -237,7 +241,7 @@ extra_args = ["--/app/name=Robot Lab"]
 
 | 配置键 | 默认值 | 可用值 | 说明 |
 | --- | --- | --- | --- |
-| `io.plugin` | `""` | 空字符串或 `module:function` | 在 gui、headless 或 stream 阶段，`IsaacDriver.run` 会在播放前调用插件。空字符串表示禁用。 |
+| `io.plugin` | `""` | 空字符串或 `module:function` | `IsaacDriver.run` 会在播放前调用插件，因此只适用于 `just run scene`（含 `--driver` 脚本）。`just run stream` 和 gui 容器不会调用它。空字符串表示禁用。 |
 
 在覆盖文件的 `[io]` 中设置 `plugin`。如需 `/clock`、关节状态、控制命令或传感器话题，请参阅 ROS 2 Humble 插件的 README。插件目前为预发布版，README 列出了集成进度和依赖项。[isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)
 
@@ -251,7 +255,17 @@ extra_args = ["--/app/name=Robot Lab"]
 
 ## ROS 2
 
-需要 `/clock`、关节状态、控制命令或传感器话题时，请参阅 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。在 `config/config.local.toml` 或通过 `--config`、`ISAAC_CONFIG` 选择的文件中，将 `[io]` 下的 `plugin` 设为 `"module:function"`。ROS 2 Humble 插件目前为预发布版，其 README 列出了依赖项和集成进度。
+需要 `/clock`、关节状态、控制命令或传感器话题时，请参阅 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。ROS 2 Humble 插件目前为预发布版，其 README 列出了依赖项和集成进度。
+
+这个插件只会在 `just run scene` 运行。`just run stream` 和 gui 容器不会调用它，因此在那里设置也不会发布 ROS 话题。本仓库的镜像并未内置此插件，所以 `isaac_ros_io` 包必须能在容器内导入。Isaac Sim 也必须在启动时启用 ROS 2 bridge。请在 `config/config.local.toml`，或通过 `--config`、`ISAAC_CONFIG` 选择的文件中设置如下。
+
+```toml
+[io]
+plugin = "isaac_ros_io:attach"
+
+[kit]
+extra_args = ["--enable", "isaacsim.ros2.bridge", "--enable", "omni.graph"]
+```
 
 ## 开发与测试
 

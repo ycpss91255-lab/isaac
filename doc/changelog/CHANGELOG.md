@@ -51,6 +51,7 @@
 - 移除追蹤檔案（README、操作指南與範例設定檔除外，另案處理）中對非下游私有 repo 的名稱、連結與 issue 參照，既有歷史條目與 ADR 改為通用說明。場景載入的錯誤訊息改為不指名 repo 的說法，相關斷言同步更新。新增 `test_no_private_repo_links.py`（1 項），掃描追蹤檔案中指向組織 repo 的連結，只允許 isaac、isaac_ros_io 與 base；hosted 基準由 2058 增至 2059，docs 組由 247 增至 248。Git 歷史紀錄仍保留舊名稱。
 
 ### Fixed
+- 修正 README 在 v1.0.0-rc1 前審查中發現的七處問題。安裝 just 後補上 `export PATH` 步驟，並改正 `--force` 的原因說明（安裝程式只檢查 `~/.local/bin/just` 是否存在）。主機 Python 最低版本統一為 3.10，不再要求另外安裝 `tomli`。TOML 完整範例改為照抄即可通過模型目錄驗證。ROS 2 外掛改用 `isaac_ros_io:attach`，並說明只有 `just run scene` 會呼叫外掛、`just run stream` 與 gui 容器不會。`just stream check` 補上沒有預設路由時回傳 1。GUI 說明補上 `WAYLAND_DISPLAY` 與強制啟用的 gui 階段。硬體需求改為逐項列出 NVIDIA 官方 Isaac Sim 6.2.0 需求頁 Minimum Spec 欄。新增 `test_readme_review_fixes.py` 32 項測試，hosted 基準由 2370 增至 2402，docs 由 305 增至 337。
 
 - 三支 stream CI 腳本（smoke、README 驗收、visual e2e）的覆寫檔改用迴圈 IP 當 `public_ip`（程式內以 `printf` 組出，不寫字面值），不再用 `localhost`。檢視器 0.3.0 只在 `SIGNALING_SERVER` 是 IP 字面值時用 `ws://`，主機名稱會改用 `wss://`，Kit 的訊號連接埠只講 `ws`，連線被拒，瀏覽器收不到畫面（`no frame`、`Sign in request timed out`）。`stream_smoke_isolation_spec.bats` 與 `test_stream_visual_job.py` 同步改為斷言迴圈 IP。
 

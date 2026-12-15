@@ -33,7 +33,7 @@ NVIDIA Isaac Sim で USD シーンを再生し、関節やセンサーのデー�
 
 **前提条件**
 
-Linux x86_64 ホストに NVIDIA ドライバー 595.58.03 以降、RTX 4080 相当以上の GPU、16 GB 以上の VRAM、約 50 GB の空きディスク容量が必要です。Docker Engine、Compose v2、NVIDIA Container Toolkit をインストールしてください。下記の just インストールには `curl` または `wget` が、`just run scene` にはホスト側の Python 3（`python3`）が必要です。Ubuntu には `python3` が標準で入っていますが、`curl` は入っていないことがあります。`wget` しかない場合は下記の `wget` コマンドを使ってください。Docker の実行権限と、NGC および GHCR からイメージを取得できる環境が必要です。[NVIDIA の動作要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Linux x86_64 ホストは、NVIDIA の Isaac Sim 6.2.0 要件ページの Minimum Spec 列を満たす必要があります。Ubuntu 22.04 または 24.04、Intel Core i7（第 7 世代）または AMD Ryzen 5、4 コア、32 GB RAM、50 GB SSD、GeForce RTX 4080（VRAM 16 GB）、Linux ドライバー 595.58.03 です。Docker Engine、Compose v2、NVIDIA Container Toolkit をインストールしてください。下記の just インストールには `curl` または `wget` が、ホスト側のコマンド（`just run scene`、`just run stream`、`just stream check`）には Python 3.10 以降（`python3`）が必要です。Ubuntu には `python3` が標準で入っていますが、`curl` は入っていないことがあります。`wget` しかない場合は下記の `wget` コマンドを使ってください。Docker の実行権限と、NGC および GHCR からイメージを取得できる環境が必要です。[NVIDIA の動作要件](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 名前が `_ws` で終わるディレクトリの外に [isaac](https://github.com/ycpss91255-lab/isaac) をクローンすると、チェックアウトがコンテナの `~/work` にマウントされます。
 
@@ -42,7 +42,7 @@ git clone https://github.com/ycpss91255-lab/isaac.git
 cd isaac
 ```
 
-以降のコマンドはすべてリポジトリのルートで実行します。指定バージョンの just をインストールしてください。`~/.local/bin` を `PATH` に含めてください。
+以降のコマンドはすべてリポジトリのルートで実行します。指定バージョンの just をインストールしてください。
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
@@ -54,7 +54,9 @@ curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -
 wget --https-only --secure-protocol=TLSv1_2 -qO- https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
-すでに just がインストールされている場合は、`just --version` と `./.base/dist/script/base/just-version.sh` の出力を比べてください。異なるとインストーラーは `already exists` を出して終了コード 1 で終わります。`bash -s --` の後ろに `--force` を付けると上書きできます。非対話シェルでも `~/.local/bin` を `PATH` に含める必要があります。
+同じシェルで `export PATH="$HOME/.local/bin:$PATH"` を実行し、インストールした `just` が見つかるようにしてください。新しいシェルでも有効にするには、この行をシェルの起動ファイルに追加します。
+
+インストーラーが確認するのは `~/.local/bin/just` が存在するかどうかだけなので、`PATH` 上の別の場所にある just ではエラーになりません。このファイルが存在すると、バージョンに関係なくインストーラーは `already exists` を出して終了コード 1 で終わります。`just --version` と `./.base/dist/script/base/just-version.sh` の出力を比べ、異なる場合は `bash -s --` の後ろに `--force` を付けてファイルを上書きしてください。非対話シェルでも `~/.local/bin` を `PATH` に含める必要があります。
 
 以下の初回設定はすべての起動モードで共通です。
 
@@ -87,7 +89,7 @@ just docker stop
 
 ## デスクトップ GUI
 
-`DISPLAY` を設定したローカルの X11 デスクトップで GUI コンテナを起動し、Isaac Sim のウィンドウを開きます。`DISPLAY` がない場合、setup は自動で `GUI=false` にします。コンテナは起動しますが、`isaac-sim.sh` は `GLFW initialization failed` で失敗し、ウィンドウは開きません。
+`DISPLAY` または `WAYLAND_DISPLAY` を設定したローカルのデスクトップで GUI コンテナを起動し、Isaac Sim のウィンドウを開きます。どちらも未設定の場合、setup は `GUI=false` を算出しますが、gui ステージは `setup.toml` で強制的に有効になります（`gui.mode = "force"`）。コンテナは起動しますが、`isaac-sim.sh` は `GLFW initialization failed` で失敗し、ウィンドウは開きません。
 
 ```bash
 just docker build -t gui
@@ -104,7 +106,7 @@ just docker build -t stream
 just run stream
 ```
 
-`just run stream` が `Viewer:` の後に表示する URL を Chrome または Chromium で開いてください。既定ではデフォルトルートのインターフェースの IPv4 と TCP ポート 5173 を使います。ブラウザークライアントは [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) が提供します。 ホストのストリームコマンドには `iproute2` と Python 3.11 以上（または `tomli` を導入した Python 3.10）が必要です。
+`just run stream` が `Viewer:` の後に表示する URL を Chrome または Chromium で開いてください。既定ではデフォルトルートのインターフェースの IPv4 と TCP ポート 5173 を使います。ブラウザークライアントは [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) が提供します。 ホストのストリームコマンドには `iproute2` と Python 3.10 以降が必要です。
 
 ## 実行例：NVIDIA 公式ロボット
 
@@ -184,7 +186,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 engine = "newton"
 
 [models]
-search_path = ["/home/<user>/models", "models"]
+search_path = ["models"]
 
 [stream]
 serve_port = 5174
@@ -195,6 +197,8 @@ plugin = ""
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
+
+モデルのディレクトリをマウントしたら、コンテナ内の絶対パスを先頭に指定します。例: `search_path = ["/home/<user>/models", "models"]`。指定したディレクトリが存在しないと、起動時にエラーになります。
 
 ### ポートや IP アドレスを変更する
 
@@ -209,7 +213,7 @@ stream ステージの配信設定は `[stream]` に記述します。
 | `stream.ui` | `"ui"` | `ui` または `scene` | `ui` は画面全体を、`scene` はシーンだけを配信します。 |
 | `stream.startup_timeout_s` | `60` | 正の整数 | ビューアーが待ち受けを開始するまでのタイムアウト秒数。 |
 
-ポートが使用中の場合、起動処理は停止し、使用元（特定できない場合は `unknown`）と変更するキーを表示します。`just stream check` を実行すると、LAN の IP アドレス、各設定、ポートの使用元、空きポートの候補を確認できます。ファイルへの書き込みはありません。`config/config.local.toml` の該当するキーに候補のポート番号を設定して再実行してください。例えば、ビューアーの HTTP ポートの候補が 5174 なら、`[stream]` に `serve_port = 5174` を設定します（例は最初の小節にあります）。使用中のポートがある場合、`just stream check` は空きポートの候補を表示して終了コード 1 を返し、それ以外の場合は 0 を返します。
+ポートが使用中の場合、起動処理は停止し、使用元（特定できない場合は `unknown`）と変更するキーを表示します。`just stream check` を実行すると、LAN の IP アドレス、各設定、ポートの使用元、空きポートの候補を確認できます。ファイルへの書き込みはありません。`config/config.local.toml` の該当するキーに候補のポート番号を設定して再実行してください。例えば、ビューアーの HTTP ポートの候補が 5174 なら、`[stream]` に `serve_port = 5174` を設定します（例は最初の小節にあります）。使用中のポートがある場合、`just stream check` は空きポートの候補を表示して終了コード 1 を返します。`public_ip = "auto"` でデフォルトルートがない場合も終了コード 1 を返します。ポートがすべて空きで、アドレスを解決できる場合は 0 を返します。
 
 別のチェックアウトがポートを使用している場合は、そのチェックアウトで `just docker stop` を実行してください。
 
@@ -237,7 +241,7 @@ stream ステージの配信設定は `[stream]` に記述します。
 
 | キー | 既定値 | 指定できる値 | 説明 |
 | --- | --- | --- | --- |
-| `io.plugin` | `""` | 空文字列または `module:function` | gui、headless、stream では、`IsaacDriver.run` が再生前にプラグインを呼び出します。空文字列で無効になります。 |
+| `io.plugin` | `""` | 空文字列または `module:function` | `IsaacDriver.run` が再生前にプラグインを呼び出すため、`just run scene`（`--driver` スクリプトを含む）にだけ適用されます。`just run stream` と gui コンテナは呼び出しません。空文字列で無効になります。 |
 
 上書きファイルの `[io]` に `plugin` を設定します。`/clock`、関節状態、制御指令、センサートピックについては ROS 2 Humble 用プラグインを参照してください。現在はプレリリース段階です。依存関係と統合状況はプラグインの README に記載されています。[isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)
 
@@ -251,7 +255,17 @@ stream ステージの配信設定は `[stream]` に記述します。
 
 ## ROS 2
 
-`/clock`、関節状態、制御指令、センサートピックについては [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) を参照してください。`config/config.local.toml` または `--config` や `ISAAC_CONFIG` で選んだファイルの `[io]` に `plugin = "module:function"` を指定します。ROS 2 Humble 用プラグインはプレリリース段階です。依存関係と統合状況はプラグインの README に記載されています。
+`/clock`、関節状態、制御指令、センサートピックについては [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) を参照してください。ROS 2 Humble 用プラグインはプレリリース段階です。依存関係と統合状況はプラグインの README に記載されています。
+
+このフックが動作するのは `just run scene` だけです。`just run stream` と gui コンテナは呼び出さないため、そこで設定しても ROS トピックは発行されません。このリポジトリのイメージにはプラグインが同梱されていないので、`isaac_ros_io` パッケージをコンテナ内でインポートできる状態にしてください。Isaac Sim は起動時に ROS 2 bridge も有効にする必要があります。`config/config.local.toml`、または `--config` や `ISAAC_CONFIG` で選んだファイルに次を設定します。
+
+```toml
+[io]
+plugin = "isaac_ros_io:attach"
+
+[kit]
+extra_args = ["--enable", "isaacsim.ros2.bridge", "--enable", "omni.graph"]
+```
 
 ## 開発とテスト
 

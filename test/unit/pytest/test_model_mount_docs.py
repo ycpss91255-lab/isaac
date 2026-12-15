@@ -30,7 +30,8 @@ def test_model_mount_guide_references_sample_config(readme):
     config_section, = (s for s in sections if "physics.engine" in s and "kit.extra_args" in s)
     example, = re.findall(r"^```toml\n(.*?)^```", config_section, re.MULTILINE | re.DOTALL)
     settings = tomllib.loads(example)
-    assert "/home/<user>/models" in settings["models"]["search_path"]
+    assert "/home/<user>/models" in config_section
+    assert settings["models"]["search_path"] == ["models"]
     assert settings["physics"]["engine"] == "newton"
     assert settings["io"]["plugin"] == ""
     assert settings["kit"]["extra_args"] == ["--/app/name=Robot Lab"]
