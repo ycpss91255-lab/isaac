@@ -63,6 +63,7 @@ _PATH_RULES = (
         "framework/isaac_devkit/stream.py",
     )),
     (("stream",), (
+        "script/owv_image.sh",
         "script/ci/stream_smoke*",
         "script/ci/stream_readme_acceptance.*",
         "script/ci/stream_visual_e2e*.sh",

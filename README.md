@@ -163,7 +163,7 @@ To suppress `Hub failed to launch` warnings, disable the optional OmniHub cache 
 
 ## Configuration
 
-Isaac and the viewer use the defaults in `config/config.toml`. Put any local changes in `config/config.local.toml`, which Git ignores. The six `stream.*` settings apply to the stream stage. The physics, model and Kit settings apply to gui, headless and stream. Override files you create yourself, such as `config/lab.local.toml` or `config/config.lab.toml`, are also ignored by Git; `config/config.toml` stays tracked. `public_ip` accepts only lowercase `auto`.
+Isaac and the viewer use the defaults in `config/config.toml`. Put any local changes in `config/config.local.toml`, which Git ignores. The six `stream.*` settings apply to the stream stage. The physics, model and Kit settings apply to gui, headless and stream. Git and Docker ignore overrides matching `config/*.local.toml` or `config/config.*.toml`, such as `config/lab.local.toml` and `config/config.lab.toml`. Git tracks `config/config.toml`. `public_ip` accepts only lowercase `auto`.
 
 For one launch, use `just run stream --config lab.toml` or `just run scene robot.usd --config lab.toml`. The CLI takes priority over the shell’s `ISAAC_CONFIG=lab.toml`, followed by `ISAAC_CONFIG` in the `[environment]` table of `setup.local.toml` and then `setup.toml` (for example, `env_12 = "ISAAC_CONFIG=lab.toml"`). Base passes setup environment entries into the container. A selected file replaces `config/config.local.toml` and can override any subset of keys. Relative paths start at the checkout root. An empty or comments-only override uses all the defaults and still appears in the `[config] read:` line. The loader prints the files it reads and exits on an invalid or missing selected file.
 
@@ -171,7 +171,8 @@ For one launch, use `just run stream --config lab.toml` or `just run scene robot
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | Selects the physics engine at launch. Accepts `newton` or `physx`. |
 | `models.search_path` | `["models"]` | Scene YAML searches these directories in order. Relative entries start at the checkout root. Absolute entries refer to the container. |
-| `kit.extra_args` | `[]` | Kit receives each string as one argument, preserving spaces. |
+| `io.plugin` | `""` | On gui, headless or stream, `IsaacDriver.run` calls this hook before playback. An empty string disables it. |
+| `kit.extra_args` | `[]` | Advanced. Kit receives each string as one argument, preserving spaces. |
 | `stream.public_ip` | `"auto"` | Address advertised to Kit and the viewer. `auto` selects the IPv4 address of the default-route interface at startup. An explicit IPv4 address or hostname also works. |
 | `stream.serve_port` | `5173` | Browser viewer HTTP (TCP). |
 | `stream.signal_port` | `49100` | WebRTC signaling (TCP). |
@@ -188,13 +189,16 @@ engine = "physx"
 [models]
 search_path = ["/home/<user>/models", "models"]
 
+[io]
+plugin = ""
+
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
 
 ## ROS 2
 
-For `/clock`, joint states, commands and sensor topics, see [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io). The driver loads the optional `ISAAC_IO_PLUGIN` before playback. The ROS 2 Humble plugin is in pre-release. Its README tracks integration and dependencies.
+For `/clock`, joint states, commands and sensor topics, see [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io). Set `plugin = "module:function"` under `[io]` in `config/config.local.toml` or in the file selected by `--config` or `ISAAC_CONFIG`. The ROS 2 Humble plugin is in pre-release. Its README tracks integration and dependencies.
 
 ## Development and tests
 

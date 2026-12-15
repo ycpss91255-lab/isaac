@@ -7,7 +7,8 @@ connect_timeout_s="${SMOKE_CONNECT_TIMEOUT:-120}"
 dwell_s="${SMOKE_DWELL:-30}"
 poll_s="${SMOKE_POLL:-5}"
 log_tail_n="${SMOKE_LOG_TAIL:-60}"
-viewer_image="${SMOKE_VIEWER_IMAGE:-ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0}"
+. "${repo_root}/script/owv_image.sh"
+viewer_image="${SMOKE_VIEWER_IMAGE:-${OWV_IMAGE}}"
 browser_image="${SMOKE_BROWSER_IMAGE:-mcr.microsoft.com/playwright:v1.62.1-noble}"
 
 # shellcheck source=stream_smoke_lib.sh
@@ -196,7 +197,6 @@ start_default_client() {
     -e "PUBLIC_IP=${public_ip}" -e "SIGNALING_SERVER=${public_ip}" -e "MEDIA_PORT=${media_port}" \
     -e "SIGNALING_PORT=${signal_port}" \
     -e "SERVE_PORT=${_serve}" \
-    -e VIEWER_UI_MODE=stream-only \
     "${viewer_image}" >/dev/null \
     || fail "client viewer (${viewer_image}) did not start"
   for (( _i = 0; _i < 60; _i++ )); do

@@ -17,6 +17,7 @@ def stream_checkout(tmp_path):
     script = tmp_path / "script"
     shutil.copytree(ROOT / "script/local", script / "local")
     shutil.copytree(ROOT / "script/hooks/post", script / "hooks/post")
+    shutil.copy(ROOT / "script/owv_image.sh", script)
     shutil.copytree(ROOT / "framework", tmp_path / "framework")
     shutil.copytree(ROOT / "config", tmp_path / "config", ignore=shutil.ignore_patterns("config.local.toml"))
     (tmp_path / "models").mkdir()

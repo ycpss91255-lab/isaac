@@ -8,7 +8,7 @@ The dependency rule still applies. See the [base contract](0017-isaac-base-repo-
 
 The global output-mode switch was removed in [isaac#593](https://github.com/ycpss91255-lab/isaac/issues/593).
 The devkit delivers Python callbacks,
-and `isaac_ros_io` provides ROS I/O through `ISAAC_IO_PLUGIN`.
+and `isaac_ros_io` provides ROS I/O through the hook configured by `io.plugin`.
 
 ## Context
 

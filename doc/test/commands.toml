@@ -48,7 +48,7 @@ base_ci = "base#3015"
 [[command]]
 cmd = "just run scene <usd>"
 provider = "isaac"
-triggers = "script/local/run/justfile.run 在 headless 容器播放 USD"
+triggers = "script/local/run/justfile.run 在 headless 容器播放 USD，播放前依 io.plugin 載入選用外掛"
 ci_needle = '["just", "run", "scene", usd]'
 
 [[command]]
@@ -67,7 +67,7 @@ unverified = ["#834"]
 [[command]]
 cmd = "just run scene <usd> --driver <file.py>"
 provider = "isaac"
-triggers = "script/local/run/justfile.run 從指定的 Python 檔載入 IsaacDriver"
+triggers = "script/local/run/justfile.run 從指定的 Python 檔載入 IsaacDriver，執行時讀取 io.plugin"
 ci_needle = 'just run scene "$usd" --driver test/fixtures/headless_just_driver.py --config "$runtime" 2>&1'
 
 [[command]]

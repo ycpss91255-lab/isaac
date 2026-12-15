@@ -133,7 +133,7 @@
       <span class="source">來源　<a href="../../framework/isaac_devkit/output.py">output.py</a> · <a href="../../framework/isaac_devkit/output_hub.py">output_hub.py</a> · <a href="#adr-0023">ADR-0023</a></span>
     </figcaption>
   </figure>
-  <p>ROS 2 是可替換的下游使用者。需要 ROS I/O 時，由外部 <code>isaac_ros_io</code> 提供實作，使用者以 <code>ISAAC_IO_PLUGIN=module:function</code> 指定進入點。Driver 在播放前呼叫 <code>plugin(stage, robot_prim, config)</code>；未設定時直接繼續。早期 ADR 中的 <code>the ROS 2 module</code> 與 <code>ros_io</code> 是歷史設計，目前框架只依賴這個 Python 呼叫契約。</p>
+  <p>ROS 2 是可替換的下游使用者。需要 ROS I/O 時，由外部 <code>isaac_ros_io</code> 提供實作，使用者在 <code>config/config.local.toml</code>（或由 <code>--config</code>、<code>ISAAC_CONFIG</code> 選取的檔案）的 <code>[io]</code> 中設定 <code>plugin = "module:function"</code> 來指定進入點。Driver 在播放前呼叫 <code>plugin(stage, robot_prim, config)</code>；未設定時直接繼續。早期 ADR 中的 <code>the ROS 2 module</code> 與 <code>ros_io</code> 是歷史設計，目前框架只依賴這個 Python 呼叫契約。</p>
 </section>
 
 <section id="spawn">
