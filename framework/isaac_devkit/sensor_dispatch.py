@@ -1,4 +1,5 @@
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .exceptions import SensorTypeError
@@ -12,6 +13,13 @@ OFFICIAL_API = {
     "imu": "isaacsim.sensors.experimental.physics.IMUSensor",
 }
 SENSOR_TYPES = tuple(OFFICIAL_API)
+_USD_TYPE_NAMES = {
+    "camera": "Camera",
+    "depth_camera": "Camera",
+    "2d_lidar": "OmniLidar",
+    "3d_lidar": "OmniLidar",
+    "imu": "IsaacImuSensor",
+}
 
 
 @dataclass(frozen=True)
@@ -64,12 +72,14 @@ def _lidar_type(prim, schemas):
     return "3d_lidar" if max(elevations) - min(elevations) > 1e-6 else "2d_lidar"
 
 
-def classify_sensors(stage) -> list[SensorInfo]:
-    depth_paths = _depth_camera_paths(stage)
+def classify_sensors(stage, *, types: Iterable[str] | None = None) -> list[SensorInfo]:
+    requested = set(SENSOR_TYPES if types is None else types)
+    usd_types = {_USD_TYPE_NAMES[sensor_type] for sensor_type in requested}
+    depth_paths = _depth_camera_paths(stage) if "Camera" in usd_types else set()
     sensors = []
     for prim in stage.Traverse():
         type_name = prim.GetTypeName()
-        if type_name not in ("Camera", "OmniLidar", "IsaacImuSensor"):
+        if type_name not in usd_types:
             continue
         path = prim.GetPath()
         schemas = _schemas(prim)
@@ -79,5 +89,6 @@ def classify_sensors(stage) -> list[SensorInfo]:
             kind = _lidar_type(prim, schemas)
         else:
             kind = "imu"
-        sensors.append(SensorInfo(str(path), kind, OFFICIAL_API[kind], "OmniSensorAPI" in schemas))
+        if kind in requested:
+            sensors.append(SensorInfo(str(path), kind, OFFICIAL_API[kind], "OmniSensorAPI" in schemas))
     return sorted(sensors, key=lambda sensor: sensor.path)

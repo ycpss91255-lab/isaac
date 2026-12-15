@@ -844,3 +844,35 @@ def test_generate_instances_drops_material_and_preserves_structural_variant():
     for instance in instances:
         assert "material" not in instance
         assert instance["variant"] == {"shape": "tall"}
+
+
+class TestStaticMobilityRigidBody:
+    def test_static_override_disables_authored_rigid_body_on_root_and_children(self):
+        from pxr import Usd, UsdGeom, UsdPhysics
+
+        from isaac_devkit.scene import _disable_rigid_bodies
+
+        stage = Usd.Stage.CreateInMemory()
+        root = UsdGeom.Xform.Define(stage, "/World/Objects/box").GetPrim()
+        child = UsdGeom.Cube.Define(stage, "/World/Objects/box/body").GetPrim()
+        for prim in (root, child):
+            UsdPhysics.RigidBodyAPI.Apply(prim)
+            assert UsdPhysics.RigidBodyAPI(prim).GetRigidBodyEnabledAttr().Get() is True
+
+        _disable_rigid_bodies(root)
+
+        for prim in (root, child):
+            assert UsdPhysics.RigidBodyAPI(prim).GetRigidBodyEnabledAttr().Get() is False
+
+    def test_prim_without_rigid_body_is_left_untouched(self):
+        from pxr import Usd, UsdGeom, UsdPhysics
+
+        from isaac_devkit.scene import _disable_rigid_bodies
+
+        stage = Usd.Stage.CreateInMemory()
+        root = UsdGeom.Xform.Define(stage, "/World/Objects/box").GetPrim()
+
+        _disable_rigid_bodies(root)
+
+        assert not root.HasAPI(UsdPhysics.RigidBodyAPI)
+        assert "PhysicsRigidBodyAPI" not in root.GetAppliedSchemas()
