@@ -43,12 +43,12 @@ setup() {
   [ -z "${stderr}" ]
 }
 
-@test "post-run: stream + -d starts the viewer without legacy UI flags" {
+@test "post-run: stream + -d starts the viewer in stream-only mode" {
   run --separate-stderr "${HOOK}" -t stream -d
   [ "$status" -eq 0 ]
   [[ "${output}" == *"docker run "* ]]
-  [[ "${output}" != *VIEWER_UI_MODE* ]]
-  ! echo "${output}" | grep -qE 'VIEWER_AUTO_LAUNCH'
+  [[ "${output}" == *" -e VIEWER_UI_MODE=stream-only "* ]]
+  [[ "${output}" != *VIEWER_AUTO_LAUNCH* ]]
 }
 
 @test "post-run: all shared settings reach the viewer environment" {

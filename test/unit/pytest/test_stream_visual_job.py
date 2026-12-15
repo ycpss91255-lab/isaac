@@ -16,6 +16,7 @@ pytestmark = pytest.mark.stream
 
 _ROOT = Path(__file__).resolve().parents[3]
 _JOB = Path("script/ci/stream_visual_e2e_job.sh")
+_LOOPBACK = ".".join(str(part) for part in (127, 0, 0, 1))
 _VIEWER = "test/viewer:local"
 _BROWSER = "mcr.microsoft.com/playwright:v1.62.1-noble"
 _ARTIFACTS = Path("artifacts/stream-visual-e2e")
@@ -179,15 +180,15 @@ def test_job_uses_gpu_lib_and_tier_a_stream_bringup(run_job):
     producer = _one(lines, "docker exec ", "runheadless-host-config.sh")
     assert "fake-stream" in producer and "--exec" in producer and "min_scene.py" in producer
     viewer = _one(lines, "docker run -d ", _VIEWER)
-    assert "VIEWER_UI_MODE" not in viewer
-    assert _value(viewer, "SIGNALING_SERVER=") == "localhost"
+    assert " -e VIEWER_UI_MODE=stream-only " in viewer
+    assert _value(viewer, "SIGNALING_SERVER=") == _LOOPBACK
     signal, serve = _ports(lines)
     assert 0 < signal <= 65535 and 0 < serve <= 65535 and signal != serve
     assert "--config" in producer.split()
     media = _value(viewer, "MEDIA_PORT=")
     assert f"stream settings: {signal} {media} {serve}" in lines
     browser = _one(lines, "docker run ", _BROWSER)
-    assert _value(browser, "BASE_URL=") == f"http://localhost:{serve}"
+    assert _value(browser, "BASE_URL=") == f"http://{_LOOPBACK}:{serve}"
     assert "probe.mjs" in browser
     assert (artifacts / "result.json").is_file() and (artifacts / "frame.png").is_file()
     _check_cleanup(lines)
@@ -202,7 +203,7 @@ def test_port_selection_and_viewer_readiness_use_the_daemons_host_network(run_jo
     for name in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         assert f" -e {name} " in select
     _, serve = _ports(lines)
-    ready = _one(lines, prefix, f"--entrypoint curl {_VIEWER} -fsS --max-time 2 http://localhost:{serve}")
+    ready = _one(lines, prefix, f"--entrypoint curl {_VIEWER} -fsS --max-time 2 http://{_LOOPBACK}:{serve}")
     assert lines.index(select) < lines.index(_one(lines, "up "))
     assert lines.index(_one(lines, "docker run -d ", _VIEWER)) < lines.index(ready)
     assert lines.index(ready) < lines.index(_one(lines, "docker run ", _BROWSER))

@@ -56,6 +56,7 @@ fi
 
 _docker run --rm -d --name "${wv_container}" --network=host \
   --label "com.docker.compose.project=${PROJECT_NAME:-${_default_project}}" \
+  -e VIEWER_UI_MODE=stream-only \
   -e "PUBLIC_IP=${viewer_host}" -e "SIGNALING_SERVER=${viewer_host}" \
   -e "SIGNALING_PORT=${port_signal}" -e "MEDIA_PORT=${port_media}" -e "SERVE_PORT=${port_serve}" \
   "${OWV_IMAGE}"

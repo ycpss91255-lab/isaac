@@ -31,11 +31,13 @@
 
 ### Changed
 
+- `just run stream` 啟動的檢視器容器重新傳入 `VIEWER_UI_MODE=stream-only`（`script/hooks/post/run.sh`、`script/ci/stream_visual_e2e.sh`、`script/ci/stream_smoke.sh` 的用戶端檢視器）。檢視器映像 0.3.0 仍保留 UI 選擇頁且預設為 `usd-viewer`，沒有此旗標時瀏覽器停在「UI Option」選擇頁、頁面沒有 `#remote-video`，永遠收不到畫面。
+
 - v1.0.0 的預設物理引擎改回 PhysX，讓 `joint_state` 能讀取關節資料。v1.0.0 發佈後恢復以 Newton 為預設引擎的工作由 isaac#902 追蹤。
 
 - `framework/pyproject.toml` 與 `isaac_devkit.__version__` 的版本由 0.1.0 改為 1.0.0，與 v1.0.0 發佈一致。新增 `test_framework_version.py` 3 項測試，hosted 基準由 2296 增至 2299，core 由 1800 增至 1803。
 
-- `IsaacDriver.run` 依 `io.plugin` 指定的 `module:function` 在播放前載入外掛，預設空字串表示停用。串流腳本共用檢視器映像的預設版本，啟動時不再傳入舊的 UI 模式旗標。
+- `IsaacDriver.run` 依 `io.plugin` 指定的 `module:function` 在播放前載入外掛，預設空字串表示停用。串流腳本共用檢視器映像的預設版本。
 
 - 清理 `test/` 內給人看的註解與 docstring（測試程式、shell 腳本、Bats 規格），保留 shebang 與工具指令；只刪註解，測試數與行為不變。
 - 清除 `script/` 內給人看的註解與內部腳本的 docstring，保留 shebang 與 shellcheck 等工具指令；行為與測試數不變。原本只斷言註解存在的一行測試條件一併移除。
@@ -52,6 +54,8 @@
 - 移除追蹤檔案（README、操作指南與範例設定檔除外，另案處理）中對非下游私有 repo 的名稱、連結與 issue 參照，既有歷史條目與 ADR 改為通用說明。場景載入的錯誤訊息改為不指名 repo 的說法，相關斷言同步更新。新增 `test_no_private_repo_links.py`（1 項），掃描追蹤檔案中指向組織 repo 的連結，只允許 isaac、isaac_ros_io 與 base；hosted 基準由 2058 增至 2059，docs 組由 247 增至 248。Git 歷史紀錄仍保留舊名稱。
 
 ### Fixed
+
+- 三支 stream CI 腳本（smoke、README 驗收、visual e2e）的覆寫檔改用迴圈 IP 當 `public_ip`（程式內以 `printf` 組出，不寫字面值），不再用 `localhost`。檢視器 0.3.0 只在 `SIGNALING_SERVER` 是 IP 字面值時用 `ws://`，主機名稱會改用 `wss://`，Kit 的訊號連接埠只講 `ws`，連線被拒，瀏覽器收不到畫面（`no frame`、`Sign in request timed out`）。`stream_smoke_isolation_spec.bats` 與 `test_stream_visual_job.py` 同步改為斷言迴圈 IP。
 
 - `stream_smoke.sh` 不再使用設定檔預設的 5173、49100 與 47998，改為自行挑選三個空閒連接埠，寫入暫時覆寫檔並以 `ISAAC_CONFIG` 傳給 `run.sh`、檢視器與 Kit。多個 job 共用同一台主機時，檢視器預設的 5173 可能已被占用，`serve` 會改聽隨機連接埠，post-run hook 因而回報 `Viewer listened on ... expected configured serve_port`，造成 `stream-smoke / gpu` 失敗。取代原本的連接埠預檢與 `SMOKE_SKIP_PORT_PREFLIGHT`，新增 `SMOKE_PORT_RANGE_START` 與 `SMOKE_PORT_RANGE_END`（預設 16000 起、31999 止）。產品行為不變：連接埠被占用時仍會失敗並說明。`stream_smoke_isolation_spec.bats` 由 21 項改為 22 項。
 - 主機只有 Python 3.10 且沒有 `tomli`（Ubuntu 22.04 預設）時，`just run stream`、`just stream check` 會因 `ModuleNotFoundError: No module named 'tomllib'` 失敗。`isaac_devkit.config` 現在依序嘗試 `tomllib`，找不到時改載入隨附的 `framework/vendor/tomli`（tomli 2.2.1，MIT，附授權檔與版本），使用者不必在主機安裝任何套件。新增 `test_host_python_without_toml.py`（3 項）。

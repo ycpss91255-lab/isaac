@@ -199,6 +199,7 @@ start_default_client() {
     -e "PUBLIC_IP=${public_ip}" -e "SIGNALING_SERVER=${public_ip}" -e "MEDIA_PORT=${media_port}" \
     -e "SIGNALING_PORT=${signal_port}" \
     -e "SERVE_PORT=${_serve}" \
+    -e VIEWER_UI_MODE=stream-only \
     "${viewer_image}" >/dev/null \
     || fail "client viewer (${viewer_image}) did not start"
   for (( _i = 0; _i < 60; _i++ )); do
