@@ -112,12 +112,7 @@ just run stream
 
 先に `just setup slug` と `just docker setup apply` を実行してください。直前に WebRTC ストリーミングまたはデスクトップ GUI を使った場合は、`just docker stop` を実行してからヘッドレスコンテナを起動します。最後のコマンドを実行する前に、[クイックスタート](#クイックスタートヘッドレス)の説明に従って Ctrl+C で再生を終了してください。
 
-`joint_state` には PhysX エンジンが必要です。既定の Newton エンジンではセンサーが関節を見つけられず、ドライバーは `waiting for sample` を出力し続けます。次のコマンドを実行する前に、下記の内容で `config/config.local.toml` を作成してください。このファイルを削除すると Newton に戻ります。
-
-```toml
-[physics]
-engine = "physx"
-```
+`joint_state` には既定の PhysX エンジンが必要です。`config/config.local.toml` で `engine = "newton"` を指定すると、現在はセンサーが関節を検出できず、ドライバーは `waiting for sample` を出力し続けます。詳細は [isaac#902](https://github.com/ycpss91255-lab/isaac/issues/902) を参照してください。
 
 ```bash
 just docker build -t headless
@@ -160,7 +155,7 @@ just docker run -t headless -d
 just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
-`--ground` は床とロボット前方の 3 個の箱を追加し、深度カメラや LiDAR に検出対象を与えます。`joint_state` には前の例のとおり `engine = "physx"` が必要です。データのある各ソースについて、毎秒 1 行の JSON が出力されます。関節の動きは各時刻の `names` と `positions` で、センサー値は配列の形状と値の範囲で確認できます。`無此輸出` は該当する種類のソースが USD にないことを示します。
+`--ground` は床とロボット前方の 3 個の箱を追加し、深度カメラや LiDAR に検出対象を与えます。Newton では現在、`joint_state` を取得できません。データのある各ソースについて、毎秒 1 行の JSON が出力されます。関節の動きは各時刻の `names` と `positions` で、センサー値は配列の形状と値の範囲で確認できます。`無此輸出` は該当する種類のソースが USD にないことを示します。
 
 モデルの読み込み時に、`Physics` バリアントセットを持つ prim でバリアントが未選択の場合、`just run scene` はその prim ごとに警告を表示し、選択できるバリアント名を列挙します。USD で必要なバリアントを選択してから、シーンを読み込み直してください。
 
@@ -176,7 +171,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 | キー | 既定値 | 指定できる値 | 説明 |
 | --- | --- | --- | --- |
-| `physics.engine` | `"newton"` | `newton` または `physx` | 起動時に使用する物理エンジンを選びます。 |
+| `physics.engine` | `"physx"` | `physx` または `newton` | 起動時に使用する物理エンジンを選びます。 |
 
 | キー | 既定値 | 指定できる値 | 説明 |
 | --- | --- | --- | --- |
@@ -186,7 +181,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ```toml
 [physics]
-engine = "physx"
+engine = "newton"
 
 [models]
 search_path = ["/home/<user>/models", "models"]
@@ -220,7 +215,7 @@ stream ステージの配信設定は `[stream]` に記述します。
 
 `config/host.yaml` が存在すると、ローダーは設定の移行を促すエラーを表示して終了します。旧ファイルの設定を `config/config.local.toml` に移してください。ネットワークと配信の設定は `[stream]` に記述します。
 
-- トップレベルの `physics_engine` を `[physics]` セクションに移し、キー名を `engine` に変更します。既定値は `physx` から `newton` に変わりました。従来のエンジンを使うには `engine = "physx"` を指定してください。
+- トップレベルの `physics_engine` を `[physics]` セクションに移し、キー名を `engine` に変更します。既定値は引き続き `physx` です。Newton を使うには `engine = "newton"` を指定してください。
 - `network.public_ip` を `stream.public_ip` に移します。
 - `livestream.ports.serve`、`livestream.ports.signal`、`livestream.ports.media` をそれぞれ `serve_port`、`signal_port`、`media_port` に移します。
 - `livestream.ui` を `ui` に移します。`livestream.ports.api` は廃止されたため省きます。

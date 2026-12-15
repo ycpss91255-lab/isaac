@@ -106,7 +106,7 @@ Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，�
 
 | 設定鍵 | 預設值 | 用途 |
 | --- | --- | --- |
-| `physics.engine` | `"newton"` | 啟動時選擇物理引擎，可設為 `newton` 或 `physx`。 |
+| `physics.engine` | `"physx"` | 啟動時選擇物理引擎，可設為 `physx` 或 `newton`。 |
 | `models.search_path` | `["models"]` | 載入場景 YAML 時依序搜尋這些目錄。相對路徑從儲存庫根目錄起算，絕對路徑指向容器內的目錄。 |
 | `kit.extra_args` | `[]` | 每個字串會作為一個 Kit 參數傳入，字串內的空白會保留。 |
 | `stream.public_ip` | `"auto"` | Kit 與檢視器使用的位址。啟動時 `auto` 會選用預設路由網卡的 IPv4，也可指定 IPv4 或主機名稱。 |
@@ -133,7 +133,7 @@ Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，�
 
 也可使用 [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html)，輸入伺服器位址即可，省略連接埠。一次只連一個用戶端。
 
-請依下例將舊 `config/host.yaml` 的 `network.public_ip`、`livestream.ports.serve/signal/media` 與 `livestream.ui` 移到 `config/config.local.toml`。將最上層的 `physics_engine` 移到 `[physics]` 下的 `engine`。預設值已從 `physx` 改為 `newton`。完成後再將舊檔移開。Kit 自行管理 HTTP 擴充套件連接埠（預設 8011）。
+請依下例將舊 `config/host.yaml` 的 `network.public_ip`、`livestream.ports.serve/signal/media` 與 `livestream.ui` 移到 `config/config.local.toml`。將最上層的 `physics_engine` 移到 `[physics]` 下的 `engine`。預設值仍為 `physx`。完成後再將舊檔移開。Kit 自行管理 HTTP 擴充套件連接埠（預設 8011）。
 
 ```toml
 [stream]
@@ -147,11 +147,11 @@ startup_timeout_s = 60
 
 stream 階段透過環境變數將位址與連接埠傳給檢視器。
 
-所有 stage 預設使用 Newton 並啟用 `isaacsim.physics.newton` 擴充套件。要切換到 PhysX，請在 `config/config.local.toml` 加入下列設定。
+所有階段預設使用 PhysX。Newton 目前無法提供 `joint_state` 資料。若要使用 Newton，請在 `config/config.local.toml` 加入下列設定。
 
 ```toml
 [physics]
-engine = "physx"
+engine = "newton"
 ```
 
 執行 [driver GPU 測試](../test/integration/pytest/test_driver_joint_motion.py)，確認實際啟用的引擎符合設定，且 Jetbot 的兩個車輪都會依指令轉動。
@@ -164,7 +164,7 @@ driver 一節的 Python 指令在開發容器內執行。
 
 自訂 `IsaacDriver` 時，將 `USD` 設為容器內的場景路徑，再呼叫 `run()`。需要在開始播放後初始化時可覆寫 `setup(stage)`，以 `main()` 自訂更新迴圈，並在迴圈返回後用 `shutdown()` 釋放資源。
 
-`IsaacDriver.BOOT_EXTENSIONS` 的預設值為 `("isaacsim.core.nodes",)`。Kit 也會收到物理引擎參數與 `kit.extra_args`。預設的 Newton 引擎會加入 `--enable isaacsim.physics.newton`。串流階段會在這些參數前加上串流參數。要接入 ROS 2，將 `io.plugin` 設為外部插件的 `module:function`，並透過 `kit.extra_args` 啟用插件所需的 Kit 擴充套件。請在場景載入的機器人或物件 USD 中定義感測器。
+`IsaacDriver.BOOT_EXTENSIONS` 的預設值為 `("isaacsim.core.nodes",)`。Kit 也會收到物理引擎參數與 `kit.extra_args`。預設的 PhysX 引擎不會載入額外的物理引擎擴充套件。選用 Newton 時，驅動程式會加入 `--enable isaacsim.physics.newton`。串流階段會在這些參數前加上串流參數。要接入 ROS 2，將 `io.plugin` 設為外部插件的 `module:function`，並透過 `kit.extra_args` 啟用插件所需的 Kit 擴充套件。請在場景載入的機器人或物件 USD 中定義感測器。
 
 驅動程式以 `build_scene` 從 YAML 建立場景時，可在 `robot` 或 `objects` 的項目下用 `variant` 指定 USD 變體集名稱與選項的對照。以 Robotiq 2F-85 夾爪為例，`variant: {Physics: Physx_Loop}` 會在引用資產時選用 `Physx_Loop`。若 USD 未定義該變體集或選項，`build_scene` 會拋出 `ValueError`，列出 prim 路徑、YAML 鍵與可用選項。
 

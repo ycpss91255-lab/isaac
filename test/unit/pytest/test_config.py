@@ -75,6 +75,13 @@ def assert_invalid_local_value(repo, config, key, value, allowed):
 
 
 class TestPhysicsEngine:
+    def test_shipped_config_defaults_to_physx(self, tmp_path, config):
+        (tmp_path / BASE.parent).mkdir()
+        (tmp_path / BASE).symlink_to(ROOT / BASE)
+        (tmp_path / "models").mkdir()
+        settings = config.load_config(argv=[], environ={}, repo_root=tmp_path)
+        assert settings.physics_engine == "physx"
+
     @pytest.mark.parametrize("engine", ["newton", "physx"])
     def test_physics_engine_accepts_supported_values(self, repo, engine):
         (repo / LOCAL).write_text(f"[physics]\nengine = '{engine}'\n")
@@ -410,6 +417,10 @@ def test_legacy_config_requires_manual_migration(repo):
                   "signal_port", "media_port", "serve_port", "livestream.ports.api", "livestream.ui",
                   "physics_engine", "[physics] engine", "physx", "newton"):
         assert field in result.stderr
+    message = result.stderr.lower()
+    assert "new default is newton" not in message
+    assert re.search(r"\b(?:default(?: engine)? (?:is |remains )?physx|defaults to physx|"
+                     r"physx (?:is the default|remains the default|by default))\b", message)
     assert not list(repo.rglob("config.local.toml"))
 
 

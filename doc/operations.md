@@ -106,7 +106,7 @@ For one launch, use `just run stream --config lab.toml` or `just run scene robot
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `physics.engine` | `"newton"` | Selects the physics engine at launch. Accepts `newton` or `physx`. |
+| `physics.engine` | `"physx"` | Selects the physics engine at launch. Accepts `physx` or `newton`. |
 | `models.search_path` | `["models"]` | Scene YAML searches these directories in order. Relative entries start at the checkout root. Absolute entries refer to the container. |
 | `kit.extra_args` | `[]` | Kit receives each string as one argument, preserving spaces. |
 | `stream.public_ip` | `"auto"` | Address advertised to Kit and the viewer. `auto` selects the IPv4 address of the default-route interface at startup. An explicit IPv4 address or hostname also works. |
@@ -133,7 +133,7 @@ To validate a USD asset, use Isaac Sim’s [Asset Validation](https://docs.isaac
 
 The [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) also accepts the server hostname without a port. Connect one client at a time.
 
-Move `network.public_ip`, `livestream.ports.serve/signal/media` and `livestream.ui` from the old `config/host.yaml` into `config/config.local.toml` as shown below. Move the top-level `physics_engine` value to `engine` under `[physics]`. The default changed from `physx` to `newton`. Move the YAML file aside after migration. Kit manages its HTTP extension port (default 8011).
+Move `network.public_ip`, `livestream.ports.serve/signal/media` and `livestream.ui` from the old `config/host.yaml` into `config/config.local.toml` as shown below. Move the top-level `physics_engine` value to `engine` under `[physics]`. The default remains `physx`. Move the YAML file aside after migration. Kit manages its HTTP extension port (default 8011).
 
 ```toml
 [stream]
@@ -147,11 +147,11 @@ startup_timeout_s = 60
 
 The stream stage passes the address and ports to the viewer through its environment.
 
-All stages use Newton by default and enable the `isaacsim.physics.newton` extension. To select PhysX, put the following in `config/config.local.toml`.
+All stages use PhysX by default. Newton currently cannot provide `joint_state`. To select Newton, add the following to `config/config.local.toml`.
 
 ```toml
 [physics]
-engine = "physx"
+engine = "newton"
 ```
 
 Run the [driver GPU test](../test/integration/pytest/test_driver_joint_motion.py) to verify that the selected engine is active and both Jetbot wheels respond to the driver.
@@ -164,7 +164,7 @@ Example commands in the driver section run inside the development container.
 
 For a custom `IsaacDriver`, set `USD` to the stage path inside the container and call `run()`. Override `setup(stage)` to initialize after playback starts, `main()` to run a custom update loop, and `shutdown()` to release resources when that loop returns.
 
-`IsaacDriver.BOOT_EXTENSIONS` defaults to `("isaacsim.core.nodes",)`. Kit also receives the physics engine arguments and `kit.extra_args`. The default Newton engine adds `--enable isaacsim.physics.newton`. The stream stage prepends its streaming arguments. To use ROS 2 with this driver, set `io.plugin` to the external plugin’s `module:function` and pass any Kit extensions it requires through `kit.extra_args`. Define sensors in the robot or object USD loaded by the scene.
+`IsaacDriver.BOOT_EXTENSIONS` defaults to `("isaacsim.core.nodes",)`. Kit also receives the physics engine arguments and `kit.extra_args`. The default PhysX engine adds no engine extension. Selecting Newton adds `--enable isaacsim.physics.newton`. The stream stage prepends its streaming arguments. To use ROS 2 with this driver, set `io.plugin` to the external plugin’s `module:function` and pass any Kit extensions it requires through `kit.extra_args`. Define sensors in the robot or object USD loaded by the scene.
 
 When a driver builds a scene from YAML with `build_scene`, use `variant` under `robot` or an `objects` entry to map USD variant set names to selections. For the Robotiq 2F-85 gripper, `variant: {Physics: Physx_Loop}` selects `Physx_Loop` when the asset is referenced. If the asset does not define the set or selection, `build_scene` raises `ValueError` with the prim path, YAML key and available choices.
 

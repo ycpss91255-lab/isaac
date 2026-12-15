@@ -112,12 +112,7 @@ NVIDIA’s public Nova Carter robot loads from S3 at runtime, so the host needs 
 
 Complete `just setup slug` and `just docker setup apply` first. If you just ran WebRTC streaming or the desktop GUI, run `just docker stop` before starting the headless container. To end playback before the final command, press Ctrl+C as described in [Quick start](#quick-start-headless).
 
-`joint_state` needs the PhysX engine. Under the default Newton engine the sensor finds no joints and the driver keeps printing `waiting for sample`. Create `config/config.local.toml` with the following content before the commands below. Delete the file to return to Newton.
-
-```toml
-[physics]
-engine = "physx"
-```
+`joint_state` requires the default PhysX engine. If you select Newton with `engine = "newton"` in `config/config.local.toml`, the sensor currently finds no joints and the driver keeps printing `waiting for sample`. See [isaac#902](https://github.com/ycpss91255-lab/isaac/issues/902).
 
 ```bash
 just docker build -t headless
@@ -160,7 +155,7 @@ just docker run -t headless -d
 just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
-`--ground` adds a floor and three boxes in front of the robot so depth cameras and lidar have surfaces to detect. `joint_state` requires `engine = "physx"` as in the previous example. Each active source prints a JSON summary once per second. Compare `names` and `positions` across joint samples, or inspect the shape and range of sensor data. `無此輸出` means the USD has no source of the requested kind.
+`--ground` adds a floor and three boxes in front of the robot so depth cameras and lidar have surfaces to detect. `joint_state` is currently unavailable under Newton. Each active source prints a JSON summary once per second. Compare `names` and `positions` across joint samples, or inspect the shape and range of sensor data. `無此輸出` means the USD has no source of the requested kind.
 
 When loading a model, `just run scene` warns for each prim whose `Physics` variant set has no selection. The warning lists the variants available on that prim. Select the variant you need in the USD before reloading the scene.
 
@@ -176,7 +171,7 @@ The physics, model and Kit settings apply to gui, headless and stream.
 
 | Key | Default | Accepted values | Description |
 | --- | --- | --- | --- |
-| `physics.engine` | `"newton"` | `newton` or `physx` | Select the physics engine at launch. |
+| `physics.engine` | `"physx"` | `physx` or `newton` | Select the physics engine at launch. |
 
 | Key | Default | Accepted values | Description |
 | --- | --- | --- | --- |
@@ -186,7 +181,7 @@ Example `config/config.local.toml` with one override per section.
 
 ```toml
 [physics]
-engine = "physx"
+engine = "newton"
 
 [models]
 search_path = ["/home/<user>/models", "models"]
@@ -220,7 +215,7 @@ If another checkout holds the port, run `just docker stop` in that checkout to f
 
 If `config/host.yaml` exists, the loader exits with a migration error. Move its settings to `config/config.local.toml`. Put the network and livestream keys under `[stream]`.
 
-- Move the top-level `physics_engine` key to the `[physics]` section as `engine`. The default changed from `physx` to `newton`. To keep the old behavior, set `engine = "physx"`.
+- Move the top-level `physics_engine` key to the `[physics]` section as `engine`. The default remains `physx`. To use Newton, set `engine = "newton"`.
 - Move `network.public_ip` to `stream.public_ip`.
 - Map `livestream.ports.serve`, `livestream.ports.signal` and `livestream.ports.media` to `serve_port`, `signal_port` and `media_port`, respectively.
 - Move `livestream.ui` to `ui`. Omit `livestream.ports.api`, which was dropped.
