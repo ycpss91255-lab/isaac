@@ -484,3 +484,10 @@ def test_diagnostic_greps_run_under_an_english_locale():
     export = re.search(r"(?m)^export LANG=C\.UTF-8 LC_ALL=C\.UTF-8$", source)
     assert export, "Pin the locale before any diagnostic grep"
     assert export.start() < source.index("Service 'headless'")
+
+
+def test_diagnostic_greps_pin_the_setup_language_against_an_inherited_locale():
+    source = _script()
+    pinned = re.search(r"(?m)^export SETUP_LANG=en$", source)
+    assert pinned, "An inherited SETUP_LANG=zh-TW makes base print Chinese diagnostics"
+    assert pinned.start() < source.index("Service 'headless'")

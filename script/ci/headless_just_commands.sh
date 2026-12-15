@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
+export SETUP_LANG=en
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 root="$PWD"
