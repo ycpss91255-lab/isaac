@@ -485,3 +485,10 @@ def test_nova_carter_driver_log_is_analyzed_after_interrupt():
     capture = next(line for line in source.splitlines() if command in line)
     assert "headless_readme_acceptance.py" in capture and "--driver-values" in capture
     assert 'value_change.py" driver "$artifacts/nova-driver.log"' in source.split(capture)[1]
+
+
+def test_diagnostic_greps_run_under_an_english_locale():
+    source = _script()
+    export = re.search(r"(?m)^export LANG=C\.UTF-8 LC_ALL=C\.UTF-8$", source)
+    assert export, "Pin the locale before any diagnostic grep"
+    assert export.start() < source.index("Service 'headless'")
