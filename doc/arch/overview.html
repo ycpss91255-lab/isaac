@@ -263,13 +263,13 @@
 
 <section id="ci">
   <h2><span class="num">7.</span> CI 的五個測試群組與合併條件</h2>
-  <p><code>changes</code> 依 PR 修改的路徑選出 <code>core</code>、<code>gui</code>、<code>stream</code>、<code>headless</code>、<code>docs</code>。共用層變更會選取全部群組，單改文件時只選 <code>docs</code>。推送至 main、發行 tag 與 merge queue 均執行全部群組。pytest 模組以 <code>pytestmark</code>、Bats spec 以 <code>file_tags</code> 宣告所屬群組；每個測試只屬於一組。</p>
+  <p><code>changes</code> 依 PR 修改的路徑選出 <code>core</code>、<code>gui</code>、<code>stream</code>、<code>headless</code>、<code>docs</code>。共用層變更會選取全部群組，單改文件時只選 <code>docs</code>。推送至 main、推送 RC 或修補版標籤，以及進入合併佇列時，都會選取全部群組。正式版晉升（<code>vX.Y.0</code>）會核對已通過驗證的 RC，略過測試與映像建置。pytest 模組以 <code>pytestmark</code>、Bats spec 以 <code>file_tags</code> 宣告所屬群組；每個測試只屬於一組。</p>
   <figure>
     <div class="diagram">
       <svg viewBox="0 0 820 160" role="img" aria-label="changes 選定範圍後，hosted runner 執行單元測試與檢查，self-hosted GPU 執行選到的整合和冒煙測試，gate 彙整結果">
         <rect class="overlay" x="20" y="52" width="162" height="56"/>
         <text x="101" y="77">changes</text>
-        <text class="note" x="101" y="98">依範圍選取工作</text>
+        <text class="note" x="101" y="98">依事件與範圍選取工作</text>
         <path class="edge" d="M182 80 H210 V41 H238"/>
         <path class="edge" d="M210 80 V119 H238"/>
         <rect class="infra" x="242" y="12" width="352" height="59"/>
@@ -289,8 +289,8 @@
       <span class="source">來源　<a href="../../.github/workflows/main.yaml">.github/workflows/main.yaml</a> · <a href="../../script/ci/changed_groups.py">changed_groups.py</a> · <a href="../../script/ci/scope_groups.py">scope_groups.py</a> · <a href="../../script/ci/gate_result.py">gate_result.py</a> · <a href="../test/TEST.md">doc/test/TEST.md</a></span>
     </figcaption>
   </figure>
-  <p>Hosted 的 <code>docs-unit</code> 每次執行；<code>core-unit</code> 與 <code>stream-unit</code> 依範圍執行。<code>core-build</code> 建置選定的 stage 並執行對應 Bats。<code>gui</code> 的 <code>gui-runtime</code> 在私有 Xvfb 下觸發 Cube 選單動作，並驗證場景中新增的 Cube prim。</p>
-  <p>PR 與合併佇列略過 GPU 工作。選取 core 範圍時，<code>core-unit</code> 通過後可並行執行五個工作：<code>core-gpu</code> 以 8 GiB 級距執行 54 項功能測試與 UID 矩陣，<code>core-gpu-startuptests</code>、<code>core-gpu-pythontests-asset</code>、<code>core-gpu-pythontests-core</code> 與 <code>core-gpu-pythontests-sensors</code> 執行官方套件。第六個工作 <code>core-gpu-perf</code> 等待其他 GPU 工作結束後，以 <code>vram-gb-all</code> 獨占 GPU 執行三項時間測試。<code>gate</code> 彙整六個工作的結果。</p>
+  <p>選取 <code>docs</code> 群組時才執行 <code>docs-unit</code>。<code>core-unit</code> 與 <code>stream-unit</code> 也依各自的群組執行。<code>core-build</code> 建置選定的 stage 並執行對應 Bats。<code>gui</code> 的 <code>gui-runtime</code> 在私有 Xvfb 下觸發 Cube 選單動作，並驗證場景中新增的 Cube prim。</p>
+  <p>推送至 main、RC 或修補版標籤會執行 GPU 工作。PR、合併佇列與正式版晉升都略過 GPU 工作。選取 core 範圍時，<code>core-unit</code> 通過後可並行執行五個工作：<code>core-gpu</code> 以 8 GiB 級距執行 54 項功能測試與 UID 矩陣，<code>core-gpu-startuptests</code>、<code>core-gpu-pythontests-asset</code>、<code>core-gpu-pythontests-core</code> 與 <code>core-gpu-pythontests-sensors</code> 執行官方套件。第六個工作 <code>core-gpu-perf</code> 等待其他 GPU 工作結束後，以 <code>vram-gb-all</code> 獨占 GPU 執行三項時間測試。<code>gate</code> 彙整六個工作的結果。</p>
   <p><code>core-official-nativepython</code> 在 <code>core-unit</code> 後驗證 standalone Python。<code>stream-smoke</code> 與 <code>stream-visual-e2e</code> 在 <code>stream-unit</code> 後檢查連線與畫面。<code>headless-smoke</code> 確認容器能持續執行。</p>
 </section>
 

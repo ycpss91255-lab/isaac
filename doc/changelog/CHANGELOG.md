@@ -15,7 +15,7 @@
 
 - 新增 `script/ci/check_release_gates.py` 與 `test_release_gate_structure.py`（166 項），以 YAML 解析器斷言 `release` 依賴 `gate` 且要求 `needs.gate.result == 'success'`、`gate` 涵蓋其餘所有作業（含 15 個 GPU 作業與 `core-gpu-perf`），並禁止 `continue-on-error`、`always()`、`failure()` 與頂層 `||` 繞過，`gate_result.py` 步驟須為單一指令並轉送 `NEEDS_JSON` 與 `EVENT_NAME`；hosted 基準由 1788 增至 1954，core 由 1364 增至 1530（isaac#861）。
 
-- 新增 `docs-base-commands`，在 GitHub 託管 CPU runner 的暫存複本驗證 isaac 所用的 base 指令，涵蓋設定讀寫、變更偵測、重設、TUI 取消、部署確認、base 維護與本地模組範本。僅在 GitHub 託管的臨時 runner 實際清理網路，並確認使用中的網路受到保留。既有 `headless-just-commands` GPU 作業另驗證 Bash 的 `exec -T` 與 `exec -i`。指令覆蓋表的 26 列均連到對應的 isaac CI 作業（isaac#832）。
+- 新增 `docs-base-commands`，在 GitHub 託管 CPU runner 的暫存複本驗證 isaac 所用的 base 指令，涵蓋設定讀寫、變更偵測、重設、TUI 取消、部署確認、base 維護與本地模組範本。僅在 GitHub 託管的臨時 runner 實際清理網路，並確認使用中的網路受到保留。既有 `headless-just-commands` GPU 作業另驗證 Bash 的 `exec -T` 與 `exec -i`。該次更新為指令覆蓋表中的 26 列補上對應的 isaac CI 作業連結（isaac#832）。
 
 - 新增 GPU 驗收工作 `stream-readme-acceptance`，依 README 建置並啟動 WebRTC 串流，驗證印出的網址回傳 HTTP 200、瀏覽器收到非全黑的影格、使用暫存設定檔指定的可用埠，以及 `just docker stop` 移除檢視器與串流容器。閒置影格的判定不再依賴地面格線，全新主機上只顯示 HUD 文字的影格也能通過。成功與失敗時均上傳執行紀錄與已產生的瀏覽器截圖（isaac#830）。
 - 新增 `headless-just-commands` GPU 作業（isaac#834）。透過 `just run scene` 驗證 HTTP USD 播放、找不到遠端 USD、傳入自訂 driver 的 USD，以及無容器時的錯誤訊息。透過 `just docker build/run/stop -vv` 核對 hook 執行與串流 viewer 的 Compose 專案標籤。另確認 `run --build -d` 啟動專案的 headless 服務，並在前景測試前停止服務。因專案根目錄沒有 `build.sh`，略過 test 階段的建置報告檢查（ycpss91255-lab/base#1549）。作業也驗證前景執行收到 SIGINT 後清除容器與網路、`--no-rm` 保留容器、`start -h` 前後專案容器清單與 headless 映像 ID 一致、`start` 先建置再啟動 devel 容器、`start --no-cache` 將旗標傳給 Compose 建置、`exec` 的 TTY 與 `--` 參數轉送，以及 `run` 與 `exec` 回傳結束碼 7。作業失敗時，會在清理前將專案內各容器的 Docker 日誌保存到 `artifacts/headless-just-commands/<container-name>.log`。自訂 driver 限時五分鐘。只有設定 `ISAAC_CI_DAEMON_PRUNE=1` 才會執行 daemon 範圍的 `stop --prune` 驗證，確認超過 10 分鐘的孤立網路與超過 24 小時的懸空映像均已移除，並保留其他 Compose 專案的測試容器。作業納入 `gate`，但在專案負責人核准前，閘門會略過這項清理及等待步驟。hosted 基準由 1498 增至 1538，core 由 1224 增至 1227，headless 由 7 增至 44。
@@ -40,11 +40,13 @@
 
 - GPU 時間測試移至 `core-gpu-perf`。此工作等待其他 GPU 工作結束後，以 `vram-gb-all` 獨占 GPU，量測 PhysX 與 Newton 的時間軸時脈及暖機後的步進時間。`core-gpu` 執行 54 項功能測試與 UID 矩陣，獨占量測的峰值 3651 MiB 加上 25% 餘裕後採用 8 GiB 級距。兩個工作分別檢查 54 與 3 項收集數下限，結果均納入 `gate`（isaac#849）。
 - test(ci): 補齊指令覆蓋表的 11 項 CI 驗證，涵蓋 README 的 Nova Carter 場景、OmniHub 設定、前景 devel 容器退出後的清理，以及預設測試與子模組清單（Nova Carter 一列只驗證場景載入與 playing，不驗證六種輸出；Nova Carter 與 OmniHub 兩列在 GPU CI 實跑前標為「已接線，待 GPU CI 驗證」）。另新增比對 TEST.md 逐檔數量與 pytest 實際收集數的測試，並修正既有的數量偏差（isaac#832）。
-- PR 與合併佇列略過 12 個 GPU 作業，`gate` 會逐項列出略過原因，並繼續檢查 hosted 作業。推送至 main 或推送版本標籤時，CI 依範圍執行 GPU 作業。完整發布驗證仍要求所有作業成功（isaac#858）。
+- PR 與合併佇列略過 15 個 GPU 作業，`gate` 會逐項列出略過原因，並繼續檢查 hosted 作業。推送至 main 或推送版本標籤時，CI 依範圍執行 GPU 作業。完整發布驗證仍要求所有作業成功（isaac#858）。
 
 - 移除追蹤檔案（README、操作指南與範例設定檔除外，另案處理）中對非下游私有 repo 的名稱、連結與 issue 參照，既有歷史條目與 ADR 改為通用說明。場景載入的錯誤訊息改為不指名 repo 的說法，相關斷言同步更新。新增 `test_no_private_repo_links.py`（1 項），掃描追蹤檔案中指向組織 repo 的連結，只允許 isaac、isaac_ros_io 與 base；hosted 基準由 2058 增至 2059，docs 組由 247 增至 248。Git 歷史紀錄仍保留舊名稱。
 
 ### Fixed
+
+- 四語操作指南依 ADR-0019 將章名改為「每個 checkout 執行一個模擬」，並修正遙測設定指令為 `just docker setup apply`。指南區分 driver 預設擴充套件與 Newton 啟動參數、基底映像大小與 checkout 新增的磁碟用量，並補上分項工作的快取路徑後綴。指南與架構圖依事件說明 main、RC、修補版及正式版晉升的 CI 行為。`TEST.md` 修正測試清單、群組選擇、快取行為與執行條件。ADR-0009 與 ADR-0022 補註原始決策及現行實作。
 
 - 四份 README 的「匯入模型」改為明確的合併步驟：`just setup slug` 已建立 `setup.local.toml`，只需把 `setup.isaac_sample.toml` 的 `[[volumes]]` 加進去，不可整檔覆蓋。缺少掛載的警告改註明由 `just docker run` 印出，並移除指向 base issue 的連結。設定章節補上 `just stream check` 在連接埠被占用時以結束碼 1 結束。移除 `cp setup.isaac_sample.toml setup.local.toml` 指令與其 CI 指令表列，新增 4 項 docs 測試，hosted 基準由 2263 增至 2267，docs 由 283 增至 287。
 
