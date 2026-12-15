@@ -92,3 +92,35 @@ def test_cli_reports_real_measurements(checks):
                          capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
     assert "stamps=" in run.stdout and "gravity norm=" in run.stdout and "min=" in run.stdout
+
+
+def _joints(checks, name):
+    with (FIXTURES / name).open() as log:
+        return checks.parse_records(log)
+
+
+def test_navigating_robot_wheels_advance(checks):
+    summary = "\n".join(checks.analyze_wheels(_joints(checks, "nova_nav_only.jsonl")))
+    assert "joint_wheel_left" in summary and "joint_wheel_right" in summary
+
+
+@pytest.mark.parametrize("wheel", ["joint_wheel_left", "joint_wheel_right"])
+def test_stationary_robot_fails_the_wheel_check(checks, wheel):
+    with pytest.raises(ValueError, match=rf"{wheel}.*total change=-?0\.00\d+.*expected") as error:
+        checks.analyze_wheels(_joints(checks, "nova_static.jsonl"))
+    assert "joint_wheel" in str(error.value)
+
+
+def test_wheel_check_rejects_reversing_wheel(checks):
+    records = _joints(checks, "nova_nav_only.jsonl")
+    index = records[0]["names"].index("joint_wheel_left")
+    records[20]["positions"][index] = records[0]["positions"][index]
+    with pytest.raises(ValueError, match="joint_wheel_left.*not monotonic"):
+        checks.analyze_wheels(records)
+
+
+def test_wheel_check_rejects_frozen_simulation_time(checks):
+    records = _joints(checks, "nova_nav_only.jsonl")
+    records[10]["stamp"] = records[9]["stamp"]
+    with pytest.raises(ValueError, match="joint_state.*stamp"):
+        checks.analyze_wheels(records)

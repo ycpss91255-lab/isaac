@@ -102,14 +102,63 @@ def analyze(records):
     return rows
 
 
+WHEELS = ("joint_wheel_left", "joint_wheel_right")
+WHEEL_MIN_TOTAL_RAD = 0.1
+WHEEL_MIN_SPAN_SECONDS = 30.0
+WHEEL_MIN_SAMPLES = 10
+WHEEL_REVERSE_TOLERANCE_RAD = 1e-4
+
+
+def check_wheels_advance(samples, name):
+    values = []
+    for sample in samples:
+        names, positions = sample.get("names", []), sample.get("positions", [])
+        if name not in names or names.index(name) >= len(positions) or not finite(positions[names.index(name)]):
+            raise ValueError(f"{name} names={names} positions={positions}")
+        values.append(positions[names.index(name)])
+    total = values[-1] - values[0]
+    sign = 1 if total >= 0 else -1
+    reversed_steps = [(a, b) for a, b in zip(values, values[1:]) if sign * (b - a) < -WHEEL_REVERSE_TOLERANCE_RAD]
+    row = f"{name}\tfirst={values[0]:.6f} last={values[-1]:.6f} total change={total:.6f} rad over {len(values)} samples"
+    if abs(total) < WHEEL_MIN_TOTAL_RAD:
+        raise ValueError(f"{row}, expected |total change| >= {WHEEL_MIN_TOTAL_RAD} rad")
+    if reversed_steps:
+        raise ValueError(f"{row}, not monotonic: {len(reversed_steps)} steps against the motion, first {reversed_steps[0]}")
+    return row
+
+
+def analyze_wheels(records):
+    sources = streams(records, "joint_state")
+    if not sources:
+        raise ValueError("joint_state streams=0")
+    rows = []
+    for prim, samples in sources.items():
+        if len(samples) < WHEEL_MIN_SAMPLES:
+            raise ValueError(f"joint_state {prim} samples={len(samples)}, expected {WHEEL_MIN_SAMPLES}+")
+        rows.append(check_stamps_increase(records, "joint_state", prim, WHEEL_MIN_SAMPLES))
+        span = samples[-1]["stamp"] - samples[0]["stamp"]
+        if span < WHEEL_MIN_SPAN_SECONDS:
+            raise ValueError(f"joint_state {prim} stamp span={span:.3f} s, expected >= {WHEEL_MIN_SPAN_SECONDS} s")
+        failures = []
+        for name in WHEELS:
+            try:
+                rows.append(check_wheels_advance(samples, name))
+            except ValueError as error:
+                failures.append(str(error))
+        if failures:
+            raise ValueError("; ".join(failures))
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description="Check physical values from a Nova Carter acceptance log.")
-    parser.add_argument("mode", choices=("readme",))
+    parser.add_argument("mode", choices=("readme", "wheels"))
     parser.add_argument("log", type=Path)
     args = parser.parse_args()
     try:
         with args.log.open(encoding="utf-8", errors="replace") as lines:
-            print("\n".join(analyze(parse_records(lines))))
+            records = parse_records(lines)
+            print("\n".join(analyze_wheels(records) if args.mode == "wheels" else analyze(records)))
     except ValueError as error:
         sys.exit(str(error))
 

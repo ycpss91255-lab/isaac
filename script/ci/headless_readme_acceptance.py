@@ -6,14 +6,21 @@ import subprocess
 import time
 from pathlib import Path
 
-from value_change import KINDS, analyze, check_stamps_increase, streams
+from value_change import (
+    KINDS, WHEEL_MIN_SAMPLES, WHEEL_MIN_SPAN_SECONDS, analyze, analyze_wheels, check_stamps_increase, streams,
+)
 
 
 OUTPUTS = ("joint_state", "rgb", "depth", "imu", "lidar_3d", "lidar_2d")
 CAMERA = "/MountedFixture/PayloadCamera"
 
 
-def enough_samples(records, mounted):
+def enough_samples(records, mounted, values=True):
+    if values == "wheels":
+        return any(
+            len(samples) >= WHEEL_MIN_SAMPLES and samples[-1]["stamp"] - samples[0]["stamp"] >= WHEEL_MIN_SPAN_SECONDS
+            for samples in streams(records, "joint_state").values()
+        )
     if mounted:
         return len(streams(records, "rgb").get(CAMERA, [])) >= 2
     if not records or records[-1]["kind"] != "joint_state":
@@ -26,8 +33,10 @@ def enough_samples(records, mounted):
     return True
 
 
-def verify_values(records, mounted):
+def verify_values(records, mounted, values=True):
     try:
+        if values == "wheels":
+            return analyze_wheels(records)
         if mounted:
             return [check_stamps_increase(records, "rgb", CAMERA)]
         return analyze(records)
@@ -54,7 +63,7 @@ def observe(log, usd, mounted, command=None, *, values=False):
                         reader.seek(offset)
                         if scene.poll() is not None:
                             if values:
-                                verify_values(records, mounted)
+                                verify_values(records, mounted, values)
                             raise RuntimeError(f"Scene exited before playback verification (exit {scene.returncode})")
                         time.sleep(0.2)
                         continue
@@ -72,13 +81,13 @@ def observe(log, usd, mounted, command=None, *, values=False):
                             missing.discard(kind)
                     if playing and not missing:
                         if values:
-                            if not enough_samples(records, mounted):
+                            if not enough_samples(records, mounted, values):
                                 continue
-                            print("\n".join(verify_values(records, mounted)))
+                            print("\n".join(verify_values(records, mounted, values)))
                         break
                 else:
                     if values:
-                        verify_values(records, mounted)
+                        verify_values(records, mounted, values)
                     raise RuntimeError(f"Scene verification timed out (playing={playing}, missing={sorted(missing)})")
             finally:
                 if scene.poll() is None:
@@ -101,10 +110,11 @@ if __name__ == "__main__":
     parser.add_argument("usd")
     parser.add_argument("--mounted", action="store_true")
     parser.add_argument("--values", action="store_true")
+    parser.add_argument("--wheels", action="store_true")
     parser.add_argument("command", nargs="*", help="Scene command after --")
     args = parser.parse_args()
     try:
-        observe(args.log, args.usd, args.mounted, args.command or None, values=args.values)
+        observe(args.log, args.usd, args.mounted, args.command or None, values="wheels" if args.wheels else args.values)
     finally:
         if args.log.exists():
             print(args.log.read_text(encoding="utf-8", errors="replace")[-8000:])

@@ -120,3 +120,24 @@ def test_nova_values_wait_for_sensor_evidence(tmp_path, load_ci_script, scene_pr
     with pytest.raises(RuntimeError, match=r"imu.*chassis_imu.*norm=0\.0"):
         observer.observe(tmp_path / "scene.log", USD, False, values=True)
     stop.assert_called_once_with(child.pid, signal.SIGINT)
+
+
+def _wheel_lines(name):
+    from pathlib import Path
+
+    return (Path(__file__).resolve().parents[2] / "fixtures" / name).read_text().splitlines()
+
+
+@pytest.mark.parametrize(("fixture", "passes"), [("nova_nav_only.jsonl", True), ("nova_static.jsonl", False)])
+def test_wheel_run_judges_real_nova_carter_logs(tmp_path, load_ci_script, scene_process, fixture, passes):
+    observer = load_ci_script("headless_readme_acceptance.py")
+    launch, child, stop = scene_process
+    usd = "https://example.test/nova_carter.usd"
+    launch([f"[isaac_driver] scene usd={usd} defaultPrim=/nova_carter playing=True", *_wheel_lines(fixture)])
+    command = ["just", "run", "scene", usd, "--ground", "--outputs", "joint_state"]
+    if passes:
+        observer.observe(tmp_path / "scene.log", usd, False, command, values="wheels")
+        stop.assert_called_once_with(child.pid, signal.SIGINT)
+    else:
+        with pytest.raises(RuntimeError, match="joint_wheel_left.*expected"):
+            observer.observe(tmp_path / "scene.log", usd, False, command, values="wheels")
