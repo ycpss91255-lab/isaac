@@ -116,7 +116,7 @@ def test_nova_carter_scene_plays_the_command_extracted_from_the_readme():
     assert command.split()[3] not in source
     after = source[extract.end():]
     split = 'read -r -a readme_remote_command <<<"$readme_remote_scene"'
-    run = ('python3 "$root/script/ci/headless_readme_acceptance.py" "$artifacts/nova-carter.log" '
+    run = ('python3 "$root/script/ci/headless_readme_acceptance.py" --values "$artifacts/nova-carter.log" '
            '"${readme_remote_command[3]}" -- "${readme_remote_command[@]}"')
     check = ('grep -F "usd=${readme_remote_command[3]} " "$artifacts/nova-carter.log"'
              " | grep -F 'playing=True'")
@@ -477,3 +477,11 @@ def test_command_list_is_documented_verbatim():
     )
     assert section, "Document the acceptance commands in doc/test/TEST.md"
     assert commands == _commands(section[0])
+
+
+def test_nova_carter_driver_log_is_analyzed_after_interrupt():
+    source = _script().replace("\\\n", " ")
+    command = 'just run scene "${readme_remote_command[3]}" --ground --driver test/fixtures/headless_value_driver.py'
+    capture = next(line for line in source.splitlines() if command in line)
+    assert "headless_readme_acceptance.py" in capture and "--driver-values" in capture
+    assert 'value_change.py" driver "$artifacts/nova-driver.log"' in source.split(capture)[1]

@@ -89,3 +89,19 @@ def test_stuck_scene_is_killed_after_interrupt(tmp_path, load_ci_script, scene_p
     assert [call.args for call in stop.call_args_list] == [
         (child.pid, signal.SIGINT), (child.pid, signal.SIGKILL),
     ]
+
+
+@pytest.mark.parametrize("stamps,passes", [([1.0, 2.0], True), ([1.0, 1.0], False)])
+def test_mounted_rgb_time(tmp_path, load_ci_script, scene_process, stamps, passes):
+    observer = load_ci_script("headless_readme_acceptance.py")
+    launch, child, stop = scene_process
+    records = mounted_records()
+    camera = records.pop()
+    records.extend(dict(camera, stamp=stamp) for stamp in stamps)
+    launch([playback("/MountedFixture"), *map(json.dumps, records)])
+    if passes:
+        observer.observe(tmp_path / "scene.log", USD, True, values=True)
+    else:
+        with pytest.raises(RuntimeError, match=r"PayloadCamera.*1\.0.*1\.0"):
+            observer.observe(tmp_path / "scene.log", USD, True, values=True)
+    stop.assert_called_once_with(child.pid, signal.SIGINT)

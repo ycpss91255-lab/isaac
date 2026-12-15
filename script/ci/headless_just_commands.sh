@@ -269,8 +269,10 @@ grep -F "usd=$remote_url defaultPrim=/MountedFixture " "$artifacts/remote.log" |
 
 readme_remote_scene=$(grep -Ex 'just run scene https://[^ ]+/nova_carter\.usd --ground --outputs [a-z0-9_,]+' README.md)
 read -r -a readme_remote_command <<<"$readme_remote_scene"
-python3 "$root/script/ci/headless_readme_acceptance.py" "$artifacts/nova-carter.log" "${readme_remote_command[3]}" -- "${readme_remote_command[@]}"
+python3 "$root/script/ci/headless_readme_acceptance.py" --values "$artifacts/nova-carter.log" "${readme_remote_command[3]}" -- "${readme_remote_command[@]}"
 grep -F "usd=${readme_remote_command[3]} " "$artifacts/nova-carter.log" | grep -F 'playing=True'
+python3 "$root/script/ci/headless_readme_acceptance.py" --driver-values "$artifacts/nova-driver.log" "${readme_remote_command[3]}" -- just run scene "${readme_remote_command[3]}" --ground --driver test/fixtures/headless_value_driver.py
+python3 "$root/script/ci/value_change.py" driver "$artifacts/nova-driver.log"
 
 unreachable_url="${remote_url%.usda}-missing.usda"
 if just run scene "$unreachable_url" >"$artifacts/unreachable.log" 2>&1; then

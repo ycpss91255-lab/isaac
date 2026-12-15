@@ -112,7 +112,8 @@ HTTP
 just run scene "$remote_url"
 readme_remote_scene=$(grep -Ex 'just run scene https://[^ ]+/nova_carter\.usd --ground --outputs [a-z0-9_,]+' README.md)
 read -r -a readme_remote_command <<<"$readme_remote_scene"
-python3 "$root/script/ci/headless_readme_acceptance.py" "$artifacts/nova-carter.log" "${readme_remote_command[3]}" -- "${readme_remote_command[@]}"
+python3 "$root/script/ci/headless_readme_acceptance.py" --values "$artifacts/nova-carter.log" "${readme_remote_command[3]}" -- "${readme_remote_command[@]}"
+python3 "$root/script/ci/headless_readme_acceptance.py" --driver-values "$artifacts/nova-driver.log" "${readme_remote_command[3]}" -- just run scene "${readme_remote_command[3]}" --ground --driver test/fixtures/headless_value_driver.py
 just run scene "$unreachable_url"
 timeout -k 30s 5m just run scene "$usd" --driver test/fixtures/headless_just_driver.py --config "$runtime"
 just docker build -t stream -vv
