@@ -61,10 +61,7 @@ _docker run --rm -d --name "${wv_container}" --network=host \
   "${OWV_IMAGE}"
 
 if [[ "${POST_RUN_DRYRUN:-0}" != 1 ]]; then
-  if ! "${repo_root}/script/local/run/viewer_url.sh" "${wv_container}" "${viewer_host}" "${port_serve}" "${startup_timeout}"; then
-    docker stop "${wv_container}" >/dev/null
-    exit 1
-  fi
+  "${repo_root}/script/local/run/viewer_url.sh" "${wv_container}" "${viewer_host}" "${port_serve}" "${startup_timeout}" || exit 1
 fi
 
 exit 0

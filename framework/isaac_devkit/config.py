@@ -42,6 +42,8 @@ def _public_ip(value):
         except ValueError:
             return False
         return True
+    if value.lower() == "auto" and value != "auto":
+        return False
     host = value.removesuffix(".")
     return len(host) <= 253 and all(
         re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
@@ -52,7 +54,7 @@ def _public_ip(value):
 _PORT = ("an integer in 1..65535", lambda value: type(value) is int and 1 <= value <= 65535)
 _SCHEMA = {
     "stream": {
-        "public_ip": ("auto, IPv4 or hostname", _public_ip),
+        "public_ip": ("auto (lowercase), IPv4 or hostname", _public_ip),
         "serve_port": _PORT,
         "signal_port": _PORT,
         "media_port": _PORT,

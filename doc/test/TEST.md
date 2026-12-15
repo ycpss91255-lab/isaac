@@ -1,6 +1,6 @@
 # TEST.md
 
-**215 tests** total (bats). Hosted pytest collects **2165 tests**.
+**216 tests** total (bats). Hosted pytest collects **2169 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -39,9 +39,9 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 129 | 1704 | 57 | 1890 |
+| core | 129 | 1708 | 57 | 1894 |
 | gui | 0 | 26 | 2 | 28 |
-| stream | 73 | 129 | 0 | 202 |
+| stream | 74 | 129 | 0 | 203 |
 | headless | 13 | 48 | 0 | 61 |
 | docs | 0 | 258 | 0 | 258 |
 
@@ -304,7 +304,7 @@ The Isaac Sim 6.2.0.1 baseline has two scoped exceptions.
 
 Dry-run the stream wrapper to inspect the Kit argument list. Cases cover the CLI and environment selectors, invalid overrides, both engines, WebRTC endpoint settings, picture mode and argument boundaries.
 
-## test/bats/smoke/post_run_hook_spec.bats (14)
+## test/bats/smoke/post_run_hook_spec.bats (15)
 
 Exercise detached stream startup with a Docker stand-in. The hook forwards the advertised host and ports in the viewer environment, uses the checkout's container name and project label, loads setup overrides, and rejects legacy YAML. Image inspection and pull behavior remain covered.
 
@@ -760,8 +760,8 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_standalone_scripts.py` | 2 | Checks that the retired workspace directory stays absent and tracked Python files contain no references to the retired control extension. |
 | `test_ros_scripts_removed.py` | 11 | Guards against references to retired ROS scripts and the return of cross-container tests, checks the no-ROS integration layout, and verifies the documentation updates. |
 | `test_shell_startup.py` | 1 | `core`. Checks that interactive Bash loads `.bashrc.d` scripts and leaves the retired `swc` function undefined. |
-| `test_config.py` | 145 | Validates every TOML key, diagnostics and layer selection. See the per-key mapping above. |
-| `test_repo_config.py` | 10 | `core`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. Verifies default EULA acceptance, the absence of telemetry consent from the default environment, and the absence of an SSH port declaration in the Dockerfile. |
+| `test_config.py` | 147 | Validates every TOML key, diagnostics and layer selection. See the per-key mapping above. |
+| `test_repo_config.py` | 12 | `core`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. Verifies default EULA acceptance, the absence of telemetry consent from the default environment, and the absence of an SSH port declaration in the Dockerfile. |
 | `test_test_assets.py` | 15 | Checks the Isaac Sim 4.2 Jetbot and NVIDIA cube asset pins, adapter use of the fetch helper, hits, misses, offline errors and unknown names. Interrupted downloads leave the cache empty on both attempts. A corrupt cache triggers one download, and only a replacement with the expected digest takes its place. |
 | `test_headless_smoke_wiring.py` | 8 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. Smoke and README acceptance run for the headless scope outside PRs and the merge queue. A full release always selects README acceptance (isaac#858). Checks that headless CI applies the model config and validates the OmniHub setting before launch. |
 | `test_headless_just_commands_wiring.py` | 40 | `headless`. Checks detached headless startup with `--build`, foreground teardown and retention, start help and build/run behavior, no-cache forwarding, exec arguments and status, the opt-in guard for daemon-wide pruning and its fixtures, decoy survival, the driver timeout, the missing-URL diagnostic in the console or Kit logs, scene and stream hook evidence, failure logs for project containers, workflow scope and gate, Compose cleanup label, and verbatim command list. |

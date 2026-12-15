@@ -76,15 +76,22 @@ def test_runtime_config_header_points_to_local_overrides():
     assert any("config/config.local.toml" in line for line in header.splitlines() if line.startswith("#"))
 
 
-def test_local_runtime_config_is_gitignored():
+@pytest.mark.parametrize("ignore_file", [".gitignore", ".dockerignore"])
+def test_local_runtime_configs_are_ignored(ignore_file):
+    lines = (_REPO_ROOT / ignore_file).read_text().splitlines()
+    assert "config/*.local.toml" in lines
+    assert "config/config.*.toml" in lines
+
+
+def test_local_runtime_configs_are_gitignored():
+    ignored = ["config/config.local.toml", "config/config.lab.toml", "config/lab.local.toml"]
+    kept = ["config/config.toml", "config/other/config.local.toml"]
     result = subprocess.run(
-        ["git", "check-ignore", "--no-index",
-         "config/other/config.local.toml",
-         "config/config.local.toml", "config/config.toml"],
+        ["git", "check-ignore", "--no-index", *ignored, *kept],
         cwd=_REPO_ROOT, capture_output=True, text=True,
     )
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == ["config/config.local.toml"]
+    assert result.stdout.splitlines() == ignored
 
 
 def test_runtime_config_lists_stream_settings_first():

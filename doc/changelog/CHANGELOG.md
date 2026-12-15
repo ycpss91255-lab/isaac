@@ -4,6 +4,7 @@
 
 ### Added
 
+- `config/*.local.toml` 與 `config/config.*.toml` 納入 `.gitignore` 與 `.dockerignore`，自行建立的覆寫檔不會進 git，`config/config.toml` 維持追蹤。`public_ip` 的 `auto` 只接受小寫，`AUTO` 等混用大小寫會回報錯誤。檢視器啟動失敗時 post-run hook 不再執行 `docker stop`。
 - 串流位址、三個連接埠、畫面模式與啟動逾時統一在 `config/config.toml` 設定。預設顯示預設路由的 IPv4，埠被占用時會回報使用者並停止啟動。`just stream check` 可查詢設定與可用埠。原有 `config/host.yaml` 須手動遷移到 `config/config.local.toml`。
 - `--config` 或 `ISAAC_CONFIG` 可指定覆寫檔以取代 `config/config.local.toml`。主機與容器使用相同的載入順序，亦支援 setup 檔中的 `[environment]`。空設定檔和不存在的模型搜尋目錄會回報錯誤。
 

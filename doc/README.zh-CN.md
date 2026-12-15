@@ -163,7 +163,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ## 配置
 
-Isaac 与查看器使用 `config/config.toml` 中的默认值。要覆盖设置，请将需要修改的键写入 Git 忽略的 `config/config.local.toml`。六个 `stream.*` 设置用于 stream 阶段，物理引擎、模型与 Kit 设置适用于 gui、headless 和 stream。
+Isaac 与查看器使用 `config/config.toml` 中的默认值。要覆盖设置，请将需要修改的键写入 Git 忽略的 `config/config.local.toml`。六个 `stream.*` 设置用于 stream 阶段，物理引擎、模型与 Kit 设置适用于 gui、headless 和 stream。 自行创建的覆盖文件（例如 `config/lab.local.toml`、`config/config.lab.toml`）同样被 Git 忽略；`config/config.toml` 保持跟踪。`public_ip` 的 `auto` 只接受小写。
 
 单次运行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。优先级由高到低依次为命令行、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 文件的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 会将它传入容器。指定文件取代 `config/config.local.toml`，可只列出需要修改的键。相对路径从仓库根目录算起。加载时会打印读取的文件名，指定文件不存在或内容错误时会报错退出。
 

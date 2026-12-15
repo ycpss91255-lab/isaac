@@ -113,6 +113,24 @@ STUB
   [ "$status" -eq 0 ]
 }
 
+@test "post-run: a viewer that never reports its port fails without stopping the container" {
+  export DOCKER_LOG="${REPO}/docker.log"
+  mkdir -p "${REPO}/bin"
+  cat > "${REPO}/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${DOCKER_LOG}"
+if [[ "$1" == logs ]]; then echo "Accepting connections at http://localhost:9"; fi
+exit 0
+STUB
+  chmod +x "${REPO}/bin/docker"
+  export PATH="${REPO}/bin:${PATH}"
+  export POST_RUN_DRYRUN=0
+  run --separate-stderr "${HOOK}" -t stream -d
+  [ "$status" -ne 0 ]
+  grep -q '^run ' "${DOCKER_LOG}"
+  ! grep -qE '^(stop|kill) ' "${DOCKER_LOG}"
+}
+
 assert_viewer_calls() {
   diff -u <(printf '%s\n' "$@") <(awk '
     $1 == "image" && $2 == "inspect" || $1 == "pull" {print}
