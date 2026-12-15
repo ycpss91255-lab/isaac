@@ -50,6 +50,8 @@
 
 ### Fixed
 
+- 主機只有 Python 3.10 且沒有 `tomli`（Ubuntu 22.04 預設）時，`just run stream`、`just stream check` 會因 `ModuleNotFoundError: No module named 'tomllib'` 失敗。`isaac_devkit.config` 現在依序嘗試 `tomllib`，找不到時改載入隨附的 `framework/vendor/tomli`（tomli 2.2.1，MIT，附授權檔與版本），使用者不必在主機安裝任何套件。新增 `test_host_python_without_toml.py`（3 項）。
+- `headless-readme-acceptance` 在 Python 3.10 且沒有 `tomli` 的 CI 主機上，於 `scene` 步驟後以 `ModuleNotFoundError: No module named 'tomllib'` 失敗。`readme_mount_models.sh` 與 `headless_readme_acceptance.sh` 讀 TOML 的步驟改經新的 `script/ci/ci_python.sh`：主機 Python 能匯入 `tomllib` 就直接使用，否則在一次性的 `python:3.12-slim` 容器內執行，不在主機安裝套件。產品 README 對使用者主機的 Python 需求不變。新增 `test_ci_host_python_toml.py`（55 項）；hosted 基準由 2312 增至 2370，core 由 1804 增至 1862。
 - 四份 README 的 Nova Carter 範例說明，使用預設的 PhysX 即可取得形狀為 `[7]` 的 `joint_state` 樣本。選用 Newton 時，感測器目前找不到關節，驅動程式會持續印出 `waiting for sample`（isaac#901）。
 - 四語操作指南依 ADR-0019 將章名改為「每個 checkout 執行一個模擬」，並修正遙測設定指令為 `just docker setup apply`。指南區分 driver 預設擴充套件與 Newton 啟動參數、基底映像大小與 checkout 新增的磁碟用量，並補上分項工作的快取路徑後綴。指南與架構圖依事件說明 main、RC、修補版及正式版晉升的 CI 行為。`TEST.md` 修正測試清單、群組選擇、快取行為與執行條件。ADR-0009 與 ADR-0022 補註原始決策及現行實作。桌面 GUI 的 CI 測試不再設定 `PRIVACY_CONSENT=Y`，在不同意遙測的預設下實測仍通過（Create/Shape/Cube，Newton 與 PhysX）。新增 4 項 docs 測試，hosted 基準由 2292 增至 2296，docs 由 289 增至 293。
 
