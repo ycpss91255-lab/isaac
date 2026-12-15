@@ -1,6 +1,6 @@
 # TEST.md
 
-**216 tests** total (bats). Hosted pytest collects **2232 tests**.
+**216 tests** total (bats). Hosted pytest collects **2234 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -39,7 +39,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 129 | 1771 | 57 | 1957 |
+| core | 129 | 1773 | 57 | 1959 |
 | gui | 0 | 26 | 2 | 28 |
 | stream | 74 | 129 | 0 | 203 |
 | headless | 13 | 48 | 0 | 61 |
@@ -699,7 +699,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_stream_check.py` | 10 | Checks protocol-specific conflicts, container and process ownership, free-port suggestions and route detection. |
 | `test_run_stream_just.py` | 6 | Checks configured viewer URLs, readiness deadlines, setup and CLI selection, and failure on a switched listener port. |
 | `test_run_scene.py` | 21 | Checks custom driver discovery, USD precedence, CLI dispatch and the Python script entry point. Covers remote USD URLs with the default driver, custom driver fallback, output selection, and YAML robot and object models. |
-| `test_scene_outputs.py` | 7 | `core`. Checks joint-state and camera JSON output, the latest frame after a burst, the waiting status on the next idle sample, missing sensor reports and invalid output selections. |
+| `test_scene_outputs.py` | 9 | `core`. Checks joint-state and camera JSON output, the latest frame after a burst, the waiting status on the next idle sample, missing sensor reports and invalid output selections. An RGB-only request ignores a malformed lidar while a lidar request still rejects it. |
 | `test_sensor_removal.py` | 5 | Checks the scene YAML migration error, retired framework modules and active references. Scans YAML files and YAML examples throughout `config/` for the retired top-level `sensor` field (#612). |
 | `test_usd_sensor_runner.py` | 1 | Checks that the USD integration probe accepts finite positive lidar ranges when the default GMO buffer supplies no scan-completion flag (#612). |
 | `test_material_removal.py` | 4 | Checks that the material module, obsolete tests and references are gone and that scene spawning does not construct or bind visual materials (#567). |

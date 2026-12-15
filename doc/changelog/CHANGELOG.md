@@ -45,6 +45,7 @@
 
 ### Fixed
 
+- 修正 `just run scene --outputs rgb` 因場景中光達的中繼資料有誤而無法輸出影像的問題。現在只在要求光達輸出時驗證光達資料。
 - 修正設定 `mobility: static` 後 USD 物件仍會移動的問題。載入場景時會停用物件根節點與子孫節點上既有的剛體。
 
 - `gate` 在 PR 與合併佇列上不再把 GPU 作業的明確失敗或取消當成略過。只有略過或缺席才算 skipped-by-policy，失敗或取消會讓 gate 失敗。新增 58 項 core pytest 測試，hosted 基準由 2149 增至 2207。
