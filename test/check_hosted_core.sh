@@ -45,8 +45,6 @@ def test_scan():
 PY
 
 run_core() {
-  # The probe checkout has no tests for script/ci, so its coverage total is meaningless.
-  # The full hosted run enforces coverage.
   env HOSTED_COVERAGE=off "$@" ./test/assert_pytest_baseline.sh --group core 2>&1 | tee run.log
 }
 

@@ -119,7 +119,6 @@ def executable(path, body):
 
 @pytest.fixture
 def checkout(tmp_path, monkeypatch):
-    # Give the real runner its own workspace for scratch files and artifacts.
     repo = tmp_path / "checkout"
     ci = repo / "script/ci"
     shutil.copytree(ROOT / "script/ci", ci, symlinks=True)
@@ -142,7 +141,6 @@ touch "$1/.acceptance-test-bundle"
     monkeypatch.setenv("GITHUB_RUN_ID", "829")
     monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
     monkeypatch.delenv("DISPLAY", raising=False)
-    # Supply an offline installer that places the recording just in the requested bin.
     executable(tools / "curl", '''cat <<'INSTALL'
 set -eu
 [[ " $* " == *" --tag $("$SOURCE/.base/dist/script/base/just-version.sh") "* ]]

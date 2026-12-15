@@ -1,5 +1,3 @@
-"""Hosted checks for the user commands exercised by the GPU acceptance job."""
-
 import importlib.util
 import re
 import shlex
@@ -40,12 +38,10 @@ def _script():
 
 
 def _commands(source):
-    """Read standalone, piped and wrapped just invocations."""
     return set(_JUST_LINE.findall(source.replace("\\\n", " ")))
 
 
 def _configured_script():
-    """The new lifecycle checks must use the job's configured Compose project."""
     source = _script().replace("\\\n", " ")
     for match in _JUST_LINE.finditer(source):
         if match[1] == "just docker setup apply":
@@ -56,7 +52,6 @@ def _configured_script():
 
 
 def _command_step(source, command):
-    """Include the invocation and its checks up to the next user command."""
     source = source.replace("\\\n", " ")
     matches = list(_JUST_LINE.finditer(source))
     for index, match in enumerate(matches):
@@ -180,7 +175,6 @@ def test_user_command_forwards_exit_seven(command):
 
 
 def _assert_project_resources(step, listing, predicate):
-    """Accept an inline command substitution or a saved Docker listing."""
     query = (
         rf"\$\({listing}\b(?=[^)\n]*{re.escape(_PROJECT_LABEL)}"
         r'(?:\$project|\$\{project\})(?=["\s)]))[^)\n]*\)'
@@ -275,7 +269,6 @@ def test_start_no_cache_checks_the_compose_build_trace():
 
 
 def _daemon_prune_section():
-    """Find the opt-in branch containing the prune command, including nested ifs."""
     source = _script().replace("\\\n", " ")
     guard = re.compile(
         r'(?m)^[ \t]*if \[\[ "\$\{ISAAC_CI_DAEMON_PRUNE:-\}" == (?:1|"1") \]\]; then[ \t]*$'

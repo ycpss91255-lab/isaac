@@ -28,7 +28,6 @@ COMMANDS_BEFORE_BADGE = [
     ["test", "hosted"],
 ]
 
-# These recipes let real just run in hosted pytest without a Docker daemon.
 JUSTFILES = {
     "justfile": ("mod setup 'setup.just'\nmod docker 'docker.just'\nmod test 'test.just'\n"
                  "mod run 'run.just'\nmod base 'base.just'\nmod template 'template.just'\n"),
@@ -150,14 +149,12 @@ def _run_acceptance(
     (checkout / SCRIPT).parent.mkdir(parents=True)
     shutil.copy2(ROOT / SCRIPT, checkout / SCRIPT)
 
-    # Snapshot only the fixture so the runner can use git worktree add --detach for the badge checkout.
     for args in (
         ["init", "-q"], ["add", "."],
         ["-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "Fixture"],
     ):
         subprocess.run(["git", *args], cwd=checkout, check=True, capture_output=True)
 
-    # Trace the full argv, including any flags before a recipe name, then forward it to just.
     tracer = tmp_path / "bin/just"
     tracer.parent.mkdir()
     tracer.write_text(JUST_TRACER)

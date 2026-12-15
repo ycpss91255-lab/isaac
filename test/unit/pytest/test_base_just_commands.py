@@ -1,10 +1,3 @@
-# The setup readers and local edits use the shipped TOML bridge.
-# `just docker setup apply --output DIR` needs Docker to run the config
-# generator. In the daemon-free test container it exited 1 with log body
-# config_gen_docker_missing because the Docker executable was unavailable.
-# The README installers download a binary. Offline tests check both pipelines
-# and execute the version command they pass to the installer.
-
 import hashlib
 import json
 import re
@@ -33,7 +26,6 @@ def test_module_help(module, lang, monkeypatch):
         assert english.returncode == 0, english.stderr
         assert result.stdout != english.stdout
 
-    # The default and help recipes are the listing and help entry points.
     listed = listed_recipes(ROOT)[module] - {"default", "help"}
     shown = set(re.findall(rf"^\s*just {module} (\S+)", result.stdout, re.MULTILINE))
     assert listed <= shown
@@ -90,7 +82,6 @@ def test_docker_setup_show_without_argument(setup_checkout):
 def synced_setup_checkout(setup_checkout):
     root = setup_checkout
     (root / "setup.local.toml").write_text('[environment]\nenv_10 = "MODEL_PATH=/models"\n')
-    # _compute_conf_hash hashes the concatenated bytes in _setup_conf_layers order.
     layers = (".base/dist/setup.toml", "setup.toml", "setup.local.toml")
     digest = hashlib.sha256(b"".join((root / layer).read_bytes() for layer in layers))
     with (root / ".env.generated").open("a") as generated:
@@ -149,8 +140,6 @@ def test_docker_dry_run(configured_checkout, docker_calls, args, compose_args):
     assert result.returncode == 0, result.stderr
     previews = checked_compose_previews(configured_checkout, result.stdout)
     assert any(cmd[-len(compose_args):] == compose_args for cmd in previews), result.stdout
-    # Reclaim may query Docker during a stop preview. The previewed Compose
-    # operation itself must never reach the executable.
     if docker_calls.exists():
         for line in docker_calls.read_text().splitlines():
             call = json.loads(line)

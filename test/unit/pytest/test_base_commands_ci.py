@@ -1,5 +1,3 @@
-"""Hosted acceptance wiring and setup TUI terminal behavior."""
-
 import subprocess
 import sys
 from pathlib import Path

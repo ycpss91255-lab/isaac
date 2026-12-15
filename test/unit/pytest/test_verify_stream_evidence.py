@@ -116,7 +116,6 @@ def lit_without_red(index):
 
 
 def hud_only(index):
-    # Sparse dim text pixels on black, as a clean host draws: passes idle, not release.
     return (40, 40, 40) if index % 140 == 0 else (0, 0, 0)
 
 
@@ -127,7 +126,6 @@ def test_release_requires_a_red_cube_frame(evidence, pixel_at):
     namespace = runpy.run_path(str(VERIFY))
     stats = namespace["verdict"].pixel_stats(namespace["decode_png"](data))
     rtc = {"connected": True, "tracks": 1, "video_width": 64}
-    # The frame is good enough for idle mode, so only the stricter release check can reject it.
     assert namespace["verdict"].frame_passes(stats, **rtc, require_red=False)
     assert any("threshold" in problem for problem in verify(evidence))
 
@@ -144,7 +142,6 @@ def test_uses_last_passing_samples_rtc(evidence, field, bad):
 
 @pytest.mark.parametrize(("color", "channels"), [(0, 1), (2, 3), (6, 4)])
 def test_png_filters_reconstruct_pixels(evidence, color, channels):
-    # Re-encode 35 pixels from across the real frame, with a different filter on each row.
     decode = runpy.run_path(str(VERIFY))["decode_png"]
     source = decode((evidence / "video_frame.png").read_bytes())
     width, height = 7, 5
@@ -205,7 +202,6 @@ def test_attempt_unpinned_requires_a_valid_attested_attempt(evidence, attempt):
 
 
 def test_verifier_assumes_the_job_does_not_relax_the_red_check():
-    # verify_stream_evidence recomputes with require_red=True; the GPU job must not relax it.
     paths = [*(ROOT / "script/ci").glob("stream_visual_e2e*.sh"), *(ROOT / "script/ci/visual_e2e").glob("*.sh"),
              *(ROOT / ".github/workflows").glob("*stream-visual*.yaml")]
     assert paths

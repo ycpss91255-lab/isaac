@@ -119,8 +119,6 @@ def _readme_commands():
     return setup + stream
 
 
-# Emulate the external programs so hosted tests can observe both launches without
-# a daemon, a GPU, a network request, or reserving the runner's port 5173.
 _JUST = r"""
 echo "just $*" >> "$CALLS"
 case "$*" in
@@ -135,7 +133,6 @@ case "$*" in
     if [[ "$CASE" == busy-* ]]; then port=49122; fi
     if [[ -e "$STATE/busy" || ( "$CASE" == busy-* && -e "$STATE/session" ) ]]; then
       touch "$STATE/second"
-      # Even a different URL is stale if its port is still 5173.
       host=192.0.2.18
       port=49123
       if [[ "$CASE" == *stale-port ]]; then port=5173; fi
@@ -149,7 +146,6 @@ case "$*" in
     fi
     echo "Viewer: http://$host:$port"
     echo "Kit listening at http://localhost:8000"
-    # The README launch stays in the foreground until stopped.
     for ((i=0; i<200; i++)); do
       [[ "$(cat "$STATE/session")" == "$$" ]] || exit 0
       sleep 0.05
@@ -163,7 +159,7 @@ esac
 
 _CURL = r"""
 case "$*" in
-  *just.systems/install.sh*) exit 0 ;;  # The pinned just stand-in is already on PATH.
+  *just.systems/install.sh*) exit 0 ;;
 esac
 url=
 for arg do
@@ -180,7 +176,6 @@ kill -0 "$(cat "$STATE/session")"
 if [[ "$CASE" == session-dies-after-http && ! -e "$STATE/second" ]]; then
   end-session
 fi
-# curl -f also succeeds for 201. Only a caller requesting the status sees it.
 case "$*" in *'%{http_code}'*|*'%{response_code}'*) echo "$status" ;; esac
 """
 
@@ -248,19 +243,18 @@ case "$1" in
           esac
           shift
         done
-        shift  # image
+        shift
         [[ "$#" == 3 && "$1" == sh && "$2" == -ec && "$OUT_DIR" == /out ]]
         export OUT_DIR="${out:?missing browser output mount}"
         mkdir "$STATE/playwright"
         cd "$STATE/playwright"
-        # Map the read-only mount into this process and run the driver's shell body.
         exec "$1" "$2" "${3//\/probe\//"$probe/"}" ;;
       *curl*) exec curl "$@" ;;
       *5173*)
         case " $* " in
           *" --network host "*|*" --network=host "*)
             case "$*" in *http.server*|*listen*|*"nc -l"*) ;; *) exit 1 ;; esac ;;
-          *"5173:"*) ;;  # Publishing the port reserves it on the daemon host.
+          *"5173:"*) ;;
           *) exit 1 ;;
         esac
         echo "occupy 5173" >> "$CALLS"
@@ -277,8 +271,6 @@ esac
 """
 
 
-# The driver checks the PID of script(1), which exits after the foreground just
-# command dies. Wait for both events before returning control to the driver.
 _RECORD_TERMINAL = r"""
 echo "$$" > "$STATE/terminal"
 exec "$REAL_SCRIPT" "$@"
@@ -303,7 +295,6 @@ def run_acceptance(tmp_path):
     version.chmod(0o755)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    # Simulate availability without binding the runner's real port.
     (bin_dir / "sitecustomize.py").write_text("""
 import errno
 import os
@@ -413,7 +404,6 @@ def test_acceptance_rejects_a_dead_session(run_acceptance, case):
     else:
         assert "node probe.mjs exit 0" in calls, calls
     assert result.returncode != 0, result.stdout
-    # The EXIT trap still stops the project. stop_session must not reach its stop.
     assert calls[-1] == "just docker stop", calls
     assert "just docker stop" not in calls[:-1], calls
 

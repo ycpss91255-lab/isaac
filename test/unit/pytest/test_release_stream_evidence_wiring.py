@@ -98,7 +98,6 @@ def test_full_downloads_current_run(run_release, evidence):
 
 
 def test_full_release_only_rerun_accepts_earlier_gpu_attempt(run_release, evidence):
-    # GITHUB_RUN_ATTEMPT is 2 (release re-run); the GPU job's artifact attests attempt 1.
     (evidence / "attestation.json").write_text(json.dumps({**IDENTITY, "run_attempt": "1"}))
     result, calls = run_release("full", evidence)
     assert result.returncode == 0, result.stderr
@@ -124,8 +123,6 @@ def test_formal_downloads_latest_rc_run(run_release, evidence):
 
 
 def test_formal_release_only_rerun_accepts_earlier_gpu_attempt(run_release, evidence):
-    # The RC run's latest attempt may be 2 (release-only re-run) while the
-    # GPU job's artifact attests attempt 1; formal pins only SHA and run ID.
     (evidence / "attestation.json").write_text(json.dumps({"sha": "b" * 40, "run_id": "86202", "run_attempt": "1"}))
     result, calls = run_release("formal", evidence, expected_run="86202")
     assert result.returncode == 0, result.stderr

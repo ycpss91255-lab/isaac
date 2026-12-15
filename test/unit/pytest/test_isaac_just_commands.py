@@ -1,12 +1,3 @@
-# Not covered in hosted pytest:
-# - "just run scene --help" passes --help as the USD argument to the scene
-#   launcher inside a running headless container. The missing-USD error is local.
-# - Fresh-checkout build setup provisions its config tools with Docker. The
-#   daemon-free preview uses an already configured checkout. Resolving the real
-#   Compose services and building their Dockerfile stages belongs to the CI matrix.
-# - Hook tests observe Isaac's identity guard, cache directories and viewer
-#   lifecycle. Base owns module contents and hook dispatch.
-
 import fnmatch
 import json
 import re

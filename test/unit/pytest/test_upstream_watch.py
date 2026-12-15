@@ -33,8 +33,6 @@ def upstream(state="open", reason=None, labels=(), comments=(), timeline=()):
 
 
 class Fake:
-    """Replaces the gh layer; records posted comments."""
-
     def __init__(self, monkeypatch, local_body=f"Upstream: {UP}\n", local_comments=(), ups=None):
         self.posted = []
         self.local_comments = list(local_comments)
