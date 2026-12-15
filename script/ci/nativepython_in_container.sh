@@ -59,9 +59,10 @@ except (OSError, ET.ParseError, ValueError, KeyError) as exc:
 PY
 if (( rc == 0 )); then rc=${report_rc}; fi
 
-for example in livestream hello_world; do
+for module in simulation_app.livestream simulation_app.hello_world robot.wheeled_robots.examples.jetbot_differential_move; do
+  example="${module##*.}"
   example_rc=0
-  bash "tests/tests-nativepython-isaacsim.simulation_app.${example}.sh" 2>&1 \
+  bash "tests/tests-nativepython-isaacsim.${module}.sh" 2>&1 \
     | tee "${artifacts}/${example}.log" || example_rc=$?
   echo "${example}: exit ${example_rc}"
   if (( rc == 0 )); then rc=${example_rc}; fi

@@ -6,7 +6,7 @@ set -euo pipefail
 artifacts="${PWD}/artifacts/official-nativepython"
 mkdir -p "${artifacts}"
 chmod a+rx "${artifacts}"
-for file in testing.xml livestream.log hello_world.log driver.log; do
+for file in testing.xml livestream.log hello_world.log jetbot_differential_move.log driver.log; do
   rm -f "${artifacts}/${file}"
   touch "${artifacts}/${file}"
   chmod a+rw "${artifacts}/${file}"
