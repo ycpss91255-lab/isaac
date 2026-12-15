@@ -14,8 +14,8 @@ ui = "ui"
 startup_timeout_s = 60
 
 [physics]
-# Physics backend: newton or physx.
-engine = "newton"
+# Physics backend: physx or newton.
+engine = "physx"
 
 [models]
 # Model directories in search order, relative to the checkout or absolute.

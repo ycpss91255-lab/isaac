@@ -63,7 +63,7 @@ def test_runtime_defaults():
     assert tomllib.loads(path.read_text()) == {
         "stream": {"public_ip": "auto", "serve_port": 5173, "signal_port": 49100,
                    "media_port": 47998, "ui": "ui", "startup_timeout_s": 60},
-        "physics": {"engine": "newton"},
+        "physics": {"engine": "physx"},
         "models": {"search_path": ["models"]},
         "io": {"plugin": ""},
         "kit": {"extra_args": []},

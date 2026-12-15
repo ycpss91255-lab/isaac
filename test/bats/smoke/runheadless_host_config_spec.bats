@@ -19,7 +19,7 @@ SH
   chmod +x "${BATS_TEST_TMPDIR}/bin/ip"
   export PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
   export ISAAC_CONFIG="${BATS_TEST_TMPDIR}/runtime.toml"
-  printf '[stream]\npublic_ip="localhost"\n' > "${ISAAC_CONFIG}"
+  printf '[stream]\npublic_ip="localhost"\n[physics]\nengine="newton"\n' > "${ISAAC_CONFIG}"
 }
 
 @test "runheadless: first token is the Kit launcher" {
@@ -68,11 +68,12 @@ check_physics_override() {
   [ -z "${output}" ]
 }
 
-@test "runheadless: a Kit-only override inherits the shipped Newton engine" {
+@test "runheadless: a Kit-only override inherits the shipped PhysX engine" {
   printf '[kit]\nextra_args = []\n' > "${ISAAC_CONFIG}"
   run --separate-stderr "${WRAP}"
   [ "$status" -eq 0 ]
-  grep -Fxq -- '--/exts/isaacsim.core.simulation_manager/default_engine=newton' <<< "${output}"
+  grep -Fxq -- '--/exts/isaacsim.core.simulation_manager/default_engine=physx' <<< "${output}"
+  [[ "${output}" != *isaacsim.physics.newton* ]]
 }
 
 @test "runheadless: invalid configured engine aborts before Kit" {

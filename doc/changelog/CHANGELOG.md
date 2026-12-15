@@ -4,12 +4,12 @@
 
 ### Added
 
-- 四份 README 的設定章節改按使用情境編排，涵蓋預設值啟動、變更串流連接埠或 IP 位址、切換設定檔、使用 ROS 2 外掛與傳入 Kit 參數。遷移步驟說明如何保留舊版的 PhysX 設定，切換設定檔的小節也說明空白或只有註解的覆寫檔在啟動時的行為。
+- 四份 README 的設定章節改按使用情境編排，涵蓋預設值啟動、變更串流連接埠或 IP 位址、切換設定檔、使用 ROS 2 外掛與傳入 Kit 參數。遷移步驟說明 PhysX 仍是預設引擎，以及如何選用 Newton，切換設定檔的小節也說明空白或只有註解的覆寫檔在啟動時的行為。
 - `.gitignore` 與 `.dockerignore` 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔，`config/config.toml` 維持追蹤。`kit.extra_args` 標示為進階設定。`public_ip` 的 `auto` 只接受小寫，`AUTO` 等混用大小寫會回報錯誤。檢視器啟動失敗時 post-run hook 不再執行 `docker stop`。
-- 串流位址、三個連接埠、畫面模式與啟動逾時統一在 `config/config.toml` 設定。預設顯示預設路由的 IPv4，埠被占用時會回報使用者並停止啟動。`just stream check` 可查詢設定與可用埠。原有 `config/host.yaml` 須手動遷移到 `config/config.local.toml`。錯誤訊息說明頂層的 `physics_engine` 應移到 `[physics]` 的 `engine`，預設值已由 `physx` 改為 `newton`。
+- 串流位址、三個連接埠、畫面模式與啟動逾時統一在 `config/config.toml` 設定。預設顯示預設路由的 IPv4，埠被占用時會回報使用者並停止啟動。`just stream check` 可查詢設定與可用埠。原有 `config/host.yaml` 須手動遷移到 `config/config.local.toml`。錯誤訊息說明頂層的 `physics_engine` 應移到 `[physics]` 的 `engine`，預設值仍為 `physx`。要使用 Newton，請設定 `engine = "newton"`。
 - `--config` 或 `ISAAC_CONFIG` 可指定覆寫檔以取代 `config/config.local.toml`。主機與容器使用相同的載入順序，亦支援 setup 檔中的 `[environment]`。空白或只有註解的覆寫檔會保留所有預設值，啟動時的 `[config] read:` 也會列出該檔。空的 `config/config.toml` 和不存在的模型搜尋目錄仍會回報錯誤。
 
-- GUI、headless 與串流共用 `config/config.toml` 的執行設定，物理引擎預設為 Newton。使用 `config/config.local.toml`、`--config` 或 `ISAAC_CONFIG` 可切換 PhysX、指定模型搜尋目錄或逐項傳入 Kit 參數。
+- GUI、headless 與串流共用 `config/config.toml` 的執行設定，物理引擎預設為 PhysX。使用 `config/config.local.toml`、`--config` 或 `ISAAC_CONFIG` 可切換至 Newton、指定模型搜尋目錄或逐項傳入 Kit 參數。
 
 - 發布前驗證 `stream-visual-e2e` 每次執行都上傳的畫面證據。RC 與修補版使用本次執行的產物，正式版使用編號最高的 RC 最近一次成功通過驗證的 push 執行。發布工作核對 commit SHA 與 run ID（嘗試次數以產物記錄為準，一般發布與正式版的 RC 驗證皆然，只重跑失敗的發布工作也能通過），再用最後一筆通過的 WebRTC 樣本與 PNG 實際像素重驗紅色方塊。缺少產物或驗證失敗會阻止發布。畫面證據腳本寫入 attestation 前先清空輸出目錄，重跑不會夾帶上一次嘗試的殘留檔（isaac#862）。
 
@@ -27,6 +27,8 @@
 - 新增 `script/ci/upstream_watch.py` 與 `bot-upstream-watch.yaml`：每天（UTC 00:00）掃描帶 `upstream` 標籤的開啟中 issue，對照內文 `Upstream:` 行指向的 NVIDIA 官方 issue，有新留言、狀態或標籤變化、連到 PR 或 commit 時，在本地 issue 留一則 zh-TW 摘要。只需 `issues: write` 權限，不會回覆官方、不會關閉或編輯 issue，也可用 `dry_run` 手動預覽。說明見 `doc/upstream-watch.md`。Hosted 基準由 1444 增至 1494，core 由 1171 增至 1221（isaac#838）。
 
 ### Changed
+
+- v1.0.0 的預設物理引擎改回 PhysX，讓 `joint_state` 能讀取關節資料。v1.0.0 發佈後恢復以 Newton 為預設引擎的工作由 isaac#902 追蹤。
 
 - `framework/pyproject.toml` 與 `isaac_devkit.__version__` 的版本由 0.1.0 改為 1.0.0，與 v1.0.0 發佈一致。新增 `test_framework_version.py` 3 項測試，hosted 基準由 2296 增至 2299，core 由 1800 增至 1803。
 
@@ -48,7 +50,7 @@
 
 ### Fixed
 
-- 四份 README 的 Nova Carter 範例在執行指令前先設定 `config/config.local.toml` 的 `engine = "physx"`。預設的 Newton 引擎下 `joint_state` 找不到關節，只會印出 `waiting for sample`；改用 PhysX 後得到形狀 `[7]` 的取樣。
+- 四份 README 的 Nova Carter 範例說明，使用預設的 PhysX 即可取得形狀為 `[7]` 的 `joint_state` 樣本。選用 Newton 時，感測器目前找不到關節，驅動程式會持續印出 `waiting for sample`（isaac#901）。
 - 四語操作指南依 ADR-0019 將章名改為「每個 checkout 執行一個模擬」，並修正遙測設定指令為 `just docker setup apply`。指南區分 driver 預設擴充套件與 Newton 啟動參數、基底映像大小與 checkout 新增的磁碟用量，並補上分項工作的快取路徑後綴。指南與架構圖依事件說明 main、RC、修補版及正式版晉升的 CI 行為。`TEST.md` 修正測試清單、群組選擇、快取行為與執行條件。ADR-0009 與 ADR-0022 補註原始決策及現行實作。桌面 GUI 的 CI 測試不再設定 `PRIVACY_CONSENT=Y`，在不同意遙測的預設下實測仍通過（Create/Shape/Cube，Newton 與 PhysX）。新增 4 項 docs 測試，hosted 基準由 2292 增至 2296，docs 由 289 增至 293。
 
 - `test_no_private_repo_links.py` 新增 `倉庫#編號` 與 `組織/倉庫#編號` 的掃描，允許清單為 isaac、isaac_ros_io、base、template、omniverse_web_viewer 與公開簡稱 owv、multi_run、IsaacSim、ros1_bridge；原本只掃 GitHub 連結，且說明寫的是三個 repo，實際為五個。歷史條目中一處指向非公開 repo 的 issue 編號改為通用說明。新增 2 項 docs 測試，hosted 基準與 docs 組各加 2。

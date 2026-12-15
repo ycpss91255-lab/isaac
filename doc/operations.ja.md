@@ -106,7 +106,7 @@ Isaac とビューアーは `config/config.toml` の既定値を使います。�
 
 | 設定項目 | 既定値 | 用途 |
 | --- | --- | --- |
-| `physics.engine` | `"newton"` | 起動時の物理エンジンを `newton` または `physx` から選びます。 |
+| `physics.engine` | `"physx"` | 起動時の物理エンジンを `physx` または `newton` から選びます。 |
 | `models.search_path` | `["models"]` | シーン YAML の読み込み時に、指定順にディレクトリを検索します。相対パスの起点はリポジトリのルートで、絶対パスはコンテナ内のディレクトリを指します。 |
 | `kit.extra_args` | `[]` | 各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
 | `stream.public_ip` | `"auto"` | Kit とビューアーが使用するアドレス。`auto` は起動時にデフォルトルートのインターフェースの IPv4 を選びます。IPv4 またはホスト名を直接指定することもできます。 |
@@ -133,7 +133,7 @@ USD アセットの検証には Isaac Sim 公式の [Asset Validation](https://d
 
 [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) も利用できます。サーバーのアドレスだけを入力し、ポートは省略してください。同時に接続できるクライアントは一つです。
 
-旧 `config/host.yaml` の `network.public_ip`、`livestream.ports.serve/signal/media`、`livestream.ui` を以下の `config/config.local.toml` に移してください。トップレベルの `physics_engine` は `[physics]` の `engine` に移します。既定値は `physx` から `newton` に変わりました。移行後は旧ファイルを別の場所に移動してください。HTTP 拡張機能のポートは Kit が管理します（既定は 8011）。
+旧 `config/host.yaml` の `network.public_ip`、`livestream.ports.serve/signal/media`、`livestream.ui` を以下の `config/config.local.toml` に移してください。トップレベルの `physics_engine` は `[physics]` の `engine` に移します。既定値は引き続き `physx` です。移行後は旧ファイルを別の場所に移動してください。HTTP 拡張機能のポートは Kit が管理します（既定は 8011）。
 
 ```toml
 [stream]
@@ -147,11 +147,11 @@ startup_timeout_s = 60
 
 stream ステージは環境変数を通じてアドレスとポートをビューアーに渡します。
 
-すべてのステージで既定の Newton と `isaacsim.physics.newton` 拡張を使用します。PhysX に切り替えるには、次の設定を `config/config.local.toml` に追加してください。
+すべてのステージで既定の物理エンジンは PhysX です。Newton では現在、`joint_state` を取得できません。Newton を使うには、次の設定を `config/config.local.toml` に追加してください。
 
 ```toml
 [physics]
-engine = "physx"
+engine = "newton"
 ```
 
 [ドライバーの GPU テスト](../test/integration/pytest/test_driver_joint_motion.py)では、選択したエンジンが実際に有効になり、Jetbot の両輪がドライバーの指令に応じて動くことを確認できます。
@@ -164,7 +164,7 @@ viewer イメージを指定するには、ストリームコンテナの起動�
 
 `IsaacDriver` を継承する場合は、コンテナ内のステージのパスを `USD` に設定して `run()` を呼び出します。再生開始後の初期化には `setup(stage)` を、独自の更新ループには `main()` をオーバーライドします。ループが戻った後のリソース解放には `shutdown()` を使います。
 
-`IsaacDriver.BOOT_EXTENSIONS` の既定値は `("isaacsim.core.nodes",)` です。Kit には物理エンジンの引数と `kit.extra_args` も渡されます。既定の Newton エンジンでは `--enable isaacsim.physics.newton` が加わります。ストリーミング用の stage では、これらの引数の先頭に配信用の引数が加わります。ROS 2 を利用する場合は、外部プラグインの `module:function` を `io.plugin` に指定し、必要な Kit 拡張を `kit.extra_args` で有効にする。シーンが読み込むロボットやオブジェクトの USD にセンサーを定義します。
+`IsaacDriver.BOOT_EXTENSIONS` の既定値は `("isaacsim.core.nodes",)` です。Kit には物理エンジンの引数と `kit.extra_args` も渡されます。既定の PhysX では物理エンジン用の拡張機能を追加しません。Newton を選択すると、起動引数に `--enable isaacsim.physics.newton` が加わります。ストリーミング用の stage では、これらの引数の先頭に配信用の引数が加わります。ROS 2 を利用する場合は、外部プラグインの `module:function` を `io.plugin` に指定し、必要な Kit 拡張を `kit.extra_args` で有効にする。シーンが読み込むロボットやオブジェクトの USD にセンサーを定義します。
 
 ドライバーが `build_scene` で YAML からシーンを構築する場合は、`robot` または `objects` の各項目の `variant` で USD のバリアントセット名と選択肢の対応を指定します。例えば Robotiq 2F-85 グリッパーで `variant: {Physics: Physx_Loop}` と書くと、アセットの参照時に `Physx_Loop` が選択されます。セットまたは選択肢が USD に定義されていない場合、`build_scene` は `ValueError` を送出し、prim パス、YAML キー、利用可能な選択肢を示します。
 

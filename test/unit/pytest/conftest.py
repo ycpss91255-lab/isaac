@@ -115,7 +115,7 @@ def load_ci_script(monkeypatch):
 
 @pytest.fixture
 def runtime_config(tmp_path, monkeypatch):
-    def write(*, engine="newton", search_path=(), extra_args=(), plugin=None):
+    def write(*, engine="physx", search_path=(), extra_args=(), plugin=None):
         path = tmp_path / "runtime override.toml"
         path.write_text(
             f"[physics]\nengine = {json.dumps(engine)}\n"

@@ -232,8 +232,8 @@ def load_config(argv=None, environ=None, repo_root=None, *, check_model_paths=Tr
     if legacy.exists() or legacy.is_symlink():
         raise ConfigError(
             f"{legacy}: migrate settings to config/config.local.toml. "
-            "Move top-level physics_engine to [physics] engine. The old default was physx "
-            "and the new default is newton. "
+            "Move top-level physics_engine to [physics] engine. The default engine is physx. "
+            'Set engine = "newton" to use Newton. '
             "Under [stream], move network.public_ip to public_ip and livestream.ports.serve/signal/media "
             "to serve_port/signal_port/media_port. Move livestream.ui to ui. "
             "Set startup_timeout_s here to change the viewer timeout. "

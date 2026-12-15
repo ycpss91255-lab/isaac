@@ -59,7 +59,11 @@ def test_chapter_explains_host_yaml_migration(readme):
     for term in ("network.public_ip", "livestream.ports", "livestream.ui", "api"):
         assert term in migration
     assert re.search(r"`physics_engine`.*?`\[physics\]`.*?`engine`", migration, re.DOTALL)
-    assert re.search(r"(?:default|預設值|默认值|既定値)[^\n]*`physx`[^\n]*`newton`", migration, re.I)
+    default = r"(?:default|預設值?|默认值?|既定値?)"
+    assert re.search(rf"{default}[^`.。\n]*`physx`|`physx`[^`.,。\n]*{default}", migration, re.I)
+    assert '`engine = "newton"`' in migration
+    assert not re.search(r"changed from `physx` to `newton`|`physx` 改[為为] `newton`|"
+                         r"`physx` から `newton` に変わ", migration, re.I)
 
 
 @pytest.mark.parametrize(("readme", "empty", "comments", "defaults"), [

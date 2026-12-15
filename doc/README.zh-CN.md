@@ -112,12 +112,7 @@ just run stream
 
 请先完成 `just setup slug` 和 `just docker setup apply`。如果刚运行过 WebRTC 串流或桌面 GUI，请先运行 `just docker stop`，再启动无头容器。运行最后一行前，请参照[快速开始](#快速开始无头模式)中的说明按 Ctrl+C 结束播放。
 
-`joint_state` 需要 PhysX 引擎。默认的 Newton 引擎下，传感器找不到关节，驱动程序会一直打印 `waiting for sample`。请在运行下列命令前，创建内容如下的 `config/config.local.toml`。删除该文件即可回到 Newton。
-
-```toml
-[physics]
-engine = "physx"
-```
+`joint_state` 需要默认的 PhysX 引擎。如果在 `config/config.local.toml` 中设置 `engine = "newton"` 切换到 Newton，传感器目前无法检测到关节，驱动程序会持续打印 `waiting for sample`。详见 [isaac#902](https://github.com/ycpss91255-lab/isaac/issues/902)。
 
 ```bash
 just docker build -t headless
@@ -160,7 +155,7 @@ just docker run -t headless -d
 just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
-`--ground` 会添加地面，并在机器人前方放置三个方块，供深度相机和激光雷达探测。`joint_state` 需要如上例所示设置 `engine = "physx"`。每个有数据的来源每秒打印一行 JSON 摘要。比较不同时刻的 `names` 与 `positions` 可观察关节运动，也可查看传感器数据的形状和取值范围。「無此輸出」表示 USD 中没有该类型的数据源。
+`--ground` 会添加地面，并在机器人前方放置三个方块，供深度相机和激光雷达探测。Newton 目前无法提供 `joint_state` 数据。每个有数据的来源每秒打印一行 JSON 摘要。比较不同时刻的 `names` 与 `positions` 可观察关节运动，也可查看传感器数据的形状和取值范围。「無此輸出」表示 USD 中没有该类型的数据源。
 
 加载模型时，如果 prim 有 `Physics` 变体集但尚未选择变体，`just run scene` 会针对该 prim 发出警告，列出可用的变体名称。请在 USD 中选择所需的变体，再重新加载场景。
 
@@ -176,7 +171,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 | 配置键 | 默认值 | 可用值 | 说明 |
 | --- | --- | --- | --- |
-| `physics.engine` | `"newton"` | `newton` 或 `physx` | 选择启动时使用的物理引擎。 |
+| `physics.engine` | `"physx"` | `physx` 或 `newton` | 选择启动时使用的物理引擎。 |
 
 | 配置键 | 默认值 | 可用值 | 说明 |
 | --- | --- | --- | --- |
@@ -186,7 +181,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ```toml
 [physics]
-engine = "physx"
+engine = "newton"
 
 [models]
 search_path = ["/home/<user>/models", "models"]
@@ -220,7 +215,7 @@ extra_args = ["--/app/name=Robot Lab"]
 
 如果 `config/host.yaml` 存在，加载程序会报错退出，并提示迁移配置。请将旧设置移至 `config/config.local.toml`，其中网络和串流设置放在 `[stream]` 段。
 
-- 将顶层的 `physics_engine` 移至 `[physics]` 段，键名改为 `engine`。默认值已从 `physx` 改为 `newton`。要沿用旧引擎，请设置 `engine = "physx"`。
+- 将顶层的 `physics_engine` 移至 `[physics]` 段，键名改为 `engine`。默认值仍为 `physx`。要使用 Newton，请设置 `engine = "newton"`。
 - 将 `network.public_ip` 移至 `stream.public_ip`。
 - 将 `livestream.ports.serve`、`livestream.ports.signal`、`livestream.ports.media` 分别改为 `serve_port`、`signal_port`、`media_port`。
 - 将 `livestream.ui` 改为 `ui`。`livestream.ports.api` 已移除，请跳过此键。
