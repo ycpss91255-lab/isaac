@@ -132,6 +132,29 @@ class TestModelsSearchPath:
             assert fragment in str(error.value)
 
 
+def test_io_plugin_defaults_to_empty(repo):
+    result = cli(repo, "io.plugin")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "\n"
+
+
+@pytest.mark.parametrize("value", ["robot:setup", "robot.io:setup", "robot.io:Driver.setup", ""])
+def test_io_plugin_accepts_entry_points(repo, value):
+    (repo / LOCAL).write_text(f"[io]\nplugin = {json.dumps(value)}")
+    result = cli(repo, "io.plugin")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [value]
+
+
+@pytest.mark.parametrize("value", [
+    "robot", "robot:setup:run", ":setup", "robot:", "robot: setup", "3robot:setup",
+    "robot:3setup", "robot/io:setup", "robot..io:setup", "robot:setup.", "robot:class",
+    3, ["robot:setup"], True,
+])
+def test_io_plugin_rejects_invalid_values(repo, config, value):
+    assert_invalid_local_value(repo, config, "io.plugin", value, ("empty string", "module:function"))
+
+
 class TestKitExtraArgs:
     @pytest.mark.parametrize("tokens", [
         [], [""], ["--enable", "company.extension", "--/app/name=Local Kit"],
@@ -228,6 +251,7 @@ def test_load_leaves_files_intact(repo, config, layer):
 @pytest.mark.parametrize("field,rule", [
     ("physics.engine", ENGINE_CHOICES), ("models.search_path", SEARCH_PATH_RULE),
     ("kit.extra_args", EXTRA_ARGS_RULE),
+    ("io.plugin", ("empty string", "module:function")),
 ])
 def test_missing_key_has_no_builtin_default(repo, config, field, rule):
     base = repo / BASE
@@ -416,6 +440,7 @@ def test_missing_setup_override(repo):
 
 
 @pytest.mark.parametrize("section,key,allowed", [
+    ("io", "plugins", "plugin"),
     ("physics", "ui", "engine"),
     ("stream", "engine", "ui"),
     ("stream", "api_port", "serve_port"),

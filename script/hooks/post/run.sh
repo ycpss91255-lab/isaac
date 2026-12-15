@@ -32,7 +32,7 @@ else
   _viewer_suffix=""
 fi
 wv_container="${USER_NAME}-${IMAGE_NAME}-owv${_viewer_suffix}"
-wv_image="${OWV_IMAGE:-ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0}"
+. "${repo_root}/script/owv_image.sh"
 _docker() {
   if [ "${POST_RUN_DRYRUN:-0}" = "1" ]; then
     printf 'docker'; printf ' %s' "$@"; printf '\n'
@@ -44,8 +44,8 @@ _docker() {
 settings="$(python3 -B "${repo_root}/script/local/stream/settings.py" viewer "${launch_args[@]}")"
 read -r viewer_host port_signal port_media port_serve startup_timeout <<< "${settings}"
 
-if [[ "${POST_RUN_DRYRUN:-0}" == 1 ]] || ! docker image inspect "${wv_image}" >/dev/null 2>&1; then
-  _docker pull "${wv_image}"
+if [[ "${POST_RUN_DRYRUN:-0}" == 1 ]] || ! docker image inspect "${OWV_IMAGE}" >/dev/null 2>&1; then
+  _docker pull "${OWV_IMAGE}"
 fi
 
 if [ "${POST_RUN_DRYRUN:-0}" = "1" ]; then
@@ -58,8 +58,7 @@ _docker run --rm -d --name "${wv_container}" --network=host \
   --label "com.docker.compose.project=${PROJECT_NAME:-${_default_project}}" \
   -e "PUBLIC_IP=${viewer_host}" -e "SIGNALING_SERVER=${viewer_host}" \
   -e "SIGNALING_PORT=${port_signal}" -e "MEDIA_PORT=${port_media}" -e "SERVE_PORT=${port_serve}" \
-  -e "VIEWER_UI_MODE=stream-only" \
-  "${wv_image}"
+  "${OWV_IMAGE}"
 
 if [[ "${POST_RUN_DRYRUN:-0}" != 1 ]]; then
   if ! "${repo_root}/script/local/run/viewer_url.sh" "${wv_container}" "${viewer_host}" "${port_serve}" "${startup_timeout}"; then

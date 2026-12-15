@@ -1,4 +1,5 @@
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,7 @@ pytestmark = pytest.mark.docs
 
 ROOT = Path(__file__).resolve().parents[3]
 IMAGE = "ghcr.io/ycpss91255-lab/omniverse_web_viewer"
+PIN = f"{IMAGE}:0.3.0"
 READMES = ("README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md")
 
 
@@ -30,7 +32,22 @@ def test_scripts_omit_legacy_viewer_image_tags():
 
 def test_post_run_hook_pins_published_viewer_image():
     hook = (ROOT / "script/hooks/post/run.sh").read_text(encoding="utf-8")
-    assert re.search(re.escape(f"{IMAGE}:0.3.0") + r"(?![\w.-])", hook)
+    assert "script/owv_image.sh" in hook
+    assert '"${OWV_IMAGE}"' in hook
+    default = subprocess.check_output(
+        ["bash", "-c", '. script/owv_image.sh && echo "$OWV_IMAGE"'], cwd=ROOT, env={}, text=True,
+    )
+    assert default.strip() == PIN
+
+
+def test_viewer_image_pin_has_one_source():
+    source = "script/owv_image.sh"
+    assert PIN in (ROOT / source).read_text()
+    duplicates = subprocess.run(
+        ["git", "grep", "-lF", PIN, "--", "script", f":(exclude){source}"],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    assert duplicates.returncode == 1, duplicates.stdout or duplicates.stderr
 
 
 @pytest.mark.parametrize("readme", READMES)

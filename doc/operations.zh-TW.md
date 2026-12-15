@@ -11,7 +11,7 @@
 | 身分與儲存（`sys`、`devel`） | 官方映像使用 UID/GID 1234，家目錄為 `/isaac-sim`。建置時對齊主機的 UID/GID，讓掛載目錄中的檔案保有相同擁有者。使用者有可寫入的家目錄、`~/.cache` 與 `~/.nv`，也能寫入 Kit 資料、快取與測試輸出目錄。 |
 | Kit 啟動（`devel`） | 在 `/isaac-sim` 下預建 `extsUser`、`kit/exts` 和 `kit/extsPhysics`，讓 Kit 能找到擴充套件目錄，避免掃描工作目錄。 |
 | 執行模式 | 官方入口執行 `runheadless.sh`。`gui`、`headless` 和 `stream` 三個階段啟動後待命，使用者以 `just docker exec` 啟動 driver。只有 `gui` 掛載 X11。串流 driver 使用官方的 `isaacsim.exp.full.streaming.kit`，可從 `config/config.toml` 讀取提供給用戶端的連線位址。 |
-| Driver 對接點 | `kit.extra_args` 傳入額外的 Kit 參數。`ISAAC_IO_PLUGIN` 在模擬時間軸開始前載入應用程式的外掛。 |
+| Driver 對接點 | `kit.extra_args` 傳入額外的 Kit 參數。`io.plugin` 在模擬時間軸開始前載入應用程式的外掛。 |
 | 開發與測試 | `sys` 使用 `setup.toml` 中 `APT_MIRROR_UBUNTU` 指定的 Ubuntu 套件鏡像站，並設定語系與時區。`devel-base` 加入 Git、Vim、tmux 等工具。Compose 的 `test` 服務建置 `devel-test`，提供 pytest、Bats、ShellCheck 和 Hadolint。 |
 
 在 `devel` 與其衍生階段，`/usr/local/lib/base/entrypoint.sh` 先啟用日誌，再在同一個 shell 載入 `script/entrypoint.sh`（映像內為 `/entrypoint.sh`）。下游可在這個 hook 匯出 watchdog 與工作命令需要的環境變數。hook 結束後將控制權交回 base 入口，由它啟用 watchdog 並執行指定命令。
@@ -29,7 +29,7 @@ just run scene "models/my robot.usd"
 just run scene "models/my robot.usd" --driver "drivers/my driver.py"
 ```
 
-需要 ROS I/O 時，在容器環境設定 `ISAAC_IO_PLUGIN=module:function`。driver 會在開始播放前呼叫插件。未設定或值為空時，預設 driver 不會載入 ROS 模組。
+需要 ROS I/O 時，在 `config/config.local.toml` 或透過 `--config`、`ISAAC_CONFIG` 選取的檔案中，將 `[io]` 下的 `plugin` 設為 `"module:function"`。driver 會在開始播放前呼叫插件。未設定或值為空時，預設 driver 不會載入 ROS 模組。
 
 要在 RViz 查看 D455 彩色與深度影像，請依機器人的 ROS bring-up 設定 topic 與固定座標系。 [原設定與交接紀錄](https://github.com/ycpss91255-lab/isaac_ros_io/issues/20)
 
@@ -164,7 +164,7 @@ driver 一節的 Python 指令在開發容器內執行。
 
 自訂 `IsaacDriver` 時，將 `USD` 設為容器內的場景路徑，再呼叫 `run()`。需要在開始播放後初始化時可覆寫 `setup(stage)`，以 `main()` 自訂更新迴圈，並在迴圈返回後用 `shutdown()` 釋放資源。
 
-`IsaacDriver` 啟動時預設只啟用 `isaacsim.core.nodes`。要接入 ROS 2，將 `ISAAC_IO_PLUGIN` 設為外部插件的 `module:function`，並透過 `kit.extra_args` 啟用插件所需的 Kit 擴充套件。請在場景載入的機器人或物件 USD 中定義感測器。
+`IsaacDriver` 啟動時預設只啟用 `isaacsim.core.nodes`。要接入 ROS 2，將 `io.plugin` 設為外部插件的 `module:function`，並透過 `kit.extra_args` 啟用插件所需的 Kit 擴充套件。請在場景載入的機器人或物件 USD 中定義感測器。
 
 驅動程式以 `build_scene` 從 YAML 建立場景時，可在 `robot` 或 `objects` 的項目下用 `variant` 指定 USD 變體集名稱與選項的對照。以 Robotiq 2F-85 夾爪為例，`variant: {Physics: Physx_Loop}` 會在引用資產時選用 `Physx_Loop`。若 USD 未定義該變體集或選項，`build_scene` 會拋出 `ValueError`，列出 prim 路徑、YAML 鍵與可用選項。
 
@@ -192,22 +192,22 @@ python3 script/docker/install_plugins.py fixture.toml /opt/isaac/plugins
 
 每個鍵可用 GitHub 的 `owner/repo` 簡寫、HTTPS 或本地 `file://` 儲存庫網址。各儲存庫的目錄名稱須相異，且須指定確切的 Git 標籤。`[plugins]` 缺省或為空時不安裝任何插件。缺少版本、找不到標籤或下載失敗時，腳本會指出插件並以非零結束，這批插件都不會寫入目的目錄。映像建置串接待 base#2021。
 
-### 啟動插件（`ISAAC_IO_PLUGIN`）
+### 啟動插件（`io.plugin`）
 
-`IsaacDriver.run` 會讀取 `ISAAC_IO_PLUGIN`（`module:function`）。在 stage 建好之後、timeline play 之前，import 該 module 並呼叫一次 `function(stage, robot_prim, config)`。`config` 是 opaque dict（目前含 `usd_path` 與 `robot_prim`，即 stage 的 default prim 路徑）。未設定或空字串時不呼叫、也不 import 任何 ROS 模組。格式錯誤、module 無法 import、找不到 function，各自在啟動時失敗並指出原因。只有 `IsaacDriver.run` 支援；`script/standalone_livestream_smoke.py` 不支援。
+`IsaacDriver.run` 會讀取 `io.plugin`（`module:function`）。在 stage 建好之後、timeline play 之前，import 該 module 並呼叫一次 `function(stage, robot_prim, config)`。`config` 是 opaque dict（目前含 `usd_path` 與 `robot_prim`，即 stage 的 default prim 路徑）。未設定或空字串時不呼叫、也不 import 任何 ROS 模組。格式錯誤、module 無法 import、找不到 function，各自在啟動時失敗並指出原因。只有 `IsaacDriver.run` 支援；`script/standalone_livestream_smoke.py` 不支援。
 
-```bash
-export ISAAC_IO_PLUGIN='my_pkg.io:setup_io'
-/isaac-sim/python.sh my_driver.py
-# 或寫成同一行：
-ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
+在 `config/config.local.toml` 或透過 `--config`、`ISAAC_CONFIG` 選取的檔案中，將 `[io]` 下的 `plugin` 設為 `"module:function"`。
+
+```toml
+[io]
+plugin = "my_pkg.io:setup_io"
 ```
 
 Base 已移除 ROS 2 app 模板。原始 Python、C++ 套件與接手討論見[下游追蹤單](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18)。
 
 ### Python 輸出 API（isaac#365）
 
-`isaac_devkit.output.setup_output` 固定透過 Python callback 傳遞模擬資料，不經 ROS，也不讀取環境變數來選擇輸出方式。種類：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`，順序 `w, x, y, z`）、`lidar_3d`（C 連續的 float32 `(N, 3)` 陣列，每列是一組以公尺為單位的 XYZ 座標）、`lidar_2d`（`ranges` 為距離，單位為公尺，`angles` 為角度，單位為弧度，兩者皆為長度 N 的 float32 向量，依 USD 光達設定的固定格網按角度遞增排列。無回波格填 `-1`，同格保留最後一筆 GMO 回波）。只有已註冊 consumer 的種類才會做 GPU 到 CPU 複製。`isaac_ros_io` 透過 `ISAAC_IO_PLUGIN` 提供 ROS 輸出。
+`isaac_devkit.output.setup_output` 固定透過 Python callback 傳遞模擬資料，不經 ROS，也不讀取環境變數來選擇輸出方式。種類：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`，順序 `w, x, y, z`）、`lidar_3d`（C 連續的 float32 `(N, 3)` 陣列，每列是一組以公尺為單位的 XYZ 座標）、`lidar_2d`（`ranges` 為距離，單位為公尺，`angles` 為角度，單位為弧度，兩者皆為長度 N 的 float32 向量，依 USD 光達設定的固定格網按角度遞增排列。無回波格填 `-1`，同格保留最後一筆 GMO 回波）。只有已註冊 consumer 的種類才會做 GPU 到 CPU 複製。`isaac_ros_io` 透過 `io.plugin` 提供 ROS 輸出。
 RGB、深度、2D 與 3D 光達的 callback 各自只交付同一筆樣本一次。渲染後若只執行物理步進，這些 callback 會等到有新樣本才再次觸發。
 
 深度值依官方 API 的回傳值原樣傳遞。沒有物體的像素值為 `+inf`（請用 `np.isfinite` 判斷有效深度，不要用 `== 0`）。

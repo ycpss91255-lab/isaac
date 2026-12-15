@@ -65,6 +65,7 @@ def test_runtime_defaults():
                    "media_port": 47998, "ui": "ui", "startup_timeout_s": 60},
         "physics": {"engine": "newton"},
         "models": {"search_path": ["models"]},
+        "io": {"plugin": ""},
         "kit": {"extra_args": []},
     }
 
@@ -90,7 +91,7 @@ def test_runtime_config_lists_stream_settings_first():
     text = (_REPO_ROOT / "config/config.toml").read_text()
     assert "just stream check" in text.split("[stream]")[0]
     defaults = tomllib.loads(text)
-    assert list(defaults) == ["stream", "physics", "models", "kit"]
+    assert list(defaults) == ["stream", "physics", "models", "io", "kit"]
     assert list(defaults["stream"]) == [
         "public_ip", "serve_port", "signal_port", "media_port", "ui", "startup_timeout_s",
     ]

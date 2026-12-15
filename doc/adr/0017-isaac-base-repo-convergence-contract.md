@@ -10,7 +10,7 @@ The [`IsaacDriver`](../../framework/isaac_devkit/driver.py) opens its `USD` stag
 
 ## I/O and import safety (original sections 6 and 8)
 
-Python is the external interface. [`setup_output`](../../framework/isaac_devkit/output.py) delivers sensor readings to registered callbacks. The driver loads an optional `ISAAC_IO_PLUGIN` before playback. Middleware lives with the downstream consumer. See [ADR-0023](0023-python-sole-external-interface.md) for the dependency direction.
+Python is the external interface. [`setup_output`](../../framework/isaac_devkit/output.py) delivers sensor readings to registered callbacks. The driver loads the optional hook configured by `io.plugin` before playback. Middleware lives with the downstream consumer. See [ADR-0023](0023-python-sole-external-interface.md) for the dependency direction.
 
 Framework modules can be imported before Kit starts. Simulator imports stay inside functions, and ROS dependencies stay in downstream plugins. The [import-safety tests](../../test/unit/pytest/test_import_safety.py) exercise this contract.
 

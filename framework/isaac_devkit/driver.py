@@ -11,27 +11,24 @@ from typing import Any, Optional
 from isaac_devkit.scene import _is_remote_uri
 
 
-def load_io_plugin(spec: str):
-    parts = spec.split(":")
-    if len(parts) != 2 or not all(p and p == p.strip() and " " not in p
-                                  for p in parts):
-        raise RuntimeError(
-            f"ISAAC_IO_PLUGIN={spec!r} is malformed; expected "
-            "module:function (e.g. my_pkg.io:setup_io)"
-        )
-    module_name, func_name = parts
+def load_io_plugin(spec: str, *, source=None):
+    from isaac_devkit.config import valid_io_plugin
+
+    key = f"{source}: io.plugin" if source is not None else "io.plugin"
+    expected = f"{key} received {spec!r}, expected module:function"
+    if not spec or not valid_io_plugin(spec):
+        raise RuntimeError(expected)
+    module_name, func_name = spec.split(":")
     try:
-        module = importlib.import_module(module_name)
+        func = importlib.import_module(module_name)
     except ImportError as exc:
-        raise RuntimeError(
-            f"ISAAC_IO_PLUGIN: module {module_name!r} import failed: {exc}"
-        ) from exc
-    func = getattr(module, func_name, None)
+        raise RuntimeError(f"{expected} (module {module_name!r} import failed: {exc})") from exc
+    for name in func_name.split("."):
+        func = getattr(func, name, None)
+        if func is None:
+            break
     if not callable(func):
-        raise RuntimeError(
-            f"ISAAC_IO_PLUGIN: callable {func_name!r} not found in module "
-            f"{module_name!r}"
-        )
+        raise RuntimeError(f"{expected} (callable {func_name!r} not found in module {module_name!r})")
     return func
 
 
@@ -201,7 +198,7 @@ class IsaacDriver:
             signal.signal(signal.SIGTERM, self._on_signal)
             stage = self._open_stage()
             self._ensure_scene_defaults(stage)
-            self._run_io_plugin(stage)
+            self._run_io_plugin(stage, settings)
             self._align_timeline(stage)
             self._play_timeline()
             self.setup(stage)
@@ -261,11 +258,11 @@ class IsaacDriver:
         reason = "still loading" if loading else "never reached OPENED"
         raise RuntimeError(f"stage at {usd_path} {reason} after {update_limit} updates")
 
-    def _run_io_plugin(self, stage: Any) -> None:
-        spec = os.environ.get("ISAAC_IO_PLUGIN", "")
+    def _run_io_plugin(self, stage: Any, settings) -> None:
+        spec = settings.io_plugin
         if not spec:
             return
-        plugin = load_io_plugin(spec)
+        plugin = load_io_plugin(spec, source=settings.io_source)
         default_prim = stage.GetDefaultPrim()
         robot_prim = str(default_prim.GetPath()) if default_prim else "/World"
         config = {

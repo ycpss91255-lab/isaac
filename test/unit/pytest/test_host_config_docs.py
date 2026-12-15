@@ -37,5 +37,5 @@ def test_telemetry_consent_is_only_shown_as_an_opt_in_setting(guide):
 def test_operations_guide_describes_runtime_settings(guide):
     text = (_ROOT / guide).read_text(encoding="utf-8")
     assert "config/config.local.toml" in text
-    for section, key in (("physics", "engine"), ("models", "search_path"), ("kit", "extra_args")):
+    for section, key in (("physics", "engine"), ("models", "search_path"), ("io", "plugin"), ("kit", "extra_args")):
         assert f"{section}.{key}" in text or (f"[{section}]" in text and key in text)

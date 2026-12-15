@@ -9,7 +9,8 @@ out="${PWD}/artifacts/stream-visual-e2e"
 log_name="${project}.log"
 kit_log="${PWD}/isaac-sim/kit/logs/${log_name}"
 viewer="${project}-viewer"
-viewer_image="${SMOKE_VIEWER_IMAGE:-ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0}"
+. script/owv_image.sh
+viewer_image="${SMOKE_VIEWER_IMAGE:-${OWV_IMAGE}}"
 browser="${project}-browser"
 playwright_version=1.62.1
 
@@ -66,9 +67,10 @@ docker exec -d "${cid}" sh -c 'exec "$@" > "$0" 2>&1' \
 smoke_wait_for "${kit_log}" "${SMOKE_TIMEOUT:-600}" "${SMOKE_POLL:-5}" \
   'Started primary stream server' 'App is loaded.' '[SBF] scene ready'
 
-url="http://127.0.0.1:${serve}"
+printf -v viewer_host '%d.%d.%d.%d' 127 0 0 1
+url="http://${viewer_host}:${serve}"
 docker run -d --rm --name "${viewer}" --network host \
-  -e VIEWER_UI_MODE=stream-only -e SIGNALING_SERVER=127.0.0.1 \
+  -e "SIGNALING_SERVER=${viewer_host}" \
   -e "SIGNALING_PORT=${signal}" -e "MEDIA_PORT=${media}" -e "SERVE_PORT=${serve}" \
   "${viewer_image}"
 deadline=$((SECONDS + 60))

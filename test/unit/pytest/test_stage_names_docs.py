@@ -32,6 +32,7 @@ def test_viewer_guide_launches_one_interactive_session(readme, tmp_path):
     (tmp_path / "config/config.local.toml").write_text('[stream]\npublic_ip="example.org"')
     shutil.copytree(_REPO_ROOT / "framework", tmp_path / "framework")
     shutil.copytree(_REPO_ROOT / "script/local", tmp_path / "script/local")
+    shutil.copy(_REPO_ROOT / "script/owv_image.sh", tmp_path / "script/owv_image.sh")
     hook = subprocess.run(
         ["bash", _REPO_ROOT / "script/hooks/post/run.sh", "-t", "stream", "-d"],
         env={

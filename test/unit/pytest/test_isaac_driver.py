@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "framework"))
 
 from isaac_devkit import driver as id_mod  # noqa: E402
+from isaac_devkit.config import ConfigError, load_config
 
 pytestmark = pytest.mark.core
 
@@ -270,18 +271,18 @@ class TestOpenStage:
         ("https://assets.example.org/r.usd", "https://assets.example.org/r.usd"),
     ], ids=["repo-relative", "https"])
     def test_custom_driver_shares_usd_path_with_io_plugin(
-        self, stage_env, monkeypatch, usd, expected_path
+        self, stage_env, monkeypatch, runtime_config, usd, expected_path
     ):
         class RobotDriver(id_mod.IsaacDriver):
             USD = usd
 
         _, stage_utils, _, _ = stage_env
         plugin = Mock()
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", "robot:setup")
+        runtime_config(engine="physx", plugin="robot:setup")
         monkeypatch.setattr(id_mod, "load_io_plugin", Mock(return_value=plugin))
 
         driver = RobotDriver()
-        driver._run_io_plugin(driver._open_stage())
+        driver._run_io_plugin(driver._open_stage(), load_config())
 
         stage_utils.open_stage.assert_called_once_with(expected_path)
         plugin.assert_called_once()
@@ -561,7 +562,6 @@ class TestLifecycleOrderSpy:
         if authored:
             stage.SetTimeCodesPerSecond(24)
         simulation_app = _install_simulation_app(monkeypatch, calls)
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         monkeypatch.setattr(
             id_mod.signal, "signal",
             lambda signum, handler: calls.append((signum, handler)),
@@ -617,7 +617,6 @@ class TestLifecycleOrderSpy:
     ):
         calls = []
         app = _install_simulation_app(monkeypatch, calls)
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         stderr_at_close = []
 
         def close(self, *, exit_code):
@@ -642,7 +641,6 @@ class TestLifecycleOrderSpy:
     @pytest.mark.parametrize("hook", ["setup", "main"])
     def test_hook_failure_flushes_output_and_closes_with_code_1(self, monkeypatch, hook):
         app = _install_simulation_app(monkeypatch, [])
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         driver = _HostedDriver()
         message = f"{hook} failed"
         stdout = io.BytesIO()
@@ -671,7 +669,6 @@ class TestLifecycleOrderSpy:
     def test_clean_run_prints_no_traceback(self, monkeypatch, capsys):
         calls = []
         _install_simulation_app(monkeypatch, calls)
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         driver = _HostedDriver()
         driver.run()
         assert calls == ["simulation_app", "close"]
@@ -681,7 +678,6 @@ class TestLifecycleOrderSpy:
     def test_sigterm_exits_loop_and_closes_with_code_0(self, monkeypatch, capsys):
         calls = []
         app = _install_simulation_app(monkeypatch, calls)
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         driver = _HostedDriver()
         handlers = {}
         monkeypatch.setattr(id_mod.signal, "signal", handlers.__setitem__)
@@ -706,7 +702,6 @@ class TestLifecycleOrderSpy:
 class TestSimulationAppLaunch:
     def test_newton_from_config_reaches_kit(self, monkeypatch, runtime_config):
         _install_simulation_app(monkeypatch, [], active_engine="newton")
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         runtime_config(engine="newton")
         driver = _HostedDriver()
         driver.run()
@@ -718,7 +713,6 @@ class TestSimulationAppLaunch:
     def test_driver_rejects_kit_fallback_before_opening_stage(self, monkeypatch, runtime_config):
         calls = []
         _install_simulation_app(monkeypatch, calls, active_engine="physx")
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         runtime_config(engine="newton")
         driver = _HostedDriver()
         monkeypatch.setattr(
@@ -732,8 +726,6 @@ class TestSimulationAppLaunch:
         manager.get_active_physics_engine.assert_called_with()
 
     def test_invalid_physics_engine_fails_before_kit_starts(self, monkeypatch, runtime_config):
-        from isaac_devkit.config import ConfigError
-
         calls = []
         _install_simulation_app(monkeypatch, calls)
         runtime_config(engine="bullet")
@@ -748,7 +740,6 @@ class TestSimulationAppLaunch:
     ])
     def test_kit_args_use_launch_config(self, monkeypatch, runtime_config, tokens):
         _install_simulation_app(monkeypatch, [])
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         runtime_config(engine="physx", extra_args=tokens)
         monkeypatch.setattr(sys, "argv", ["driver.py", "--caller-option"])
 
@@ -822,26 +813,27 @@ class TestIoPlugin:
             calls.append(("plugin", stage, robot_prim, config))
 
         mod.plugin = plugin
+        mod.Hooks = types.SimpleNamespace(setup=plugin)
         monkeypatch.setitem(sys.modules, name, mod)
 
     def test_unset_does_not_call_plugin(self, monkeypatch):
         calls = []
         self._install_plugin(monkeypatch, calls)
-        monkeypatch.delenv("ISAAC_IO_PLUGIN", raising=False)
         self._run(monkeypatch, calls)
         assert not [c for c in calls if isinstance(c, tuple)]
 
-    def test_empty_does_not_call_plugin(self, monkeypatch):
+    def test_empty_does_not_call_plugin(self, runtime_config, monkeypatch):
         calls = []
         self._install_plugin(monkeypatch, calls)
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", "")
+        runtime_config(engine="physx", plugin="")
         self._run(monkeypatch, calls)
         assert not [c for c in calls if isinstance(c, tuple)]
 
-    def test_called_once_before_play_with_expected_args(self, monkeypatch):
+    @pytest.mark.parametrize("entry", ["fake_io_plugin:plugin", "fake_io_plugin:Hooks.setup"])
+    def test_called_once_before_play_with_expected_args(self, runtime_config, monkeypatch, entry):
         calls = []
         self._install_plugin(monkeypatch, calls)
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", "fake_io_plugin:plugin")
+        runtime_config(engine="physx", plugin=entry)
         stage = self._run(monkeypatch, calls)
 
         plugin_calls = [c for c in calls if isinstance(c, tuple)]
@@ -859,24 +851,30 @@ class TestIoPlugin:
     @pytest.mark.parametrize("value", [
         "no_colon", ":func", "mod:", "a:b:c", "mod :func",
     ])
-    def test_bad_format_fails_with_clear_message(self, monkeypatch, value):
+    def test_bad_format_fails_with_clear_message(self, runtime_config, monkeypatch, value):
         calls = []
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", value)
-        with pytest.raises(RuntimeError, match="ISAAC_IO_PLUGIN.*module:function"):
+        runtime_config(engine="physx", plugin=value)
+        with pytest.raises(ConfigError, match=r"runtime override\.toml: io\.plugin.*module:function"):
             self._run(monkeypatch, calls)
         assert "play_timeline" not in calls
 
-    def test_missing_module_fails_with_clear_message(self, monkeypatch):
+    def test_missing_module_fails_with_clear_message(self, runtime_config, monkeypatch):
         calls = []
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", "no_such_io_module_423:f")
-        with pytest.raises(RuntimeError, match="no_such_io_module_423.*import"):
+        spec = "no_such_io_module_423:f"
+        path = runtime_config(engine="physx", plugin=spec)
+        with pytest.raises(RuntimeError) as error:
             self._run(monkeypatch, calls)
+        assert f"{path}: io.plugin received {spec!r}, expected module:function" in str(error.value)
+        assert "import failed" in str(error.value)
         assert "play_timeline" not in calls
 
-    def test_missing_function_fails_with_clear_message(self, monkeypatch):
+    def test_missing_function_fails_with_clear_message(self, runtime_config, monkeypatch):
         calls = []
         self._install_plugin(monkeypatch, calls)
-        monkeypatch.setenv("ISAAC_IO_PLUGIN", "fake_io_plugin:nope")
-        with pytest.raises(RuntimeError, match="nope.*fake_io_plugin"):
+        spec = "fake_io_plugin:nope"
+        path = runtime_config(engine="physx", plugin=spec)
+        with pytest.raises(RuntimeError) as error:
             self._run(monkeypatch, calls)
+        assert f"{path}: io.plugin received {spec!r}, expected module:function" in str(error.value)
+        assert "callable 'nope' not found" in str(error.value)
         assert "play_timeline" not in calls

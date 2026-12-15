@@ -32,6 +32,7 @@ def test_model_mount_guide_references_sample_config(readme):
     settings = tomllib.loads(example)
     assert "/home/<user>/models" in settings["models"]["search_path"]
     assert settings["physics"]["engine"] == "physx"
+    assert settings["io"]["plugin"] == ""
     assert settings["kit"]["extra_args"] == ["--/app/name=Robot Lab"]
     for source in ("config/config.toml", "config/config.local.toml", "--config", "ISAAC_CONFIG"):
         assert source in config_section

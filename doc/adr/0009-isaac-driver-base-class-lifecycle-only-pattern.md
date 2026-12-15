@@ -32,7 +32,7 @@ Pattern A 適合有自己 runtime engine 的框架（ROS 2 executor、Unity engi
 
 ### rclpy signal handler（原決策，已由 isaac#276 取代）
 
-Isaac Sim 5.1 的 3-way signal handler 衝突（Kit handler + driver handler + rclpy handler）會導致 segfault。當時的 base class 提供 `init_rclpy()` 讓 subclass 在 `setup()` 中顯式呼叫，而非 `use_rclpy = True` auto-flag。理由：subclass 控制 init 時機（先 `init_rclpy()` 才能 `Node()`），顯式呼叫比隱式 flag 清楚。isaac#276 已將 ROS 初始化移交給透過 `ISAAC_IO_PLUGIN` 載入的外部插件。
+Isaac Sim 5.1 的 3-way signal handler 衝突（Kit handler + driver handler + rclpy handler）會導致 segfault。當時的 base class 提供 `init_rclpy()` 讓 subclass 在 `setup()` 中顯式呼叫，而非 `use_rclpy = True` auto-flag。理由：subclass 控制 init 時機（先 `init_rclpy()` 才能 `Node()`），顯式呼叫比隱式 flag 清楚。isaac#276 已將 ROS 初始化移交給外部插件，目前由 `io.plugin` 指定。
 
 ### USD 路徑: repo-relative（不是絕對 hardcode）
 

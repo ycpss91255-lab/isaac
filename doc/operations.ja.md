@@ -11,7 +11,7 @@
 | 実行ユーザーとストレージ（`sys`、`devel`） | 公式イメージの UID/GID は 1234、ホームディレクトリは `/isaac-sim` です。ビルド時に UID/GID をホストに合わせ、マウントしたディレクトリ内でもファイルの所有者を維持します。ホーム、`~/.cache`、`~/.nv` に加え、Kit のデータ、キャッシュ、テスト出力にも書き込めます。 |
 | Kit の起動（`devel`） | `/isaac-sim` 配下に `extsUser`、`kit/exts`、`kit/extsPhysics` をあらかじめ作成します。Kit は作業ディレクトリを走査せずに拡張機能のディレクトリを見つけられます。 |
 | 実行モード | 公式イメージのエントリーポイントは `runheadless.sh` を実行します。`gui`、`headless`、`stream` の各ステージは起動後に待機し、`just docker exec` でドライバーを起動できます。X11 をマウントするのは `gui` だけです。配信用ドライバーは公式の `isaacsim.exp.full.streaming.kit` を使用し、クライアントに通知するアドレスを `config/config.toml` から読み取れます。 |
-| ドライバーの拡張 | `kit.extra_args` で Kit に追加の引数を渡せます。`ISAAC_IO_PLUGIN` で指定したプラグインはシミュレーションのタイムライン開始前に読み込まれます。 |
+| ドライバーの拡張 | `kit.extra_args` で Kit に追加の引数を渡せます。`io.plugin` で指定したプラグインはシミュレーションのタイムライン開始前に読み込まれます。 |
 | 開発・テスト環境 | `sys` は `setup.toml` の `APT_MIRROR_UBUNTU` で指定した Ubuntu パッケージミラーを使い、ロケールとタイムゾーンを設定します。`devel-base` で Git、Vim、tmux などを追加します。Compose の `test` サービスがビルドする `devel-test` には pytest、Bats、ShellCheck、Hadolint も含まれます。 |
 
 `devel` とその派生ステージでは、`/usr/local/lib/base/entrypoint.sh` がログ記録を開始し、同じシェルで `script/entrypoint.sh`（イメージ内の `/entrypoint.sh`）を読み込みます。下流プロジェクトはこのフックで watchdog と実行コマンドに必要な環境変数をエクスポートできます。フックが制御を返すと、base のエントリーポイントが watchdog を起動し、指定されたコマンドを実行します。
@@ -29,7 +29,7 @@ just run scene "models/my robot.usd"
 just run scene "models/my robot.usd" --driver "drivers/my driver.py"
 ```
 
-ROS I/O を使うには、コンテナの環境変数に `ISAAC_IO_PLUGIN=module:function` を設定します。ドライバーは再生前にプラグインを呼び出します。未設定または空の場合、既定のドライバーは ROS モジュールを読み込みません。
+ROS I/O を使うには、`config/config.local.toml` または `--config` や `ISAAC_CONFIG` で選んだファイルの `[io]` に `plugin = "module:function"` を指定します。ドライバーは再生前にプラグインを呼び出します。未設定または空の場合、既定のドライバーは ROS モジュールを読み込みません。
 
 D455 のカラー画像と深度画像を RViz で表示するには、ロボットの ROS bring-up に合わせてトピックと固定フレームを設定してください。 [元の設定と引き継ぎ記録](https://github.com/ycpss91255-lab/isaac_ros_io/issues/20)
 
@@ -164,7 +164,7 @@ viewer イメージを指定するには、ストリームコンテナの起動�
 
 `IsaacDriver` を継承する場合は、コンテナ内のステージのパスを `USD` に設定して `run()` を呼び出します。再生開始後の初期化には `setup(stage)` を、独自の更新ループには `main()` をオーバーライドします。ループが戻った後のリソース解放には `shutdown()` を使います。
 
-`IsaacDriver` が起動時に既定で有効にする拡張は `isaacsim.core.nodes` のみ。ROS 2 を利用する場合は、外部プラグインの `module:function` を `ISAAC_IO_PLUGIN` に指定し、必要な Kit 拡張を `kit.extra_args` で有効にする。シーンが読み込むロボットやオブジェクトの USD にセンサーを定義します。
+`IsaacDriver` が起動時に既定で有効にする拡張は `isaacsim.core.nodes` のみ。ROS 2 を利用する場合は、外部プラグインの `module:function` を `io.plugin` に指定し、必要な Kit 拡張を `kit.extra_args` で有効にする。シーンが読み込むロボットやオブジェクトの USD にセンサーを定義します。
 
 ドライバーが `build_scene` で YAML からシーンを構築する場合は、`robot` または `objects` の各項目の `variant` で USD のバリアントセット名と選択肢の対応を指定します。例えば Robotiq 2F-85 グリッパーで `variant: {Physics: Physx_Loop}` と書くと、アセットの参照時に `Physx_Loop` が選択されます。セットまたは選択肢が USD に定義されていない場合、`build_scene` は `ValueError` を送出し、prim パス、YAML キー、利用可能な選択肢を示します。
 
@@ -192,22 +192,22 @@ python3 script/docker/install_plugins.py fixture.toml /opt/isaac/plugins
 
 キーには GitHub の `owner/repo` 形式、HTTPS またはローカルの `file://` リポジトリ URL を指定できます。リポジトリごとに異なるディレクトリ名と正確な Git タグが必要です。`[plugins]` が未指定または空なら何もインストールしません。バージョンが未指定の場合、タグが存在しない場合、取得に失敗した場合は、対象プラグインを表示して非ゼロで終了します。その際、インストール先にはどのプラグインも配置されません。イメージビルドへの組み込みは base#2021 の対応後に行います。
 
-### 起動プラグイン（`ISAAC_IO_PLUGIN`）
+### 起動プラグイン（`io.plugin`）
 
-`IsaacDriver.run` は `ISAAC_IO_PLUGIN`（`module:function`）を読む。stage の構築後、timeline の play 前に、その module を import し `function(stage, robot_prim, config)` を 1 回呼ぶ。`config` は opaque な dict（現在は `usd_path` と、stage の default prim パスである `robot_prim`）。未設定または空文字列なら何も呼ばず、ROS モジュールも import しない。形式の誤り、module を import できない、function が見つからない場合は、それぞれ原因を示して起動時に失敗する。対応するのは `IsaacDriver.run` だけで、`script/standalone_livestream_smoke.py` は非対応。
+`IsaacDriver.run` は `io.plugin`（`module:function`）を読む。stage の構築後、timeline の play 前に、その module を import し `function(stage, robot_prim, config)` を 1 回呼ぶ。`config` は opaque な dict（現在は `usd_path` と、stage の default prim パスである `robot_prim`）。未設定または空文字列なら何も呼ばず、ROS モジュールも import しない。形式の誤り、module を import できない、function が見つからない場合は、それぞれ原因を示して起動時に失敗する。対応するのは `IsaacDriver.run` だけで、`script/standalone_livestream_smoke.py` は非対応。
 
-```bash
-export ISAAC_IO_PLUGIN='my_pkg.io:setup_io'
-/isaac-sim/python.sh my_driver.py
-# 1 行で書く場合：
-ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
+`config/config.local.toml` または `--config` や `ISAAC_CONFIG` で選んだファイルの `[io]` に `plugin = "module:function"` を指定します。
+
+```toml
+[io]
+plugin = "my_pkg.io:setup_io"
 ```
 
 ベースリポジトリから ROS 2 アプリのテンプレートを削除しました。以前の Python と C++ のパッケージおよび移管の検討状況は[下流の Issue](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18)を参照してください。
 
 ### Python 出力 API（isaac#365）
 
-`isaac_devkit.output.setup_output` は常に ROS を介さずにシミュレーションデータを Python コールバックへ渡します。出力方式を選ぶために環境変数を読み取ることはありません。種別：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`、順序 `w, x, y, z`）、`lidar_3d`（C 連続の float32 `(N, 3)` 配列。各行はメートル単位の XYZ 座標）、`lidar_2d`（`ranges` は距離［メートル］、`angles` は角度［ラジアン］。どちらも長さ N の float32 ベクトルで、USD の LiDAR 設定に基づく固定グリッドを方位角の昇順に並べる。未検出のビンには `-1`、同じビンに複数の反射がある場合は最後の GMO の距離を格納する）。コンシューマが登録された種別だけ GPU から CPU へコピーします。ROS 出力は `isaac_ros_io` が `ISAAC_IO_PLUGIN` を通じて提供します。
+`isaac_devkit.output.setup_output` は常に ROS を介さずにシミュレーションデータを Python コールバックへ渡します。出力方式を選ぶために環境変数を読み取ることはありません。種別：`rgb`（uint8 `(H, W, 3)`）、`depth`（float32 `(H, W)`）、`joint_state`（`names` / `positions` / `velocities` / `efforts`）、`imu`（`lin_acc` / `ang_vel` / `orientation`、順序 `w, x, y, z`）、`lidar_3d`（C 連続の float32 `(N, 3)` 配列。各行はメートル単位の XYZ 座標）、`lidar_2d`（`ranges` は距離［メートル］、`angles` は角度［ラジアン］。どちらも長さ N の float32 ベクトルで、USD の LiDAR 設定に基づく固定グリッドを方位角の昇順に並べる。未検出のビンには `-1`、同じビンに複数の反射がある場合は最後の GMO の距離を格納する）。コンシューマが登録された種別だけ GPU から CPU へコピーします。ROS 出力は `isaac_ros_io` が `io.plugin` を通じて提供します。
 RGB、深度、2D・3D LiDAR のコールバックは、それぞれ同じサンプルを一度だけ渡します。レンダリング後に物理ステップだけを進めると、新しいサンプルが届くまでこれらのコールバックは呼ばれません。
 
 深度値は公式 API が返す値のまま渡されます。物体がない画素の値は `+inf` です（有効な深度の判定には `== 0` ではなく `np.isfinite` を使用してください）。

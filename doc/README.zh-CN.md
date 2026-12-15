@@ -171,6 +171,7 @@ Isaac 与查看器使用 `config/config.toml` 中的默认值。要覆盖设置�
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | 启动时选择物理引擎，可设为 `newton` 或 `physx`。 |
 | `models.search_path` | `["models"]` | 加载场景 YAML 时按顺序搜索这些目录。相对路径以仓库根目录为起点，绝对路径指向容器内的目录。 |
+| `io.plugin` | `""` | 在 gui、headless 或 stream 阶段使用 `IsaacDriver.run` 时，驱动程序会在播放前调用插件。空字符串表示禁用。 |
 | `kit.extra_args` | `[]` | 每个字符串作为一个 Kit 参数传入，字符串内的空格会保留。 |
 | `stream.public_ip` | `"auto"` | Kit 和查看器使用的地址。`auto` 在启动时选择默认路由网卡的 IPv4，也可指定 IPv4 或主机名。 |
 | `stream.serve_port` | `5173` | 浏览器查看器的 HTTP 端口（TCP）。 |
@@ -188,13 +189,16 @@ engine = "physx"
 [models]
 search_path = ["/home/<user>/models", "models"]
 
+[io]
+plugin = ""
+
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
 
 ## ROS 2
 
-需要 `/clock`、关节状态、控制命令或传感器话题时，请参阅 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。驱动程序会在播放前加载可选的 `ISAAC_IO_PLUGIN`。ROS 2 Humble 插件目前为预发布版，其 README 列出了依赖项和集成进度。
+需要 `/clock`、关节状态、控制命令或传感器话题时，请参阅 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。在 `config/config.local.toml` 或通过 `--config`、`ISAAC_CONFIG` 选择的文件中，将 `[io]` 下的 `plugin` 设为 `"module:function"`。ROS 2 Humble 插件目前为预发布版，其 README 列出了依赖项和集成进度。
 
 ## 开发与测试
 

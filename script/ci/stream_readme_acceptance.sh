@@ -5,7 +5,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 project="isaac-streamreadme-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 label="com.docker.compose.project=$project"
 out="$PWD/evidence/830"
-viewer_image="${OWV_IMAGE:-ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0}"
+. script/owv_image.sh
+viewer_image="$OWV_IMAGE"
 playwright_version=1.62.1
 bin=$(mktemp -d)
 session=

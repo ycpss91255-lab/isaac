@@ -40,24 +40,17 @@ def test_setup_output_builds_python_sources(monkeypatch):
     assert seen == {"cameras": (cam,), "joint": None, "imu": None}
 
 
-@pytest.mark.parametrize("value", ["ros", "both"])
-def test_setup_output_ignores_output_mode(monkeypatch, value):
+def test_setup_output_returns_python_output_and_calls_reader(monkeypatch):
     assert {"mode", "environ"}.isdisjoint(inspect.signature(setup_output).parameters)
     reader = Mock(return_value=None)
     monkeypatch.setattr(
         output, "make_python_sources", lambda *args: [("joints", "joint_state", reader)]
     )
-    monkeypatch.delenv("ISAAC_OUTPUT_MODE", raising=False)
-    baseline = setup_output()
-    monkeypatch.setenv("ISAAC_OUTPUT_MODE", value)
     out = setup_output()
-
-    assert type(out) is type(baseline)
-    for configured_output in (baseline, out):
-        reader.reset_mock()
-        configured_output.register(Mock(), kinds=["joint_state"])
-        configured_output.step(0.0)
-        reader.assert_called_once_with()
+    assert isinstance(out, output.Output)
+    out.register(Mock(), kinds=["joint_state"])
+    out.step(0.0)
+    reader.assert_called_once_with()
 
 
 def test_output_mode_module_is_absent():

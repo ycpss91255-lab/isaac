@@ -16,7 +16,7 @@ pytestmark = pytest.mark.stream
 
 _ROOT = Path(__file__).resolve().parents[3]
 _JOB = Path("script/ci/stream_visual_e2e_job.sh")
-_VIEWER = "ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0"
+_VIEWER = "test/viewer:local"
 _BROWSER = "mcr.microsoft.com/playwright:v1.62.1-noble"
 _ARTIFACTS = Path("artifacts/stream-visual-e2e")
 
@@ -98,6 +98,7 @@ def run_job(tmp_path):
         assert (_ROOT / _JOB).is_file(), "missing stream visual GPU job entry point"
         root = tmp_path / f"{run_id}-{attempt}-{case}"
         shutil.copytree(_ROOT / "script/ci", root / "script/ci")
+        shutil.copy(_ROOT / "script/owv_image.sh", root / "script")
         bin_dir = root / "bin"
         bin_dir.mkdir()
         _stub(root / "script/setup.sh", """
@@ -126,7 +127,7 @@ test "$WS_PATH" = "$GITHUB_WORKSPACE" && test -w isaac-sim/kit/logs
         calls.touch()
         env = dict(PATH=f"{bin_dir}:{os.environ['PATH']}", HOME=str(root),
                    DOCKER_HOST="unix:///nonexistent-visual-test.sock",
-                   CALLS=str(calls), CASE=case, KIT=str(kit), REAL_PYTHON=sys.executable, GITHUB_WORKSPACE=str(root),
+                   OWV_IMAGE=_VIEWER, CALLS=str(calls), CASE=case, KIT=str(kit), REAL_PYTHON=sys.executable, GITHUB_WORKSPACE=str(root),
                    GITHUB_SHA="a" * 40, GITHUB_RUN_ID=str(run_id), GITHUB_RUN_ATTEMPT=str(attempt),
                    SMOKE_TIMEOUT="1", SMOKE_POLL="1", **overrides)
         result = subprocess.run(["bash", str(_JOB)], cwd=root, env=env, timeout=12, start_new_session=True,
@@ -178,7 +179,7 @@ def test_job_uses_gpu_lib_and_tier_a_stream_bringup(run_job):
     producer = _one(lines, "docker exec ", "runheadless-host-config.sh")
     assert "fake-stream" in producer and "--exec" in producer and "min_scene.py" in producer
     viewer = _one(lines, "docker run -d ", _VIEWER)
-    assert "VIEWER_UI_MODE=stream-only" in viewer
+    assert "VIEWER_UI_MODE" not in viewer
     signal, serve = _ports(lines)
     assert 0 < signal <= 65535 and 0 < serve <= 65535 and signal != serve
     assert "--config" in producer.split()
@@ -320,14 +321,11 @@ def test_visual_driver_leaves_stream_port_arguments_to_wrapper():
 
 
 def test_visual_and_smoke_drivers_share_viewer_image_default():
-    def viewer_default(script):
+    for script in ("stream_visual_e2e.sh", "stream_smoke.sh"):
         source = (_ROOT / "script/ci" / script).read_text()
-        assert "ycpss91255-docker/" not in source, script
-        match = re.search(r'^viewer_image="\$\{SMOKE_VIEWER_IMAGE:-([^}\s]+)\}"$', source, re.MULTILINE)
-        assert match, f"missing viewer image default in {script}"
-        return match[1]
-
-    assert viewer_default("stream_visual_e2e.sh") == viewer_default("stream_smoke.sh")
+        assert "ycpss91255-docker/" not in source
+        assert "script/owv_image.sh" in source
+        assert 'viewer_image="${SMOKE_VIEWER_IMAGE:-${OWV_IMAGE}}"' in source
 
 
 def test_visual_driver_shares_one_playwright_version():

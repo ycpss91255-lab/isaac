@@ -171,6 +171,7 @@ For one launch, use `just run stream --config lab.toml` or `just run scene robot
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | Selects the physics engine at launch. Accepts `newton` or `physx`. |
 | `models.search_path` | `["models"]` | Scene YAML searches these directories in order. Relative entries start at the checkout root. Absolute entries refer to the container. |
+| `io.plugin` | `""` | On gui, headless or stream, `IsaacDriver.run` calls this hook before playback. An empty string disables it. |
 | `kit.extra_args` | `[]` | Kit receives each string as one argument, preserving spaces. |
 | `stream.public_ip` | `"auto"` | Address advertised to Kit and the viewer. `auto` selects the IPv4 address of the default-route interface at startup. An explicit IPv4 address or hostname also works. |
 | `stream.serve_port` | `5173` | Browser viewer HTTP (TCP). |
@@ -188,13 +189,16 @@ engine = "physx"
 [models]
 search_path = ["/home/<user>/models", "models"]
 
+[io]
+plugin = ""
+
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
 
 ## ROS 2
 
-For `/clock`, joint states, commands and sensor topics, see [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io). The driver loads the optional `ISAAC_IO_PLUGIN` before playback. The ROS 2 Humble plugin is in pre-release. Its README tracks integration and dependencies.
+For `/clock`, joint states, commands and sensor topics, see [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io). Set `plugin = "module:function"` under `[io]` in `config/config.local.toml` or in the file selected by `--config` or `ISAAC_CONFIG`. The ROS 2 Humble plugin is in pre-release. Its README tracks integration and dependencies.
 
 ## Development and tests
 

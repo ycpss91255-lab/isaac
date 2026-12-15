@@ -225,6 +225,7 @@ def run_acceptance(tmp_path):
     root = tmp_path / "checkout"
     ci = root / "script/ci"
     shutil.copytree(_SCRIPT.parent, ci)
+    shutil.copy(_ROOT / "script/owv_image.sh", ci.parent)
     shutil.copy(_ROOT / "README.md", root)
     version = root / ".base/dist/script/base/just-version.sh"
     version.parent.mkdir(parents=True)
