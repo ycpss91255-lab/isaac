@@ -41,7 +41,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 |-------|-----:|--------------:|-----------:|------:|
 | core | 129 | 1862 | 57 | 2048 |
 | gui | 0 | 26 | 2 | 28 |
-| stream | 74 | 129 | 0 | 203 |
+| stream | 75 | 129 | 0 | 204 |
 | headless | 13 | 48 | 0 | 61 |
 | docs | 0 | 305 | 0 | 305 |
 
