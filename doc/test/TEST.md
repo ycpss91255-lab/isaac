@@ -364,7 +364,7 @@ Behavioral guard for `script/ci/stream_smoke.sh` compose-project isolation (the 
 | `stream_smoke: free_port skips a busy host port and checks the selected viewer port again` | Marks the first candidate busy in the host-network probe and checks that the driver probes a free port, launches the viewer there and checks the same port for readiness. |
 | `stream_smoke: reports load at startup and elapsed time and load at readiness (isaac#497)` | Checks the three load averages before bring-up and again when Kit is ready, along with elapsed seconds. |
 | `stream_smoke: ready timeout reports load, marker progress and port holders (isaac#497)` | A live container logs only the first ready marker. The timeout diagnostic includes the wait duration, load, both markers and both chosen ports' holders. |
-| `stream_smoke: client viewer and browser carry the smoke project label so the job reap filter selects them (isaac#812)` | The default client viewer and browser `docker run` both carry `--label com.docker.compose.project=<smoke project>`. |
+| `stream_smoke: client viewer runs in stream-only mode and client viewer and browser carry the smoke project label (isaac#812)` | The default client viewer starts with `-e VIEWER_UI_MODE=stream-only`, and the client viewer and browser `docker run` both carry `--label com.docker.compose.project=<smoke project>`. |
 | `stream_smoke: reaps a still-running viewer whose project has no running service container, keeps one whose project is alive (isaac#812)` | A running viewer or client container of another smoke project is removed when that project has no running Compose service container, and kept when it has one. |
 
 ## test/bats/smoke/stream_smoke_lib_spec.bats (25)
