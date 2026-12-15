@@ -1,6 +1,6 @@
 # TEST.md
 
-**216 tests** total (bats). Hosted pytest collects **2237 tests**.
+**216 tests** total (bats). Hosted pytest collects **2238 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -39,7 +39,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 129 | 1776 | 57 | 1962 |
+| core | 129 | 1777 | 57 | 1963 |
 | gui | 0 | 26 | 2 | 28 |
 | stream | 74 | 129 | 0 | 203 |
 | headless | 13 | 48 | 0 | 61 |
@@ -643,7 +643,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_base_just_commands.py` | 45 | `core`. Checks help for the Docker, base and template modules in four languages, the README’s optional OmniHub setting, configuration reads and drift after a local file edit, and Docker lifecycle previews. Covers repeated base init repairs, completion install and removal for Bash, Zsh, Fish and all three together, template argument errors and scaffolding, and the version pin used by both README installers. |
 | `test_isaac_just_commands.py` | 19 | `core`. Checks the root recipe inventory, argument errors, build previews for all five stages, rejection of a shared checkout identity, and stream viewer startup and removal. Verifies the hosted build matrix, the no-cache devel build, installation of the README-pinned just before each build, workflow path filters and independence from the CI gate. |
 | `test_documentation_policy.py` | 2 | `docs`. Checks the contribution guide’s no-comment rule, both exception paths and the camera preparation script’s SHA-256 check. Scans tracked tests and their documentation for obsolete source paths. |
-| `test_local_checks.py` | 7 | `core` (#672). Local Git fixtures check docs, stream and shared changes, full hosted selection, and the receiving ref after successful or rejected pushes from a different checked-out branch. |
+| `test_local_checks.py` | 8 | `core` (#672). Local Git fixtures check docs, stream and shared changes, full hosted selection, the receiving ref after successful or rejected pushes from a different checked-out branch, and that the hook runs `script/test` from the outgoing commit rather than from the pushing checkout. |
 | `test_gui_readme_acceptance_wiring.py` | 18 | `gui`. Checks the release bundle commands, workflow and gate, no-display control, and cleanup on success, failure and signals. |
 | `test_gui_readiness.py` | 4 | `gui`. Waits for the Cube menu and both windows, and classifies each missing prerequisite as a readiness timeout. |
 | `test_gui_runtime_cleanup.py` | 4 | `gui`. Checks that success, run failure, SIGINT and SIGTERM preserve the expected exit status and remove only the two tags built by that run. |
