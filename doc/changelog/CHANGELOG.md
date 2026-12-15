@@ -21,6 +21,7 @@
 
 ### Changed
 
+- 清理 `test/` 內給人看的註解與 docstring（測試程式、shell 腳本、Bats 規格），保留 shebang 與工具指令；只刪註解，測試數與行為不變。
 - 清除 `script/` 內給人看的註解與內部腳本的 docstring，保留 shebang 與 shellcheck 等工具指令；行為與測試數不變。原本只斷言註解存在的一行測試條件一併移除。
 - 移除追蹤檔案中其餘非下游私有儲存庫的名稱，改用通用說法。新增測試只允許連結到 isaac、isaac_ros_io 與 base 三個儲存庫，且測試原始碼不含任何名稱指紋（isaac#880）。
 - 四份 README 恢復以 `setup.isaac_sample.toml` 為範本，在 `setup.local.toml` 設定本機模型掛載，移除模型掛載與 `MODEL_PATH` 的 `setup add/set` 指令。相關儲存庫只保留下游 ROS 2 外掛 `isaac_ros_io`，並移除操作文件中的非下游儲存庫引用。Headless CI 依照 README 套用設定，驗證模型掛載為唯讀且保留所有儲存庫掛載（Refs #338）。

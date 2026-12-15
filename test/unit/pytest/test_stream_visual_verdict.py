@@ -86,7 +86,6 @@ def test_each_gate_is_required(stats_change, rtc_change, passes):
          "idle-stage-requires-red", "clean-host-hud-only-requires-red"],
 )
 def test_sparse_frame_verdict(background, highlight, highlighted, require_red, passes):
-    # Each group of seven pixels contributes one luma sample.
     rgba = (bytes([background] * 3 + [255]) * (7 * (1000 - highlighted))
             + bytes([highlight] * 3 + [255]) * (7 * highlighted))
     module = _verdict()
@@ -123,7 +122,6 @@ def test_idle_frame_rejects_black_or_dim_pixels(grey):
 def test_browser_verdict_can_require_a_non_black_frame_without_requiring_red(monkeypatch):
     def passes(rgb=(40, 40, 40), **rtc_changes):
         rtc = {"connected": True, "tracks": 1, "video_width": 320, **rtc_changes}
-        # Match the Playwright probe's argv, RGBA stdin, and JSON response.
         result = subprocess.run(
             [sys.executable, _VERDICT, json.dumps(rtc)], input=bytes((*rgb, 255)) * 100,
             capture_output=True, check=True,

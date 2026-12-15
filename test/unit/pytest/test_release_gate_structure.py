@@ -174,7 +174,6 @@ def test_upstream_job_if_must_not_use_failure(check, workflow, job, condition):
 
 
 def test_upstream_job_if_may_use_cancelled_and_failure_text(check, workflow):
-    # core-gpu-perf deliberately uses !cancelled() and the 'failure' string literal.
     workflow["jobs"]["core-unit"]["if"] = "!cancelled() && !contains(needs.*.result, 'failure')"
     assert check(workflow) == []
 

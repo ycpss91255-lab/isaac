@@ -155,7 +155,7 @@ def test_scoped_jobs_wait_for_changes_and_check_their_flag(jobs, job):
     expected = f"needs.changes.outputs.{SCOPED[job]} == 'true'"
     if job in GPU_JOBS:
         expected += f" && {GPU_EVENT_GUARD}"
-    if job == "core-gpu-perf":  # Its full scheduling condition is pinned in test_gpu_vram_labels.
+    if job == "core-gpu-perf":
         assert f"needs.changes.outputs.{SCOPED[job]} == 'true'" in _condition(cfg)
     else:
         assert _condition(cfg) == expected

@@ -28,12 +28,7 @@ _EXPECTED_CALLERS = {
 }
 
 
-# isaac#818: label = smallest runner-accepted tier >= ceil(measured peak x 1.25 / 1024) GiB.
-# Peaks measured per container on RTX 5090 at a9ae3d43 (MiB): headless-smoke 0, stream-smoke 3434,
-# stream-visual-e2e 3500, gui-runtime 2832, startuptests 2825,
-# pythontests-asset 823, pythontests-core 6348, pythontests-sensors 9297, nativepython 9151.
 _EXPECTED_VRAM = {
-    # isaac#849: the clean exclusive pytest measurement peaked at 3651 MiB.
     ("main.yaml", "core-gpu"): "vram-gb-8",
     ("main.yaml", "core-gpu-perf"): "vram-gb-all",
     ("main.yaml", "gui-runtime"): "vram-gb-4",
@@ -42,10 +37,8 @@ _EXPECTED_VRAM = {
     ("main.yaml", "core-gpu-pythontests-asset"): "vram-gb-2",
     ("main.yaml", "core-gpu-pythontests-core"): "vram-gb-8",
     ("main.yaml", "core-gpu-pythontests-sensors"): "vram-gb-16",
-    # isaac#823: declared before measurement (headless scene with an RGB camera); re-measure per isaac#818.
     ("main.yaml", "headless-readme-acceptance"): "vram-gb-8",
     ("main.yaml", "stream-readme-acceptance"): "vram-gb-8",
-    # isaac#834: use the README acceptance tier pending a peak measurement.
     ("main.yaml", "headless-just-commands"): "vram-gb-8",
     ("ci-stream-smoke.yaml", "stream-smoke"): "vram-gb-8",
     ("ci-stream-visual-e2e.yaml", "stream-visual-e2e"): "vram-gb-8",
