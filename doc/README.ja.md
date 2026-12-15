@@ -136,15 +136,13 @@ just docker stop
 
 ## モデルの読み込みと出力の確認
 
-実行中のセッションを停止してください。`setup.local.toml` がまだない場合は、リポジトリのルートでサンプルをコピーします。
+実行中のセッションを停止してください。初回セットアップで実行した `just setup slug` がリポジトリのルートに `setup.local.toml` を作成しているため、サンプルファイルをコピーする必要はありません。
 
-```bash
-cp setup.isaac_sample.toml setup.local.toml
-```
+`setup.local.toml` を開き、既存のイメージとプロジェクトの設定を残したまま、`setup.isaac_sample.toml` のすべての `[[volumes]]` 項目を末尾に追記してください。サンプルファイルで `setup.local.toml` 全体を上書きしないでください。上書きすると、`just setup slug` が書き込んだイメージ名とプロジェクト名が失われます。
 
-すでに `setup.local.toml` がある場合は、既存のイメージとプロジェクトの設定を残し、サンプルのすべての `[[volumes]]` 項目を統合してください。ローカル設定に `[[volumes]]` を定義すると、base はマウント一覧全体を置き換えるため、リポジトリのマウントはすべて残してください。不足があると、`just run` は `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` に続けて、不足しているマウントを列挙します。[base#1669](https://github.com/ycpss91255-lab/base/issues/1669) を参照してください。
+ローカル設定に `[[volumes]]` を定義すると、base はマウント一覧全体を置き換えるため、リポジトリのマウントはすべて残してください。不足があると、`just docker run` は `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` に続けて、不足しているマウントを列挙します。
 
-`setup.local.toml` で編集するのは、モデルのマウント元を指定する `source = "/path/to/models"` の 1 行です。引用符内の値を、USD とその `Payload/` ディレクトリを含む共通の親ディレクトリの絶対パスに置き換えます。ホスト側のパスには空白を含めないでください。このディレクトリを一度マウントすれば、相対参照を解決できます。マウントは読み取り専用のままにします。`config/config.local.toml` の `models.search_path` に、コンテナ内の絶対パスを検索順に指定します。コンテナのユーザー名が `user` なら、サンプルのマウント先は `/home/<user>/models` です。
+`setup.local.toml` で編集するのは、モデルのマウント元を指定する `source = "/path/to/models"` の 1 行です。引用符内の値を、USD とその `Payload/` ディレクトリを含む共通の親ディレクトリの絶対パスに置き換えます。ホスト側のパスには空白を含めないでください。このディレクトリを一度マウントすれば、相対参照を解決できます。マウントは読み取り専用のままにします。`config/config.local.toml` の `models.search_path` に、コンテナ内の絶対パスを検索順に指定します。サンプルのマウント先は `/home/<user>/models` です。
 
 以下の `my robot.usd` をマウントしたディレクトリからの相対パスに置き換えてください。後でホスト側のパスが変わった場合は、同じ `source` の行を編集し、`just docker setup apply` を実行してからセッションを再起動します。
 
@@ -209,7 +207,7 @@ stream ステージの配信設定は `[stream]` に記述します。
 | `stream.ui` | `"ui"` | `ui` または `scene` | `ui` は画面全体を、`scene` はシーンだけを配信します。 |
 | `stream.startup_timeout_s` | `60` | 正の整数 | ビューアーが待ち受けを開始するまでのタイムアウト秒数。 |
 
-ポートが使用中の場合、起動処理は停止し、使用元（特定できない場合は `unknown`）と変更するキーを表示します。`just stream check` を実行すると、LAN の IP アドレス、各設定、ポートの使用元、空きポートの候補を確認できます。ファイルへの書き込みはありません。`config/config.local.toml` の該当するキーに候補のポート番号を設定して再実行してください。例えば、ビューアーの HTTP ポートの候補が 5174 なら、`[stream]` に `serve_port = 5174` を設定します（例は最初の小節にあります）。
+ポートが使用中の場合、起動処理は停止し、使用元（特定できない場合は `unknown`）と変更するキーを表示します。`just stream check` を実行すると、LAN の IP アドレス、各設定、ポートの使用元、空きポートの候補を確認できます。ファイルへの書き込みはありません。`config/config.local.toml` の該当するキーに候補のポート番号を設定して再実行してください。例えば、ビューアーの HTTP ポートの候補が 5174 なら、`[stream]` に `serve_port = 5174` を設定します（例は最初の小節にあります）。使用中のポートがある場合、`just stream check` は空きポートの候補を表示して終了コード 1 を返し、それ以外の場合は 0 を返します。
 
 別のチェックアウトがポートを使用している場合は、そのチェックアウトで `just docker stop` を実行してください。
 

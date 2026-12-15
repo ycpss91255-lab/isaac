@@ -136,13 +136,11 @@ Once playback starts, the driver reports the scene and its outputs.
 
 ## Import a model and read its outputs
 
-Stop the current session. If `setup.local.toml` does not exist, copy the sample from the checkout root.
+Stop the current session. During first-time setup, `just setup slug` created `setup.local.toml` in the checkout root, so there is no need to copy the sample file.
 
-```bash
-cp setup.isaac_sample.toml setup.local.toml
-```
+Open `setup.local.toml` and append every `[[volumes]]` entry from `setup.isaac_sample.toml`, keeping the existing image and project settings. Do not overwrite the whole `setup.local.toml` with the sample file. Doing so would discard the image and project names written by `just setup slug`.
 
-If `setup.local.toml` already exists, keep its image and project settings. Merge every `[[volumes]]` entry from the sample into the file. Base replaces the entire volume list when the local file defines `[[volumes]]`. Keep all repository mounts. If any are missing, `just run` prints `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` followed by the missing mounts. See [base#1669](https://github.com/ycpss91255-lab/base/issues/1669).
+Base replaces the entire volume list when the local file defines `[[volumes]]`. Keep all repository mounts. If any are missing, `just docker run` prints `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` followed by the missing mounts.
 
 Edit one line in `setup.local.toml`. On the model mount’s `source = "/path/to/models"` line, replace the quoted value with the absolute host path (no spaces) of the directory containing the USD and its `Payload/` directories. Mount this common parent once so relative references resolve. Keep the mount read-only. In `config/config.local.toml`, set `models.search_path` to the absolute directories inside the container, in search order. The sample mount is `/home/<user>/models`.
 
@@ -209,7 +207,7 @@ Use the `[stream]` settings for the stream stage.
 | `stream.ui` | `"ui"` | `ui` or `scene` | Show the full interface with `ui` or just the scene with `scene`. |
 | `stream.startup_timeout_s` | `60` | Positive integer | Seconds to wait for the viewer to start listening. |
 
-If a port is busy, startup stops and reports the holder (`unknown` if unidentified) and the key to change. Run `just stream check` to list the LAN IP, settings, port holders and suggested free ports. The command writes nothing. Copy the suggested port into `config/config.local.toml` under the reported key, then retry. For example, if it suggests 5174 for the viewer HTTP port, set `serve_port = 5174` under `[stream]` (see the example in the first subsection).
+If a port is busy, startup stops and reports the holder (`unknown` if unidentified) and the key to change. Run `just stream check` to list the LAN IP, settings, port holders and suggested free ports. The command writes nothing. Copy the suggested port into `config/config.local.toml` under the reported key, then retry. For example, if it suggests 5174 for the viewer HTTP port, set `serve_port = 5174` under `[stream]` (see the example in the first subsection). If a port is held, `just stream check` still prints the suggested free ports and exits with code 1. It exits with code 0 when every port is free.
 
 If another checkout holds the port, run `just docker stop` in that checkout to free it.
 

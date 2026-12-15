@@ -121,12 +121,6 @@ triggers = "script/hooks/pre/stop.sh、script/hooks/post/stop.sh 清理對應的
 base_ci = "base acceptance.sh (self-test)"
 
 [[command]]
-cmd = "cp setup.isaac_sample.toml setup.local.toml"
-provider = "isaac"
-triggers = "從範例建立本機設定檔，保留儲存庫掛載並加入模型目錄"
-ci_needle = 'bash script/ci/readme_mount_models.sh "$fixture"'
-
-[[command]]
 cmd = "just docker setup set --local environment.env_11 \"OMNICLIENT_HUB_MODE=disabled\""
 provider = "base"
 triggers = "在 setup.local.toml 關閉 OmniHub 快取"
