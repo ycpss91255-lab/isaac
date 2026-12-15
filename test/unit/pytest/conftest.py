@@ -115,13 +115,16 @@ def load_ci_script(monkeypatch):
 
 @pytest.fixture
 def runtime_config(tmp_path, monkeypatch):
-    def write(*, engine="newton", search_path=(), extra_args=()):
+    def write(*, engine="newton", search_path=(), extra_args=(), plugin=None):
         path = tmp_path / "runtime override.toml"
         path.write_text(
             f"[physics]\nengine = {json.dumps(engine)}\n"
             f"[models]\nsearch_path = {json.dumps([str(root) for root in search_path])}\n"
             f"[kit]\nextra_args = {json.dumps(list(extra_args))}\n"
         )
+        if plugin is not None:
+            with path.open("a") as override:
+                override.write(f"[io]\nplugin = {json.dumps(plugin)}\n")
         monkeypatch.setenv("ISAAC_CONFIG", str(path))
         return path
 

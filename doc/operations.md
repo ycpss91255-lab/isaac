@@ -10,8 +10,8 @@ The default `BASE_IMAGE` is `nvcr.io/nvidia/isaac-sim:6.2.0.1`. Its Isaac Sim Py
 |---|---|
 | Identity and storage (`sys`, `devel`) | The official image runs with UID/GID 1234 and uses `/isaac-sim` as its home. At build time we match the host UID/GID so bind-mounted files keep their owner. The user gets a writable home with `~/.cache` and `~/.nv`, plus write access to Kit data, cache and test output. |
 | Kit startup (`devel`) | The build creates `extsUser`, `kit/exts` and `kit/extsPhysics` under `/isaac-sim` so Kit finds its extension directories without scanning the working directory. |
-| Launch modes | The official entrypoint runs `runheadless.sh`. Our `gui`, `headless` and `stream` stages start idle so you can launch the driver with `just docker exec`. Only `gui` mounts X11. The stream driver uses NVIDIA’s `isaacsim.exp.full.streaming.kit` and can read the advertised address from `config/host.yaml`. |
-| Driver hooks | `kit.extra_args` passes extra arguments to Kit. `ISAAC_IO_PLUGIN` loads an application hook before the simulation timeline starts. |
+| Launch modes | The official entrypoint runs `runheadless.sh`. Our `gui`, `headless` and `stream` stages start idle so you can launch the driver with `just docker exec`. Only `gui` mounts X11. The stream driver uses NVIDIA’s `isaacsim.exp.full.streaming.kit` and can read the advertised address from `config/config.toml`. |
+| Driver hooks | `kit.extra_args` passes extra arguments to Kit. `io.plugin` loads an application hook before the simulation timeline starts. |
 | Development and tests | `sys` uses the Ubuntu package mirror selected by `APT_MIRROR_UBUNTU` in `setup.toml` and configures locale and time zone. `devel-base` adds Git, Vim, tmux and other shell tools. The Compose service `test` builds `devel-test`, which adds pytest, Bats, ShellCheck and Hadolint. |
 
 In `devel` and its derived stages, `/usr/local/lib/base/entrypoint.sh` starts logging and sources `script/entrypoint.sh` (installed as `/entrypoint.sh`) in the same shell. Use this hook to export variables for the watchdog and workload. Return control to the base entrypoint so it can arm the watchdog and run the requested command.
@@ -29,7 +29,7 @@ just run scene "models/my robot.usd"
 just run scene "models/my robot.usd" --driver "drivers/my driver.py"
 ```
 
-For ROS I/O, set `ISAAC_IO_PLUGIN=module:function` in the container environment. The driver calls the plugin before playback. With the variable unset or empty, the default driver loads no ROS modules.
+For ROS I/O, set `plugin = "module:function"` under `[io]` in `config/config.local.toml` or in the file selected by `--config` or `ISAAC_CONFIG`. The driver calls the plugin before playback. With the default empty string, the default driver loads no ROS modules.
 
 To view D455 color and depth images in RViz, set the topics and fixed frame to match your robot’s ROS bring-up. [Original profile and handoff](https://github.com/ycpss91255-lab/isaac_ros_io/issues/20)
 
@@ -100,15 +100,23 @@ Run one instance per checkout, using separate checkouts configured with `just se
 
 ## Runtime configuration
 
-The `gui`, `headless` and `stream` stages all read `config/isaac/config.toml`. Put only the keys you want to change in `config/isaac/config.local.toml`. For one run, use `just run scene robot.usd --config experiment.toml` or set `ISAAC_CONFIG=experiment.toml` in the driver’s environment. The selected file replaces the local layer. The command-line option takes precedence, and relative configuration paths start at the checkout root.
+Isaac and the viewer use the defaults in `config/config.toml`. Put any local changes in `config/config.local.toml`, which Git ignores. The six `stream.*` settings apply to the stream stage. The physics, model and Kit settings apply to gui, headless and stream. Git and Docker ignore overrides matching `config/*.local.toml` or `config/config.*.toml`, such as `config/lab.local.toml` and `config/config.lab.toml`. Git tracks `config/config.toml`.
+
+For one launch, use `just run stream --config lab.toml` or `just run scene robot.usd --config lab.toml`. The CLI takes priority over the shell’s `ISAAC_CONFIG=lab.toml`, followed by `ISAAC_CONFIG` in the `[environment]` table of `setup.local.toml` and then `setup.toml` (for example, `env_12 = "ISAAC_CONFIG=lab.toml"`). Base passes setup environment entries into the container. A selected file replaces `config/config.local.toml` and can override any subset of keys. Relative paths start at the checkout root. An empty or comments-only override uses all the defaults and still appears in the `[config] read:` line. The loader prints the files it reads and exits on an invalid or missing selected file.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | Selects the physics engine at launch. Accepts `newton` or `physx`. |
 | `models.search_path` | `["models"]` | Scene YAML searches these directories in order. Relative entries start at the checkout root. Absolute entries refer to the container. |
 | `kit.extra_args` | `[]` | Kit receives each string as one argument, preserving spaces. |
+| `stream.public_ip` | `"auto"` | Address advertised to Kit and the viewer. `auto` selects the IPv4 address of the default-route interface at startup. An explicit IPv4 address or hostname also works. |
+| `stream.serve_port` | `5173` | Browser viewer HTTP (TCP). |
+| `stream.signal_port` | `49100` | WebRTC signaling (TCP). |
+| `stream.media_port` | `47998` | WebRTC media (UDP). |
+| `stream.ui` | `"ui"` | Use `ui` for the full interface or `scene` for the scene only. |
+| `stream.startup_timeout_s` | `60` | Positive integer seconds to wait for the viewer listener. |
 
-For each missing search directory, the loader writes `[config] warning: models.search_path entry <entry> does not exist` to stderr and continues.
+Run `just stream check` (or `just stream check --config lab.toml`) to inspect the LAN IP, settings, port holders and suggested free ports without writing a file. Ports accept integers from 1 to 65535. If a port is busy, stop the owning checkout with `just docker stop` or change the named key in your active override and retry. Isaac exits on a missing model search directory.
 
 ## Model mounts and scene YAML
 
@@ -125,32 +133,21 @@ To validate a USD asset, use Isaac Sim’s [Asset Validation](https://docs.isaac
 
 The [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) also accepts the server hostname without a port. Connect one client at a time.
 
-To create the gitignored per-host file, copy `script/host.yaml.example` to `config/host.yaml`. The post-run hook copies it into Isaac and mounts it in the viewer. The web-viewer entrypoint uses `network.public_ip` for `SIGNALING_SERVER`. On the Isaac side, `runheadless-host-config.sh` passes the address to Kit as `--/exts/omni.kit.livestream.app/primaryStream/publicIp`. The Python `IsaacDriver` also sets this argument when `ISAAC_LIVESTREAM` is `1` or `2`. For the driver, `PUBLIC_IP` overrides the file value, and an explicit endpoint in `kit.extra_args` takes precedence over both.
+Move `network.public_ip`, `livestream.ports.serve/signal/media` and `livestream.ui` from the old `config/host.yaml` into `config/config.local.toml` as shown below. Move the top-level `physics_engine` value to `engine` under `[physics]`. The default changed from `physx` to `newton`. Move the YAML file aside after migration. Kit manages its HTTP extension port (default 8011).
 
-For `SimulationApp(config)` scripts, `parse_livestream_env` enables the WebRTC extension in headless mode for `ISAAC_LIVESTREAM=1` or `2`. `IsaacDriver` loads NVIDIA’s bundled streaming experience for both values.
-When the driver uses `PUBLIC_IP`, it raises `ValueError` if the value contains characters outside `[A-Za-z0-9.-]`.
-
-In `config/host.yaml`, use `livestream.ui` to show the menus, panels, and Stage tree. The example also overrides all four ports. Copy only the settings you need before starting the stream container.
-
-```yaml
-livestream:
-  ui: ui
-  ports:
-    signal: 49200
-    media: 48000
-    serve: 5174
-    api: 8222
+```toml
+[stream]
+public_ip = "sim.local"
+serve_port = 5174
+signal_port = 49200
+media_port = 48000
+ui = "scene"
+startup_timeout_s = 60
 ```
 
-Ports accept integers from 1 to 65535. With a port omitted, WebRTC signaling (`signal`) uses 49100, WebRTC negotiates `media` via SDP, the browser viewer (`serve`) uses 5173, and Kit chooses its HTTP `api` port.
+The stream stage passes the address and ports to the viewer through its environment.
 
-Open the URL printed after `Viewer:` by `just run stream`. It uses `network.public_ip` (default `localhost`) and the port the viewer bound, including the fallback when the requested port is busy.
-
-For configured ports, `runheadless-host-config.sh` passes `ISAAC_SIGNAL_PORT` to Kit as `--/exts/omni.kit.livestream.app/primaryStream/signalPort` and `ISAAC_MEDIA_PORT` as `--/exts/omni.kit.livestream.app/primaryStream/streamPort`, matching NVIDIA’s Isaac Sim 6.2 launcher.
-
-Omit `ui` or set it to `scene` to stream only the scene. The stream wrapper (`runheadless-host-config.sh`) launches Kit directly and passes `--/app/window/hideUi=true` for `scene` or `--/app/window/hideUi=false` for `ui`. The Python `SimulationApp` driver sets the `hide_ui` config key to `True` for `scene` or `False` for `ui`. [NVIDIA SimulationApp configuration](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/py/source/extensions/isaacsim.simulation_app/docs/index.html#isaacsim.simulation_app.SimulationApp.DEFAULT_LAUNCHER_CONFIG)
-
-All stages use Newton by default and enable the `isaacsim.physics.newton` extension. To select PhysX, put the following in `config/isaac/config.local.toml`.
+All stages use Newton by default and enable the `isaacsim.physics.newton` extension. To select PhysX, put the following in `config/config.local.toml`.
 
 ```toml
 [physics]
@@ -159,7 +156,7 @@ engine = "physx"
 
 Run the [driver GPU test](../test/integration/pytest/test_driver_joint_motion.py) to verify that the selected engine is active and both Jetbot wheels respond to the driver.
 
-To override the viewer image, set `OWV_IMAGE` in the environment when starting the stream container. For LAN viewing, allow the viewer HTTP port, WebRTC signaling (TCP) and negotiated media (UDP) between client and server.
+To override the viewer image, set `OWV_IMAGE` in the environment when starting the stream container. For LAN viewing, allow the viewer HTTP port, WebRTC signaling (TCP) and the configured media port (UDP) between client and server.
 
 ## Driver configuration
 
@@ -167,13 +164,13 @@ Example commands in the driver section run inside the development container.
 
 For a custom `IsaacDriver`, set `USD` to the stage path inside the container and call `run()`. Override `setup(stage)` to initialize after playback starts, `main()` to run a custom update loop, and `shutdown()` to release resources when that loop returns.
 
-The base `IsaacDriver` enables only `isaacsim.core.nodes` at boot. To use ROS 2 with this driver, set `ISAAC_IO_PLUGIN` to the external plugin’s `module:function` and pass any Kit extensions it requires through `kit.extra_args`. Define sensors in the robot or object USD loaded by the scene.
+The base `IsaacDriver` enables only `isaacsim.core.nodes` at boot. To use ROS 2 with this driver, set `io.plugin` to the external plugin’s `module:function` and pass any Kit extensions it requires through `kit.extra_args`. Define sensors in the robot or object USD loaded by the scene.
 
 When a driver builds a scene from YAML with `build_scene`, use `variant` under `robot` or an `objects` entry to map USD variant set names to selections. For the Robotiq 2F-85 gripper, `variant: {Physics: Physx_Loop}` selects `Physx_Loop` when the asset is referenced. If the asset does not define the set or selection, `build_scene` raises `ValueError` with the prim path, YAML key and available choices.
 
 ### Extra Kit arguments (`kit.extra_args`)
 
-Add one string per argument in `config/isaac/config.local.toml`. Spaces inside a string are preserved.
+Add one string per argument in `config/config.local.toml`. Spaces inside a string are preserved.
 
 ```toml
 [kit]
@@ -195,22 +192,22 @@ python3 script/docker/install_plugins.py fixture.toml /opt/isaac/plugins
 
 Each key is a GitHub `owner/repo` shorthand or an HTTPS or local `file://` repository URL. Each repository needs a distinct directory name and an exact Git tag. An absent or empty `[plugins]` table installs nothing. A missing version, unknown tag, or failed fetch reports the plugin and exits nonzero before publishing any plugins. Wiring this helper into the image build awaits base#2021.
 
-### Startup plugin (`ISAAC_IO_PLUGIN`)
+### Startup plugin (`io.plugin`)
 
-`IsaacDriver.run` reads `ISAAC_IO_PLUGIN` (`module:function`). After the stage is built and before the timeline plays, it imports the module and calls `function(stage, robot_prim, config)` once. `config` is an opaque dict (currently `usd_path` and `robot_prim`, the stage's default prim path). Unset or empty calls nothing and imports no ROS module. A malformed value, a module that cannot be imported, or a missing function each fail at startup with an error naming the cause. Only `IsaacDriver.run` supports it; `script/standalone_livestream_smoke.py` does not.
+`IsaacDriver.run` reads `io.plugin` (`module:function`). After the stage is built and before the timeline plays, it imports the module and calls `function(stage, robot_prim, config)` once. `config` is an opaque dict (currently `usd_path` and `robot_prim`, the stage's default prim path). Unset or empty calls nothing and imports no ROS module. A malformed value, a module that cannot be imported, or a missing function each fail at startup with an error naming the cause. Only `IsaacDriver.run` supports it; `script/standalone_livestream_smoke.py` does not.
 
-```bash
-export ISAAC_IO_PLUGIN='my_pkg.io:setup_io'
-/isaac-sim/python.sh my_driver.py
-# or, on one line:
-ISAAC_IO_PLUGIN='my_pkg.io:setup_io' /isaac-sim/python.sh my_driver.py
+Set `plugin = "module:function"` under `[io]` in `config/config.local.toml` or in the file selected by `--config` or `ISAAC_CONFIG`.
+
+```toml
+[io]
+plugin = "my_pkg.io:setup_io"
 ```
 
 The base no longer ships the ROS 2 app templates. See the [original Python and C++ packages and downstream discussion](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18).
 
 ### Python output API (isaac#365)
 
-`isaac_devkit.output.setup_output` always delivers simulation data through Python callbacks without ROS. It does not read an environment variable to select the output path. Kinds: `rgb` (uint8 `(H, W, 3)`), `depth` (float32 `(H, W)`), `joint_state` (`names` / `positions` / `velocities` / `efforts`), `imu` (`lin_acc` / `ang_vel` / `orientation`, order `w, x, y, z`), `lidar_3d` (C-contiguous float32 `(N, 3)` XYZ points in meters), and `lidar_2d` (paired float32 `(N,)` vectors of `ranges` in meters and increasing `angles` in radians on a fixed grid from the USD lidar profile; unfilled ranges are `-1`, and each bin keeps the last GMO return). The GPU to CPU copy happens only for kinds that have a registered consumer. The `isaac_ros_io` plugin provides ROS output through `ISAAC_IO_PLUGIN`.
+`isaac_devkit.output.setup_output` always delivers simulation data through Python callbacks without ROS. It does not read an environment variable to select the output path. Kinds: `rgb` (uint8 `(H, W, 3)`), `depth` (float32 `(H, W)`), `joint_state` (`names` / `positions` / `velocities` / `efforts`), `imu` (`lin_acc` / `ang_vel` / `orientation`, order `w, x, y, z`), `lidar_3d` (C-contiguous float32 `(N, 3)` XYZ points in meters), and `lidar_2d` (paired float32 `(N,)` vectors of `ranges` in meters and increasing `angles` in radians on a fixed grid from the USD lidar profile; unfilled ranges are `-1`, and each bin keeps the last GMO return). The GPU to CPU copy happens only for kinds that have a registered consumer. The `isaac_ros_io` plugin provides ROS output through `io.plugin`.
 RGB, depth, and both lidar callbacks deliver each sample once. Physics-only steps after a render produce no more callbacks for that sample.
 
 Depth is delivered as the official API returns it. Pixels with no object are `+inf` (use `np.isfinite`, not `== 0`).

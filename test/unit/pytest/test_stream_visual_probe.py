@@ -142,12 +142,6 @@ def test_owv_tier_b_alignment():
 
     ci = _PROBE.parents[1]
     visual = (ci / "stream_visual_e2e.sh").read_text()
-    smoke = (ci / "stream_smoke.sh").read_text()
-    viewer_default = r'^viewer_image="\$\{SMOKE_VIEWER_IMAGE:-([^}]+)\}"$'
-    visual_image = re.search(viewer_default, visual, re.M)
-    smoke_image = re.search(viewer_default, smoke, re.M)
-    assert visual_image and smoke_image, "read the viewer default from both drivers"
-    assert visual_image[1] == smoke_image[1] == "ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0"
     assert re.search(r'^playwright_version=1\.62\.1$', visual, re.M)
 
 

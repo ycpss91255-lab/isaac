@@ -123,3 +123,30 @@ def test_scene_rejects_invalid_output_selection(args, capsys):
 
     assert error.value.code == 2
     assert "--outputs" in capsys.readouterr().err
+
+
+def test_rgb_only_request_ignores_an_unrelated_malformed_lidar():
+    from pxr import Usd, UsdGeom
+
+    from isaac_devkit import scene_outputs
+
+    stage = Usd.Stage.CreateInMemory()
+    UsdGeom.Camera.Define(stage, "/Robot/Camera")
+    stage.DefinePrim("/Robot/Lidar", "OmniLidar")
+
+    sources = list(scene_outputs._scene_sources(stage, ("rgb",)))
+
+    assert [(kinds, path) for kinds, path, _ in sources] == [(("rgb",), "/Robot/Camera")]
+
+
+def test_lidar_request_still_rejects_a_malformed_lidar():
+    from pxr import Usd
+
+    from isaac_devkit import scene_outputs
+    from isaac_devkit.exceptions import SensorTypeError
+
+    stage = Usd.Stage.CreateInMemory()
+    stage.DefinePrim("/Robot/Lidar", "OmniLidar")
+
+    with pytest.raises(SensorTypeError):
+        list(scene_outputs._scene_sources(stage, ("lidar_2d",)))

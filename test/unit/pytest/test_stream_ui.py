@@ -1,5 +1,4 @@
 import ast
-import re
 import runpy
 import sys
 from pathlib import Path
@@ -13,59 +12,9 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 SMOKE_SCRIPT = REPO_ROOT / "script/standalone_livestream_smoke.py"
 sys.path.insert(0, str(REPO_ROOT / "framework"))
 
-from isaac_devkit import driver  # noqa: E402
-
-
-@pytest.fixture
-def ports_file(tmp_path, monkeypatch):
-    path = tmp_path / "livestream-ports.env"
-    monkeypatch.setenv("ISAAC_PORTS_ENV_FILE", str(path))
-    monkeypatch.delenv("ISAAC_STREAM_UI", raising=False)
-    return path
-
-
-@pytest.mark.parametrize("value, hide_ui", [
-    (None, True), ("", True), ("scene", True), ("ui", False),
-])
-def test_stream_picture_from_environment(ports_file, monkeypatch, value, hide_ui):
-    if value is not None:
-        monkeypatch.setenv("ISAAC_STREAM_UI", value)
-    assert driver.resolve_stream_hide_ui() is hide_ui
-
-
-@pytest.mark.parametrize("line, hide_ui", [
-    ("", True),
-    ("ISAAC_STREAM_UI=", True),
-    ("ISAAC_STREAM_UI=scene", True),
-    ("ISAAC_STREAM_UI=ui", False),
-])
-def test_stream_picture_from_handoff_file(ports_file, line, hide_ui):
-    ports_file.write_text(f"ISAAC_SIGNAL_PORT=49200\n{line}\n", encoding="utf-8")
-    assert driver.resolve_stream_hide_ui() is hide_ui
-
-
-@pytest.mark.parametrize("value", ["scene", ""])
-def test_caller_overrides_ui_in_file(ports_file, monkeypatch, value):
-    ports_file.write_text("ISAAC_STREAM_UI=ui\n", encoding="utf-8")
-    monkeypatch.setenv("ISAAC_STREAM_UI", value)
-    assert driver.resolve_stream_hide_ui() is True
-
-
-@pytest.mark.parametrize("source", ["caller", "file"])
-def test_invalid_stream_picture_lists_modes(ports_file, monkeypatch, source):
-    if source == "caller":
-        ports_file.write_text("ISAAC_STREAM_UI=scene\n", encoding="utf-8")
-        monkeypatch.setenv("ISAAC_STREAM_UI", "panels")
-    else:
-        ports_file.write_text("ISAAC_STREAM_UI=panels\n", encoding="utf-8")
-    with pytest.raises(ValueError) as error:
-        driver.resolve_stream_hide_ui()
-    assert {"scene", "ui"} <= set(re.findall(r"\w+", str(error.value)))
-
 
 def test_smoke_script_calls_shared_stream_configuration():
     tree = ast.parse(SMOKE_SCRIPT.read_text(encoding="utf-8"))
-    helpers = {"resolve_stream_hide_ui", "parse_livestream_simulation_app"}
     imports = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
@@ -80,13 +29,13 @@ def test_smoke_script_calls_shared_stream_configuration():
         if isinstance(call, ast.Call):
             root, dot, member = ast.unparse(call.func).partition(".")
             target = imports.get(root, "") + dot + member
-            if target.startswith("isaac_devkit.") and target.split(".")[-1] in helpers:
+            if target.startswith("isaac_devkit.") and target.split(".")[-1] == "parse_livestream_simulation_app":
                 return
     pytest.fail("The smoke script must call the shared stream configuration before Kit starts")
 
 
 @pytest.mark.parametrize("value, hide_ui", [("scene", True), ("ui", False)])
-def test_smoke_passes_picture_to_simulation_app(monkeypatch, value, hide_ui):
+def test_smoke_passes_picture_to_simulation_app(monkeypatch, tmp_path, value, hide_ui):
     class KitStartup(Exception):
         pass
 
@@ -95,24 +44,20 @@ def test_smoke_passes_picture_to_simulation_app(monkeypatch, value, hide_ui):
         raise KitStartup
 
     monkeypatch.setitem(sys.modules, "isaacsim", SimpleNamespace(SimulationApp=capture_launch))
-    monkeypatch.setenv("ISAAC_STREAM_UI", value)
+    path = tmp_path / "stream.toml"
+    path.write_text(f"[stream]\nui='{value}'\npublic_ip='localhost'")
+    monkeypatch.setenv("ISAAC_STAGE", "stream")
+    monkeypatch.setenv("ISAAC_CONFIG", str(path))
     with pytest.raises(KitStartup):
         runpy.run_path(str(SMOKE_SCRIPT))
 
 
-@pytest.mark.parametrize("host_yaml, url", [
-    ("", "http://localhost:5173"),
-    ("network:\n  public_ip: sim.example\nlivestream:\n  ports:\n    serve: 6517\n",
-     "http://sim.example:6517"),
-])
-def test_smoke_announces_browser_viewer(tmp_path, monkeypatch, stub_module, capsys, host_yaml, url, runtime_config):
-    runtime_config(engine="newton")
-    config_file = tmp_path / "host.yaml"
-    if host_yaml:
-        config_file.write_text(host_yaml, encoding="utf-8")
-    monkeypatch.setenv("HOST_YAML_FILE", str(config_file))
-    monkeypatch.setenv("HOST_YAML_LIB", str(REPO_ROOT / "script/host_yaml.sh"))
-    monkeypatch.delenv("PUBLIC_IP", raising=False)
+def test_smoke_announces_browser_viewer(tmp_path, monkeypatch, stub_module, capsys, runtime_config):
+    path = runtime_config(engine="newton")
+    with path.open("a") as override:
+        override.write("[stream]\npublic_ip='sim.example'\nserve_port=6517")
+    monkeypatch.setenv("ISAAC_STAGE", "stream")
+    url = "http://sim.example:6517"
     kit_args = []
 
     def launch(config, experience):
@@ -137,5 +82,4 @@ def test_smoke_announces_browser_viewer(tmp_path, monkeypatch, stub_module, caps
     with pytest.raises(SceneStartup):
         runpy.run_path(str(smoke))
     assert url in capsys.readouterr().out.split()
-    if host_yaml:
-        assert "--/exts/omni.kit.livestream.app/primaryStream/publicIp=sim.example" in kit_args
+    assert "--/exts/omni.kit.livestream.app/primaryStream/publicIp=sim.example" in kit_args

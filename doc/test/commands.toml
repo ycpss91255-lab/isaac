@@ -48,7 +48,7 @@ base_ci = "base#3015"
 [[command]]
 cmd = "just run scene <usd>"
 provider = "isaac"
-triggers = "script/local/run/justfile.run 在 headless 容器播放 USD"
+triggers = "script/local/run/justfile.run 在 headless 容器播放 USD，播放前依 io.plugin 載入選用外掛"
 ci_needle = '["just", "run", "scene", usd]'
 
 [[command]]
@@ -67,7 +67,7 @@ unverified = ["#834"]
 [[command]]
 cmd = "just run scene <usd> --driver <file.py>"
 provider = "isaac"
-triggers = "script/local/run/justfile.run 從指定的 Python 檔載入 IsaacDriver"
+triggers = "script/local/run/justfile.run 從指定的 Python 檔載入 IsaacDriver，執行時讀取 io.plugin"
 ci_needle = 'just run scene "$usd" --driver test/fixtures/headless_just_driver.py --config "$runtime" 2>&1'
 
 [[command]]
@@ -98,15 +98,21 @@ base_ci = "base#3015"
 [[command]]
 cmd = "just docker run -t stream -d"
 provider = "base"
-triggers = "script/hooks/pre/run.sh、Dockerfile stage stream、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer（CI 實跑帶 -vv）"
+triggers = "script/hooks/pre/run.sh、Dockerfile stage stream、script/hooks/post/run.sh、config/config.toml 與 WebRTC viewer（CI 實跑帶 -vv）"
 base_ci = "base#3015"
 ci_needle = "just docker run -t stream -d -vv"
 
 [[command]]
 cmd = "just run stream"
 provider = "isaac"
-triggers = "script/local/run/justfile.run、script/hooks/pre/run.sh、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer"
-ci_needle = "just run stream' /dev/null"
+triggers = "script/local/run/justfile.run、script/hooks/pre/run.sh、script/hooks/post/run.sh、config/config.toml 與 WebRTC viewer"
+ci_needle = """just run stream --config "$stream_config"' /dev/null"""
+
+[[command]]
+cmd = "just stream check"
+provider = "isaac"
+triggers = "讀取 config/config.toml 與選用的覆寫檔，檢查區網 IP 與 TCP/UDP 連接埠"
+ci_needle = 'just stream check --config "$stream_config"'
 
 [[command]]
 cmd = "just docker stop"

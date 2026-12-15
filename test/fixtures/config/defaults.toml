@@ -1,8 +1,19 @@
+[stream]
+public_ip = "auto"
+serve_port = 5217
+signal_port = 49210
+media_port = 48001
+ui = "scene"
+startup_timeout_s = 10
+
 [physics]
 engine = "physx"
 
 [models]
 search_path = ["assets", "shared robots"]
+
+[io]
+plugin = ""
 
 [kit]
 extra_args = ["--/app/name=Test Kit"]

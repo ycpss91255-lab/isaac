@@ -1,6 +1,4 @@
-import os
 import signal
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -11,6 +9,7 @@ from isaac_devkit.driver import (
     physics_engine_kit_args,
     verify_active_physics_engine,
 )
+from isaac_devkit.stream import viewer_host
 from isaacsim import SimulationApp
 
 SMOKE_DURATION_SEC = 30.0
@@ -23,8 +22,10 @@ with launch_arguments():
     settings = load_config()
     engine = settings.physics_engine
     config, experience = parse_livestream_simulation_app(
-        "2", extra_args=physics_engine_kit_args(engine) + settings.kit_extra_args
+        settings, extra_args=physics_engine_kit_args(engine) + settings.kit_extra_args
     )
+    if experience is None:
+        sys.exit("Run this smoke in the stream stage")
     sim_app = SimulationApp(config, experience=experience)
 
 import omni.usd  # noqa: E402
@@ -84,14 +85,7 @@ def main() -> int:
         pass
 
     _log(f"[smoke] SimulationApp booted (hide_ui={config['hide_ui']})")
-    viewer_url = subprocess.check_output(
-        [
-            "bash", "-c", '. "$1" && resolve_viewer_url "$2"', "bash",
-            os.environ.get("HOST_YAML_LIB") or "/usr/local/lib/host_yaml.sh",
-            os.environ.get("HOST_YAML_FILE") or "/etc/host.yaml",
-        ],
-        text=True,
-    ).strip()
+    viewer_url = f"http://{viewer_host(settings)}:{settings.stream_serve_port}"
     _log(f"[smoke] Browser viewer: {viewer_url}")
 
     _build_scene()
