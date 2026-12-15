@@ -22,6 +22,7 @@
 ### Changed
 
 - 四份 README 恢復以 `setup.isaac_sample.toml` 為範本，在 `setup.local.toml` 設定本機模型掛載，移除模型掛載與 `MODEL_PATH` 的 `setup add/set` 指令。相關儲存庫只保留下游 ROS 2 外掛 `isaac_ros_io`，並移除操作文件中的非下游儲存庫引用。Headless CI 依照 README 套用設定，驗證模型掛載為唯讀且保留所有儲存庫掛載（Refs #338）。
+- 清理 `.github/workflows/` 內給人看的註解（13 行，GPU 記憶體標籤的量測依據與排程說明）；`# hadolint ignore`、`managed by template` 標記與 `.base/` 連結檔維持不動，行為不變。
 
 - Hosted pytest 的覆蓋率與發布徽章現合計 `framework/isaac_devkit` 和 `script/ci` 的 Python 程式碼，門檻維持 80%。新增 54 項 core pytest 測試（含鎖定 `include_namespace_packages = true` 的測試，避免無 `__init__.py` 目錄內的未測腳本被排除在分母外）與 6 項 Bats 測試，驗證 CI 腳本行為及覆蓋率門檻（isaac#860）。`test/check_hosted_core.sh` 的探針 checkout 沒有 `script/ci` 測試，改以 `HOSTED_COVERAGE=off`（僅限 `--group`）略過覆蓋率；完整 hosted 執行仍強制 80%。
 
