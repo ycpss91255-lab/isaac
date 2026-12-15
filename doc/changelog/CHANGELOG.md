@@ -43,6 +43,7 @@
 
 ### Fixed
 
+- `gate` 在 PR 與合併佇列上不再把 GPU 作業的明確失敗或取消當成略過。只有略過或缺席才算 skipped-by-policy，失敗或取消會讓 gate 失敗。新增 58 項 core pytest 測試，hosted 基準由 2149 增至 2207。
 - 修正 `stream-readme-acceptance` 在共用 runner 上偶發的失敗。若啟動前 5173 可用，但 `just run stream` 印出其他埠號，驗收會再次檢查 5173。確認已被占用才接受備用埠，並略過第二次啟動前的 5173 監聽器。新增 3 項回歸測試，stream 基準由 100 增至 103，hosted 總數由 1770 增至 1773（isaac#865）。
 
 ## [1.0.0] - TBD
