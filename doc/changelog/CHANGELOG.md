@@ -50,6 +50,7 @@
 
 ### Fixed
 
+- `stream_smoke.sh` 不再使用設定檔預設的 5173、49100 與 47998，改為自行挑選三個空閒連接埠，寫入暫時覆寫檔並以 `ISAAC_CONFIG` 傳給 `run.sh`、檢視器與 Kit。多個 job 共用同一台主機時，檢視器預設的 5173 可能已被占用，`serve` 會改聽隨機連接埠，post-run hook 因而回報 `Viewer listened on ... expected configured serve_port`，造成 `stream-smoke / gpu` 失敗。取代原本的連接埠預檢與 `SMOKE_SKIP_PORT_PREFLIGHT`，新增 `SMOKE_PORT_RANGE_START` 與 `SMOKE_PORT_RANGE_END`（預設 16000 起、31999 止）。產品行為不變：連接埠被占用時仍會失敗並說明。`stream_smoke_isolation_spec.bats` 由 21 項改為 22 項。
 - 主機只有 Python 3.10 且沒有 `tomli`（Ubuntu 22.04 預設）時，`just run stream`、`just stream check` 會因 `ModuleNotFoundError: No module named 'tomllib'` 失敗。`isaac_devkit.config` 現在依序嘗試 `tomllib`，找不到時改載入隨附的 `framework/vendor/tomli`（tomli 2.2.1，MIT，附授權檔與版本），使用者不必在主機安裝任何套件。新增 `test_host_python_without_toml.py`（3 項）。
 - `headless-readme-acceptance` 在 Python 3.10 且沒有 `tomli` 的 CI 主機上，於 `scene` 步驟後以 `ModuleNotFoundError: No module named 'tomllib'` 失敗。`readme_mount_models.sh` 與 `headless_readme_acceptance.sh` 讀 TOML 的步驟改經新的 `script/ci/ci_python.sh`：主機 Python 能匯入 `tomllib` 就直接使用，否則在一次性的 `python:3.12-slim` 容器內執行，不在主機安裝套件。產品 README 對使用者主機的 Python 需求不變。新增 `test_ci_host_python_toml.py`（55 項）；hosted 基準由 2312 增至 2370，core 由 1804 增至 1862。
 - 四份 README 的 Nova Carter 範例說明，使用預設的 PhysX 即可取得形狀為 `[7]` 的 `joint_state` 樣本。選用 Newton 時，感測器目前找不到關節，驅動程式會持續印出 `waiting for sample`（isaac#901）。

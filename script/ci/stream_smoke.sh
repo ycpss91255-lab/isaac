@@ -13,6 +13,7 @@ browser_image="${SMOKE_BROWSER_IMAGE:-mcr.microsoft.com/playwright:v1.62.1-noble
 
 # shellcheck source=stream_smoke_lib.sh
 . "${SMOKE_LIB:-$(dirname "${BASH_SOURCE[0]}")/stream_smoke_lib.sh}"
+cd "${repo_root}"
 echo "[smoke] load: $(smoke_load_avg)"
 
 ready_markers=(
@@ -64,6 +65,7 @@ compose_file="${repo_root}/compose.yaml"
 compose_backup=""
 cid=""
 client_pid=""
+stream_config=""
 
 _fixed_stream_line="    container_name: \${USER_NAME}-${IMAGE_NAME}-stream"
 if [ -n "${_suffix}" ] && [ -f "${compose_file}" ] \
@@ -100,11 +102,11 @@ cleanup() {
     cp "${env_backup}" "${repo_root}/.env.generated" 2>/dev/null || true
     rm -f "${env_backup}"
   fi
+  if [[ -n "${stream_config}" ]]; then
+    rm -f "${stream_config}"
+  fi
 }
 trap cleanup EXIT INT TERM
-
-settings="$(python3 -B "${repo_root}/script/local/stream/settings.py" viewer)"
-read -r public_ip signal_port media_port _ <<< "$settings"
 
 project_has_service_containers() {
   [ -n "$(docker ps -q --filter label=com.docker.compose.service \
@@ -228,13 +230,18 @@ docker rm -f "${viewer}" "${client_browser}" "${client_viewer}" \
   >/dev/null 2>&1 || true
 rm -f "${smoke_log}" 2>/dev/null || true
 
-if [[ "${SMOKE_SKIP_PORT_PREFLIGHT:-0}" != 1 ]]; then
-  for port in "${signal_port}" "${media_port}"; do
-    if smoke_port_in_use "${port}"; then
-      fail "port ${port} already in use by $(smoke_port_holders "${port}")"
-    fi
-  done
-fi
+range_start="${SMOKE_PORT_RANGE_START:-$(( 16000 + RANDOM % 14000 ))}"
+range_end="${SMOKE_PORT_RANGE_END:-31999}"
+port_error="no free port in ${range_start}-${range_end} for the stream signal, media and serve ports"
+signal_port="$(free_port "${range_start}" "${range_end}")" || fail "${port_error}"
+media_port="$(free_port "$(( signal_port + 1 ))" "${range_end}")" || fail "${port_error}"
+serve_port="$(free_port "$(( media_port + 1 ))" "${range_end}")" || fail "${port_error}"
+
+stream_config="$(mktemp .stream-smoke.XXXXXXXX.toml)"
+write_stream_override "${stream_config}" "${signal_port}" "${media_port}" "${serve_port}"
+export ISAAC_CONFIG="${stream_config}"
+settings="$(python3 -B "${repo_root}/script/local/stream/settings.py" viewer)"
+read -r public_ip signal_port media_port _ <<< "${settings}"
 
 if [[ -z "${SMOKE_CLIENT_CMD:-}" ]]; then
   for _img in "${viewer_image}" "${browser_image}"; do
@@ -245,15 +252,13 @@ if [[ -z "${SMOKE_CLIENT_CMD:-}" ]]; then
 fi
 
 echo "[smoke] bring up stream stage (idle container + viewer)"
-( cd "${repo_root}" && ./script/run.sh -t stream -d )
+./script/run.sh -t stream -d
 
 cid="$(compose_smoke ps -q stream 2>/dev/null | head -1)"
 
 echo "[smoke] launch Isaac (detached) in ${cid:-<unresolved>}"
 launch_s=${SECONDS}
-config_env=()
-if [[ -v ISAAC_CONFIG ]]; then config_env=(-e ISAAC_CONFIG); fi
-docker exec -d "${config_env[@]}" "${cid}" \
+docker exec -d -e ISAAC_CONFIG "${cid}" \
   sh -c 'exec /usr/local/bin/runheadless-host-config.sh > /isaac-sim/kit/logs/stream-smoke.log 2>&1'
 
 

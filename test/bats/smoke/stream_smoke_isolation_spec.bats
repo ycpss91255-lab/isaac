@@ -38,11 +38,14 @@ STUB
   export RUN_ARGS_FILE="${FAKE}/run-args.txt"
   export RUN_ENV_FILE="${FAKE}/run-env.txt"
   export RUN_PROJ_FILE="${FAKE}/run-proj.txt"
+  export RUN_CFG_FILE="${FAKE}/run-config.txt"
   cat > "${FAKE}/script/run.sh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >> "${RUN_ARGS_FILE:?}"
 grep 'container_name:' compose.yaml >> "${RUN_ENV_FILE}" 2>/dev/null || true
 grep '^PROJECT_NAME=' .env.generated >> "${RUN_PROJ_FILE:?}"
+printf 'ISAAC_CONFIG=%s\n' "${ISAAC_CONFIG-unset}" >> "${RUN_CFG_FILE:?}"
+if [ -n "${ISAAC_CONFIG:-}" ]; then cat "${ISAAC_CONFIG}" >> "${RUN_CFG_FILE}"; fi
 exit 0
 STUB
   chmod +x "${FAKE}/script/run.sh"
@@ -108,8 +111,8 @@ STUB
   chmod +x "${FAKE}/bin/docker"
   export PATH="${FAKE}/bin:${PATH}"
   unset SMOKE_REAP_PROJECT_PREFIX SMOKE_CLIENT_CMD STUB_ALIVE STUB_RESTARTS STUB_KIT_LOG \
-    STUB_PROJECTS STUB_NAMES STUB_RUNNING_PROJECTS STUB_RUNNING_NAMES SMOKE_SKIP_PORT_PREFLIGHT \
-    STUB_BUSY_PORT STUB_PORT_MAPPINGS ISAAC_CONFIG
+    STUB_PROJECTS STUB_NAMES STUB_RUNNING_PROJECTS STUB_RUNNING_NAMES \
+    STUB_BUSY_PORT STUB_BUSY_PORTS STUB_PORT_MAPPINGS ISAAC_CONFIG SMOKE_PORT_RANGE_START SMOKE_PORT_RANGE_END
 }
 
 write_kit110_log() {
@@ -128,17 +131,69 @@ teardown() {
   rm -rf "${FAKE}"
 }
 
-@test "stream_smoke: passes the selected config to Kit and checks its signal and media ports" {
+@test "stream_smoke: writes an override with free signal, media and serve ports and hands it to run.sh and Kit" {
+  export SMOKE_PORT_RANGE_START=20000
+  run "${FAKE}/script/ci/stream_smoke.sh"
+
+  grep -qxF 'signal_port = 20000' "${RUN_CFG_FILE}"
+  grep -qxF 'media_port = 20001' "${RUN_CFG_FILE}"
+  grep -qxF 'serve_port = 20002' "${RUN_CFG_FILE}"
+  grep -qxF 'public_ip = "localhost"' "${RUN_CFG_FILE}"
+  grep -qE '^ISAAC_CONFIG=[^ ]+\.toml$' "${RUN_CFG_FILE}"
+  grep -qF 'exec -d -e ISAAC_CONFIG ' "${DOCKER_ARGS_FILE}"
+}
+
+@test "stream_smoke: skips busy host ports when choosing, probing TCP and UDP in the host network namespace" {
+  export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
+  export SMOKE_PORT_RANGE_START=20000 STUB_BUSY_PORTS="20001 20003"
+  run "${FAKE}/script/ci/stream_smoke.sh"
+
+  grep -qxF 'signal_port = 20000' "${RUN_CFG_FILE}"
+  grep -qxF 'media_port = 20002' "${RUN_CFG_FILE}"
+  grep -qxF 'serve_port = 20004' "${RUN_CFG_FILE}"
+  grep -qxF 20001 "${FAKE}/probed"
+  grep -qxF 20003 "${FAKE}/probed"
+}
+
+@test "stream_smoke: ignores the configured ports, so a busy default viewer port cannot fail the run" {
+  printf '[stream]\npublic_ip="localhost"\nsignal_port=49291\nmedia_port=47291\nserve_port=5173\n' > "${FAKE}/config/config.local.toml"
+  export SMOKE_PORT_RANGE_START=20000 STUB_BUSY_PORT=5173
+  run "${FAKE}/script/ci/stream_smoke.sh"
+
+  [ -f "${RUN_ARGS_FILE}" ]
+  grep -qxF 'serve_port = 20002' "${RUN_CFG_FILE}"
+  run grep -E '5173|49291|47291' "${RUN_CFG_FILE}"
+  [ "${status}" -ne 0 ]
+}
+
+@test "stream_smoke: attaches the client to the chosen signal port" {
+  export SMOKE_PORT_RANGE_START=20000
   write_kit110_log "${FAKE}/kit.log"
   export STUB_KIT_LOG="${FAKE}/kit.log" STUB_ALIVE=1 SMOKE_CLIENT_CMD=true SMOKE_DWELL=1
-  export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
-  export ISAAC_CONFIG=lab.toml
-  printf '[stream]\npublic_ip="localhost"\nsignal_port=49291\nmedia_port=47291\n' > "${FAKE}/lab.toml"
   run "${FAKE}/script/ci/stream_smoke.sh"
+
   [ "${status}" -eq 0 ]
-  grep -qF 'exec -d -e ISAAC_CONFIG cid0' "${DOCKER_ARGS_FILE}"
-  grep -qxF 49291 "${FAKE}/probed"
-  grep -qxF 47291 "${FAKE}/probed"
+  [[ "${output}" == *"[smoke] attach client to signaling port 20000"* ]]
+}
+
+@test "stream_smoke: fails before bring-up when no free port range is left" {
+  export SMOKE_PORT_RANGE_START=31999
+  run "${FAKE}/script/ci/stream_smoke.sh"
+
+  [ "${status}" -ne 0 ]
+  [ ! -e "${RUN_ARGS_FILE}" ]
+  [[ "${output}" == *"[smoke] FAIL: no free"* ]]
+}
+
+@test "stream_smoke: removes the override file on exit and leaves the caller's ISAAC_CONFIG unused" {
+  printf '[stream]\nserve_port=5173\n' > "${FAKE}/lab.toml"
+  export SMOKE_PORT_RANGE_START=20000 ISAAC_CONFIG=lab.toml
+  run "${FAKE}/script/ci/stream_smoke.sh"
+
+  run bash -c 'ls "$1"/.stream-smoke.*.toml' _ "${FAKE}"
+  [ "${status}" -ne 0 ]
+  [ -f "${FAKE}/lab.toml" ]
+  grep -qxF 'serve_port = 20002' "${RUN_CFG_FILE}"
 }
 
 @test "stream_smoke: brings the stack up under a distinct PROJECT_NAME, no --instance (owv#55)" {
@@ -284,40 +339,6 @@ YAML
   [[ "${output}" != *"[smoke] PASS"* ]]
 }
 
-@test "stream_smoke: a busy signal port stops bring-up and names the holder (isaac#497)" {
-  echo 'signal_port=49291' >> "${FAKE}/config/config.local.toml"
-  export STUB_BUSY_PORT=49291
-  export STUB_PORT_MAPPINGS='other-stream 0.0.0.0:49291->49100/tcp'
-  run "${FAKE}/script/ci/stream_smoke.sh"
-
-  [ "${status}" -ne 0 ]
-  [ ! -e "${RUN_ARGS_FILE}" ]
-  grep -Eq '^\[smoke\] FAIL: port 49291 already in use by .*other-stream' <<< "${output}"
-}
-
-@test "stream_smoke: a busy media port stops bring-up with an unknown holder (isaac#497)" {
-  echo 'media_port=47291' >> "${FAKE}/config/config.local.toml"
-  export STUB_BUSY_PORT=47291
-  run "${FAKE}/script/ci/stream_smoke.sh"
-
-  [ "${status}" -ne 0 ]
-  [ ! -e "${RUN_ARGS_FILE}" ]
-  [[ "${output}" == *"[smoke] FAIL: port 47291 already in use by unknown"* ]]
-  [ "$(grep -c '^\[smoke\] load: ' <<< "${output}")" -ge 2 ]
-}
-
-@test "stream_smoke: a media port busy in the host network namespace stops bring-up (isaac#497)" {
-  export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
-  local held_port=47998
-  export STUB_BUSY_PORTS="${held_port}"
-  run "${FAKE}/script/ci/stream_smoke.sh"
-
-  [[ "${status}" -ne 0 ]]
-  [[ "${output}" == *"[smoke] FAIL: port ${held_port} already in use"* ]]
-  [[ ! -e "${RUN_ARGS_FILE}" ]]
-  grep -qxF "${held_port}" "${FAKE}/probed"
-}
-
 @test "stream_smoke: free_port skips a busy host port and checks the selected viewer port again" {
   export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
   local held_port=5180 serve
@@ -332,16 +353,6 @@ YAML
   [[ "${serve}" -gt "${held_port}" && "${serve}" -le 5299 ]]
   [[ "$(grep -cxF "${serve}" "${FAKE}/probed")" -eq 2 ]]
   grep -qF "http://127.0.0.1:${serve}/" "${DOCKER_ARGS_FILE}"
-}
-
-@test "stream_smoke: skipping preflight reaches bring-up with a busy signal port (isaac#497)" {
-  echo 'signal_port=49291' >> "${FAKE}/config/config.local.toml"
-  export STUB_BUSY_PORT=49291 SMOKE_SKIP_PORT_PREFLIGHT=1
-  export STUB_PORT_MAPPINGS='other-stream 0.0.0.0:49291->49100/tcp'
-  run "${FAKE}/script/ci/stream_smoke.sh"
-
-  grep -qx -- 'stream' "${RUN_ARGS_FILE}"
-  [[ "${output}" == *"is no longer running"* ]]
 }
 
 @test "stream_smoke: reports load at startup and elapsed time and load at readiness (isaac#497)" {
@@ -362,8 +373,8 @@ YAML
 
 @test "stream_smoke: ready timeout reports load, marker progress and port holders (isaac#497)" {
   printf '%s\n' 'Started primary stream server' > "${FAKE}/kit.log"
-  export STUB_KIT_LOG="${FAKE}/kit.log" STUB_ALIVE=1 SMOKE_SKIP_PORT_PREFLIGHT=1
-  export STUB_PORT_MAPPINGS=$'signal-owner 0.0.0.0:49100->49100/tcp\nmedia-owner 0.0.0.0:47998->47998/udp'
+  export STUB_KIT_LOG="${FAKE}/kit.log" STUB_ALIVE=1 SMOKE_PORT_RANGE_START=20000
+  export STUB_PORT_MAPPINGS=$'signal-owner 0.0.0.0:20000->20000/tcp\nmedia-owner 0.0.0.0:20001->20001/udp'
   run "${FAKE}/script/ci/stream_smoke.sh"
 
   [ "${status}" -ne 0 ]
@@ -374,8 +385,8 @@ YAML
   grep -v '^\[smoke\] load:' <<< "${failure}" | grep -w load
   [[ "${failure}" == *"Started primary stream server"* ]]
   [[ "${failure}" == *"App is loaded."* ]]
-  [[ "${failure}" == *49100* && "${failure}" == *signal-owner* ]]
-  [[ "${failure}" == *47998* && "${failure}" == *media-owner* ]]
+  [[ "${failure}" == *20000* && "${failure}" == *signal-owner* ]]
+  [[ "${failure}" == *20001* && "${failure}" == *media-owner* ]]
 }
 
 @test "stream_smoke: client viewer and browser carry the smoke project label so the job reap filter selects them (isaac#812)" {
