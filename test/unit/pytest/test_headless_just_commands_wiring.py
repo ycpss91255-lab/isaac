@@ -116,7 +116,7 @@ def test_nova_carter_scene_plays_the_command_extracted_from_the_readme():
     assert command.split()[3] not in source
     after = source[extract.end():]
     split = 'read -r -a readme_remote_command <<<"$readme_remote_scene"'
-    run = ('python3 "$root/script/ci/headless_readme_acceptance.py" "$artifacts/nova-carter.log" '
+    run = ('python3 "$root/script/ci/headless_readme_acceptance.py" --values "$artifacts/nova-carter.log" '
            '"${readme_remote_command[3]}" -- "${readme_remote_command[@]}"')
     check = ('grep -F "usd=${readme_remote_command[3]} " "$artifacts/nova-carter.log"'
              " | grep -F 'playing=True'")
@@ -477,3 +477,10 @@ def test_command_list_is_documented_verbatim():
     )
     assert section, "Document the acceptance commands in doc/test/TEST.md"
     assert commands == _commands(section[0])
+
+
+def test_diagnostic_greps_run_under_an_english_locale():
+    source = _script()
+    export = re.search(r"(?m)^export LANG=C\.UTF-8 LC_ALL=C\.UTF-8$", source)
+    assert export, "Pin the locale before any diagnostic grep"
+    assert export.start() < source.index("Service 'headless'")

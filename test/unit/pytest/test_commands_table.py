@@ -468,12 +468,12 @@ def test_rows_without_gpu_evidence_render_as_pending_not_as_run(repo):
     assert "gpu.yaml" in jobs
 
 
-def test_nova_and_env_11_rows_are_pending_until_gpu_ci_runs_them():
+def test_nova_and_env_11_rows_are_marked_run_after_gpu_ci_ran_them():
     rows = {row["cmd"]: row for row in commands()}
-    pending = [row for cmd, row in rows.items()
-               if "nova_carter.usd" in cmd or "environment.env_11" in cmd]
-    assert len(pending) == 2
-    for row in pending:
-        assert row["unverified"] == ["#834"]
+    ran = [row for cmd, row in rows.items()
+           if "nova_carter.usd" in cmd or "environment.env_11" in cmd]
+    assert len(ran) == 2
+    for row in ran:
+        assert not row.get("unverified")
     table = (ROOT / TABLE).read_text()
-    assert table.count("已接線，待 GPU CI 驗證（#834）") == 2
+    assert "待 GPU CI 驗證（#834）" not in table
