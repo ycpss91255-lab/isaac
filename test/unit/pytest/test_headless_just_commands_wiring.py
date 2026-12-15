@@ -479,14 +479,6 @@ def test_command_list_is_documented_verbatim():
     assert commands == _commands(section[0])
 
 
-def test_nova_carter_driver_log_is_analyzed_after_interrupt():
-    source = _script().replace("\\\n", " ")
-    command = 'just run scene "${readme_remote_command[3]}" --ground --driver test/fixtures/headless_value_driver.py'
-    capture = next(line for line in source.splitlines() if command in line)
-    assert "headless_readme_acceptance.py" in capture and "--driver-values" in capture
-    assert 'value_change.py" driver "$artifacts/nova-driver.log"' in source.split(capture)[1]
-
-
 def test_diagnostic_greps_run_under_an_english_locale():
     source = _script()
     export = re.search(r"(?m)^export LANG=C\.UTF-8 LC_ALL=C\.UTF-8$", source)

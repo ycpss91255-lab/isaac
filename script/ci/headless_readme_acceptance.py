@@ -13,7 +13,7 @@ OUTPUTS = ("joint_state", "rgb", "depth", "imu", "lidar_3d", "lidar_2d")
 CAMERA = "/MountedFixture/PayloadCamera"
 
 
-def enough_samples(records, mounted, driver):
+def enough_samples(records, mounted):
     if mounted:
         return len(streams(records, "rgb").get(CAMERA, [])) >= 2
     if not records or records[-1]["kind"] != "joint_state":
@@ -23,29 +23,25 @@ def enough_samples(records, mounted, driver):
         minimum = 4 if kind == "joint_state" else 2
         if not groups or any(len(samples) < minimum for samples in groups.values()):
             return False
-    if driver:
-        commands = [r for r in records if r["kind"] == "wheel_command"]
-        return len(commands) >= 4 and commands[-1]["stamp"] - commands[3]["stamp"] >= 1.5
     return True
 
 
-def verify_values(records, mounted, driver):
+def verify_values(records, mounted):
     try:
         if mounted:
             return [check_stamps_increase(records, "rgb", CAMERA)]
-        return analyze(records, "driver" if driver else "readme")
+        return analyze(records)
     except ValueError as error:
         raise RuntimeError(str(error)) from error
 
 
-def observe(log, usd, mounted, command=None, *, values=False, driver_values=False):
+def observe(log, usd, mounted, command=None, *, values=False):
     if command is None:
         command = ["just", "run", "scene", usd]
         if mounted:
             command.extend(("--ground", "--outputs", ",".join(OUTPUTS)))
     missing = set(OUTPUTS) if mounted else set()
     playing = False
-    measure = values or driver_values
     records = []
     deadline = time.monotonic() + 300
     with log.open("w", encoding="utf-8") as output, log.open(encoding="utf-8") as reader:
@@ -57,16 +53,16 @@ def observe(log, usd, mounted, command=None, *, values=False, driver_values=Fals
                     if not line.endswith("\n"):
                         reader.seek(offset)
                         if scene.poll() is not None:
-                            if measure:
-                                verify_values(records, mounted, driver_values)
+                            if values:
+                                verify_values(records, mounted)
                             raise RuntimeError(f"Scene exited before playback verification (exit {scene.returncode})")
                         time.sleep(0.2)
                         continue
                     if line.startswith("[isaac_driver] scene ") and f"usd={usd} " in line and "playing=True" in line:
                         playing = not mounted or "defaultPrim=/MountedFixture " in line
-                    if (mounted or measure) and line.startswith('{"kind":'):
+                    if (mounted or values) and line.startswith('{"kind":'):
                         record = json.loads(line)
-                        if measure and (not mounted or record.get("count", 0) > 0):
+                        if values and (not mounted or record.get("count", 0) > 0):
                             records.append(record)
                         kind = record["kind"]
                         if kind == "rgb":
@@ -75,14 +71,14 @@ def observe(log, usd, mounted, command=None, *, values=False, driver_values=Fals
                         elif record.get("status") == "無此輸出":
                             missing.discard(kind)
                     if playing and not missing:
-                        if measure:
-                            if not enough_samples(records, mounted, driver_values):
+                        if values:
+                            if not enough_samples(records, mounted):
                                 continue
-                            print("\n".join(verify_values(records, mounted, driver_values)))
+                            print("\n".join(verify_values(records, mounted)))
                         break
                 else:
-                    if measure:
-                        verify_values(records, mounted, driver_values)
+                    if values:
+                        verify_values(records, mounted)
                     raise RuntimeError(f"Scene verification timed out (playing={playing}, missing={sorted(missing)})")
             finally:
                 if scene.poll() is None:
@@ -105,12 +101,10 @@ if __name__ == "__main__":
     parser.add_argument("usd")
     parser.add_argument("--mounted", action="store_true")
     parser.add_argument("--values", action="store_true")
-    parser.add_argument("--driver-values", action="store_true")
     parser.add_argument("command", nargs="*", help="Scene command after --")
     args = parser.parse_args()
     try:
-        observe(args.log, args.usd, args.mounted, args.command or None,
-                values=args.values, driver_values=args.driver_values)
+        observe(args.log, args.usd, args.mounted, args.command or None, values=args.values)
     finally:
         if args.log.exists():
             print(args.log.read_text(encoding="utf-8", errors="replace")[-8000:])

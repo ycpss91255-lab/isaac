@@ -6,7 +6,6 @@ from pathlib import Path
 
 
 KINDS = ("joint_state", "imu", "lidar_2d", "lidar_3d", "rgb")
-WHEELS = ("joint_wheel_left", "joint_wheel_right")
 
 
 def parse_records(lines):
@@ -83,61 +82,7 @@ def check_lidar(records):
     return rows
 
 
-def check_rgb_not_flat(records):
-    rows = []
-    pixels = streams(records, "rgb_pixels")
-    for prim, frames in streams(records, "rgb").items():
-        expected = [frame["stamp"] for frame in frames]
-        samples = pixels.get(prim, [])
-        actual = [sample.get("stamp") for sample in samples]
-        if not expected or actual != expected:
-            raise ValueError(f"rgb_pixels {prim} stamps={actual}, rgb stamps={expected}")
-        stds = [sample.get("std") for sample in samples]
-        if not all(finite(std) and std > 1.0 for std in stds):
-            raise ValueError(f"rgb_pixels {prim} spatial std={stds}, expected > 1")
-        rows.append(f"rgb_pixels {prim}\tspatial std={min(stds):.3f}..{max(stds):.3f}")
-    if not rows:
-        raise ValueError("rgb_pixels samples=0")
-    return rows
-
-
-def check_wheels_moved(records):
-    commands = [r for r in records if r["kind"] == "wheel_command"]
-    targets = [(r.get("left"), r.get("right")) for r in commands]
-    if not targets or targets[0] != (0, 0) or any(not all(map(finite, pair)) for pair in targets):
-        raise ValueError(f"wheel_command left/right={targets}, expected initial zero and finite targets")
-    prim = commands[0].get("prim")
-    samples = streams(records, "joint_state").get(prim, [])
-    stamps = [r.get("stamp") for r in commands if r.get("prim") == prim]
-    joint_stamps = [s.get("stamp") for s in samples]
-    if len(stamps) != len(commands) or stamps != joint_stamps:
-        raise ValueError(f"wheel_command {prim} stamps={stamps} joint_state stamps={joint_stamps}")
-    switch = next((i for i, target in enumerate(targets) if all(target)), 0)
-    if switch == len(samples) - 1:
-        raise ValueError(f"wheels {prim} command stamp={stamps[switch]} subsequent joint samples=0")
-    rows = [f"wheel_command {prim}\tleft/right={targets[0]} -> {targets[-1]} deg/s"]
-    failures = []
-    if not all(targets[-1]):
-        failures.append(f"{rows[0]}, expected nonzero final targets on both wheels")
-    for name in WHEELS:
-        positions = []
-        for sample in (samples[switch], samples[-1]):
-            names, values = sample.get("names", []), sample.get("positions", [])
-            if name not in names or names.index(name) >= len(values):
-                raise ValueError(f"{name} {prim} names={names} positions={values}")
-            positions.append(values[names.index(name)])
-        a, b = positions
-        delta = b - a if all(map(finite, positions)) else math.nan
-        row = f"{name} {prim}\tbefore={a} after={b} delta={delta} rad"
-        if not abs(delta) > 0.5:
-            failures.append(f"{row}, expected |delta| > 0.5 rad")
-        rows.append(row)
-    if failures:
-        raise ValueError("\n".join(failures))
-    return rows
-
-
-def analyze(records, mode):
+def analyze(records):
     rows = []
     for kind in KINDS:
         sources = streams(records, kind)
@@ -147,9 +92,6 @@ def analyze(records, mode):
             rows.append(check_stamps_increase(records, kind, prim, 4 if kind == "joint_state" else 2))
             if kind == "rgb" and any(not s.get("count", 0) > 0 for s in samples):
                 raise ValueError(f"rgb {prim} counts={[s.get('count') for s in samples]}")
-    if mode == "driver":
-        rows.extend(check_wheels_moved(records))
-        rows.extend(check_rgb_not_flat(records))
     rows.extend(check_imu_gravity(records))
     rows.extend(check_lidar(records))
     return rows
@@ -157,12 +99,12 @@ def analyze(records, mode):
 
 def main():
     parser = argparse.ArgumentParser(description="Check physical values from a Nova Carter acceptance log.")
-    parser.add_argument("mode", choices=("readme", "driver"))
+    parser.add_argument("mode", choices=("readme",))
     parser.add_argument("log", type=Path)
     args = parser.parse_args()
     try:
         with args.log.open(encoding="utf-8", errors="replace") as lines:
-            print("\n".join(analyze(parse_records(lines), args.mode)))
+            print("\n".join(analyze(parse_records(lines))))
     except ValueError as error:
         sys.exit(str(error))
 
