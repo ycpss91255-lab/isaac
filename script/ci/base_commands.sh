@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Exercise the vendored commands against Isaac's justfiles and configuration.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -108,8 +107,6 @@ cp setup.toml "$scratch/before-tui"
 python3 "$root/script/ci/tui_drive.py" just docker setup-tui
 cmp "$scratch/before-tui" setup.toml
 
-# Confirmed deploy builds and exports the registry-backed Isaac image. Its
-# default target is runtime, a stage the Isaac Dockerfile does not provide.
 expect_failure 1 'pass -y' just docker setup deploy
 
 just docker setup apply
@@ -133,13 +130,12 @@ if grep -E '^[[:space:]]*env_10[[:space:]]*=' setup.toml; then exit 1; fi
 [[ ! -e setup.local.toml ]]
 
 cp setup.toml "$scratch/repo-override"
-just docker setup set --local environment.env_10 CI_SCOPE=local
-grep -Fx 'env_10 = "CI_SCOPE=local"' setup.local.toml
-just docker setup add --local volumes.mount /local-a:/local-b:ro
-check_mount setup.local.toml /local-a /local-b
-just docker setup remove --local environment.env_10
-if grep -E '^[[:space:]]*env_10[[:space:]]*=' setup.local.toml; then exit 1; fi
-check_mount setup.local.toml /local-a /local-b
+just docker setup set --local environment.env_11 CI_SCOPE=local
+grep -Fx 'env_11 = "CI_SCOPE=local"' setup.local.toml
+just docker setup add --local environment.env CI_EXTRA=local
+just docker setup remove --local environment.env_11
+if grep -E '^[[:space:]]*env_11[[:space:]]*=' setup.local.toml; then exit 1; fi
+grep -Ex 'env_[0-9]+ = "CI_EXTRA=local"' setup.local.toml
 cmp "$scratch/repo-override" setup.toml
 
 expect_failure 1 'pass --yes' just docker setup reset
@@ -152,8 +148,6 @@ just docker setup show image.rule_1 | grep -Fx 'prefix:docker_'
 expect_failure 2 'No prune target selected' just docker prune
 just docker prune --networks --dry-run | grep -Fx '[dry-run] docker network prune -f --filter until=10m'
 
-# Network prune acts on the whole daemon. Only ephemeral GitHub-hosted VMs
-# may run it. The label restricts fixture cleanup, not the prune itself.
 if [[ "${GITHUB_ACTIONS:-}" != true || "${RUNNER_ENVIRONMENT:-}" != github-hosted ]]; then
   echo 'SKIP real prune: not an ephemeral hosted runner'
   exit 0

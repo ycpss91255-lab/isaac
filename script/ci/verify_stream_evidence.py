@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Verify a stream visual E2E artifact before publishing a release."""
-
 import argparse
 import importlib.util
 import json
@@ -83,7 +81,6 @@ def _unfilter(raw, width, height, channels):
 
 
 def decode_png(data):
-    """Decode an 8-bit, non-interlaced grayscale, RGB or RGBA PNG for pixel_stats."""
     chunks = _chunks(data)
     kind, header = next(chunks)
     if kind != b"IHDR" or len(header) != 13:
@@ -151,11 +148,6 @@ def _last_passing_rtc(result):
 
 
 def verify(directory, sha, run_id, run_attempt=None):
-    """run_attempt=None accepts any attempt the artifact itself attests.
-
-    A release-only "Re-run failed jobs" keeps the GPU job's attempt-1 artifact
-    while the release job runs as attempt 2, so the full lane cannot pin it.
-    """
     directory = Path(directory)
     problems = []
     try:
@@ -188,7 +180,9 @@ def verify(directory, sha, run_id, run_attempt=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Verify a stream visual E2E artifact before publishing a release.",
+    )
     parser.add_argument("directory", type=Path)
     parser.add_argument("--sha", required=True)
     parser.add_argument("--run-id", required=True)

@@ -1,7 +1,6 @@
 # upstream-watch：追蹤官方 issue 後續
 
 本機制定期檢查「本地 issue 對應的 NVIDIA 官方 issue」，有變化時在本地 issue 留一則 zh-TW 摘要。
-適用 isaac_physics_test 與 isaac 兩個 repo（皆為公開 repo），兩邊使用同一份腳本與 workflow；isaac 依本 repo 的命名與路徑慣例調整。
 
 - 腳本：`script/ci/upstream_watch.py`（Python 3.12 標準函式庫 + `gh`）
 - 排程：`.github/workflows/bot-upstream-watch.yaml`（每天 UTC 00:00，即台灣 08:00，另可手動觸發）
@@ -21,7 +20,7 @@
 ## 負責 repo 規則
 
 每個官方 issue 只由一個 repo 的本地 issue 負責追蹤（只有該 issue 寫 `Upstream:` 行並加標籤）。
-另一個 repo 若相關，只在內文互相連結，不寫 `Upstream:` 行，避免重複通知。
+其他 repo 若相關，只在內文互相連結，不寫 `Upstream:` 行，避免重複通知。
 
 ## 偵測與輸出
 

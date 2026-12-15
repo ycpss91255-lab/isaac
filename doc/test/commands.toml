@@ -115,17 +115,10 @@ triggers = "script/hooks/pre/stop.sh、script/hooks/post/stop.sh 清理對應的
 base_ci = "base acceptance.sh (self-test)"
 
 [[command]]
-cmd = "just docker setup add --local volumes.mount \"/path/to/models:/models:ro\""
-provider = "base"
-triggers = "在 setup.local.toml 加入本機模型的唯讀掛載"
-base_ci = "base#3014"
-ci_needle = "just docker setup add --local volumes.mount \"$fixture:/models:ro\""
-
-[[command]]
-cmd = "just docker setup set --local environment.env_10 \"MODEL_PATH=/models\""
-provider = "base"
-triggers = "在 setup.local.toml 設定容器內的模型目錄"
-base_ci = "base#3014"
+cmd = "cp setup.isaac_sample.toml setup.local.toml"
+provider = "isaac"
+triggers = "從範例建立本機設定檔，保留儲存庫掛載並加入模型目錄"
+ci_needle = 'bash script/ci/readme_mount_models.sh "$fixture"'
 
 [[command]]
 cmd = "just docker setup set --local environment.env_11 \"OMNICLIENT_HUB_MODE=disabled\""
@@ -281,7 +274,7 @@ base_ci = "base#3014"
 [[command]]
 cmd = "just docker setup add <section>.<list> <value>"
 provider = "base"
-triggers = "在 isaac 的專案與本機設定檔新增唯讀掛載並核對來源與目標"
+triggers = "在專案設定檔新增唯讀掛載，在本機設定檔追加環境變數"
 ci_needle = "just docker setup add volumes.mount /a:/b:ro"
 base_ci = "base#3014"
 

@@ -36,7 +36,6 @@ just docker build -t stream
 
 open_viewer() {
   local mode=${2:-$1} log="$out/$1.log" status
-  # Give the foreground README command a terminal even on a non-interactive runner.
   script -qefc 'just run stream' /dev/null > "$log" 2>&1 &
   session=$!
   url=$(python3 script/ci/stream_readme_acceptance.py "$log" "$session" "$mode")
@@ -54,7 +53,7 @@ stop_session() {
   just docker stop
   remaining=$(docker ps -aq --filter "label=$label")
   [[ -z "$remaining" ]] || { echo "Containers left after stop: $remaining" >&2; return 1; }
-  wait "$session" || true  # Removing the stream container can interrupt the attached command.
+  wait "$session" || true
   session=
 }
 

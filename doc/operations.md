@@ -90,8 +90,6 @@ Every checkout of this repo on a host used to resolve the same image tag (`<hub>
 - One image stays shared: every build also builds the lint/bats tool image `test-tools:<base version>`, named by the pinned base version only. Every checkout and every repo on the host that pins the same base version writes the same tag, so do not delete it while another checkout may be building. `just docker build --clean-tools` removes it for all of them. It comes from base's `build.sh` and is tracked upstream on [base#1551](https://github.com/ycpss91255-lab/base/issues/1551).
 - Containers started before isolating stay in the shared project. List them with `docker compose -p <hub>-isaac ps -a` and stop yours by name. `ISAAC_ALLOW_SHARED_IDENTITY=1 just docker stop` stops the whole shared project, other checkouts' containers included.
 
-To preview worktree cleanup, use `scripts/worktree-prune.sh <workspace> --dry-run` from [software_factory’s worktree-tools](https://github.com/ycpss91255-lab/software_factory/tree/agent/worktree-tools). The [handoff issue](https://github.com/ycpss91255-lab/software_factory/issues/618) tracks the former `just cleanup-merged` recipe and merge train.
-
 ## Running multiple instances
 
 Run one instance per checkout, using separate checkouts configured with `just setup slug` for parallel runs ([ADR-0019](adr/0019-remove-same-repo-multi-instance.md)).
@@ -102,12 +100,10 @@ Run one instance per checkout, using separate checkouts configured with `just se
 
 ## Model mounts and scene YAML
 
-[Archived example scene](https://github.com/ycpss91255-lab/isaac_physics_test/issues/36) and [model directory map](https://github.com/ycpss91255-lab/sim_asset/issues/148).
-
-Mount a directory of USD models, such as [sim_asset](https://github.com/ycpss91255-lab/sim_asset) or the output of `asset_converter`. Scene YAML resolves relative model paths under the container directories in `MODEL_PATH`, searching from left to right.
+Mount a directory of USD models. Scene YAML resolves relative model paths under the container directories in `MODEL_PATH`, searching from left to right.
 Keep the scene YAML in your project. Set `robot.model` to the path of the robot USD relative to a directory in `MODEL_PATH`.
 
-If your scene YAML sets `environment.ground_plane: true`, set `environment.ground_overrides.usd_path` to the ground USD as well. For example, convert the `sim_asset` model `env/room/ground` and use the exported USD path. Omitting the path raises a `ValueError`. Remove the old `ground_overrides.size` setting and define the dimensions in the asset.
+If your scene YAML sets `environment.ground_plane: true`, set `environment.ground_overrides.usd_path` to the ground USD as well. Omitting the path raises a `ValueError`. Remove the old `ground_overrides.size` setting and define the dimensions in the asset.
 
 To validate a USD asset, use Isaac Sim’s [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html) tool.
 
@@ -161,7 +157,7 @@ Example commands in the driver section run inside the development container.
 
 For a custom `IsaacDriver`, set `USD` to the stage path inside the container and call `run()`. Override `setup(stage)` to initialize after playback starts, `main()` to run a custom update loop, and `shutdown()` to release resources when that loop returns.
 
-The base `IsaacDriver` enables only `isaacsim.core.nodes` at boot. To use ROS 2 with this driver, set `ISAAC_IO_PLUGIN` to the external plugin’s `module:function` and pass any Kit extensions it requires through `ISAAC_KIT_EXTRA_ARGS`. Define sensors in sim_asset TOML. asset_converter writes them into the robot or object USD that the scene loads.
+The base `IsaacDriver` enables only `isaacsim.core.nodes` at boot. To use ROS 2 with this driver, set `ISAAC_IO_PLUGIN` to the external plugin’s `module:function` and pass any Kit extensions it requires through `ISAAC_KIT_EXTRA_ARGS`. Define sensors in the robot or object USD loaded by the scene.
 
 When a driver builds a scene from YAML with `build_scene`, use `variant` under `robot` or an `objects` entry to map USD variant set names to selections. For the Robotiq 2F-85 gripper, `variant: {Physics: Physx_Loop}` selects `Physx_Loop` when the asset is referenced. If the asset does not define the set or selection, `build_scene` raises `ValueError` with the prim path, YAML key and available choices.
 
@@ -225,8 +221,6 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 # per app.update():
 out.step()
 ```
-
-For the per-step cost benchmark and its run instructions, see the [OutputHub benchmark handoff](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37).
 
 ## Cache layout
 

@@ -5,7 +5,6 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 root="$PWD"
 project="isaac-readme-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 artifacts="$root/artifacts/headless-readme-acceptance"
-# Docker resolves bind mounts on the host, which shares the runner workspace.
 scratch=$(mktemp -d "$root/.readme-acceptance.XXXXXXXX")
 bundle="$scratch/isaac"
 started=false
@@ -57,15 +56,45 @@ stop_checkout() {
 stop_checkout
 
 fixture="$bundle/test/fixtures/readme-models"
-just docker setup add --local volumes.mount "$fixture:/models:ro"
-just docker setup set --local environment.env_10 "MODEL_PATH=/models"
+bash script/ci/readme_mount_models.sh "$fixture"
 just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"
 just docker setup apply
-docker compose --env-file .env.generated --profile headless config --format json |
-  jq -e '.services.headless.environment | to_entries | any(.key=="OMNICLIENT_HUB_MODE" and .value=="disabled")'
-docker compose --env-file .env.generated --profile headless config --format json |
-  jq -e --arg source "$fixture" '.services.headless.volumes | any(.source == $source and .target == "/models" and .read_only == true)'
+compose="$scratch/compose.json"
+docker compose --env-file .env.generated --profile headless config --format json > "$compose"
+jq -e '.services.headless.environment.OMNICLIENT_HUB_MODE == "disabled"' "$compose"
+
+user_name=$(id -un)
+model_target="/home/$user_name/models"
+ws_path=$(sed -n 's/^WS_PATH=//p' .env.generated)
+[[ -n "$ws_path" ]]
+python3 - "$compose" "$ws_path" "$user_name" "$fixture" "$model_target" <<'PY'
+import json
+import sys
+from pathlib import Path
+from string import Template
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
+
+compose, workspace, user, fixture, model_target = sys.argv[1:]
+variables = {"WS_PATH": workspace, "USER_NAME": user}
+binds = {
+    (volume["source"], volume["target"]): volume
+    for volume in json.loads(Path(compose).read_text())["services"]["headless"]["volumes"]
+    if volume["type"] == "bind"
+}
+for volume in tomllib.loads(Path("setup.toml").read_text())["volumes"]:
+    pair = tuple(Template(volume[key]).substitute(variables) for key in ("source", "target"))
+    if pair not in binds:
+        sys.exit(f"Missing headless bind mount: {pair}")
+if binds.get((fixture, model_target), {}).get("read_only") is not True:
+    sys.exit(f"Missing read-only headless model mount: {fixture} -> {model_target}")
+PY
+
 started=true
 just docker run -t headless -d
-python3 script/ci/headless_readme_acceptance.py "$artifacts/mounted.log" "/models/sample rig.usda" --mounted
+mounted_usd="$model_target/sample rig.usda"
+python3 script/ci/headless_readme_acceptance.py "$artifacts/mounted.log" "$mounted_usd" --mounted
 stop_checkout

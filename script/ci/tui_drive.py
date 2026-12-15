@@ -1,5 +1,3 @@
-"""Cancel the setup editor after its main menu appears on a controlling terminal."""
-
 import argparse
 import errno
 import fcntl
@@ -15,7 +13,6 @@ import time
 
 
 def claim_terminal():
-    """Give the new session a controlling terminal so dialog can open /dev/tty."""
     fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
 
@@ -42,7 +39,6 @@ def drive(command, timeout):
                 if now >= deadline:
                     raise TimeoutError
                 if retry_at is not None and now >= retry_at:
-                    # Some backends wait for a second key after an isolated ESC.
                     os.write(master, b"\x1b")
                     retry_at = None
                 wake_at = deadline if retry_at is None else min(retry_at, deadline)
@@ -53,7 +49,7 @@ def drive(command, timeout):
                 except OSError as error:
                     if error.errno != errno.EIO:
                         raise
-                    break  # Linux reports EIO when the last slave closes.
+                    break
                 if not chunk:
                     break
                 output = (output + chunk)[-8192:]
@@ -76,7 +72,9 @@ def drive(command, timeout):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Cancel the setup editor after its main menu appears on a controlling terminal.",
+    )
     parser.add_argument("--timeout", type=float, default=60)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()

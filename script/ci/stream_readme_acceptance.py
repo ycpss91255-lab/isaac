@@ -1,5 +1,3 @@
-"""Wait for the README command to print the viewer's actual address."""
-
 import errno
 import os
 import socket
@@ -38,7 +36,6 @@ def viewer_url(log, pid, mode):
                 if address.scheme != "http" or not address.hostname or not address.port:
                     raise ValueError(f"Invalid viewer URL: {url}")
                 if mode == "normal" and address.port != 5173:
-                    # Another process may have taken 5173 since the pre-launch probe.
                     mode = normal_launch_mode()
                 if (address.port == 5173) != (mode == "normal"):
                     raise ValueError(f"Unexpected viewer port for {mode} launch: {url}")

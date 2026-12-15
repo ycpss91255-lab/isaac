@@ -52,7 +52,7 @@ def adapter_run():
 
 @pytest.fixture(scope="module")
 def mount_root_run(tmp_path_factory):
-    root = tmp_path_factory.mktemp("sim_asset")
+    root = tmp_path_factory.mktemp("models")
     robot_rel = "usd/robot/test/jetbot.usd"
     object_rel = "usd/prop/test/nvidia_cube.usd"
     robot_usd = fetch_test_asset("jetbot")

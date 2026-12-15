@@ -24,7 +24,6 @@ Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](http
 - [Example: official NVIDIA robot](#example-official-nvidia-robot)
 - [Import a model and read its outputs](#import-a-model-and-read-its-outputs)
 - [ROS 2](#ros-2)
-- [Physics experiments](#physics-experiments)
 - [Development and tests](#development-and-tests)
 - [Differences from the NVIDIA container](#differences-from-the-nvidia-container)
 - [Related repositories](#related-repositories)
@@ -104,7 +103,7 @@ just docker build -t stream
 just run stream
 ```
 
-This launches Isaac Sim and the browser viewer supplied by [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). Open the address printed after `Viewer:` by `just run stream` in Chrome or Chromium. The default is <http://localhost:5173>. If port 5173 is busy, the printed address uses the port the viewer selected.
+This launches Isaac Sim and the browser viewer supplied by `omniverse_web_viewer`. Open the address printed after `Viewer:` by `just run stream` in Chrome or Chromium. The default is <http://localhost:5173>. If port 5173 is busy, the printed address uses the port the viewer selected.
 
 ## Example: official NVIDIA robot
 
@@ -136,15 +135,23 @@ Once playback starts, the driver reports the scene and its outputs.
 
 ## Import a model and read its outputs
 
-Convert URDF or scene TOML to USD with [asset_converter](https://github.com/ycpss91255-lab/asset_converter), or use a model from [sim_asset](https://github.com/ycpss91255-lab/sim_asset) (private). Stop the current session. Replace `/path/to/models` with an absolute host path without spaces. Mount the common parent of the USD and its `Payload/` directories once so references resolve. Replace `my robot.usd` with the model’s path relative to that parent.
+Stop the current session. If `setup.local.toml` does not exist, copy the sample from the checkout root.
 
 ```bash
-just docker setup add --local volumes.mount "/path/to/models:/models:ro"
-just docker setup set --local environment.env_10 "MODEL_PATH=/models"
+cp setup.isaac_sample.toml setup.local.toml
+```
+
+If `setup.local.toml` already exists, keep its image and project settings. Merge every `[[volumes]]` entry from the sample into the file and copy `env_10` into the `[environment]` table, creating that table if needed. Base replaces the entire volume list when the local file defines `[[volumes]]`. Keep all repository mounts. If any are missing, `just run` prints `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` followed by the missing mounts. See [base#1669](https://github.com/ycpss91255-lab/base/issues/1669).
+
+Edit one line in `setup.local.toml`. On the model mount’s `source = "/path/to/models"` line, replace the quoted value with the absolute host path (no spaces) of the directory containing the USD and its `Payload/` directories. Mount this common parent once so relative references resolve. Keep the target `/home/${USER_NAME}/models` read-only and keep `MODEL_PATH=/home/${USER_NAME}/models`. To search additional mounted model directories, append their container paths to `MODEL_PATH`, separated by colons.
+
+Replace `my robot.usd` below with the model’s path relative to the mounted directory. If the host path changes later, edit the same source line, run `just docker setup apply`, and restart the session.
+
+```bash
 just docker setup apply
 just docker build -t headless
 just docker run -t headless -d
-just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
+just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
 `--ground` adds a floor and three boxes in front of the robot so depth cameras and lidar have surfaces to detect. Each active source prints a JSON summary once per second. Compare `names` and `positions` across joint samples, or inspect the shape and range of sensor data. `無此輸出` means the USD has no source of the requested kind.
@@ -156,10 +163,6 @@ To suppress `Hub failed to launch` warnings, disable the optional OmniHub cache 
 ## ROS 2
 
 For `/clock`, joint states, commands and sensor topics, see [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io). The driver loads the optional `ISAAC_IO_PLUGIN` before playback. The ROS 2 Humble plugin is in pre-release. Its README tracks integration and dependencies.
-
-## Physics experiments
-
-For PhysX and Newton experiments, use [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test). Its [reproduction guide](https://github.com/ycpss91255-lab/isaac_physics_test/blob/main/doc/experiments/REPRODUCE.md) lists the drivers, inputs and acceptance checks.
 
 ## Development and tests
 
@@ -204,9 +207,4 @@ GPU CI runs `just run stream` and checks that the printed viewer URL returns HTT
 
 | Repository | Role |
 | --- | --- |
-| [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) | Browser-based WebRTC viewer |
-| [asset_converter](https://github.com/ycpss91255-lab/asset_converter) | URDF and scene TOML conversion to USD |
-| [sim_asset](https://github.com/ycpss91255-lab/sim_asset) | Robot model sources (private) |
 | [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) | ROS 2 I/O plugin |
-| [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test) | Physics experiment drivers and results |
-| [base](https://github.com/ycpss91255-lab/base) | Shared Docker recipes and CI workflows |

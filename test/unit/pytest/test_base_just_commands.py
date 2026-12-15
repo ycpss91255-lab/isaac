@@ -43,19 +43,13 @@ def test_docker_setup_readme_local_overrides(setup_checkout):
     readme = (ROOT / "README.md").read_text()
     commands = shell_lines(readme) + re.findall(r"`([^`\n]+)`", readme)
     repo_config = (root / "setup.toml").read_bytes()
-    for command in (
-        'just docker setup add --local volumes.mount "/path/to/models:/models:ro"',
-        'just docker setup set --local environment.env_10 "MODEL_PATH=/models"',
-        'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"',
-    ):
-        assert command in commands
-        result = just(root, *shlex.split(command)[1:])
-        assert result.returncode == 0, result.stderr
+    command = 'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"'
+    assert command in commands
+    result = just(root, *shlex.split(command)[1:])
+    assert result.returncode == 0, result.stderr
 
     with (root / "setup.local.toml").open("rb") as file:
         local = tomllib.load(file)
-    assert {"source": "/path/to/models", "target": "/models", "mode": "ro"} in local["volumes"]
-    assert local["environment"]["env_10"] == "MODEL_PATH=/models"
     assert local["environment"]["env_11"] == "OMNICLIENT_HUB_MODE=disabled"
     assert (root / "setup.toml").read_bytes() == repo_config
 
@@ -98,10 +92,7 @@ def test_docker_setup_check_drift_in_sync(synced_setup_checkout):
 def test_docker_setup_check_drift_after_local_edit(synced_setup_checkout):
     root = synced_setup_checkout
     value = "MODEL_PATH=/updated-models"
-    edited = just(root, "docker", "setup", "set", "--local", "environment.env_10", value)
-    assert edited.returncode == 0, edited.stderr
-    with (root / "setup.local.toml").open("rb") as file:
-        assert tomllib.load(file)["environment"]["env_10"] == value
+    (root / "setup.local.toml").write_text(f'[environment]\nenv_10 = "{value}"\n')
 
     result = just(root, "docker", "setup", "check-drift")
     assert result.returncode == 1, result.stderr

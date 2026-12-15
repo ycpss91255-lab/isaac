@@ -83,9 +83,9 @@ def test_readme_acceptance_applies_the_documented_omnihub_setting():
     command = 'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"'
     assert f"`{command}`" in (_ROOT / "README.md").read_text()
     source = (_ROOT / "script/ci/headless_readme_acceptance.sh").read_text()
-    mount = 'just docker setup set --local environment.env_10 "MODEL_PATH=/models"'
+    mount = 'bash script/ci/readme_mount_models.sh "$fixture"'
     after_apply = source.split(f"{mount}\n{command}\njust docker setup apply\n", 1)[1]
     before_run = after_apply.split("just docker run", 1)[0]
-    assert ("docker compose --env-file .env.generated --profile headless config --format json |\n"
-            "  jq -e '.services.headless.environment | to_entries | "
-            "any(.key==\"OMNICLIENT_HUB_MODE\" and .value==\"disabled\")'") in before_run
+    config = 'docker compose --env-file .env.generated --profile headless config --format json > "$compose"'
+    check = """jq -e '.services.headless.environment.OMNICLIENT_HUB_MODE == "disabled"'"""
+    assert f'{config}\n{check} "$compose"' in before_run

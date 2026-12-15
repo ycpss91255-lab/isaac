@@ -16,7 +16,7 @@ def _read_adr(number):
 
 def test_0026_names_the_replaced_adr_and_repositories():
     decision = _read_adr("0026")
-    for reference in ("0018", "asset_converter", "isaac_lab"):
+    for reference in ("0018", "the model converter", "isaac_lab"):
         assert reference in decision, f"ADR-0026 must mention {reference}"
 
 

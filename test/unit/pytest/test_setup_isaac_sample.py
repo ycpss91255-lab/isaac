@@ -1,5 +1,4 @@
 import json
-import os
 import re
 import shlex
 import shutil
@@ -15,14 +14,15 @@ pytestmark = pytest.mark.core
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SETUP = _REPO_ROOT / "setup.toml"
 _SAMPLE = _REPO_ROOT / "setup.isaac_sample.toml"
+_HELPER = _REPO_ROOT / "script/ci/readme_mount_models.sh"
 _READMES = [
     "README.md",
     "doc/README.zh-TW.md",
     "doc/README.zh-CN.md",
     "doc/README.ja.md",
 ]
-_MODEL_SOURCE = "${WS_PATH}/sim_asset"
-_MODEL_TARGET = "/home/${USER_NAME}/models/sim_asset"
+_MODEL_SOURCE = "/path/to/models"
+_MODEL_TARGET = "/home/${USER_NAME}/models"
 
 
 def _read_toml(path):
@@ -42,35 +42,41 @@ def test_sample_parses_as_toml():
 
 
 def test_sample_repeats_every_repo_mount():
-    assert _mount_pairs(_read_toml(_SETUP)) <= _mount_pairs(_read_toml(_SAMPLE))
+    sample_volumes = _read_toml(_SAMPLE)["volumes"]
+    for volume in _read_toml(_SETUP)["volumes"]:
+        assert volume in sample_volumes
 
 
-def test_sample_mounts_sim_asset_read_only():
+def test_sample_mounts_model_directory_read_only():
     volumes = _read_toml(_SAMPLE)["volumes"]
     assert (_MODEL_SOURCE, _MODEL_TARGET, "ro") in {
         (volume["source"], volume["target"], volume.get("mode")) for volume in volumes
     }
 
 
-def test_sample_model_path_points_to_sim_asset():
+def test_sample_model_path_points_to_mount_target():
     assert _read_toml(_SAMPLE)["environment"]["env_10"] == f"MODEL_PATH={_MODEL_TARGET}"
 
 
-def test_merged_layer_preserves_repo_mounts_and_environment():
+def _merge(local):
     result = subprocess.run(
         [
             sys.executable,
             _REPO_ROOT / ".base/dockerfile/toml_bridge.py",
             "--merge",
             _SETUP,
-            _SAMPLE,
+            local,
         ],
         capture_output=True,
         check=True,
         text=True,
     )
+    return json.loads(result.stdout)
+
+
+def test_merged_layer_preserves_repo_mounts_and_environment():
     defaults = _read_toml(_SETUP)
-    merged = json.loads(result.stdout)
+    merged = _merge(_SAMPLE)
     assert _mount_pairs(defaults) | {(_MODEL_SOURCE, _MODEL_TARGET)} <= _mount_pairs(merged)
     assert defaults["environment"].items() <= merged["environment"].items()
     assert merged["environment"]["env_10"] == f"MODEL_PATH={_MODEL_TARGET}"
@@ -81,57 +87,122 @@ def test_sample_excludes_personal_paths_email_and_urdf_references():
     assert not re.search(r"/home/[a-z]|/Users/|@|urdf", sample, re.IGNORECASE)
 
 
+def test_public_docs_and_sample_link_only_to_allowed_repositories():
+    allowed = {"isaac", "isaac_ros_io", "base"}
+    repositories = re.compile(r"github\.com/ycpss91255-lab/([\w.-]+)", re.IGNORECASE)
+    paths = {_REPO_ROOT / readme for readme in _READMES}
+    paths.update((_REPO_ROOT / "doc").glob("*.md"))
+    paths.add(_SAMPLE)
+    for path in sorted(paths):
+        for match in repositories.findall(path.read_text(encoding="utf-8")):
+            name = match.casefold().removesuffix(".git")
+            assert name in allowed, f"{path.relative_to(_REPO_ROOT)} links to {name}"
+
+
+def _model_section(text):
+    section, = (part for part in text.split("\n## ") if "setup.isaac_sample.toml" in part)
+    return section
+
+
 def _mount_commands(readme):
-    text = (_REPO_ROOT / readme).read_text(encoding="utf-8")
-    section, = (
-        part for part in text.split("\n## ")
-        if "\njust docker setup add --local volumes.mount " in part
-    )
+    section = _model_section((_REPO_ROOT / readme).read_text(encoding="utf-8"))
     blocks = re.findall(r"^```bash\n(.*?)^```", section, re.MULTILINE | re.DOTALL)
     return [shlex.split(line) for block in blocks for line in block.splitlines() if line]
-
-
-@pytest.mark.parametrize(("readme", "custom_mount"), [
-    *((readme, False) for readme in _READMES),
-    ("README.md", True),
-])
-def test_documented_setup_preserves_mounts(readme, custom_mount, tmp_path):
-    shutil.copy2(_SETUP, tmp_path / "setup.toml")
-    (tmp_path / ".base").symlink_to(_REPO_ROOT / ".base", target_is_directory=True)
-    bridge = tmp_path / "toml-bridge"
-    shutil.copyfile(_REPO_ROOT / ".base/dockerfile/toml_bridge.py", bridge)
-    bridge.chmod(0o755)
-    local = tmp_path / "setup.local.toml"
-    local.write_text('[project]\nname = "isolated"\n', encoding="utf-8")
-    existing = _read_toml(_SETUP)["volumes"]
-    if custom_mount:
-        with local.open("a", encoding="utf-8") as f:
-            f.write('[[volumes]]\nsource = "/data"\ntarget = "/custom"\n')
-        existing = _read_toml(local)["volumes"]
-
-    for command in _mount_commands(readme):
-        if command[:3] == ["just", "docker", "setup"] and command[3] in {"add", "set"}:
-            subprocess.run(
-                [*command, "--base-path", str(tmp_path)], cwd=_REPO_ROOT, check=True,
-                env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
-            )
-
-    configured = _read_toml(local)
-    assert configured["project"]["name"] == "isolated"
-    assert configured.get("volumes") == [
-        *existing, {"source": "/path/to/models", "target": "/models", "mode": "ro"},
-    ]
-    assert "MODEL_PATH=/models" in configured["environment"].values()
 
 
 @pytest.mark.parametrize("readme", _READMES)
 def test_readme_documents_scene_recipe(readme):
     commands = _mount_commands(readme)
-    assert all(command[0] == "just" for command in commands)
-    assert commands[-4:] == [
+    assert commands == [
+        ["cp", "setup.isaac_sample.toml", "setup.local.toml"],
         ["just", "docker", "setup", "apply"],
         ["just", "docker", "build", "-t", "headless"],
         ["just", "docker", "run", "-t", "headless", "-d"],
-        ["just", "run", "scene", "/models/my robot.usd", "--ground", "--outputs",
-         "joint_state,rgb,depth,imu,lidar_3d,lidar_2d"],
+        ["just", "run", "scene", "/home/$USER/models/my robot.usd", "--ground",
+         "--outputs", "joint_state,rgb,depth,imu,lidar_3d,lidar_2d"],
     ]
+
+
+@pytest.mark.parametrize("readme", _READMES)
+def test_readme_documents_model_configuration(readme):
+    text = (_REPO_ROOT / readme).read_text(encoding="utf-8")
+    section = _model_section(text)
+    for literal in (
+        f'source = "{_MODEL_SOURCE}"', f"MODEL_PATH={_MODEL_TARGET}",
+        "https://github.com/ycpss91255-lab/base/issues/1669",
+        "[run] WARNING: setup.local.toml is missing these mounts from setup.toml:",
+    ):
+        assert literal in section
+    assert "volumes.mount" not in text
+    assert "environment.env_10" not in text
+
+
+@pytest.mark.parametrize("existing", [False, True], ids=["new", "existing"])
+def test_readme_mount_helper_preserves_repo_mounts(tmp_path, existing):
+    shutil.copy2(_SAMPLE, tmp_path)
+    local = tmp_path / "setup.local.toml"
+    if existing:
+        local.write_text('[project]\nname = "isolated"\n', encoding="utf-8")
+    subprocess.run(["bash", _HELPER, "/data/models"], cwd=tmp_path, check=True)
+
+    if not existing:
+        sample = _SAMPLE.read_text(encoding="utf-8")
+        assert local.read_text(encoding="utf-8") == sample.replace(
+            f'source = "{_MODEL_SOURCE}"', 'source = "/data/models"'
+        )
+    merged = _merge(local)
+    assert _mount_pairs(_read_toml(_SETUP)) <= _mount_pairs(merged)
+    assert {"source": "/data/models", "target": _MODEL_TARGET, "mode": "ro"} in merged["volumes"]
+    assert all(volume["source"] != _MODEL_SOURCE for volume in merged["volumes"])
+    assert merged["environment"]["env_10"] == f"MODEL_PATH={_MODEL_TARGET}"
+    if existing:
+        assert merged["project"]["name"] == "isolated"
+
+
+@pytest.mark.parametrize("header", ["[[volumes]]", "[environment]"])
+def test_readme_mount_helper_rejects_existing_table(tmp_path, header):
+    shutil.copy2(_SAMPLE, tmp_path)
+    local = tmp_path / "setup.local.toml"
+    original = f"{header}\n".encode()
+    local.write_bytes(original)
+    result = subprocess.run(["bash", _HELPER, "/data/models"], cwd=tmp_path, capture_output=True)
+    assert result.returncode != 0
+    assert header.encode() in result.stderr
+    assert local.read_bytes() == original
+
+
+@pytest.mark.parametrize("occurrences", [0, 2])
+def test_readme_mount_helper_requires_one_model_source(tmp_path, occurrences):
+    line = f'source = "{_MODEL_SOURCE}"\n'
+    sample = _SAMPLE.read_text(encoding="utf-8").replace(line, line * occurrences)
+    (tmp_path / _SAMPLE.name).write_text(sample, encoding="utf-8")
+    result = subprocess.run(["bash", _HELPER, "/data/models"], cwd=tmp_path, capture_output=True)
+    assert result.returncode != 0
+    assert b"exactly one model source line" in result.stderr
+    assert not (tmp_path / "setup.local.toml").exists()
+
+
+def test_readme_mount_helper_rejects_ambiguous_source_in_local_file(tmp_path):
+    shutil.copy2(_SAMPLE, tmp_path)
+    local = tmp_path / "setup.local.toml"
+    original = f'[project]\nsource = "{_MODEL_SOURCE}"\n'.encode()
+    local.write_bytes(original)
+    result = subprocess.run(["bash", _HELPER, "/data/models"], cwd=tmp_path, capture_output=True)
+    assert result.returncode != 0
+    assert b"exactly one model source line" in result.stderr
+    assert local.read_bytes() == original
+
+
+def test_readme_mount_helper_preserves_literal_path(tmp_path):
+    shutil.copy2(_SAMPLE, tmp_path)
+    model_dir = r"/data/a&b|c\rig"
+    subprocess.run(["bash", _HELPER, model_dir], cwd=tmp_path, check=True)
+    assert (model_dir, _MODEL_TARGET) in _mount_pairs(_read_toml(tmp_path / "setup.local.toml"))
+
+
+def test_headless_readme_acceptance_uses_mount_helper():
+    script = (_REPO_ROOT / "script/ci/headless_readme_acceptance.sh").read_text(encoding="utf-8")
+    assert 'bash script/ci/readme_mount_models.sh "$fixture"' in script.splitlines()
+    assert "setup add --local volumes.mount" not in script
+    assert "environment.env_10" not in script
+    assert 'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"' in script
