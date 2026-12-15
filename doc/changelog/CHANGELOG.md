@@ -2,8 +2,11 @@
 
 ## [Unreleased]
 
-### Added
+## [1.0.0] - TBD
 
+感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
+
+### Added
 - 四份 README 的設定章節改按使用情境編排，涵蓋預設值啟動、變更串流連接埠或 IP 位址、切換設定檔、使用 ROS 2 外掛與傳入 Kit 參數。遷移步驟說明 PhysX 仍是預設引擎，以及如何選用 Newton，切換設定檔的小節也說明空白或只有註解的覆寫檔在啟動時的行為。
 - `.gitignore` 與 `.dockerignore` 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔，`config/config.toml` 維持追蹤。`kit.extra_args` 標示為進階設定。`public_ip` 的 `auto` 只接受小寫，`AUTO` 等混用大小寫會回報錯誤。檢視器啟動失敗時 post-run hook 不再執行 `docker stop`。
 - 串流位址、三個連接埠、畫面模式與啟動逾時統一在 `config/config.toml` 設定。預設顯示預設路由的 IPv4，埠被占用時會回報使用者並停止啟動。`just stream check` 可查詢設定與可用埠。原有 `config/host.yaml` 須手動遷移到 `config/config.local.toml`。錯誤訊息說明頂層的 `physics_engine` 應移到 `[physics]` 的 `engine`，預設值仍為 `physx`。要使用 Newton，請設定 `engine = "newton"`。
@@ -26,64 +29,6 @@
 - 新增[使用者指令與 CI 覆蓋表](../test/COMMANDS.md)，附上執行指令的工作流程、base 測試與待補驗證的議題。新增 18 項 docs 測試，hosted 基準由 1498 增至 1516，docs 由 194 增至 212（#836）。
 - 新增 `script/ci/upstream_watch.py` 與 `bot-upstream-watch.yaml`：每天（UTC 00:00）掃描帶 `upstream` 標籤的開啟中 issue，對照內文 `Upstream:` 行指向的 NVIDIA 官方 issue，有新留言、狀態或標籤變化、連到 PR 或 commit 時，在本地 issue 留一則 zh-TW 摘要。只需 `issues: write` 權限，不會回覆官方、不會關閉或編輯 issue，也可用 `dry_run` 手動預覽。說明見 `doc/upstream-watch.md`。Hosted 基準由 1444 增至 1494，core 由 1171 增至 1221（isaac#838）。
 
-### Changed
-
-- `just run stream` 啟動的檢視器容器重新傳入 `VIEWER_UI_MODE=stream-only`（`script/hooks/post/run.sh`、`script/ci/stream_visual_e2e.sh`、`script/ci/stream_smoke.sh` 的用戶端檢視器）。檢視器映像 0.3.0 仍保留 UI 選擇頁且預設為 `usd-viewer`，沒有此旗標時瀏覽器停在「UI Option」選擇頁、頁面沒有 `#remote-video`，永遠收不到畫面。
-
-- v1.0.0 的預設物理引擎改回 PhysX，讓 `joint_state` 能讀取關節資料。v1.0.0 發佈後恢復以 Newton 為預設引擎的工作由 isaac#902 追蹤。
-
-- `framework/pyproject.toml` 與 `isaac_devkit.__version__` 的版本由 0.1.0 改為 1.0.0，與 v1.0.0 發佈一致。新增 `test_framework_version.py` 3 項測試，hosted 基準由 2296 增至 2299，core 由 1800 增至 1803。
-
-- `IsaacDriver.run` 依 `io.plugin` 指定的 `module:function` 在播放前載入外掛，預設空字串表示停用。串流腳本共用檢視器映像的預設版本。
-
-- 清理 `test/` 內給人看的註解與 docstring（測試程式、shell 腳本、Bats 規格），保留 shebang 與工具指令；只刪註解，測試數與行為不變。
-- 清除 `script/` 內給人看的註解與內部腳本的 docstring，保留 shebang 與 shellcheck 等工具指令；行為與測試數不變。原本只斷言註解存在的一行測試條件一併移除。
-- 移除追蹤檔案中其餘非下游私有儲存庫的名稱，改用通用說法。新增測試只允許連結到 isaac、isaac_ros_io 與 base 三個儲存庫，且測試原始碼不含任何名稱指紋（isaac#880）。
-- 四份 README 恢復以 `setup.isaac_sample.toml` 為範本，在 `setup.local.toml` 設定本機模型掛載，移除模型掛載與搜尋路徑的 `setup add/set` 指令。相關儲存庫只保留下游 ROS 2 外掛 `isaac_ros_io`，並移除操作文件中的非下游儲存庫引用。Headless CI 依照 README 套用設定，驗證模型掛載為唯讀且保留所有儲存庫掛載（Refs #338）。
-- 清理 `.github/workflows/` 內給人看的註解（13 行，GPU 記憶體標籤的量測依據與排程說明）；`# hadolint ignore`、`managed by template` 標記與 `.base/` 連結檔維持不動，行為不變。
-
-- Hosted pytest 的覆蓋率與發布徽章現合計 `framework/isaac_devkit` 和 `script/ci` 的 Python 程式碼，門檻維持 80%。新增 54 項 core pytest 測試（含鎖定 `include_namespace_packages = true` 的測試，避免無 `__init__.py` 目錄內的未測腳本被排除在分母外）與 6 項 Bats 測試，驗證 CI 腳本行為及覆蓋率門檻（isaac#860）。`test/check_hosted_core.sh` 的探針 checkout 沒有 `script/ci` 測試，改以 `HOSTED_COVERAGE=off`（僅限 `--group`）略過覆蓋率；完整 hosted 執行仍強制 80%。
-
-- GPU 時間測試移至 `core-gpu-perf`。此工作等待其他 GPU 工作結束後，以 `vram-gb-all` 獨占 GPU，量測 PhysX 與 Newton 的時間軸時脈及暖機後的步進時間。`core-gpu` 執行 54 項功能測試與 UID 矩陣，獨占量測的峰值 3651 MiB 加上 25% 餘裕後採用 8 GiB 級距。兩個工作分別檢查 54 與 3 項收集數下限，結果均納入 `gate`（isaac#849）。
-- test(ci): 補齊指令覆蓋表的 11 項 CI 驗證，涵蓋 README 的 Nova Carter 場景、OmniHub 設定、前景 devel 容器退出後的清理，以及預設測試與子模組清單（Nova Carter 一列只驗證場景載入與 playing，不驗證六種輸出；Nova Carter 與 OmniHub 兩列在 GPU CI 實跑前標為「已接線，待 GPU CI 驗證」）。另新增比對 TEST.md 逐檔數量與 pytest 實際收集數的測試，並修正既有的數量偏差（isaac#832）。
-- PR 與合併佇列略過 15 個 GPU 作業，`gate` 會逐項列出略過原因，並繼續檢查 hosted 作業。推送至 main 或推送版本標籤時，CI 依範圍執行 GPU 作業。完整發布驗證仍要求所有作業成功（isaac#858）。
-
-- 移除追蹤檔案（README、操作指南與範例設定檔除外，另案處理）中對非下游私有 repo 的名稱、連結與 issue 參照，既有歷史條目與 ADR 改為通用說明。場景載入的錯誤訊息改為不指名 repo 的說法，相關斷言同步更新。新增 `test_no_private_repo_links.py`（1 項），掃描追蹤檔案中指向組織 repo 的連結，只允許 isaac、isaac_ros_io 與 base；hosted 基準由 2058 增至 2059，docs 組由 247 增至 248。Git 歷史紀錄仍保留舊名稱。
-
-### Fixed
-- 修正 README 在 v1.0.0-rc1 前審查中發現的七處問題。安裝 just 後補上 `export PATH` 步驟，並改正 `--force` 的原因說明（安裝程式只檢查 `~/.local/bin/just` 是否存在）。主機 Python 最低版本統一為 3.10，不再要求另外安裝 `tomli`。TOML 完整範例改為照抄即可通過模型目錄驗證。ROS 2 外掛改用 `isaac_ros_io:attach`，並說明只有 `just run scene` 會呼叫外掛、`just run stream` 與 gui 容器不會。`just stream check` 補上沒有預設路由時回傳 1。GUI 說明補上 `WAYLAND_DISPLAY` 與強制啟用的 gui 階段。硬體需求改為逐項列出 NVIDIA 官方 Isaac Sim 6.2.0 需求頁 Minimum Spec 欄。新增 `test_readme_review_fixes.py` 32 項測試，hosted 基準由 2370 增至 2402，docs 由 305 增至 337。
-
-- 三支 stream CI 腳本（smoke、README 驗收、visual e2e）的覆寫檔改用迴圈 IP 當 `public_ip`（程式內以 `printf` 組出，不寫字面值），不再用 `localhost`。檢視器 0.3.0 只在 `SIGNALING_SERVER` 是 IP 字面值時用 `ws://`，主機名稱會改用 `wss://`，Kit 的訊號連接埠只講 `ws`，連線被拒，瀏覽器收不到畫面（`no frame`、`Sign in request timed out`）。`stream_smoke_isolation_spec.bats` 與 `test_stream_visual_job.py` 同步改為斷言迴圈 IP。
-
-- `stream_smoke.sh` 不再使用設定檔預設的 5173、49100 與 47998，改為自行挑選三個空閒連接埠，寫入暫時覆寫檔並以 `ISAAC_CONFIG` 傳給 `run.sh`、檢視器與 Kit。多個 job 共用同一台主機時，檢視器預設的 5173 可能已被占用，`serve` 會改聽隨機連接埠，post-run hook 因而回報 `Viewer listened on ... expected configured serve_port`，造成 `stream-smoke / gpu` 失敗。取代原本的連接埠預檢與 `SMOKE_SKIP_PORT_PREFLIGHT`，新增 `SMOKE_PORT_RANGE_START` 與 `SMOKE_PORT_RANGE_END`（預設 16000 起、31999 止）。產品行為不變：連接埠被占用時仍會失敗並說明。`stream_smoke_isolation_spec.bats` 由 21 項改為 22 項。
-- 主機只有 Python 3.10 且沒有 `tomli`（Ubuntu 22.04 預設）時，`just run stream`、`just stream check` 會因 `ModuleNotFoundError: No module named 'tomllib'` 失敗。`isaac_devkit.config` 現在依序嘗試 `tomllib`，找不到時改載入隨附的 `framework/vendor/tomli`（tomli 2.2.1，MIT，附授權檔與版本），使用者不必在主機安裝任何套件。新增 `test_host_python_without_toml.py`（3 項）。
-- `headless-readme-acceptance` 在 Python 3.10 且沒有 `tomli` 的 CI 主機上，於 `scene` 步驟後以 `ModuleNotFoundError: No module named 'tomllib'` 失敗。`readme_mount_models.sh` 與 `headless_readme_acceptance.sh` 讀 TOML 的步驟改經新的 `script/ci/ci_python.sh`：主機 Python 能匯入 `tomllib` 就直接使用，否則在一次性的 `python:3.12-slim` 容器內執行，不在主機安裝套件。產品 README 對使用者主機的 Python 需求不變。新增 `test_ci_host_python_toml.py`（55 項）；hosted 基準由 2312 增至 2370，core 由 1804 增至 1862。
-- 四份 README 的 Nova Carter 範例說明，使用預設的 PhysX 即可取得形狀為 `[7]` 的 `joint_state` 樣本。選用 Newton 時，感測器目前找不到關節，驅動程式會持續印出 `waiting for sample`（isaac#901）。
-- 四語操作指南依 ADR-0019 將章名改為「每個 checkout 執行一個模擬」，並修正遙測設定指令為 `just docker setup apply`。指南區分 driver 預設擴充套件與 Newton 啟動參數、基底映像大小與 checkout 新增的磁碟用量，並補上分項工作的快取路徑後綴。指南與架構圖依事件說明 main、RC、修補版及正式版晉升的 CI 行為。`TEST.md` 修正測試清單、群組選擇、快取行為與執行條件。ADR-0009 與 ADR-0022 補註原始決策及現行實作。桌面 GUI 的 CI 測試不再設定 `PRIVACY_CONSENT=Y`，在不同意遙測的預設下實測仍通過（Create/Shape/Cube，Newton 與 PhysX）。新增 4 項 docs 測試，hosted 基準由 2292 增至 2296，docs 由 289 增至 293。
-
-- `test_no_private_repo_links.py` 新增 `倉庫#編號` 與 `組織/倉庫#編號` 的掃描，允許清單為 isaac、isaac_ros_io、base、template、omniverse_web_viewer 與公開簡稱 owv、multi_run、IsaacSim、ros1_bridge；原本只掃 GitHub 連結，且說明寫的是三個 repo，實際為五個。歷史條目中一處指向非公開 repo 的 issue 編號改為通用說明。新增 2 項 docs 測試，hosted 基準與 docs 組各加 2。
-
-- 四份 README 的「匯入模型」改為明確的合併步驟：`just setup slug` 已建立 `setup.local.toml`，只需把 `setup.isaac_sample.toml` 的 `[[volumes]]` 加進去，不可整檔覆蓋。缺少掛載的警告改註明由 `just docker run` 印出，並移除指向 base issue 的連結。設定章節補上 `just stream check` 在連接埠被占用時以結束碼 1 結束。移除 `cp setup.isaac_sample.toml setup.local.toml` 指令與其 CI 指令表列，新增 4 項 docs 測試，hosted 基準由 2263 增至 2267，docs 由 283 增至 287。
-
-- GitHub Release 內文改為只取該版本的 CHANGELOG 段落（RC 標籤取其基底版本，找不到時取 Unreleased），由新增的 `script/ci/release_notes.py` 產生。原本整份 CHANGELOG 約 24 萬字元，超過 GitHub 上限而被截斷。段落為空時發布失敗；超過 12 萬字元時改在整行邊界截斷並附上說明，不會在句中被截斷。新增 14 項 core pytest 測試，hosted 基準由 2272 增至 2286。
-- pre-push hook 改用被推送 commit 快照內的 `script/test`，不再執行推送端 checkout 的版本，推送其他分支時也以該分支的測試選擇邏輯為準。新增 1 項回歸測試，hosted 基準由 2234 增至 2235。
-- 修正 `just run scene --outputs rgb` 因場景中光達的中繼資料有誤而無法輸出影像的問題。現在只在要求光達輸出時驗證光達資料。
-- 修正設定 `mobility: static` 後 USD 物件仍會移動的問題。載入場景時會停用物件根節點與子孫節點上既有的剛體。
-
-- `gate` 在 PR 與合併佇列上不再把 GPU 作業的明確失敗或取消當成略過。只有略過或缺席才算 skipped-by-policy，失敗或取消會讓 gate 失敗。新增 58 項 core pytest 測試，hosted 基準由 2149 增至 2207。
-
-- 修正 `IsaacDriver` 在 `main()` 拋出例外時略過 `shutdown()` 的問題。`setup()` 成功後，即使 `main()` 失敗也會執行 `shutdown()`。若兩者都失敗，會印出 `shutdown()` 的 traceback，再重新拋出 `main()` 的原始例外。新增 3 項回歸測試，core 基準由 1774 增至 1777，hosted 總數由 2235 增至 2238。
-
-- 修正關節驅動增益驗證。剛性或阻尼轉為浮點數後若為 NaN 或正負無窮大，會拋出 `ValueError` 並提示增益必須是有限值。新增 9 項 core 測試，hosted 基準由 2263 增至 2272，core 由 1777 增至 1786。
-
-
-- 修正 `stream-readme-acceptance` 在共用 runner 上偶發的失敗。若啟動前 5173 可用，但 `just run stream` 印出其他埠號，驗收會再次檢查 5173。確認已被占用才接受備用埠，並略過第二次啟動前的 5173 監聽器。新增 3 項回歸測試，stream 基準由 100 增至 103，hosted 總數由 1770 增至 1773（isaac#865）。
-
-## [1.0.0] - TBD
-
-感測器現由 USD 提供（isaac#612）。下列舊紀錄中提到的感測器 YAML、建立模組與對應測試均已退役。
-
-### Added
 - 四語 README 補上複製儲存庫的指令，並新增 NVIDIA 官方 Nova Carter 範例，示範從 S3 載入模型、查看關節與感測器讀值，以及辨認缺少深度相機時的預期輸出。（#810）
 - 四語 README 補上沒有 `curl` 只有 `wget` 時安裝 just 的指令（同一個固定版本，已在無 curl 的主機實測），並把 `just test` 耗時改為實測的約 2 分鐘（118 到 131 秒，含容器內 `pip install`）。新增 docs 測試鎖住兩項說明。Hosted 基準 1398 增至 1402，docs 由 181 增至 185（isaac#799）。
 - 四語 README 明列 `setup.toml` 預設代使用者接受 NVIDIA Isaac Sim EULA、不同意 NVIDIA 遙測，並連至各語言的遙測啟用說明。新增 docs 測試，核對 README 是否列出同意相關的環境變數預設值（isaac#794）。Hosted 基準由 1387 增至 1393，docs 由 175 增至 181。
@@ -165,6 +110,28 @@
 - **Reproducible acceptance harness + L2.5 dynamic-object interaction driver (isaac#201/#217).** `doc/experiments/REPRODUCE.md` ties the Isaac Sim 6.0.1 environment to every acceptance item: the clean-clone env spin-up (`just docker build` / `setup apply` / the one-shot `docker compose --profile test run --rm test` recipe / the `just docker run -t stream -d` + `exec` live-watch path), and a per-experiment table with the exact one-shot command, the expected key numbers, the physics requirement, and whether it is live-viewable -- each row proven by an actual 6.0.1 run (independently re-run byte-identical). A new `src/script/exp_l25_dynamic_interaction.py` (`--mode push`/`carry`/`viz`) re-runs the dynamic-object interaction experiments with an **L2.5 actuator** (a dynamic body on a high-stiffness prismatic drive) instead of the true-L2 kinematic mover, to confirm L2.5 meets the application requirement: the cube is still pushed and the payload still rides at every stiffness, with only precision degrading as 1/k (pusher back-off 6.8mm@k=1e4 -> 0.035mm@k=1e6; carrier lag 23mm -> 0.036mm), so ~1e5 N/m reaches centimetre alignment and ~1e6 N/m is indistinguishable from true L2 (< 0.05mm). `--mode viz` renders the push at k=1e4 vs k=1e6 with a command-reference marker + per-frame HUD so the numbers are visually confirmable.
 
 ### Changed
+- `just run stream` 啟動的檢視器容器重新傳入 `VIEWER_UI_MODE=stream-only`（`script/hooks/post/run.sh`、`script/ci/stream_visual_e2e.sh`、`script/ci/stream_smoke.sh` 的用戶端檢視器）。檢視器映像 0.3.0 仍保留 UI 選擇頁且預設為 `usd-viewer`，沒有此旗標時瀏覽器停在「UI Option」選擇頁、頁面沒有 `#remote-video`，永遠收不到畫面。
+
+- v1.0.0 的預設物理引擎改回 PhysX，讓 `joint_state` 能讀取關節資料。v1.0.0 發佈後恢復以 Newton 為預設引擎的工作由 isaac#902 追蹤。
+
+- `framework/pyproject.toml` 與 `isaac_devkit.__version__` 的版本由 0.1.0 改為 1.0.0，與 v1.0.0 發佈一致。新增 `test_framework_version.py` 3 項測試，hosted 基準由 2296 增至 2299，core 由 1800 增至 1803。
+
+- `IsaacDriver.run` 依 `io.plugin` 指定的 `module:function` 在播放前載入外掛，預設空字串表示停用。串流腳本共用檢視器映像的預設版本。
+
+- 清理 `test/` 內給人看的註解與 docstring（測試程式、shell 腳本、Bats 規格），保留 shebang 與工具指令；只刪註解，測試數與行為不變。
+- 清除 `script/` 內給人看的註解與內部腳本的 docstring，保留 shebang 與 shellcheck 等工具指令；行為與測試數不變。原本只斷言註解存在的一行測試條件一併移除。
+- 移除追蹤檔案中其餘非下游私有儲存庫的名稱，改用通用說法。新增測試只允許連結到 isaac、isaac_ros_io 與 base 三個儲存庫，且測試原始碼不含任何名稱指紋（isaac#880）。
+- 四份 README 恢復以 `setup.isaac_sample.toml` 為範本，在 `setup.local.toml` 設定本機模型掛載，移除模型掛載與搜尋路徑的 `setup add/set` 指令。相關儲存庫只保留下游 ROS 2 外掛 `isaac_ros_io`，並移除操作文件中的非下游儲存庫引用。Headless CI 依照 README 套用設定，驗證模型掛載為唯讀且保留所有儲存庫掛載（Refs #338）。
+- 清理 `.github/workflows/` 內給人看的註解（13 行，GPU 記憶體標籤的量測依據與排程說明）；`# hadolint ignore`、`managed by template` 標記與 `.base/` 連結檔維持不動，行為不變。
+
+- Hosted pytest 的覆蓋率與發布徽章現合計 `framework/isaac_devkit` 和 `script/ci` 的 Python 程式碼，門檻維持 80%。新增 54 項 core pytest 測試（含鎖定 `include_namespace_packages = true` 的測試，避免無 `__init__.py` 目錄內的未測腳本被排除在分母外）與 6 項 Bats 測試，驗證 CI 腳本行為及覆蓋率門檻（isaac#860）。`test/check_hosted_core.sh` 的探針 checkout 沒有 `script/ci` 測試，改以 `HOSTED_COVERAGE=off`（僅限 `--group`）略過覆蓋率；完整 hosted 執行仍強制 80%。
+
+- GPU 時間測試移至 `core-gpu-perf`。此工作等待其他 GPU 工作結束後，以 `vram-gb-all` 獨占 GPU，量測 PhysX 與 Newton 的時間軸時脈及暖機後的步進時間。`core-gpu` 執行 54 項功能測試與 UID 矩陣，獨占量測的峰值 3651 MiB 加上 25% 餘裕後採用 8 GiB 級距。兩個工作分別檢查 54 與 3 項收集數下限，結果均納入 `gate`（isaac#849）。
+- test(ci): 補齊指令覆蓋表的 11 項 CI 驗證，涵蓋 README 的 Nova Carter 場景、OmniHub 設定、前景 devel 容器退出後的清理，以及預設測試與子模組清單（Nova Carter 一列只驗證場景載入與 playing，不驗證六種輸出；Nova Carter 與 OmniHub 兩列在 GPU CI 實跑前標為「已接線，待 GPU CI 驗證」）。另新增比對 TEST.md 逐檔數量與 pytest 實際收集數的測試，並修正既有的數量偏差（isaac#832）。
+- PR 與合併佇列略過 15 個 GPU 作業，`gate` 會逐項列出略過原因，並繼續檢查 hosted 作業。推送至 main 或推送版本標籤時，CI 依範圍執行 GPU 作業。完整發布驗證仍要求所有作業成功（isaac#858）。
+
+- 移除追蹤檔案（README、操作指南與範例設定檔除外，另案處理）中對非下游私有 repo 的名稱、連結與 issue 參照，既有歷史條目與 ADR 改為通用說明。場景載入的錯誤訊息改為不指名 repo 的說法，相關斷言同步更新。新增 `test_no_private_repo_links.py`（1 項），掃描追蹤檔案中指向組織 repo 的連結，只允許 isaac、isaac_ros_io 與 base；hosted 基準由 2058 增至 2059，docs 組由 247 增至 248。Git 歷史紀錄仍保留舊名稱。
+
 - GPU CI 作業的 `vram-gb` 標籤改依 RTX 5090 重新量測的容器峰值（isaac#818）。`gui-runtime` 由 8 降為 4 GiB，`core-gpu-startuptests` 由 2 升為 4 GiB（實測峰值 2825 MiB，原標籤不足），其餘標籤維持。runner 只認 1/2/4/8/16/32 級距，因此不能直接填任意整數。新增 1 個 core 測試，hosted 基準由 1443 提高至 1444（core 1170 → 1171）。
 - RC 的完整 gate 新增 `headless-readme-acceptance`：從發布用 assembler 生成並解開的 tar.gz，照 README 實跑固定版本 just 安裝、setup、headless build 與 run，播放 bundled USD 並驗證 SIGINT 結束碼 130 與可重複播放，再以唯讀掛載本機 USD 取得相對 Payload 相機的 RGB。Hosted 基準由 1445 增至 1448，core 1172 增至 1174，headless 6 增至 7（#823、#824）。
 - PR CI 依 README 實跑固定版本的 just 安裝方式，並驗證 checkout 設定產生的 Compose（#822）。新增 1 個 core 測試，hosted 基準由 1444 增至 1445（core 1171 增至 1172）。
@@ -299,6 +266,32 @@
 - **Physics experiments and forklift content extracted to a separate repository (isaac#309).** 15 experiment drivers (`src/script/exp_*.py`), `forklift_blocky_driver_wip.py`, `poc59_articulation_bypass_wip.py`, `viz_render.py`, `repro_artic_kinematic_loopjoint_sigsegv.py`, `velocity_test.py`, 4 ADRs (0003/0004/0008/0021), `doc/experiments/REPRODUCE.md`, `test/gen_review_pdf.py`, L2 integration tests, pallet/collision verify scripts, and all experiment result JSON/log/PNG files moved to the separate repository. `standalone_common.py` retained (a copy lives in the new repo). Hosted-unit baseline adjusted 399 -> 386 (the 13 `test_render_settings.py` tests moved with `viz_render.py`). `_capture_noise_runner.py` inlines the converged-render recipe it previously imported from `viz_render`. GPU-integration baseline unchanged (35). ADR cross-references in remaining ADRs updated to point to the new repo.
 
 ### Fixed
+- 三支 stream CI 腳本（smoke、README 驗收、visual e2e）的覆寫檔改用迴圈 IP 當 `public_ip`（程式內以 `printf` 組出，不寫字面值），不再用 `localhost`。檢視器 0.3.0 只在 `SIGNALING_SERVER` 是 IP 字面值時用 `ws://`，主機名稱會改用 `wss://`，Kit 的訊號連接埠只講 `ws`，連線被拒，瀏覽器收不到畫面（`no frame`、`Sign in request timed out`）。`stream_smoke_isolation_spec.bats` 與 `test_stream_visual_job.py` 同步改為斷言迴圈 IP。
+
+- `stream_smoke.sh` 不再使用設定檔預設的 5173、49100 與 47998，改為自行挑選三個空閒連接埠，寫入暫時覆寫檔並以 `ISAAC_CONFIG` 傳給 `run.sh`、檢視器與 Kit。多個 job 共用同一台主機時，檢視器預設的 5173 可能已被占用，`serve` 會改聽隨機連接埠，post-run hook 因而回報 `Viewer listened on ... expected configured serve_port`，造成 `stream-smoke / gpu` 失敗。取代原本的連接埠預檢與 `SMOKE_SKIP_PORT_PREFLIGHT`，新增 `SMOKE_PORT_RANGE_START` 與 `SMOKE_PORT_RANGE_END`（預設 16000 起、31999 止）。產品行為不變：連接埠被占用時仍會失敗並說明。`stream_smoke_isolation_spec.bats` 由 21 項改為 22 項。
+- 主機只有 Python 3.10 且沒有 `tomli`（Ubuntu 22.04 預設）時，`just run stream`、`just stream check` 會因 `ModuleNotFoundError: No module named 'tomllib'` 失敗。`isaac_devkit.config` 現在依序嘗試 `tomllib`，找不到時改載入隨附的 `framework/vendor/tomli`（tomli 2.2.1，MIT，附授權檔與版本），使用者不必在主機安裝任何套件。新增 `test_host_python_without_toml.py`（3 項）。
+- `headless-readme-acceptance` 在 Python 3.10 且沒有 `tomli` 的 CI 主機上，於 `scene` 步驟後以 `ModuleNotFoundError: No module named 'tomllib'` 失敗。`readme_mount_models.sh` 與 `headless_readme_acceptance.sh` 讀 TOML 的步驟改經新的 `script/ci/ci_python.sh`：主機 Python 能匯入 `tomllib` 就直接使用，否則在一次性的 `python:3.12-slim` 容器內執行，不在主機安裝套件。產品 README 對使用者主機的 Python 需求不變。新增 `test_ci_host_python_toml.py`（55 項）；hosted 基準由 2312 增至 2370，core 由 1804 增至 1862。
+- 四份 README 的 Nova Carter 範例說明，使用預設的 PhysX 即可取得形狀為 `[7]` 的 `joint_state` 樣本。選用 Newton 時，感測器目前找不到關節，驅動程式會持續印出 `waiting for sample`（isaac#901）。
+- 四語操作指南依 ADR-0019 將章名改為「每個 checkout 執行一個模擬」，並修正遙測設定指令為 `just docker setup apply`。指南區分 driver 預設擴充套件與 Newton 啟動參數、基底映像大小與 checkout 新增的磁碟用量，並補上分項工作的快取路徑後綴。指南與架構圖依事件說明 main、RC、修補版及正式版晉升的 CI 行為。`TEST.md` 修正測試清單、群組選擇、快取行為與執行條件。ADR-0009 與 ADR-0022 補註原始決策及現行實作。桌面 GUI 的 CI 測試不再設定 `PRIVACY_CONSENT=Y`，在不同意遙測的預設下實測仍通過（Create/Shape/Cube，Newton 與 PhysX）。新增 4 項 docs 測試，hosted 基準由 2292 增至 2296，docs 由 289 增至 293。
+
+- `test_no_private_repo_links.py` 新增 `倉庫#編號` 與 `組織/倉庫#編號` 的掃描，允許清單為 isaac、isaac_ros_io、base、template、omniverse_web_viewer 與公開簡稱 owv、multi_run、IsaacSim、ros1_bridge；原本只掃 GitHub 連結，且說明寫的是三個 repo，實際為五個。歷史條目中一處指向非公開 repo 的 issue 編號改為通用說明。新增 2 項 docs 測試，hosted 基準與 docs 組各加 2。
+
+- 四份 README 的「匯入模型」改為明確的合併步驟：`just setup slug` 已建立 `setup.local.toml`，只需把 `setup.isaac_sample.toml` 的 `[[volumes]]` 加進去，不可整檔覆蓋。缺少掛載的警告改註明由 `just docker run` 印出，並移除指向 base issue 的連結。設定章節補上 `just stream check` 在連接埠被占用時以結束碼 1 結束。移除 `cp setup.isaac_sample.toml setup.local.toml` 指令與其 CI 指令表列，新增 4 項 docs 測試，hosted 基準由 2263 增至 2267，docs 由 283 增至 287。
+
+- GitHub Release 內文改為只取該版本的 CHANGELOG 段落（RC 標籤取其基底版本，找不到時取 Unreleased），由新增的 `script/ci/release_notes.py` 產生。原本整份 CHANGELOG 約 24 萬字元，超過 GitHub 上限而被截斷。段落為空時發布失敗；超過 12 萬字元時改在整行邊界截斷並附上說明，不會在句中被截斷。新增 14 項 core pytest 測試，hosted 基準由 2272 增至 2286。
+- pre-push hook 改用被推送 commit 快照內的 `script/test`，不再執行推送端 checkout 的版本，推送其他分支時也以該分支的測試選擇邏輯為準。新增 1 項回歸測試，hosted 基準由 2234 增至 2235。
+- 修正 `just run scene --outputs rgb` 因場景中光達的中繼資料有誤而無法輸出影像的問題。現在只在要求光達輸出時驗證光達資料。
+- 修正設定 `mobility: static` 後 USD 物件仍會移動的問題。載入場景時會停用物件根節點與子孫節點上既有的剛體。
+
+- `gate` 在 PR 與合併佇列上不再把 GPU 作業的明確失敗或取消當成略過。只有略過或缺席才算 skipped-by-policy，失敗或取消會讓 gate 失敗。新增 58 項 core pytest 測試，hosted 基準由 2149 增至 2207。
+
+- 修正 `IsaacDriver` 在 `main()` 拋出例外時略過 `shutdown()` 的問題。`setup()` 成功後，即使 `main()` 失敗也會執行 `shutdown()`。若兩者都失敗，會印出 `shutdown()` 的 traceback，再重新拋出 `main()` 的原始例外。新增 3 項回歸測試，core 基準由 1774 增至 1777，hosted 總數由 2235 增至 2238。
+
+- 修正關節驅動增益驗證。剛性或阻尼轉為浮點數後若為 NaN 或正負無窮大，會拋出 `ValueError` 並提示增益必須是有限值。新增 9 項 core 測試，hosted 基準由 2263 增至 2272，core 由 1777 增至 1786。
+
+
+- 修正 `stream-readme-acceptance` 在共用 runner 上偶發的失敗。若啟動前 5173 可用，但 `just run stream` 印出其他埠號，驗收會再次檢查 5173。確認已被占用才接受備用埠，並略過第二次啟動前的 5173 監聽器。新增 3 項回歸測試，stream 基準由 100 增至 103，hosted 總數由 1770 增至 1773（isaac#865）。
+
 - 發布壓縮檔保留符號連結和 README 所需檔案，並在上傳前驗證解壓後的設定與建置（#820）。
 - 修正 `just run scene` 將遠端 USD 網址當成本機路徑的問題。預設與自訂 driver、`--outputs` 及 I/O plugin 都會收到原樣的網址，YAML 場景也可直接引用遠端機器人與物件 USD。新增 8 個 core 案例，Hosted 基準由 1408 增至 1416，core 由 1144 增至 1152。(#811)
 - 修正 stream job 被取消後 viewer 等輔助容器殘留的問題。post hook 的 viewer 與 stream-smoke 的 client viewer／browser 現在帶上 `com.docker.compose.project` label，job 的 reap 步驟能選到它們；`reap_stale_smoke_projects` 也會移除所屬 project 已無執行中 Compose 服務容器的仍在執行 viewer。一般 `just run stream`／`just docker stop` 行為不變。bats stream 由 122 增至 126。（#812）
@@ -418,6 +411,7 @@
 - **Isolated the former cross-container ROS test from manual stream stacks (owv#55).** The test used a dedicated Compose project so its teardown could leave a co-hosted stream running. The host test and its isolation guard were removed in isaac#276.
 
 ### Docs
+- 修正 README 在 v1.0.0-rc1 前審查中發現的七處問題。安裝 just 後補上 `export PATH` 步驟，並改正 `--force` 的原因說明（安裝程式只檢查 `~/.local/bin/just` 是否存在）。主機 Python 最低版本統一為 3.10，不再要求另外安裝 `tomli`。TOML 完整範例改為照抄即可通過模型目錄驗證。ROS 2 外掛改用 `isaac_ros_io:attach`，並說明只有 `just run scene` 會呼叫外掛、`just run stream` 與 gui 容器不會。`just stream check` 補上沒有預設路由時回傳 1。GUI 說明補上 `WAYLAND_DISPLAY` 與強制啟用的 gui 階段。硬體需求改為逐項列出 NVIDIA 官方 Isaac Sim 6.2.0 需求頁 Minimum Spec 欄。新增 `test_readme_review_fixes.py` 32 項測試，hosted 基準由 2370 增至 2402，docs 由 305 增至 337。
 - **PRD convergence draft annotated for moved CONTEXT.md and ADRs (isaac#361).** A note at the top of `doc/PRD-template-convergence.draft.md` states that `CONTEXT.md` and the forklift ADRs it mentions were being moved out of this repository.
 
 ## [0.0.2] - 2026-08-28
