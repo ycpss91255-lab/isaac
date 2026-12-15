@@ -112,6 +112,13 @@ just run stream
 
 请先完成 `just setup slug` 和 `just docker setup apply`。如果刚运行过 WebRTC 串流或桌面 GUI，请先运行 `just docker stop`，再启动无头容器。运行最后一行前，请参照[快速开始](#快速开始无头模式)中的说明按 Ctrl+C 结束播放。
 
+`joint_state` 需要 PhysX 引擎。默认的 Newton 引擎下，传感器找不到关节，驱动程序会一直打印 `waiting for sample`。请在运行下列命令前，创建内容如下的 `config/config.local.toml`。删除该文件即可回到 Newton。
+
+```toml
+[physics]
+engine = "physx"
+```
+
 ```bash
 just docker build -t headless
 just docker run -t headless -d
@@ -153,7 +160,7 @@ just docker run -t headless -d
 just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
-`--ground` 会添加地面，并在机器人前方放置三个方块，供深度相机和激光雷达探测。每个有数据的来源每秒打印一行 JSON 摘要。比较不同时刻的 `names` 与 `positions` 可观察关节运动，也可查看传感器数据的形状和取值范围。「無此輸出」表示 USD 中没有该类型的数据源。
+`--ground` 会添加地面，并在机器人前方放置三个方块，供深度相机和激光雷达探测。`joint_state` 需要如上例所示设置 `engine = "physx"`。每个有数据的来源每秒打印一行 JSON 摘要。比较不同时刻的 `names` 与 `positions` 可观察关节运动，也可查看传感器数据的形状和取值范围。「無此輸出」表示 USD 中没有该类型的数据源。
 
 加载模型时，如果 prim 有 `Physics` 变体集但尚未选择变体，`just run scene` 会针对该 prim 发出警告，列出可用的变体名称。请在 USD 中选择所需的变体，再重新加载场景。
 

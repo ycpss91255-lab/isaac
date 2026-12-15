@@ -112,6 +112,13 @@ NVIDIA’s public Nova Carter robot loads from S3 at runtime, so the host needs 
 
 Complete `just setup slug` and `just docker setup apply` first. If you just ran WebRTC streaming or the desktop GUI, run `just docker stop` before starting the headless container. To end playback before the final command, press Ctrl+C as described in [Quick start](#quick-start-headless).
 
+`joint_state` needs the PhysX engine. Under the default Newton engine the sensor finds no joints and the driver keeps printing `waiting for sample`. Create `config/config.local.toml` with the following content before the commands below. Delete the file to return to Newton.
+
+```toml
+[physics]
+engine = "physx"
+```
+
 ```bash
 just docker build -t headless
 just docker run -t headless -d
@@ -153,7 +160,7 @@ just docker run -t headless -d
 just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
-`--ground` adds a floor and three boxes in front of the robot so depth cameras and lidar have surfaces to detect. Each active source prints a JSON summary once per second. Compare `names` and `positions` across joint samples, or inspect the shape and range of sensor data. `無此輸出` means the USD has no source of the requested kind.
+`--ground` adds a floor and three boxes in front of the robot so depth cameras and lidar have surfaces to detect. `joint_state` requires `engine = "physx"` as in the previous example. Each active source prints a JSON summary once per second. Compare `names` and `positions` across joint samples, or inspect the shape and range of sensor data. `無此輸出` means the USD has no source of the requested kind.
 
 When loading a model, `just run scene` warns for each prim whose `Physics` variant set has no selection. The warning lists the variants available on that prim. Select the variant you need in the USD before reloading the scene.
 
