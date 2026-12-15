@@ -1,6 +1,6 @@
 # TEST.md
 
-**216 tests** total (bats). Hosted pytest collects **2238 tests**.
+**216 tests** total (bats). Hosted pytest collects **2263 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -43,7 +43,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 | gui | 0 | 26 | 2 | 28 |
 | stream | 74 | 129 | 0 | 203 |
 | headless | 13 | 48 | 0 | 61 |
-| docs | 0 | 258 | 0 | 258 |
+| docs | 0 | 283 | 0 | 283 |
 
 The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 48 wiring tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
 
@@ -723,6 +723,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_release_gate_structure.py` | 166 | `core` (isaac#861). Parses `main.yaml` with a YAML parser and runs `script/ci/check_release_gates.py`: `release` must need `gate`, require `needs.gate.result == 'success'`, and carry no `continue-on-error` or `always()`; `gate` must need every other job (each of the 15 GPU jobs, including `core-gpu-perf`) and run `gate_result.py` as a single unconditional command (no extra lines, `||`, `;`, shell override or `exit`) with `NEEDS_JSON` and `EVENT_NAME` forwarded. The gate must be a top-level `&&` factor of `release.if` (`|| true`, `|| failure()`, negation and parenthesised alternatives all fail), and no upstream job may use `continue-on-error` or a job-level `failure()` condition. Each mutated workflow copy (dependency removed, bypass added) must fail the check, and the CLI exits 1 on a mutated file. |
 | `test_physics_engine.py` | 15 | Checks startup engine selection, active-engine verification, and preservation of Kit argument boundaries. |
 | `test_host_config_docs.py` | 12 | `docs`. Parses the YAML examples in each localized operations guide and checks the runtime TOML keys, UI override and all four port settings. Each guide also shows how to opt in to telemetry in the setup configuration. |
+| `test_readme_config_chapter.py` | 25 | `docs`. Checks the five subsections, key tables, override priority and repository links in all four READMEs. Checks that the `config/host.yaml` migration covers the stream keys, the move from `physics_engine` to `[physics] engine`, and the default change from `physx` to `newton`. Each chapter must explain that empty and comments-only overrides retain defaults and appear in `[config] read:`. |
 | `test_stream_ui.py` | 4 | Checks picture mode and the advertised endpoint used by the standalone stream driver. |
 | `test_verify_stream_evidence.py` | 34 | `stream`. Verifies the real GPU frame and result, run identity, WebRTC sample selection, PNG decoding and verdict thresholds. Covers missing, malformed and black evidence, a lit frame without red and a HUD-only frame (both fine for idle mode, rejected for release), and CLI error reporting. An unpinned attempt accepts any valid attested attempt but still pins SHA and run ID, and the GPU job must not set `VISUAL_E2E_REQUIRE_RED`, which the verifier assumes. |
 | `test_stream_visual_job.py` | 14 | Checks that a preflight failure preserves this attempt’s attestation, that stale output from an earlier attempt is cleared before it is written, and that the real attestation passes the verifier. Checks that port selection and the viewer HTTP readiness probe run in the host network namespace. Verifies that the producer receives the viewer's signal and media ports through the wrapper environment and that the E2E script omits direct Kit port arguments. Also covers per-run ports, the shared viewer image default, producer and client startup, failure artifacts and teardown. |
