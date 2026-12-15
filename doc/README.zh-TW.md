@@ -165,7 +165,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ### 使用預設值啟動
 
-直接啟動 Isaac，無須建立設定檔。Isaac 與檢視器使用 `config/config.toml` 的預設值。請勿修改這個由 Git 追蹤的檔案。要變更設定，請建立 `config/config.local.toml`。Git 會忽略此檔，以及你在 `config/` 下建立的 `config.*.toml` 和 `*.local.toml` 檔案。
+直接啟動 Isaac，無須建立設定檔。Isaac 與檢視器使用 `config/config.toml` 的預設值。請勿修改這個由 Git 追蹤的檔案。要變更設定，請建立 `config/config.local.toml`。Git 與 Docker 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔。
 
 物理引擎、模型與 Kit 設定適用於 gui、headless 與 stream 階段。
 
@@ -213,8 +213,9 @@ extra_args = ["--/app/name=Robot Lab"]
 
 若其他工作目錄的容器占用該埠，可在該目錄執行 `just docker stop`。
 
-若 `config/host.yaml` 存在，載入程式會回報錯誤並結束，錯誤訊息會提示如何遷移設定。請將舊設定移至 `config/config.local.toml` 的 `[stream]`。
+若 `config/host.yaml` 存在，載入程式會回報錯誤並結束，錯誤訊息會提示如何遷移設定。請將舊設定移至 `config/config.local.toml`，其中網路與串流設定放在 `[stream]` 區段。
 
+- 將頂層的 `physics_engine` 移至 `[physics]` 區段，鍵名改為 `engine`。預設值已從 `physx` 改為 `newton`。若要沿用舊引擎，請設定 `engine = "physx"`。
 - 將 `network.public_ip` 移至 `stream.public_ip`。
 - 將 `livestream.ports.serve`、`livestream.ports.signal`、`livestream.ports.media` 依序改為 `serve_port`、`signal_port`、`media_port`。
 - 將 `livestream.ui` 改為 `ui`。`livestream.ports.api` 已移除，請略過此鍵。
@@ -230,7 +231,7 @@ extra_args = ["--/app/name=Robot Lab"]
 2. `ISAAC_CONFIG` 環境變數。先讀取 shell 的值，再依序查找 `setup.local.toml` 與 `setup.toml` 的 `[environment]`。要在任一設定檔指定檔案，可在該區段加入 `env_12 = "ISAAC_CONFIG=lab.toml"`。
 3. `config/config.local.toml`（若存在）。
 
-指定的檔案會取代 `config/config.local.toml`。只需列出要修改的鍵，至少一項，其餘沿用預設值。相對路徑從儲存庫根目錄起算。啟動時會列出已載入的檔案。若指定的檔案不存在或內容無效，會回報錯誤並結束。
+指定的檔案會取代 `config/config.local.toml`。只需列出要修改的鍵。覆寫檔若為空白或只有註解，會沿用所有預設值，啟動時的 `[config] read:` 仍會列出該檔。相對路徑從儲存庫根目錄起算。若指定的檔案不存在或內容無效，載入程式會回報錯誤並結束。
 
 ### 使用 ROS 2 外掛（isaac_ros_io）
 
@@ -244,7 +245,7 @@ extra_args = ["--/app/name=Robot Lab"]
 
 | 設定鍵 | 預設值 | 可用值 | 說明 |
 | --- | --- | --- | --- |
-| `kit.extra_args` | `[]` | 字串清單 | 每個字串傳入一個參數，Kit 會保留字串內的空格。 |
+| `kit.extra_args` | `[]` | 字串清單 | 進階設定。每個字串傳入一個參數，Kit 會保留字串內的空格。 |
 
 若應用程式名稱含有空格，可在 `[kit]` 設定 `extra_args = ["--/app/name=Robot Lab"]`。
 

@@ -4,10 +4,10 @@
 
 ### Added
 
-- 四份 README 的設定章節改按使用情境編排，涵蓋預設值啟動、變更串流連接埠或 IP 位址、切換設定檔、使用 ROS 2 外掛與傳入 Kit 參數。
-- `config/*.local.toml` 與 `config/config.*.toml` 納入 `.gitignore` 與 `.dockerignore`，自行建立的覆寫檔不會進 git，`config/config.toml` 維持追蹤。`public_ip` 的 `auto` 只接受小寫，`AUTO` 等混用大小寫會回報錯誤。檢視器啟動失敗時 post-run hook 不再執行 `docker stop`。
-- 串流位址、三個連接埠、畫面模式與啟動逾時統一在 `config/config.toml` 設定。預設顯示預設路由的 IPv4，埠被占用時會回報使用者並停止啟動。`just stream check` 可查詢設定與可用埠。原有 `config/host.yaml` 須手動遷移到 `config/config.local.toml`。
-- `--config` 或 `ISAAC_CONFIG` 可指定覆寫檔以取代 `config/config.local.toml`。主機與容器使用相同的載入順序，亦支援 setup 檔中的 `[environment]`。空設定檔和不存在的模型搜尋目錄會回報錯誤。
+- 四份 README 的設定章節改按使用情境編排，涵蓋預設值啟動、變更串流連接埠或 IP 位址、切換設定檔、使用 ROS 2 外掛與傳入 Kit 參數。遷移步驟說明如何保留舊版的 PhysX 設定，切換設定檔的小節也說明空白或只有註解的覆寫檔在啟動時的行為。
+- `.gitignore` 與 `.dockerignore` 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔，`config/config.toml` 維持追蹤。`kit.extra_args` 標示為進階設定。`public_ip` 的 `auto` 只接受小寫，`AUTO` 等混用大小寫會回報錯誤。檢視器啟動失敗時 post-run hook 不再執行 `docker stop`。
+- 串流位址、三個連接埠、畫面模式與啟動逾時統一在 `config/config.toml` 設定。預設顯示預設路由的 IPv4，埠被占用時會回報使用者並停止啟動。`just stream check` 可查詢設定與可用埠。原有 `config/host.yaml` 須手動遷移到 `config/config.local.toml`。錯誤訊息說明頂層的 `physics_engine` 應移到 `[physics]` 的 `engine`，預設值已由 `physx` 改為 `newton`。
+- `--config` 或 `ISAAC_CONFIG` 可指定覆寫檔以取代 `config/config.local.toml`。主機與容器使用相同的載入順序，亦支援 setup 檔中的 `[environment]`。空白或只有註解的覆寫檔會保留所有預設值，啟動時的 `[config] read:` 也會列出該檔。空的 `config/config.toml` 和不存在的模型搜尋目錄仍會回報錯誤。
 
 - GUI、headless 與串流共用 `config/config.toml` 的執行設定，物理引擎預設為 Newton。使用 `config/config.local.toml`、`--config` 或 `ISAAC_CONFIG` 可切換 PhysX、指定模型搜尋目錄或逐項傳入 Kit 參數。
 

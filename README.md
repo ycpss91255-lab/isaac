@@ -165,7 +165,7 @@ To suppress `Hub failed to launch` warnings, disable the optional OmniHub cache 
 
 ### Start with the defaults
 
-Start Isaac without creating a configuration file. Isaac and the viewer use the defaults in `config/config.toml`. Leave this tracked file unchanged. To change a setting, create `config/config.local.toml`. Git ignores this file and any `config.*.toml` or `*.local.toml` file you create under `config/`.
+Start Isaac without creating a configuration file. Isaac and the viewer use the defaults in `config/config.toml`. Leave this tracked file unchanged. To change a setting, create `config/config.local.toml`. Git and Docker ignore override files matching `config/*.local.toml` or `config/config.*.toml`.
 
 The physics, model and Kit settings apply to gui, headless and stream.
 
@@ -213,8 +213,9 @@ If a port is busy, startup stops and reports the holder (`unknown` if unidentifi
 
 If another checkout holds the port, run `just docker stop` in that checkout to free it.
 
-If `config/host.yaml` exists, the loader exits with a migration error. Move its settings to `[stream]` in `config/config.local.toml`.
+If `config/host.yaml` exists, the loader exits with a migration error. Move its settings to `config/config.local.toml`. Put the network and livestream keys under `[stream]`.
 
+- Move the top-level `physics_engine` key to the `[physics]` section as `engine`. The default changed from `physx` to `newton`. To keep the old behavior, set `engine = "physx"`.
 - Move `network.public_ip` to `stream.public_ip`.
 - Map `livestream.ports.serve`, `livestream.ports.signal` and `livestream.ports.media` to `serve_port`, `signal_port` and `media_port`, respectively.
 - Move `livestream.ui` to `ui`. Omit `livestream.ports.api`, which was dropped.
@@ -230,7 +231,7 @@ For one launch, use `just run stream --config lab.toml` or `just run scene robot
 2. `ISAAC_CONFIG` in the shell, then in `[environment]` in `setup.local.toml`, then in `setup.toml`. To select a file in either setup file, add `env_12 = "ISAAC_CONFIG=lab.toml"` under `[environment]`.
 3. `config/config.local.toml`, if present.
 
-A selected file replaces `config/config.local.toml`. Include only the keys you want to change, with at least one setting. All other keys keep their tracked defaults. Relative paths start at the checkout root. Startup prints the files it loaded and exits with an error if the selected file is missing or invalid.
+A selected file replaces `config/config.local.toml`. Include only the keys you want to change. An empty or comments-only override keeps all the defaults and still appears in the startup `[config] read:` line. Relative paths start at the checkout root. Startup stops with an error if the selected file is missing or invalid.
 
 ### Use the ROS 2 plugin (isaac_ros_io)
 
@@ -244,7 +245,7 @@ Set `plugin` under `[io]` in your override file. For `/clock`, joint states, com
 
 | Key | Default | Accepted values | Description |
 | --- | --- | --- | --- |
-| `kit.extra_args` | `[]` | List of strings | Pass one argument per string. Kit preserves spaces within each string. |
+| `kit.extra_args` | `[]` | List of strings | Advanced. Pass one argument per string. Kit preserves spaces within each string. |
 
 To pass an application name containing a space, set `extra_args = ["--/app/name=Robot Lab"]` under `[kit]`.
 

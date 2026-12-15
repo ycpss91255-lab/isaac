@@ -53,9 +53,25 @@ def test_chapter_documents_files_priority_and_port_conflicts(readme):
 
 @pytest.mark.parametrize("readme", _READMES)
 def test_chapter_explains_host_yaml_migration(readme):
-    chapter = _chapter(readme)
-    for term in ("config/host.yaml", "network.public_ip", "livestream.ports", "livestream.ui", "api"):
-        assert term in chapter
+    _, legacy_file, after = _chapter(readme).partition("`config/host.yaml`")
+    assert legacy_file
+    migration = after.partition("\n### ")[0]
+    for term in ("network.public_ip", "livestream.ports", "livestream.ui", "api"):
+        assert term in migration
+    assert re.search(r"`physics_engine`.*?`\[physics\]`.*?`engine`", migration, re.DOTALL)
+    assert re.search(r"(?:default|預設值|默认值|既定値)[^\n]*`physx`[^\n]*`newton`", migration, re.I)
+
+
+@pytest.mark.parametrize(("readme", "empty", "comments", "defaults"), [
+    ("README.md", "empty", "comment", "defaults"),
+    ("doc/README.zh-TW.md", "空", "註解", "預設值"),
+    ("doc/README.zh-CN.md", "空", "注释", "默认值"),
+    ("doc/README.ja.md", "空", "コメント", "既定値"),
+])
+def test_empty_override_keeps_defaults_and_is_listed_at_startup(readme, empty, comments, defaults):
+    terms = ("config/config.local.toml", empty, comments, defaults, "[config] read:")
+    assert any(all(term in paragraph.lower() for term in terms)
+               for paragraph in _chapter(readme).split("\n\n"))
 
 
 @pytest.mark.parametrize("readme", _READMES)

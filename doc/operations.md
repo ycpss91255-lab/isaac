@@ -100,9 +100,9 @@ Run one instance per checkout, using separate checkouts configured with `just se
 
 ## Runtime configuration
 
-Isaac and the viewer use the defaults in `config/config.toml`. Put any local changes in `config/config.local.toml`, which Git ignores. The six `stream.*` settings apply to the stream stage. The physics, model and Kit settings apply to gui, headless and stream.
+Isaac and the viewer use the defaults in `config/config.toml`. Put any local changes in `config/config.local.toml`, which Git ignores. The six `stream.*` settings apply to the stream stage. The physics, model and Kit settings apply to gui, headless and stream. Git and Docker ignore overrides matching `config/*.local.toml` or `config/config.*.toml`, such as `config/lab.local.toml` and `config/config.lab.toml`. Git tracks `config/config.toml`.
 
-For one launch, use `just run stream --config lab.toml` or `just run scene robot.usd --config lab.toml`. The CLI takes priority over the shell’s `ISAAC_CONFIG=lab.toml`, followed by `ISAAC_CONFIG` in the `[environment]` table of `setup.local.toml` and then `setup.toml` (for example, `env_12 = "ISAAC_CONFIG=lab.toml"`). Base passes setup environment entries into the container. A selected file replaces `config/config.local.toml` and can override any subset of keys. Relative paths start at the checkout root. The loader prints the files it reads and exits on an invalid or missing selected file.
+For one launch, use `just run stream --config lab.toml` or `just run scene robot.usd --config lab.toml`. The CLI takes priority over the shell’s `ISAAC_CONFIG=lab.toml`, followed by `ISAAC_CONFIG` in the `[environment]` table of `setup.local.toml` and then `setup.toml` (for example, `env_12 = "ISAAC_CONFIG=lab.toml"`). Base passes setup environment entries into the container. A selected file replaces `config/config.local.toml` and can override any subset of keys. Relative paths start at the checkout root. An empty or comments-only override uses all the defaults and still appears in the `[config] read:` line. The loader prints the files it reads and exits on an invalid or missing selected file.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
@@ -133,7 +133,7 @@ To validate a USD asset, use Isaac Sim’s [Asset Validation](https://docs.isaac
 
 The [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html) also accepts the server hostname without a port. Connect one client at a time.
 
-Move `network.public_ip`, `livestream.ports.serve/signal/media` and `livestream.ui` from the old `config/host.yaml` into `config/config.local.toml` as shown below. Move the YAML file aside after migration. Kit manages its HTTP extension port (default 8011).
+Move `network.public_ip`, `livestream.ports.serve/signal/media` and `livestream.ui` from the old `config/host.yaml` into `config/config.local.toml` as shown below. Move the top-level `physics_engine` value to `engine` under `[physics]`. The default changed from `physx` to `newton`. Move the YAML file aside after migration. Kit manages its HTTP extension port (default 8011).
 
 ```toml
 [stream]

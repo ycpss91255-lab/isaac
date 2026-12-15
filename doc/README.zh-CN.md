@@ -165,7 +165,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ### 使用默认值启动
 
-直接启动 Isaac，无需创建配置文件。Isaac 和查看器使用 `config/config.toml` 中的默认值。请勿修改这个由 Git 跟踪的文件。要更改设置，请创建 `config/config.local.toml`。Git 会忽略此文件，以及你在 `config/` 下创建的 `config.*.toml` 和 `*.local.toml` 文件。
+直接启动 Isaac，无需创建配置文件。Isaac 和查看器使用 `config/config.toml` 中的默认值。请勿修改这个由 Git 跟踪的文件。要更改设置，请创建 `config/config.local.toml`。Git 和 Docker 都会忽略匹配 `config/*.local.toml` 或 `config/config.*.toml` 的覆盖文件。
 
 物理引擎、模型和 Kit 设置适用于 gui、headless 和 stream 阶段。
 
@@ -213,8 +213,9 @@ extra_args = ["--/app/name=Robot Lab"]
 
 如果其他工作目录的容器占用了该端口，可在该目录中运行 `just docker stop`。
 
-如果 `config/host.yaml` 存在，加载程序会报错退出，并提示迁移配置。请将旧设置移至 `config/config.local.toml` 的 `[stream]` 中。
+如果 `config/host.yaml` 存在，加载程序会报错退出，并提示迁移配置。请将旧设置移至 `config/config.local.toml`，其中网络和串流设置放在 `[stream]` 段。
 
+- 将顶层的 `physics_engine` 移至 `[physics]` 段，键名改为 `engine`。默认值已从 `physx` 改为 `newton`。要沿用旧引擎，请设置 `engine = "physx"`。
 - 将 `network.public_ip` 移至 `stream.public_ip`。
 - 将 `livestream.ports.serve`、`livestream.ports.signal`、`livestream.ports.media` 分别改为 `serve_port`、`signal_port`、`media_port`。
 - 将 `livestream.ui` 改为 `ui`。`livestream.ports.api` 已移除，请跳过此键。
@@ -230,7 +231,7 @@ extra_args = ["--/app/name=Robot Lab"]
 2. `ISAAC_CONFIG` 环境变量。先读取 shell 中的值，再依次查找 `setup.local.toml` 和 `setup.toml` 的 `[environment]`。要在其中一个配置文件中指定路径，可在该节加入 `env_12 = "ISAAC_CONFIG=lab.toml"`。
 3. `config/config.local.toml`（如果存在）。
 
-指定的文件会取代 `config/config.local.toml`。只需列出要更改的键，至少一项，其余沿用默认值。相对路径从仓库根目录算起。启动时会列出已加载的文件。如果指定的文件不存在或内容无效，加载程序会报错退出。
+指定的文件会取代 `config/config.local.toml`。只需列出要更改的键。覆盖文件为空或仅含注释时，会沿用所有默认值，启动时的 `[config] read:` 仍会列出该文件。相对路径从仓库根目录算起。如果指定的文件不存在或内容无效，加载程序会报错退出。
 
 ### 使用 ROS 2 插件（isaac_ros_io）
 
@@ -244,7 +245,7 @@ extra_args = ["--/app/name=Robot Lab"]
 
 | 配置键 | 默认值 | 可用值 | 说明 |
 | --- | --- | --- | --- |
-| `kit.extra_args` | `[]` | 字符串列表 | 每个字符串作为一个参数传入，Kit 会保留字符串内的空格。 |
+| `kit.extra_args` | `[]` | 字符串列表 | 进阶设置。每个字符串作为一个参数传入，Kit 会保留字符串内的空格。 |
 
 如果应用名称含有空格，可在 `[kit]` 中设置 `extra_args = ["--/app/name=Robot Lab"]`。
 

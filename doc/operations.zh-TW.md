@@ -100,9 +100,9 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 執行階段設定
 
-Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，請將需要修改的鍵寫入 Git 忽略的 `config/config.local.toml`。六個 `stream.*` 設定用於 stream 階段，物理引擎、模型與 Kit 設定適用於 gui、headless 與 stream。
+Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，請將需要修改的鍵寫入 Git 忽略的 `config/config.local.toml`。六個 `stream.*` 設定用於 stream 階段，物理引擎、模型與 Kit 設定適用於 gui、headless 與 stream。 Git 和 Docker 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔，例如 `config/lab.local.toml` 和 `config/config.lab.toml`。Git 繼續追蹤 `config/config.toml`。
 
-單次執行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。優先順序為命令列、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 檔的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 會將它傳入容器。指定的檔案取代 `config/config.local.toml`，可只列出要修改的鍵。相對路徑從儲存庫根目錄起算。載入時會印出讀取的檔名，指定檔不存在或內容錯誤時會結束並回報錯誤。
+單次執行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。優先順序為命令列、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 檔的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 會將它傳入容器。指定的檔案取代 `config/config.local.toml`，可只列出要修改的鍵。相對路徑從儲存庫根目錄起算。覆寫檔若為空白或只有註解，會沿用所有預設值，檔名仍會列在 `[config] read:` 這一行。載入時會印出讀取的檔名，指定檔不存在或內容錯誤時會結束並回報錯誤。
 
 | 設定鍵 | 預設值 | 用途 |
 | --- | --- | --- |
@@ -133,7 +133,7 @@ Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，�
 
 也可使用 [NVIDIA WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/manual_livestream_clients.html)，輸入伺服器位址即可，省略連接埠。一次只連一個用戶端。
 
-請依下例將舊 `config/host.yaml` 的 `network.public_ip`、`livestream.ports.serve/signal/media` 與 `livestream.ui` 移到 `config/config.local.toml`，再將舊檔移開。Kit 自行管理 HTTP 擴充套件連接埠（預設 8011）。
+請依下例將舊 `config/host.yaml` 的 `network.public_ip`、`livestream.ports.serve/signal/media` 與 `livestream.ui` 移到 `config/config.local.toml`。將最上層的 `physics_engine` 移到 `[physics]` 下的 `engine`。預設值已從 `physx` 改為 `newton`。完成後再將舊檔移開。Kit 自行管理 HTTP 擴充套件連接埠（預設 8011）。
 
 ```toml
 [stream]

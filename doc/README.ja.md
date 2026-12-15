@@ -165,7 +165,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ### 既定値で起動する
 
-設定ファイルを作成せずに Isaac を起動できます。Isaac とビューアーは `config/config.toml` の既定値を使います。このファイルは Git の管理対象なので、編集せずに使ってください。設定を変更する場合は `config/config.local.toml` を作成します。このファイルと、`config/` 下に自分で作成した `config.*.toml` や `*.local.toml` は Git の管理対象外です。
+設定ファイルを作成せずに Isaac を起動できます。Isaac とビューアーは `config/config.toml` の既定値を使います。このファイルは Git の管理対象なので、編集せずに使ってください。設定を変更する場合は `config/config.local.toml` を作成します。Git と Docker は `config/*.local.toml` または `config/config.*.toml` に一致する上書きファイルを無視します。
 
 物理エンジン、モデル、Kit の設定は gui、headless、stream の各ステージに適用されます。
 
@@ -213,8 +213,9 @@ stream ステージの配信設定は `[stream]` に記述します。
 
 別のチェックアウトがポートを使用している場合は、そのチェックアウトで `just docker stop` を実行してください。
 
-`config/host.yaml` が存在すると、ローダーは設定の移行を促すエラーを表示して終了します。旧ファイルの設定を `config/config.local.toml` の `[stream]` に移してください。
+`config/host.yaml` が存在すると、ローダーは設定の移行を促すエラーを表示して終了します。旧ファイルの設定を `config/config.local.toml` に移してください。ネットワークと配信の設定は `[stream]` に記述します。
 
+- トップレベルの `physics_engine` を `[physics]` セクションに移し、キー名を `engine` に変更します。既定値は `physx` から `newton` に変わりました。従来のエンジンを使うには `engine = "physx"` を指定してください。
 - `network.public_ip` を `stream.public_ip` に移します。
 - `livestream.ports.serve`、`livestream.ports.signal`、`livestream.ports.media` をそれぞれ `serve_port`、`signal_port`、`media_port` に移します。
 - `livestream.ui` を `ui` に移します。`livestream.ports.api` は廃止されたため省きます。
@@ -230,7 +231,7 @@ stream ステージの配信設定は `[stream]` に記述します。
 2. `ISAAC_CONFIG` 環境変数。シェルの値が優先され、次に `setup.local.toml`、続いて `setup.toml` の `[environment]` が使われます。どちらの設定ファイルでも、このセクションに `env_12 = "ISAAC_CONFIG=lab.toml"` を追加して指定できます。
 3. `config/config.local.toml`（存在する場合）。
 
-指定したファイルが `config/config.local.toml` に代わって読み込まれます。変更するキーを一つ以上記述してください。省略したキーには既定値が使われます。相対パスの起点はリポジトリのルートです。起動時に読み込んだファイル名が表示されます。指定したファイルが存在しない場合や設定に誤りがある場合はエラーで終了します。
+指定したファイルが `config/config.local.toml` に代わって読み込まれます。変更するキーだけを記述してください。上書きファイルが空の場合やコメントだけの場合は、すべての既定値が使われ、起動時の `[config] read:` の行にもファイル名が表示されます。相対パスの起点はリポジトリのルートです。指定したファイルが存在しない場合や設定に誤りがある場合はエラーで終了します。
 
 ### ROS 2 プラグイン（isaac_ros_io）を使う
 
@@ -244,7 +245,7 @@ stream ステージの配信設定は `[stream]` に記述します。
 
 | キー | 既定値 | 指定できる値 | 説明 |
 | --- | --- | --- | --- |
-| `kit.extra_args` | `[]` | 文字列のリスト | 各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
+| `kit.extra_args` | `[]` | 文字列のリスト | 上級設定。各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
 
 空白を含むアプリ名を渡すには、`[kit]` に `extra_args = ["--/app/name=Robot Lab"]` を設定します。
 
