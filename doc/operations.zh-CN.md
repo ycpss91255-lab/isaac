@@ -90,8 +90,6 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 - 有一个 image 仍然共用：每次 build 也会 build lint/bats 工具 image `test-tools:<base 版本>`，名称只由 pin 住的 base 版本决定。host 上所有 pin 同一个 base 版本的 checkout 与 repo 都写同一个 tag，所以别的 checkout 可能正在 build 时不要删它。`just docker build --clean-tools` 会替所有人把它删掉。它来自 base 的 `build.sh`，上游追踪在 [base#1551](https://github.com/ycpss91255-lab/base/issues/1551)。
 - isolate 之前启动的 container 还留在共用 project 里。用 `docker compose -p <hub>-isaac ps -a` 列出，按名称停掉自己的。`ISAAC_ALLOW_SHARED_IDENTITY=1 just docker stop` 会停掉整个共用 project，包含别的 checkout 的 container。
 
-要预览可清理的 worktree，请在 [software_factory 的 worktree-tools](https://github.com/ycpss91255-lab/software_factory/tree/agent/worktree-tools) 中运行 `scripts/worktree-prune.sh <workspace> --dry-run`。原有的 `just cleanup-merged` 和合并流程由[移交议题](https://github.com/ycpss91255-lab/software_factory/issues/618)跟踪。
-
 ## 运行多个 instance
 
 每个 checkout 运行一个 instance，并行运行时请使用独立的 checkout，并在各自的目录运行 `just setup slug`（[ADR-0019](adr/0019-remove-same-repo-multi-instance.md)）。
@@ -102,12 +100,10 @@ just docker exec -t headless bash -c 'pkill -INT -P "$(cat /tmp/isaac-driver.pid
 
 ## 模型挂载与场景 YAML
 
-[原场景示例](https://github.com/ycpss91255-lab/isaac_physics_test/issues/36)与[模型目录对照](https://github.com/ycpss91255-lab/sim_asset/issues/148)。
-
-挂载存放 USD 模型的目录，例如 [sim_asset](https://github.com/ycpss91255-lab/sim_asset) 或 `asset_converter` 的输出目录。场景 YAML 中的相对模型路径会按 `MODEL_PATH` 从左到右依次在容器内的目录中查找。
+挂载存放 USD 模型的目录。场景 YAML 中的相对模型路径会按 `MODEL_PATH` 从左到右依次在容器内的目录中查找。
 请将场景 YAML 放在自己的项目中，并将 `robot.model` 设为机器人 USD 相对于 `MODEL_PATH` 中某个目录的路径。
 
-如果场景 YAML 设置了 `environment.ground_plane: true`，请在 `environment.ground_overrides.usd_path` 中填写地面的 USD 路径。例如，可以转换 `sim_asset` 的 `env/room/ground` 模型，再填入导出的 USD 路径。省略路径会引发 `ValueError`。请移除旧的 `ground_overrides.size` 设置，改在资产中定义尺寸。
+如果场景 YAML 设置了 `environment.ground_plane: true`，请在 `environment.ground_overrides.usd_path` 中填写地面的 USD 路径。省略路径会引发 `ValueError`。请移除旧的 `ground_overrides.size` 设置，改在资产中定义尺寸。
 
 如需验证 USD 资产，请使用 Isaac Sim 官方的 [Asset Validation](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/asset_validation.html) 工具。
 
@@ -161,7 +157,7 @@ driver 一节的 Python 命令在开发容器内执行。
 
 自定义 `IsaacDriver` 时，将 `USD` 设为容器内的场景路径，再调用 `run()`。需要在开始播放后初始化时可重写 `setup(stage)`，通过 `main()` 自定义更新循环，并在循环返回后用 `shutdown()` 释放资源。
 
-`IsaacDriver` 启动时默认只启用 `isaacsim.core.nodes`。要接入 ROS 2，将 `ISAAC_IO_PLUGIN` 设为外部插件的 `module:function`，并通过 `ISAAC_KIT_EXTRA_ARGS` 启用插件所需的 Kit 扩展。在 sim_asset TOML 中定义传感器，由 asset_converter 写入场景加载的机器人或物体 USD。
+`IsaacDriver` 启动时默认只启用 `isaacsim.core.nodes`。要接入 ROS 2，将 `ISAAC_IO_PLUGIN` 设为外部插件的 `module:function`，并通过 `ISAAC_KIT_EXTRA_ARGS` 启用插件所需的 Kit 扩展。请在场景加载的机器人或物体 USD 中定义传感器。
 
 驱动程序使用 `build_scene` 从 YAML 创建场景时，可在 `robot` 或 `objects` 的条目下用 `variant` 指定 USD 变体集名称与选项的映射。以 Robotiq 2F-85 夹爪为例，`variant: {Physics: Physx_Loop}` 会在引用资产时选用 `Physx_Loop`。如果 USD 未定义该变体集或选项，`build_scene` 会抛出 `ValueError`，列出 prim 路径、YAML 键和可用选项。
 
@@ -225,8 +221,6 @@ out.register(lambda f: print(f.kind, f.stamp, f.physics_step, f.stamp_estimated)
 # per app.update():
 out.step()
 ```
-
-每步开销的测量方法与复现步骤见 [OutputHub benchmark 交接记录](https://github.com/ycpss91255-lab/isaac_physics_test/issues/37)。
 
 ## Cache 路径
 

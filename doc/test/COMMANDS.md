@@ -25,8 +25,7 @@ CI job 欄掃描工作流程與 CI 腳本，沿呼叫關係找出執行指令的
 | `just docker run -t stream -d` | base | script/hooks/pre/run.sh、Dockerfile stage stream、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer（CI 實跑帶 -vv） | [headless-just-commands](../../.github/workflows/main.yaml), base#3015 | 已實跑（isaac 部分） |
 | `just run stream` | isaac | script/local/run/justfile.run、script/hooks/pre/run.sh、script/hooks/post/run.sh、config/host.yaml 與 WebRTC viewer | [stream-readme-acceptance](../../.github/workflows/main.yaml) | 已實跑 |
 | `just docker stop` | base | script/hooks/pre/stop.sh、script/hooks/post/stop.sh 清理對應的 viewer | [docs-readme-dev-commands](../../.github/workflows/main.yaml), [gui-readme-acceptance](../../.github/workflows/main.yaml), [headless-just-commands](../../.github/workflows/main.yaml), [headless-readme-acceptance](../../.github/workflows/main.yaml), [stream-readme-acceptance](../../.github/workflows/main.yaml), base acceptance.sh (self-test) | 已實跑（isaac 部分） |
-| `just docker setup add --local volumes.mount "/path/to/models:/models:ro"` | base | 在 setup.local.toml 加入本機模型的唯讀掛載 | [headless-readme-acceptance](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
-| `just docker setup set --local environment.env_10 "MODEL_PATH=/models"` | base | 在 setup.local.toml 設定容器內的模型目錄 | [headless-readme-acceptance](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
+| `cp setup.isaac_sample.toml setup.local.toml` | isaac | 從範例建立本機設定檔，保留儲存庫掛載並加入模型目錄 | [headless-readme-acceptance](../../.github/workflows/main.yaml) | 已實跑 |
 | `just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"` | base | 在 setup.local.toml 關閉 OmniHub 快取 | [headless-readme-acceptance](../../.github/workflows/main.yaml), base#3014 | 已接線，待 GPU CI 驗證（#834） |
 | `just docker build` | base | script/hooks/pre/build.sh、Dockerfile stage devel | [docs-readme-dev-commands](../../.github/workflows/main.yaml), base acceptance.sh (self-test) | 已實跑（isaac 部分） |
 | `just docker build -t test` | base | script/hooks/pre/build.sh、Dockerfile stage devel-test | [core-just-build](../../.github/workflows/ci-just-build-stages.yaml), base acceptance.sh (self-test) | 已實跑（isaac 部分） |
@@ -50,7 +49,7 @@ CI job 欄掃描工作流程與 CI 腳本，沿呼叫關係找出執行指令的
 | `just docker setup show` | base | 核對缺少參數時的用法，並讀取 setup.toml 的 isaac 映像命名規則 | [docs-base-commands](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
 | `just docker setup list` | base | 列出 isaac 的有效設定並核對 environment 的 EULA 設定 | [docs-base-commands](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
 | `just docker setup set <section>.<key> <value>` | base | 修改 setup.toml 的映像命名規則，並驗證 --local 將環境變數寫入 setup.local.toml | [docs-base-commands](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
-| `just docker setup add <section>.<list> <value>` | base | 在 isaac 的專案與本機設定檔新增唯讀掛載並核對來源與目標 | [docs-base-commands](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
+| `just docker setup add <section>.<list> <value>` | base | 在專案設定檔新增唯讀掛載，在本機設定檔追加環境變數 | [docs-base-commands](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
 | `just docker setup remove <section>.<key>` | base | 移除 isaac 專案與本機設定中已存在的環境變數 | [docs-base-commands](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
 | `just docker setup check-drift` | base | 比對 isaac 設定與產生的環境檔，驗證修改後偵測到差異、重新套用後恢復同步 | [docs-base-commands](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
 | `just docker setup reset` | base | 驗證非互動確認、備份並清除 isaac 專案設定後讀取範本預設值 | [docs-base-commands](../../.github/workflows/main.yaml), base#3014 | 已實跑（isaac 部分） |
