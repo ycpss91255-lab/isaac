@@ -4,6 +4,7 @@
 
 ### Added
 
+- 四份 README 的設定章節改按使用情境編排，涵蓋預設值啟動、變更串流連接埠或 IP 位址、切換設定檔、使用 ROS 2 外掛與傳入 Kit 參數。遷移步驟說明如何保留舊版的 PhysX 設定，切換設定檔的小節也說明空白或只有註解的覆寫檔在啟動時的行為。
 - `.gitignore` 與 `.dockerignore` 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔，`config/config.toml` 維持追蹤。`kit.extra_args` 標示為進階設定。`public_ip` 的 `auto` 只接受小寫，`AUTO` 等混用大小寫會回報錯誤。檢視器啟動失敗時 post-run hook 不再執行 `docker stop`。
 - 串流位址、三個連接埠、畫面模式與啟動逾時統一在 `config/config.toml` 設定。預設顯示預設路由的 IPv4，埠被占用時會回報使用者並停止啟動。`just stream check` 可查詢設定與可用埠。原有 `config/host.yaml` 須手動遷移到 `config/config.local.toml`。錯誤訊息說明頂層的 `physics_engine` 應移到 `[physics]` 的 `engine`，預設值已由 `physx` 改為 `newton`。
 - `--config` 或 `ISAAC_CONFIG` 可指定覆寫檔以取代 `config/config.local.toml`。主機與容器使用相同的載入順序，亦支援 setup 檔中的 `[environment]`。空白或只有註解的覆寫檔會保留所有預設值，啟動時的 `[config] read:` 也會列出該檔。空的 `config/config.toml` 和不存在的模型搜尋目錄仍會回報錯誤。
@@ -45,7 +46,7 @@
 
 ### Fixed
 
-- GitHub Release 內文改為只取該版本的 CHANGELOG 段落（RC 標籤取其基底版本，找不到時取 Unreleased），由新增的 `script/ci/release_notes.py` 產生。原本整份 CHANGELOG 約 24 萬字元，超過 GitHub 上限而被截斷。段落為空時發布失敗；超過 12 萬字元時改在整行邊界截斷並附上說明，不會在句中被截斷。新增 14 項 core pytest 測試，hosted 基準由 2238 增至 2252。
+- GitHub Release 內文改為只取該版本的 CHANGELOG 段落（RC 標籤取其基底版本，找不到時取 Unreleased），由新增的 `script/ci/release_notes.py` 產生。原本整份 CHANGELOG 約 24 萬字元，超過 GitHub 上限而被截斷。段落為空時發布失敗；超過 12 萬字元時改在整行邊界截斷並附上說明，不會在句中被截斷。新增 14 項 core pytest 測試，hosted 基準由 2272 增至 2286。
 - pre-push hook 改用被推送 commit 快照內的 `script/test`，不再執行推送端 checkout 的版本，推送其他分支時也以該分支的測試選擇邏輯為準。新增 1 項回歸測試，hosted 基準由 2234 增至 2235。
 - 修正 `just run scene --outputs rgb` 因場景中光達的中繼資料有誤而無法輸出影像的問題。現在只在要求光達輸出時驗證光達資料。
 - 修正設定 `mobility: static` 後 USD 物件仍會移動的問題。載入場景時會停用物件根節點與子孫節點上既有的剛體。
@@ -53,6 +54,9 @@
 - `gate` 在 PR 與合併佇列上不再把 GPU 作業的明確失敗或取消當成略過。只有略過或缺席才算 skipped-by-policy，失敗或取消會讓 gate 失敗。新增 58 項 core pytest 測試，hosted 基準由 2149 增至 2207。
 
 - 修正 `IsaacDriver` 在 `main()` 拋出例外時略過 `shutdown()` 的問題。`setup()` 成功後，即使 `main()` 失敗也會執行 `shutdown()`。若兩者都失敗，會印出 `shutdown()` 的 traceback，再重新拋出 `main()` 的原始例外。新增 3 項回歸測試，core 基準由 1774 增至 1777，hosted 總數由 2235 增至 2238。
+
+- 修正關節驅動增益驗證。剛性或阻尼轉為浮點數後若為 NaN 或正負無窮大，會拋出 `ValueError` 並提示增益必須是有限值。新增 9 項 core 測試，hosted 基準由 2263 增至 2272，core 由 1777 增至 1786。
+
 
 - 修正 `stream-readme-acceptance` 在共用 runner 上偶發的失敗。若啟動前 5173 可用，但 `just run stream` 印出其他埠號，驗收會再次檢查 5173。確認已被占用才接受備用埠，並略過第二次啟動前的 5173 監聽器。新增 3 項回歸測試，stream 基準由 100 增至 103，hosted 總數由 1770 增至 1773（isaac#865）。
 
