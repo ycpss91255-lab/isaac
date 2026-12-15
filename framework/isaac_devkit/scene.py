@@ -367,6 +367,14 @@ def _spawn(spec):
         semantics.add_labels(prim.prims[0], labels=labels, taxonomy=taxonomy)
 
 
+def _disable_rigid_bodies(prim):
+    from pxr import Usd, UsdPhysics
+
+    for body in Usd.PrimRange(prim):
+        if body.HasAPI(UsdPhysics.RigidBodyAPI):
+            UsdPhysics.RigidBodyAPI(body).GetRigidBodyEnabledAttr().Set(False)
+
+
 def _apply_mobility(path, *, dynamic):
     from isaacsim.core.experimental.prims import GeomPrim, RigidPrim
 
@@ -375,6 +383,8 @@ def _apply_mobility(path, *, dynamic):
     existing = set(prim.GetAppliedSchemas())
     if dynamic:
         RigidPrim(path)
+    else:
+        _disable_rigid_bodies(prim)
     geom.apply_collision_apis()
 
     for schema in ("PhysxRigidBodyAPI", "PhysicsMeshCollisionAPI", "PhysxCollisionAPI"):
