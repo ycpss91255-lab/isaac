@@ -24,7 +24,6 @@ NVIDIA Isaac Sim で USD シーンを再生し、関節やセンサーのデー�
 - [実行例：NVIDIA 公式ロボット](#実行例nvidia-公式ロボット)
 - [モデルの読み込みと出力の確認](#モデルの読み込みと出力の確認)
 - [ROS 2](#ros-2)
-- [物理実験](#物理実験)
 - [開発とテスト](#開発とテスト)
 - [NVIDIA 公式コンテナとの違い](#nvidia-公式コンテナとの違い)
 - [関連リポジトリ](#関連リポジトリ)
@@ -104,7 +103,7 @@ just docker build -t stream
 just run stream
 ```
 
-Isaac Sim と、[omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) が提供するブラウザービューアーが起動します。Chrome または Chromium で、`just run stream` が `Viewer:` の後に表示する URL を開いてください。既定の URL は <http://localhost:5173> です。5173 が使用中の場合は、ビューアーが実際に選んだポートが表示されます。
+Isaac Sim と、`omniverse_web_viewer` が提供するブラウザービューアーが起動します。Chrome または Chromium で、`just run stream` が `Viewer:` の後に表示する URL を開いてください。既定の URL は <http://localhost:5173> です。5173 が使用中の場合は、ビューアーが実際に選んだポートが表示されます。
 
 ## 実行例：NVIDIA 公式ロボット
 
@@ -136,15 +135,23 @@ just docker stop
 
 ## モデルの読み込みと出力の確認
 
-[asset_converter](https://github.com/ycpss91255-lab/asset_converter) で URDF やシーン TOML を USD に変換するか、[sim_asset](https://github.com/ycpss91255-lab/sim_asset)（非公開）のモデルを用意します。実行中のセッションを停止してください。`/path/to/models` を空白のないホストの絶対パスに置き換えます。USD と `Payload/` の共通の親ディレクトリを一度だけマウントすると、相対参照を解決できます。`my robot.usd` はそのディレクトリからの相対パスに置き換えてください。
+実行中のセッションを停止してください。`setup.local.toml` がまだない場合は、リポジトリのルートでサンプルをコピーします。
 
 ```bash
-just docker setup add --local volumes.mount "/path/to/models:/models:ro"
-just docker setup set --local environment.env_10 "MODEL_PATH=/models"
+cp setup.isaac_sample.toml setup.local.toml
+```
+
+すでに `setup.local.toml` がある場合は、既存のイメージとプロジェクトの設定を残し、サンプルのすべての `[[volumes]]` 項目を統合して、`[environment]` に `env_10` を追加します。このテーブルがなければ作成してください。ローカル設定に `[[volumes]]` を定義すると、base はマウント一覧全体を置き換えるため、リポジトリのマウントはすべて残してください。不足があると、`just run` は `[run] WARNING: setup.local.toml is missing these mounts from setup.toml:` に続けて、不足しているマウントを列挙します。[base#1669](https://github.com/ycpss91255-lab/base/issues/1669) を参照してください。
+
+`setup.local.toml` で編集するのは、モデルのマウント元を指定する `source = "/path/to/models"` の 1 行です。引用符内の値を、USD とその `Payload/` ディレクトリを含む共通の親ディレクトリの絶対パスに置き換えます。ホスト側のパスには空白を含めないでください。このディレクトリを一度マウントすれば、相対参照を解決できます。マウント先は読み取り専用の `/home/${USER_NAME}/models` のままにし、`MODEL_PATH=/home/${USER_NAME}/models` も維持します。ほかのマウント済みモデルディレクトリも検索するには、コンテナ内のパスをコロン区切りで `MODEL_PATH` に追加してください。
+
+以下の `my robot.usd` をマウントしたディレクトリからの相対パスに置き換えてください。後でホスト側のパスが変わった場合は、同じ `source` の行を編集し、`just docker setup apply` を実行してからセッションを再起動します。
+
+```bash
 just docker setup apply
 just docker build -t headless
 just docker run -t headless -d
-just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
+just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,rgb,depth,imu,lidar_3d,lidar_2d
 ```
 
 `--ground` は床とロボット前方の 3 個の箱を追加し、深度カメラや LiDAR に検出対象を与えます。データのある各ソースについて、毎秒 1 行の JSON が出力されます。関節の動きは各時刻の `names` と `positions` で、センサー値は配列の形状と値の範囲で確認できます。`無此輸出` は該当する種類のソースが USD にないことを示します。
@@ -156,10 +163,6 @@ just run scene "/models/my robot.usd" --ground --outputs joint_state,rgb,depth,i
 ## ROS 2
 
 `/clock`、関節状態、制御指令、センサートピックについては [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) を参照してください。ドライバーは再生前にオプションの `ISAAC_IO_PLUGIN` を読み込みます。ROS 2 Humble 用プラグインはプレリリース段階です。依存関係と統合状況はプラグインの README に記載されています。
-
-## 物理実験
-
-PhysX と Newton の実験は [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test) にあります。[再現手順](https://github.com/ycpss91255-lab/isaac_physics_test/blob/main/doc/experiments/REPRODUCE.md) で各実験のドライバー、入力、合格条件を確認できます。
 
 ## 開発とテスト
 
@@ -204,9 +207,4 @@ GPU CI では `just run stream` を実行し、表示されたビューアーの
 
 | リポジトリ | 用途 |
 | --- | --- |
-| [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) | WebRTC のブラウザービューアー |
-| [asset_converter](https://github.com/ycpss91255-lab/asset_converter) | URDF とシーン TOML から USD への変換 |
-| [sim_asset](https://github.com/ycpss91255-lab/sim_asset) | ロボットモデルのソース（非公開） |
 | [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) | ROS 2 I/O プラグイン |
-| [isaac_physics_test](https://github.com/ycpss91255-lab/isaac_physics_test) | 物理実験のドライバーと結果 |
-| [base](https://github.com/ycpss91255-lab/base) | 共通の Docker レシピと CI ワークフロー |

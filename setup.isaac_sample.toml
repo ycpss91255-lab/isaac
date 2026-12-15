@@ -1,5 +1,5 @@
 [environment]
-env_10 = "MODEL_PATH=/home/${USER_NAME}/models/sim_asset"
+env_10 = "MODEL_PATH=/home/${USER_NAME}/models"
 
 [[volumes]]
 source = "${WS_PATH}"
@@ -46,6 +46,6 @@ source = "${WS_PATH}/isaac-sim/documents"
 target = "/home/${USER_NAME}/Documents"
 
 [[volumes]]
-source = "${WS_PATH}/sim_asset"
-target = "/home/${USER_NAME}/models/sim_asset"
+source = "/path/to/models"
+target = "/home/${USER_NAME}/models"
 mode = "ro"

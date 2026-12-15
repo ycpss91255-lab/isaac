@@ -13,9 +13,14 @@ _ROOT = Path(__file__).resolve().parents[3]
     "doc/README.zh-CN.md",
     "doc/README.ja.md",
 ])
-def test_model_mount_guide_documents_scene_command_and_model_path(readme):
+def test_model_mount_guide_references_sample_config(readme):
     sections = (_ROOT / readme).read_text(encoding="utf-8").split("\n## ")
     assert any(
-        "just run scene" in section and "MODEL_PATH" in section
+        "just run scene" in section
+        and "MODEL_PATH" in section
+        and "setup.isaac_sample.toml" in section
+        and "[[volumes]]" in section
+        and "[environment]" in section
+        and "env_10" in section
         for section in sections
     )

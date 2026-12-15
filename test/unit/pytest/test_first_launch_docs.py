@@ -10,6 +10,7 @@ pytestmark = pytest.mark.docs
 ROOT = Path(__file__).resolve().parents[3]
 READMES = ["README.md", "doc/README.zh-TW.md", "doc/README.zh-CN.md", "doc/README.ja.md"]
 CHECKOUT_LINES = ["git clone https://github.com/ycpss91255-lab/isaac.git", "cd isaac"]
+COPY_MODEL_CONFIG = "cp setup.isaac_sample.toml setup.local.toml"
 NOVA_CARTER_URL = (
     "https://omniverse-content-production.s3-us-west-2.amazonaws.com/"
     "Assets/Isaac/6.2/Isaac/Robots/NVIDIA/NovaCarter/nova_carter.usd"
@@ -79,14 +80,14 @@ def test_nova_carter_asset_is_not_tracked():
 
 
 @pytest.mark.parametrize("readme", READMES)
-def test_user_commands_only_require_just(readme):
+def test_user_commands_use_just_or_copy_the_model_config(readme):
     lines = launch_lines(readme)
     assert lines
     for line in lines:
         lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
         command, *args = lexer
-        assert command == "just", line
+        assert command == "just" or line == COPY_MODEL_CONFIG, line
         assert not any(re.fullmatch(r"[();<>|&]+", arg) for arg in args), line
         assert "$(" not in line and "`" not in line, line
 
@@ -111,7 +112,8 @@ def test_localized_commands_cover_first_launch(readme):
     assert commands[stream_build + 1] == ["just", "run", "stream"]
     assert commands.count(["just", "docker", "stop"]) == 2
     for command in commands:
-        subprocess.run(["just", "--dry-run", *command[1:]], cwd=ROOT, check=True)
+        if command[0] == "just":
+            subprocess.run(["just", "--dry-run", *command[1:]], cwd=ROOT, check=True)
 
 
 def test_first_launch_configures_checkout_before_apply():
@@ -173,13 +175,15 @@ def test_contents_link_to_each_workflow(readme):
         assert anchor == re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
     workflows = (
         "just docker build -t headless", "just docker build -t gui",
-        "omniverse_web_viewer", NOVA_CARTER_URL, "--ground --outputs", "isaac_ros_io",
-        "Newton", "just test hosted",
+        "just run stream", NOVA_CARTER_URL, "--ground --outputs", "isaac_ros_io",
+        "just test hosted",
     )
-    for section, marker in zip(sections, workflows, strict=False):
+    assert len(sections) == len(workflows) + 2
+    for section, marker in zip(sections[:-2], workflows, strict=True):
         assert marker in section
-    assert len(sections) >= len(workflows) + 2
-    assert "](https://github.com/ycpss91255-lab/isaac_ros_io)" in sections[-1]
+    table_rows = [line for line in sections[-1].splitlines() if line.startswith("|")]
+    assert len(table_rows) == 3
+    assert "](https://github.com/ycpss91255-lab/isaac_ros_io)" in table_rows[2]
     for target in re.findall(r"\]\(([^)#]+)\)", content):
         if "://" not in target:
             assert (path.parent / target).is_file(), target

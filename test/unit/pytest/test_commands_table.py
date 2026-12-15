@@ -159,7 +159,7 @@ def test_base_command_inventory_includes_stage_and_setup_variants():
     assert required <= set(rows)
     prefixes = [
         "just docker exec -T", "just docker prune",
-        "just docker setup set --local", "just docker setup add --local volumes.mount",
+        "just docker setup set --local",
         "just base help", "just base init", "just base update", "just base upgrade",
         "just base completions", "just template help", "just template new",
     ]
@@ -176,6 +176,7 @@ def test_previously_missing_commands_have_ci_jobs():
     module = generator()
     for cmd in (
         nova_scene, "just run scene <usd> --driver <file.py>",
+        "cp setup.isaac_sample.toml setup.local.toml",
         "just docker exec -t gui /isaac-sim/isaac-sim.sh", "just docker run -t stream -d",
         "just run stream", "just docker start", "just docker build -t test",
         'just docker setup set --local environment.env_11 "OMNICLIENT_HUB_MODE=disabled"',
