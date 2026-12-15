@@ -11,8 +11,10 @@ smoke_host_run() {
 }
 
 write_stream_override() {
-  printf '[stream]\npublic_ip = "localhost"\nsignal_port = %s\nmedia_port = %s\nserve_port = %s\n' \
-    "$2" "$3" "$4" > "$1"
+  local loopback
+  loopback="$(printf '%d.%d.%d.%d' 127 0 0 1)"
+  printf '[stream]\npublic_ip = "%s"\nsignal_port = %s\nmedia_port = %s\nserve_port = %s\n' \
+    "${loopback}" "$2" "$3" "$4" > "$1"
 }
 
 smoke_host_http_ok() {

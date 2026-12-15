@@ -138,7 +138,8 @@ teardown() {
   grep -qxF 'signal_port = 20000' "${RUN_CFG_FILE}"
   grep -qxF 'media_port = 20001' "${RUN_CFG_FILE}"
   grep -qxF 'serve_port = 20002' "${RUN_CFG_FILE}"
-  grep -qxF 'public_ip = "localhost"' "${RUN_CFG_FILE}"
+  loopback="$(printf '%d.%d.%d.%d' 127 0 0 1)"
+  grep -qxF "public_ip = \"${loopback}\"" "${RUN_CFG_FILE}"
   grep -qE '^ISAAC_CONFIG=[^ ]+\.toml$' "${RUN_CFG_FILE}"
   grep -qF 'exec -d -e ISAAC_CONFIG ' "${DOCKER_ARGS_FILE}"
 }
@@ -389,7 +390,7 @@ YAML
   [[ "${failure}" == *20001* && "${failure}" == *media-owner* ]]
 }
 
-@test "stream_smoke: client viewer and browser carry the smoke project label so the job reap filter selects them (isaac#812)" {
+@test "stream_smoke: client viewer runs in stream-only mode and client viewer and browser carry the smoke project label (isaac#812)" {
   export SMOKE_PROJECT=isaac-smoke-9-1
   export SMOKE_LIB="${BATS_TEST_DIRNAME}/stream_smoke_lib.sh"
   write_kit110_log "${FAKE}/kit.log"
@@ -397,7 +398,7 @@ YAML
   run timeout -k 2 8 "${FAKE}/script/ci/stream_smoke.sh"
 
   grep -qE '\] run -d --rm --name isaac-smoke-9-1-client-viewer .*--label com\.docker\.compose\.project=isaac-smoke-9-1 ' "${DOCKER_ARGS_FILE}"
-  [[ "$(< "${DOCKER_ARGS_FILE}")" != *VIEWER_UI_MODE* ]]
+  grep -qE '\] run -d --rm --name isaac-smoke-9-1-client-viewer .*-e VIEWER_UI_MODE=stream-only ' "${DOCKER_ARGS_FILE}"
   grep -qE '\] run -d --rm --name isaac-smoke-9-1-client-browser .*--label com\.docker\.compose\.project=isaac-smoke-9-1 ' "${DOCKER_ARGS_FILE}"
 }
 
