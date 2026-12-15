@@ -32,18 +32,18 @@ _EXPECTED_VRAM = {
     ("main.yaml", "core-gpu"): "vram-gb-8",
     ("main.yaml", "core-gpu-perf"): "vram-gb-all",
     ("main.yaml", "gui-runtime"): "vram-gb-4",
-    ("main.yaml", "gui-readme-acceptance"): "vram-gb-4",
+    ("main.yaml", "gui-readme-acceptance"): "vram-gb-8",
     ("main.yaml", "core-gpu-startuptests"): "vram-gb-4",
-    ("main.yaml", "core-gpu-pythontests-asset"): "vram-gb-2",
+    ("main.yaml", "core-gpu-pythontests-asset"): "vram-gb-4",
     ("main.yaml", "core-gpu-pythontests-core"): "vram-gb-8",
-    ("main.yaml", "core-gpu-pythontests-sensors"): "vram-gb-16",
+    ("main.yaml", "core-gpu-pythontests-sensors"): "vram-gb-12",
     ("main.yaml", "headless-readme-acceptance"): "vram-gb-8",
     ("main.yaml", "stream-readme-acceptance"): "vram-gb-8",
     ("main.yaml", "headless-just-commands"): "vram-gb-8",
     ("ci-stream-smoke.yaml", "stream-smoke"): "vram-gb-8",
     ("ci-stream-visual-e2e.yaml", "stream-visual-e2e"): "vram-gb-8",
-    ("ci-headless-smoke.yaml", "headless-smoke"): "vram-gb-1",
-    ("ci-official-native-python.yaml", "core-official-nativepython"): "vram-gb-16",
+    ("ci-headless-smoke.yaml", "headless-smoke"): "vram-gb-4",
+    ("ci-official-native-python.yaml", "core-official-nativepython"): "vram-gb-12",
 }
 
 
@@ -68,7 +68,7 @@ def test_gpu_runner_labels(caller):
 
     vram = [label for label in labels if label.startswith("vram-gb-")]
     assert len(vram) == 1, f"expected exactly one VRAM label, found {vram!r}"
-    assert re.fullmatch(r"vram-gb-(1|2|4|8|16|32|64|128|all)", vram[0])
+    assert re.fullmatch(r"vram-gb-(1|2|4|8|12|16|32|64|128|all)", vram[0])
     assert vram[0] == _EXPECTED_VRAM[caller]
 
 

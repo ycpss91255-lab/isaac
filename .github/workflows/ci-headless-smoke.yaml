@@ -17,7 +17,7 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       script-env: ${{ inputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
-      runner-labels: '["self-hosted", "gpu", "vram-gb-1"]'
+      runner-labels: '["self-hosted", "gpu", "vram-gb-4"]'
       run-script: ./script/ci/headless_smoke_job.sh
       timeout-minutes: 20
       reap-container-filter: label=com.docker.compose.project=isaac-hl-smoke-${{ github.run_id }}-${{ github.run_attempt }}

@@ -215,7 +215,7 @@ jobs:
       github.event_name != 'pull_request' && github.event_name != 'merge_group'
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
-      runner-labels: '["self-hosted", "gpu", "vram-gb-4"]'
+      runner-labels: '["self-hosted", "gpu", "vram-gb-8"]'
       run-script: bash script/ci/gui_readme_acceptance.sh
       script-env: ${{ needs.changes.outputs.cold_cache == '1' && 'ISAAC_CI_COLD_CACHE=1' || '' }}
       timeout-minutes: 45
@@ -290,7 +290,7 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      runner-labels: '["self-hosted", "gpu", "vram-gb-2"]'
+      runner-labels: '["self-hosted", "gpu", "vram-gb-4"]'
       timeout-minutes: 40
       step-timeout-minutes: 30
       script-env: |
@@ -328,7 +328,7 @@ jobs:
     uses: ycpss91255-lab/.github/.github/workflows/gpu-self-hosted.yml@v0.4.0
     with:
       run-script: ./script/ci/gpu_integration_job.sh
-      runner-labels: '["self-hosted", "gpu", "vram-gb-16"]'
+      runner-labels: '["self-hosted", "gpu", "vram-gb-12"]'
       timeout-minutes: 100
       step-timeout-minutes: 90
       script-env: |
