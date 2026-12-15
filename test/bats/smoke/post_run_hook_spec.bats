@@ -10,9 +10,13 @@ setup() {
   export FILE_PATH="${REPO}"
   export POST_RUN_DRYRUN=1
   unset OWV_IMAGE ISAAC_CONFIG
-  PINNED_IMAGE="ghcr.io/ycpss91255-lab/omniverse_web_viewer:0.3.0"
+  PINNED_IMAGE="$(
+    . "${BATS_TEST_DIRNAME}/owv_image.sh"
+    echo "${OWV_IMAGE}"
+  )"
   unset PROJECT_NAME
   mkdir -p "${REPO}/script"
+  cp "${BATS_TEST_DIRNAME}/owv_image.sh" "${REPO}/script/"
   cp -r "${SETUP_TEST_ROOT}/framework" "${SETUP_TEST_ROOT}/config" "${REPO}"
   cp -r "${SETUP_TEST_ROOT}/script/local" "${REPO}/script/"
   printf '[stream]\npublic_ip="localhost"\n' > "${REPO}/config/config.local.toml"
@@ -39,11 +43,11 @@ setup() {
   [ -z "${stderr}" ]
 }
 
-@test "post-run: stream + -d starts the viewer with stream-only UI mode" {
+@test "post-run: stream + -d starts the viewer without legacy UI flags" {
   run --separate-stderr "${HOOK}" -t stream -d
   [ "$status" -eq 0 ]
-  echo "${output}" | grep -qE 'docker run .*-e VIEWER_UI_MODE=stream-only'
-  ! echo "${output}" | grep -qE 'VIEWER_UI_MODE=usd-viewer'
+  [[ "${output}" == *"docker run "* ]]
+  [[ "${output}" != *VIEWER_UI_MODE* ]]
   ! echo "${output}" | grep -qE 'VIEWER_AUTO_LAUNCH'
 }
 

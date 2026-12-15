@@ -163,7 +163,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ## 配置
 
-Isaac 与查看器使用 `config/config.toml` 中的默认值。要覆盖设置，请将需要修改的键写入 Git 忽略的 `config/config.local.toml`。六个 `stream.*` 设置用于 stream 阶段，物理引擎、模型与 Kit 设置适用于 gui、headless 和 stream。 自行创建的覆盖文件（例如 `config/lab.local.toml`、`config/config.lab.toml`）同样被 Git 忽略；`config/config.toml` 保持跟踪。`public_ip` 的 `auto` 只接受小写。
+Isaac 与查看器使用 `config/config.toml` 中的默认值。要覆盖设置，请将需要修改的键写入 Git 忽略的 `config/config.local.toml`。六个 `stream.*` 设置用于 stream 阶段，物理引擎、模型与 Kit 设置适用于 gui、headless 和 stream。 Git 和 Docker 都会忽略匹配 `config/*.local.toml` 或 `config/config.*.toml` 的覆盖文件，例如 `config/lab.local.toml` 和 `config/config.lab.toml`。Git 继续跟踪 `config/config.toml`。`public_ip` 的 `auto` 只接受小写。
 
 单次运行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。优先级由高到低依次为命令行、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 文件的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 会将它传入容器。指定文件取代 `config/config.local.toml`，可只列出需要修改的键。相对路径从仓库根目录算起。覆盖文件为空或仅含注释时，会沿用所有默认值，文件名仍会列在 `[config] read:` 这一行。加载时会打印读取的文件名，指定文件不存在或内容错误时会报错退出。
 
@@ -171,7 +171,8 @@ Isaac 与查看器使用 `config/config.toml` 中的默认值。要覆盖设置�
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | 启动时选择物理引擎，可设为 `newton` 或 `physx`。 |
 | `models.search_path` | `["models"]` | 加载场景 YAML 时按顺序搜索这些目录。相对路径以仓库根目录为起点，绝对路径指向容器内的目录。 |
-| `kit.extra_args` | `[]` | 每个字符串作为一个 Kit 参数传入，字符串内的空格会保留。 |
+| `io.plugin` | `""` | 在 gui、headless 或 stream 阶段使用 `IsaacDriver.run` 时，驱动程序会在播放前调用插件。空字符串表示禁用。 |
+| `kit.extra_args` | `[]` | 进阶设置。每个字符串作为一个 Kit 参数传入，字符串内的空格会保留。 |
 | `stream.public_ip` | `"auto"` | Kit 和查看器使用的地址。`auto` 在启动时选择默认路由网卡的 IPv4，也可指定 IPv4 或主机名。 |
 | `stream.serve_port` | `5173` | 浏览器查看器的 HTTP 端口（TCP）。 |
 | `stream.signal_port` | `49100` | WebRTC 信令端口（TCP）。 |
@@ -188,13 +189,16 @@ engine = "physx"
 [models]
 search_path = ["/home/<user>/models", "models"]
 
+[io]
+plugin = ""
+
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
 
 ## ROS 2
 
-需要 `/clock`、关节状态、控制命令或传感器话题时，请参阅 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。驱动程序会在播放前加载可选的 `ISAAC_IO_PLUGIN`。ROS 2 Humble 插件目前为预发布版，其 README 列出了依赖项和集成进度。
+需要 `/clock`、关节状态、控制命令或传感器话题时，请参阅 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。在 `config/config.local.toml` 或通过 `--config`、`ISAAC_CONFIG` 选择的文件中，将 `[io]` 下的 `plugin` 设为 `"module:function"`。ROS 2 Humble 插件目前为预发布版，其 README 列出了依赖项和集成进度。
 
 ## 开发与测试
 

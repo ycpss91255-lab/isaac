@@ -1,6 +1,6 @@
 # TEST.md
 
-**216 tests** total (bats). Hosted pytest collects **2207 tests**.
+**216 tests** total (bats). Hosted pytest collects **2230 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -20,6 +20,7 @@ The [user command table](COMMANDS.md) links each covered command to its CI workf
 | --- | --- | --- |
 | `physics.engine` | `test_physics_engine_accepts_supported_values`, `test_physics_engine_rejects_invalid_values` | `test_kit_launcher_executes_configured_argv` checks both engines at Kit launch. The GPU tests in `test_driver_joint_motion.py` and `test_gui_runtime.py::test_create_cube` check the active engine. |
 | `models.search_path` | `test_models_search_path_preserves_entries_and_resolves_roots`, `test_models_search_path_rejects_invalid_values`, `test_models_search_path_rejects_missing_directory`, `test_models_search_path_reports_searched_roots_for_missing_model` | `test_scene_resolves_robot_usd_from_mount` resolves the robot USD from a scene YAML file. |
+| `io.plugin` | `test_io_plugin_defaults_to_empty`, `test_io_plugin_accepts_entry_points`, `test_io_plugin_rejects_invalid_values`, `test_local_rejects_unknown_keys` | `TestIoPlugin` checks the callback arguments, ordering before playback, and startup errors. The GPU test checks for a marker prim authored by the plugin. |
 | `kit.extra_args` | `test_kit_extra_args_preserves_tokens`, `test_kit_extra_args_rejects_invalid_values` | `test_kit_args_use_launch_config` checks token boundaries. `test_extra_arg_is_visible_in_carb_settings` and `test_marker_absent_with_empty_extra_args` check the resulting Kit settings. |
 | `stream.public_ip` | `test_public_ip` | Default-route IPv4, explicit IPv4 and hostnames reach Kit and the printed viewer URL. |
 | `stream.serve_port` | `test_stream_port[...-serve_port]` | Browser HTTP uses TCP. The hook checks the configured port against the listener log. |
@@ -38,11 +39,11 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 129 | 1747 | 57 | 1933 |
+| core | 129 | 1769 | 57 | 1955 |
 | gui | 0 | 26 | 2 | 28 |
 | stream | 74 | 129 | 0 | 203 |
 | headless | 13 | 48 | 0 | 61 |
-| docs | 0 | 257 | 0 | 257 |
+| docs | 0 | 258 | 0 | 258 |
 
 The hosted counts above are the configured floors. The GUI configuration and PR policy checks (#428) run in `core` and read repository files. When the headless scope is selected, `headless-unit` runs `./test/assert_pytest_baseline.sh --group headless` and reports the 48 wiring tests by node ID. The GPU boot check (#461), the acceptance jobs, and `gate` depend on this hosted job.
 
@@ -137,11 +138,9 @@ just docker build -t test
 just docker run -t test -- /isaac-sim/python.sh -m pytest test/integration/pytest/test_camera_headless.py
 ```
 
-A local filesystem remote received a dry-run push of a branch with one comment
-added to `script/host_yaml.sh`. With the standard `python:3.12` image already
-present, `git -c core.hooksPath=.githooks push --dry-run origin HEAD` took
-65.48 seconds (one wall-clock sample, exit 0). The hook now checks 60 stream and 167
-docs tests against their group floors. The 1–2 minute target includes
+A dry-run push of a stream change to a local filesystem remote took 65.48 seconds
+with the standard `python:3.12` image already present (one sample, exit 0).
+The hook checks stream and docs tests against the group floors above. The 1–2 minute target includes
 worktree creation, Docker startup, dependency installation and cleanup.
 
 ## RC and patch release checks (#673)
@@ -691,7 +690,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_output_python_lidar.py` | 9 | Checks 3D Cartesian points, zero-range filtering, polar 2D scans, and sensor configuration. Each lidar reader delivers identical geometry again only when the GMO timestamp changes (#609). |
 | `test_output_python_readers.py` | 16 | Checks independent physics sensor clocks and RGB and depth timing estimates at 50 and 60 Hz. Mock sensors check RGB and depth resolution order `(H, W)`, sensor sharing at matching prims and resolutions, separate sensors for different resolutions, contiguous pixel buffers, joint and IMU field mapping, and suppression of warm-up readings and stale IMU frames. Three AST guard cases check for legacy reader APIs (isaac#590). RGB and depth sharing a render product each deliver a given sample once, including when depth becomes ready later (#609). |
 | `test_output_python.py` | 11 | Checks the estimated time and step of each new 2D and 3D scan and skips a second read of the same sample. Delivers 3D and 2D callbacks separately and together through `setup_output` on a USD stage with fake RTX data. Checks direct and nested sensor paths and reports missing mounts and empty subtrees. Synthetic GMO checks rotary and solid-state grids, angle order, empty bins, and duplicate returns (isaac#578). |
-| `test_output.py` | 8 | Checks spec defaults, keyword-only sensor arguments, Python reader creation, callback delivery and unregistration. With `ISAAC_OUTPUT_MODE` unset or set to `ros` or `both`, checks the output type and calls the same registered reader. Checks the absence of the mode resolver module and the `mode` and `environ` parameters. |
+| `test_output.py` | 7 | Checks spec defaults, keyword-only sensor arguments, Python reader creation, callback delivery and unregistration. Checks that the returned Python output calls the registered reader. Checks the absence of the mode resolver module and the `mode` and `environ` parameters. |
 | `test_no_custom_exceptions.py` | 7 | Checks the public sensor error base, removal of five unused exports, and references to the removed classes in framework and test sources (isaac#593). |
 | `test_removed_modules.py` | 4 | Checks that both retired devkit helpers have no source file and cannot be found by Python’s import machinery (isaac#593). |
 | `test_no_ros_import_in_devkit.py` | 31 | 逐檔檢查原始碼（含註解與 docstring）沒有 `rclpy` 或 `isaacsim.ros2`。在新的 Python 程序中匯入整個套件及所有子模組，逐次確認未載入 ROS 模組。另檢查預設 Kit 擴充套件、已移除的兩個模組及三個公開名稱。 |
@@ -707,7 +706,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_scene_builder.py` | 104 | Checks YAML loading and validation, model path resolution (including `models.search_path` and `package://`), instance expansion, and rejection of sensor settings in scene, robot and object entries. A temporary scene YAML is loaded and its robot spawn spec is checked against the USD under the model mount. Both `load_scene` and `to_spawn_specs` reject an enabled ground without a USD path (#592). Ground specs resolve the USD against `models.search_path` and report the searched roots when the file is missing. A ground `usd_path` with a URL scheme such as `https://` or `omniverse://` is passed to the spawn unchanged, while `package://` is still resolved (#798). The pure `to_spawn_specs` adapter checks ordered ground, light, robot and prop specs, scalar-first orientation, mobility, structural variants, and JSON serialization. The YAML `variant` must be a mapping with string set names and selections. Missing USD variant sets and selections raise errors that identify the YAML key, prim path and available choices (#650). Before resolving models, scene loading rejects material fields at the top level, in `robot`, `environment`, and `environment.light`, in object entries, and in spawn overrides (#567). It also checks the override allowlist and rejects five physics keys across robot, prop, light and ground settings, with an error directing authors to configure physics in the model. |
 | `test_sensor_dispatch.py` | 31 | `core` (isaac#610). In-memory USD stages exercise all five sensor types and their official APIs, depth RenderProduct targets across the stage, authored schema list operations, lidar emitter elevations, and errors for indeterminate lidars. Three cases cover depth cameras in referenced robots and in loaded and unloaded payloads. Also checks RTX extension enablement, host import safety, ambiguous multi-target depth products, and both hosted installs of `usd-core`. |
 | `test_no_urdf_import.py` | 4 | Enforces the USD-only boundary and verifies that the USD helpers remain importable. |
-| `test_isaac_driver.py` | 68 | Checks Kit startup, physics selection, model paths, stream-stage experience and arguments, timeline synchronization, lifecycle order, I/O plugins and shutdown. |
+| `test_isaac_driver.py` | 69 | Checks Kit startup, physics selection, model paths, stream-stage experience and arguments, timeline synchronization, lifecycle order, I/O plugins and shutdown. |
 | `test_prim_summary.py` | 3 | Checks the `PrimSummary` fields, link and joint classification from USD prim records, and empty-stage handling. |
 | `test_example_directory.py` | 1 | Checks that the repository root has no `example` directory. |
 | `test_dockerfile_entrypoint_orchestrator.py` | 7 | Runs the base orchestrator with a downstream hook that sources the repo bringup. Verifies logging order, hook exports reaching the watchdog and workload, an argument containing spaces, and the workload exit code. Also checks the bringup shebang, separation of base helpers and devel image wiring (isaac#249). |
@@ -745,7 +744,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_track_isaac_sim_run.py` | 20 | `core`. Offline `run()` flow with faked registry, git and gh: same version opens nothing, new version opens a PR and an inventory issue, an existing branch, PR or issue opens nothing, `--dry-run` writes nothing, and main.yaml is dispatched after the PR is created (isaac#442). |
 | `test_workflow_triggers.py` | 4 | `core`. No nightly run (isaac#434 PR3): only the upstream release trackers `base-version-monitor.yaml` and `bot-isaac-sim-version.yaml` may have a `schedule`; the glob must find workflows (no vacuous pass); `ci-stream-smoke.yaml` has no `schedule` but keeps `workflow_dispatch` and is callable (`workflow_call`) from `main.yaml`; it still runs `script/ci/stream_smoke_job.sh` through the pinned org `gpu-self-hosted.yml` with the 30 minute budget. |
 | `test_workflow_pins.py` | 37 | 核對五個 GPU 呼叫端（`main.yaml`、`ci-stream-smoke.yaml`、`ci-headless-smoke.yaml`、`ci-stream-visual-e2e.yaml`、`ci-official-native-python.yaml`）、有效的作業 `uses`、集中版本與 Dependabot 的每週更新設定。11 個參數案例涵蓋 `v0.4.0` 版本下限、數字排序與無效標籤。從入口追蹤 bash 呼叫，比對基準、官方原生 Python 與串流畫面 E2E 作業的清理篩選器是否包含腳本設定的專案前綴、執行編號與嘗試次數。暫存腳本案例驗證前綴不符與缺少篩選器時均會失敗（isaac#564）。`core-gpu` 各部分案例（isaac#626）驗證六個替身的呼叫順序、攔截新增的 Docker 指令，並比對篩選器與實際專案名稱。單獨改動腳本或篩選器前綴均須比對失敗（isaac#344、#403、#408）。涵蓋 `SMOKE_PROJECT=` 寫法，並檢查 stream-smoke 與 headless-smoke 的篩選器前綴（isaac#577）。 |
-| `test_owv_published_image.py` | 8 | `docs`. Checks viewer submodule removal, script image tags, the hook’s release pin and links from all four READMEs to the localized viewer override instructions (isaac#284). |
+| `test_owv_published_image.py` | 9 | `docs`. Checks viewer submodule removal, the shared image pin, script image tags and links from all four READMEs to the localized viewer override instructions (isaac#284). |
 | `test_readme_cleanup_text.py` | 4 | `docs`. One case per operations guide (isaac#381) checks the inline force-removal warning, the compose project label lookup, the nominal per-tag size and when shared layers can be reclaimed. |
 | ~~`test_xc_compose_project_isolation.py`~~ | 0 | Retired with the cross-container tests. Previously covered 4 cases. Hosted guard for the isaac-side root cause of `ycpss91255-lab/omniverse_web_viewer#55`: the cross-container round-trip's default `COMPOSE_PROJECT` is the dedicated `xc-isaac-roundtrip` (not the `${DOCKER_HUB_USER}-${IMAGE_NAME}` stream-stack project, e.g. `<user>-isaac`), so its project-level teardown can never reach a co-hosted manual `stream` container; asserts the dedicated literal, the isolation intent (distinct from any `${user}-${image}` derivation, which would still coincide), and that the `XC_COMPOSE_PROJECT` env override still wins. Loads the integration module by file path with env cleaned -- pure, no docker/GPU. |
 | ~~`test_xc_roundtrip_asset_migration.py`~~ | 0 | Retired with the cross-container tests. Previously covered 4 cases. Hosted guard for the cross-container round-trip migration onto the official Jetbot asset (isaac#325): expected camera topic / frame_id are `/jetbot/camera/color/image_raw` / `jetbot_camera_color_optical_frame`; the ament `camera_subscriber` sibling is pointed at that topic via its `camera_topic` parameter (no ament package change); the test module fetches the USD through `fetch_test_asset("jetbot")`; the Isaac runner takes `--robot-usd` and no longer imports `example_driver` or references camera_bot. Reads the real module + runner source; no docker, GPU or network. |
@@ -761,8 +760,8 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_standalone_scripts.py` | 2 | Checks that the retired workspace directory stays absent and tracked Python files contain no references to the retired control extension. |
 | `test_ros_scripts_removed.py` | 11 | Guards against references to retired ROS scripts and the return of cross-container tests, checks the no-ROS integration layout, and verifies the documentation updates. |
 | `test_shell_startup.py` | 1 | `core`. Checks that interactive Bash loads `.bashrc.d` scripts and leaves the retired `swc` function undefined. |
-| `test_config.py` | 128 | Validates every TOML key, layer selection, empty overrides and legacy migration diagnostics. See the per-key mapping above. |
-| `test_repo_config.py` | 12 | `core`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. Verifies default EULA acceptance, the absence of telemetry consent from the default environment, and the absence of an SSH port declaration in the Dockerfile. |
+| `test_config.py` | 149 | Validates every TOML key, layer selection, empty overrides and legacy migration diagnostics. See the per-key mapping above. |
+| `test_repo_config.py` | 13 | `core`. Checks Git and Docker override exclusions, the tracked default config and the Advanced label for `kit.extra_args`. Checks cache exclusions from the Docker build, the GPU runtime configuration key, every Python search directory in the workspace mount, and pre-created Kit extension folders. Verifies default EULA acceptance, the absence of telemetry consent from the default environment, and the absence of an SSH port declaration in the Dockerfile. |
 | `test_test_assets.py` | 15 | Checks the Isaac Sim 4.2 Jetbot and NVIDIA cube asset pins, adapter use of the fetch helper, hits, misses, offline errors and unknown names. Interrupted downloads leave the cache empty on both attempts. A corrupt cache triggers one download, and only a replacement with the expected digest takes its place. |
 | `test_headless_smoke_wiring.py` | 8 | Checks the headless smoke workflow, its CI scope and the scripts installed in the image. Smoke and README acceptance run for the headless scope outside PRs and the merge queue. A full release always selects README acceptance (isaac#858). Checks that headless CI applies the model config and validates the OmniHub setting before launch. |
 | `test_headless_just_commands_wiring.py` | 40 | `headless`. Checks detached headless startup with `--build`, foreground teardown and retention, start help and build/run behavior, no-cache forwarding, exec arguments and status, the opt-in guard for daemon-wide pruning and its fixtures, decoy survival, the driver timeout, the missing-URL diagnostic in the console or Kit logs, scene and stream hook evidence, failure logs for project containers, workflow scope and gate, Compose cleanup label, and verbatim command list. |

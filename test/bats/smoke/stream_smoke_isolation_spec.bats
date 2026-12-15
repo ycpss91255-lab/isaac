@@ -8,6 +8,7 @@ setup() {
   export FAKE
   mkdir -p "${FAKE}/script/ci" "${FAKE}/bin"
 
+  cp "${BATS_TEST_DIRNAME}/owv_image.sh" "${FAKE}/script/"
   cp "${BATS_TEST_DIRNAME}/stream_smoke.sh" "${FAKE}/script/ci/stream_smoke.sh"
   chmod +x "${FAKE}/script/ci/stream_smoke.sh"
 
@@ -62,7 +63,7 @@ case "$*" in
     esac
     exit 1
     ;;
-  run\ -d*VIEWER_UI_MODE=stream-only*)
+  run\ -d*SERVE_PORT=*)
     for arg in "$@"; do
       if [[ "${arg}" == SERVE_PORT=* ]]; then
         printf '%s\n' "${arg#*=}" > "${FAKE}/viewer-port"
@@ -385,6 +386,7 @@ YAML
   run timeout -k 2 8 "${FAKE}/script/ci/stream_smoke.sh"
 
   grep -qE '\] run -d --rm --name isaac-smoke-9-1-client-viewer .*--label com\.docker\.compose\.project=isaac-smoke-9-1 ' "${DOCKER_ARGS_FILE}"
+  [[ "$(< "${DOCKER_ARGS_FILE}")" != *VIEWER_UI_MODE* ]]
   grep -qE '\] run -d --rm --name isaac-smoke-9-1-client-browser .*--label com\.docker\.compose\.project=isaac-smoke-9-1 ' "${DOCKER_ARGS_FILE}"
 }
 

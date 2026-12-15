@@ -194,7 +194,7 @@ COPY setup.toml CONTRIBUTING.md /lint/
 COPY .github/pull_request_template.md /lint/.github/
 COPY .github/workflows/ /smoke_test/workflows/
 COPY test/unit/pytest/gpu_pin.py /smoke_test/gpu_pin.py
-COPY script/ci/stream_smoke_lib.sh /smoke_test/stream_smoke_lib.sh
+COPY script/owv_image.sh script/ci/stream_smoke_lib.sh /smoke_test/
 COPY --chmod=0755 script/ci/stream_smoke.sh /smoke_test/stream_smoke.sh
 COPY --chmod=0755 script/ci/headless_smoke.sh /smoke_test/headless_smoke.sh
 COPY --chmod=0755 script/ci/uid_matrix.sh /smoke_test/uid_matrix.sh

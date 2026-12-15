@@ -21,6 +21,10 @@ engine = "newton"
 # Model directories in search order, relative to the checkout or absolute.
 search_path = ["models"]
 
+[io]
+# Optional startup hook (module:function). Empty disables it.
+plugin = ""
+
 [kit]
-# Additional Kit arguments, one token per string.
+# Advanced: additional Kit arguments, one token per string.
 extra_args = []

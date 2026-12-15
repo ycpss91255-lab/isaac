@@ -163,7 +163,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ## 設定
 
-Isaac とビューアーは `config/config.toml` の既定値を使います。変更するキーは Git の管理対象外の `config/config.local.toml` に記述します。六つの `stream.*` 設定は stream ステージで使います。物理エンジン、モデル、Kit の設定は gui、headless、stream で使います。 自分で作成する `config/lab.local.toml` や `config/config.lab.toml` などの上書きファイルも Git の管理対象外です。`config/config.toml` は管理対象のままです。`public_ip` の `auto` は小文字のみ有効です。
+Isaac とビューアーは `config/config.toml` の既定値を使います。変更するキーは Git の管理対象外の `config/config.local.toml` に記述します。六つの `stream.*` 設定は stream ステージで使います。物理エンジン、モデル、Kit の設定は gui、headless、stream で使います。 Git と Docker は `config/*.local.toml` または `config/config.*.toml` に一致する上書きファイル（例：`config/lab.local.toml`、`config/config.lab.toml`）を無視します。`config/config.toml` は引き続き Git の管理対象です。`public_ip` の `auto` は小文字のみ有効です。
 
 起動ごとに切り替えるには `just run stream --config lab.toml` または `just run scene robot.usd --config lab.toml` を使います。優先順位はコマンドライン、シェルの `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml` の順です。setup ファイルの `[environment]` に `env_12 = "ISAAC_CONFIG=lab.toml"` を追加すると、base がコンテナに渡します。指定ファイルは `config/config.local.toml` に代わって読み込まれ、必要なキーだけを上書きできます。相対パスの起点はリポジトリのルートです。上書きファイルが空の場合やコメントだけの場合は、すべての既定値が適用され、ファイル名も `[config] read:` の行に表示されます。読み込んだファイル名が表示され、指定ファイルが存在しない場合や設定に誤りがある場合はエラーで終了します。
 
@@ -171,7 +171,8 @@ Isaac とビューアーは `config/config.toml` の既定値を使います。�
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | 起動時の物理エンジンを `newton` または `physx` から選びます。 |
 | `models.search_path` | `["models"]` | シーン YAML の読み込み時に、指定順にディレクトリを検索します。相対パスの起点はリポジトリのルートで、絶対パスはコンテナ内のディレクトリを指します。 |
-| `kit.extra_args` | `[]` | 各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
+| `io.plugin` | `""` | gui、headless、stream で `IsaacDriver.run` を使うと、再生前に呼び出します。空文字列で無効になります。 |
+| `kit.extra_args` | `[]` | 上級設定。各文字列を一つの Kit 引数として渡し、文字列内の空白を保持します。 |
 | `stream.public_ip` | `"auto"` | Kit とビューアーが使用するアドレス。`auto` は起動時にデフォルトルートのインターフェースの IPv4 を選びます。IPv4 またはホスト名を直接指定することもできます。 |
 | `stream.serve_port` | `5173` | ブラウザービューアーの HTTP ポート（TCP）。 |
 | `stream.signal_port` | `49100` | WebRTC シグナリングポート（TCP）。 |
@@ -188,13 +189,16 @@ engine = "physx"
 [models]
 search_path = ["/home/<user>/models", "models"]
 
+[io]
+plugin = ""
+
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
 
 ## ROS 2
 
-`/clock`、関節状態、制御指令、センサートピックについては [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) を参照してください。ドライバーは再生前にオプションの `ISAAC_IO_PLUGIN` を読み込みます。ROS 2 Humble 用プラグインはプレリリース段階です。依存関係と統合状況はプラグインの README に記載されています。
+`/clock`、関節状態、制御指令、センサートピックについては [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io) を参照してください。`config/config.local.toml` または `--config` や `ISAAC_CONFIG` で選んだファイルの `[io]` に `plugin = "module:function"` を指定します。ROS 2 Humble 用プラグインはプレリリース段階です。依存関係と統合状況はプラグインの README に記載されています。
 
 ## 開発とテスト
 

@@ -110,7 +110,8 @@ def test_stream_hooks_start_and_remove_checkout_viewer(configured_checkout, dock
     assert result.returncode == 0, result.stderr
     assert (root / "isaac-sim/kit/cache").is_dir()
     calls = [json.loads(line) for line in docker_calls.read_text().splitlines()]
-    [launch] = [args for args in calls if args[0] == "run" and "VIEWER_UI_MODE=stream-only" in args]
+    [launch] = [args for args in calls if args[0] == "run" and viewer in args]
+    assert not any(arg.startswith("VIEWER_UI_MODE=") for arg in launch)
     assert launch[launch.index("--name") + 1] == viewer
     assert "SERVE_PORT=5123" in launch
 

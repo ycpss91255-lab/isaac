@@ -1,4 +1,5 @@
 import ipaddress
+import keyword
 import os
 import re
 import sys
@@ -18,6 +19,18 @@ ENGINES = ("newton", "physx")
 
 def _string_list(value):
     return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def valid_io_plugin(value):
+    if not isinstance(value, str):
+        return False
+    if value == "":
+        return True
+    module, separator, function = value.partition(":")
+    return bool(separator) and all(
+        part.isidentifier() and not keyword.iskeyword(part)
+        for path in (module, function) for part in path.split(".")
+    )
 
 
 def _public_ip(value):
@@ -50,6 +63,7 @@ _SCHEMA = {
     },
     "physics": {"engine": ("one of " + ", ".join(ENGINES), lambda value: value in ENGINES)},
     "models": {"search_path": ("a list of non-empty strings", lambda value: _string_list(value) and all(value))},
+    "io": {"plugin": ("an empty string or module:function", valid_io_plugin)},
     "kit": {"extra_args": ("a list of strings", _string_list)},
 }
 
@@ -68,6 +82,8 @@ class Settings:
     stream_startup_timeout_s: int
     physics_engine: str
     models_search_path: list[str]
+    io_plugin: str
+    io_source: str
     kit_extra_args: list[str]
     models_source: str
 
@@ -235,17 +251,19 @@ def load_config(argv=None, environ=None, repo_root=None, *, check_model_paths=Tr
             raise _invalid(local, "--config/ISAAC_CONFIG", str(override), "an existing TOML file")
 
     values = _read_layer(defaults, defaults=True)
-    models_source = defaults
+    io_source = models_source = defaults
     files = [defaults]
     if override is not None or local.exists() or local.is_symlink():
         layer = _read_layer(local, defaults=False)
         values.update(layer)
         files.append(local)
+        if "io.plugin" in layer:
+            io_source = local
         if "models.search_path" in layer:
             models_source = local
     print("[config] read: " + ", ".join(map(str, files)), file=sys.stderr)
     settings = Settings(**{key.replace(".", "_"): value for key, value in values.items()},
-                        models_source=str(models_source))
+                        models_source=str(models_source), io_source=str(io_source))
     if check_model_paths:
         settings.validate_model_paths(root)
     return settings

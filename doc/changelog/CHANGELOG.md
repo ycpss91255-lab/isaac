@@ -4,7 +4,7 @@
 
 ### Added
 
-- `config/*.local.toml` 與 `config/config.*.toml` 納入 `.gitignore` 與 `.dockerignore`，自行建立的覆寫檔不會進 git，`config/config.toml` 維持追蹤。`public_ip` 的 `auto` 只接受小寫，`AUTO` 等混用大小寫會回報錯誤。檢視器啟動失敗時 post-run hook 不再執行 `docker stop`。
+- `.gitignore` 與 `.dockerignore` 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔，`config/config.toml` 維持追蹤。`kit.extra_args` 標示為進階設定。`public_ip` 的 `auto` 只接受小寫，`AUTO` 等混用大小寫會回報錯誤。檢視器啟動失敗時 post-run hook 不再執行 `docker stop`。
 - 串流位址、三個連接埠、畫面模式與啟動逾時統一在 `config/config.toml` 設定。預設顯示預設路由的 IPv4，埠被占用時會回報使用者並停止啟動。`just stream check` 可查詢設定與可用埠。原有 `config/host.yaml` 須手動遷移到 `config/config.local.toml`。錯誤訊息說明頂層的 `physics_engine` 應移到 `[physics]` 的 `engine`，預設值已由 `physx` 改為 `newton`。
 - `--config` 或 `ISAAC_CONFIG` 可指定覆寫檔以取代 `config/config.local.toml`。主機與容器使用相同的載入順序，亦支援 setup 檔中的 `[environment]`。空白或只有註解的覆寫檔會保留所有預設值，啟動時的 `[config] read:` 也會列出該檔。空的 `config/config.toml` 和不存在的模型搜尋目錄仍會回報錯誤。
 
@@ -27,10 +27,12 @@
 
 ### Changed
 
+- `IsaacDriver.run` 依 `io.plugin` 指定的 `module:function` 在播放前載入外掛，預設空字串表示停用。串流腳本共用檢視器映像的預設版本，啟動時不再傳入舊的 UI 模式旗標。
+
 - 清理 `test/` 內給人看的註解與 docstring（測試程式、shell 腳本、Bats 規格），保留 shebang 與工具指令；只刪註解，測試數與行為不變。
 - 清除 `script/` 內給人看的註解與內部腳本的 docstring，保留 shebang 與 shellcheck 等工具指令；行為與測試數不變。原本只斷言註解存在的一行測試條件一併移除。
 - 移除追蹤檔案中其餘非下游私有儲存庫的名稱，改用通用說法。新增測試只允許連結到 isaac、isaac_ros_io 與 base 三個儲存庫，且測試原始碼不含任何名稱指紋（isaac#880）。
-- 四份 README 恢復以 `setup.isaac_sample.toml` 為範本，在 `setup.local.toml` 設定本機模型掛載，移除模型掛載與 `MODEL_PATH` 的 `setup add/set` 指令。相關儲存庫只保留下游 ROS 2 外掛 `isaac_ros_io`，並移除操作文件中的非下游儲存庫引用。Headless CI 依照 README 套用設定，驗證模型掛載為唯讀且保留所有儲存庫掛載（Refs #338）。
+- 四份 README 恢復以 `setup.isaac_sample.toml` 為範本，在 `setup.local.toml` 設定本機模型掛載，移除模型掛載與搜尋路徑的 `setup add/set` 指令。相關儲存庫只保留下游 ROS 2 外掛 `isaac_ros_io`，並移除操作文件中的非下游儲存庫引用。Headless CI 依照 README 套用設定，驗證模型掛載為唯讀且保留所有儲存庫掛載（Refs #338）。
 - 清理 `.github/workflows/` 內給人看的註解（13 行，GPU 記憶體標籤的量測依據與排程說明）；`# hadolint ignore`、`managed by template` 標記與 `.base/` 連結檔維持不動，行為不變。
 
 - Hosted pytest 的覆蓋率與發布徽章現合計 `framework/isaac_devkit` 和 `script/ci` 的 Python 程式碼，門檻維持 80%。新增 54 項 core pytest 測試（含鎖定 `include_namespace_packages = true` 的測試，避免無 `__init__.py` 目錄內的未測腳本被排除在分母外）與 6 項 Bats 測試，驗證 CI 腳本行為及覆蓋率門檻（isaac#860）。`test/check_hosted_core.sh` 的探針 checkout 沒有 `script/ci` 測試，改以 `HOSTED_COVERAGE=off`（僅限 `--group`）略過覆蓋率；完整 hosted 執行仍強制 80%。

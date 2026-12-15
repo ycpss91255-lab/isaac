@@ -163,7 +163,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 
 ## 設定
 
-Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，請將需要修改的鍵寫入 Git 忽略的 `config/config.local.toml`。六個 `stream.*` 設定用於 stream 階段，物理引擎、模型與 Kit 設定適用於 gui、headless 與 stream。 自行建立的覆寫檔（例如 `config/lab.local.toml`、`config/config.lab.toml`）同樣被 Git 忽略；`config/config.toml` 維持追蹤。`public_ip` 的 `auto` 只接受小寫。
+Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，請將需要修改的鍵寫入 Git 忽略的 `config/config.local.toml`。六個 `stream.*` 設定用於 stream 階段，物理引擎、模型與 Kit 設定適用於 gui、headless 與 stream。 Git 和 Docker 都會忽略符合 `config/*.local.toml` 或 `config/config.*.toml` 的覆寫檔，例如 `config/lab.local.toml` 和 `config/config.lab.toml`。Git 繼續追蹤 `config/config.toml`。`public_ip` 的 `auto` 只接受小寫。
 
 單次執行可用 `just run stream --config lab.toml` 或 `just run scene robot.usd --config lab.toml`。優先順序為命令列、shell 的 `ISAAC_CONFIG=lab.toml`、`setup.local.toml`、`setup.toml`。在 setup 檔的 `[environment]` 中加入 `env_12 = "ISAAC_CONFIG=lab.toml"`，base 會將它傳入容器。指定的檔案取代 `config/config.local.toml`，可只列出要修改的鍵。相對路徑從儲存庫根目錄起算。覆寫檔若為空白或只有註解，會沿用所有預設值，檔名仍會列在 `[config] read:` 這一行。載入時會印出讀取的檔名，指定檔不存在或內容錯誤時會結束並回報錯誤。
 
@@ -171,7 +171,8 @@ Isaac 與檢視器使用 `config/config.toml` 的預設值。要覆寫設定，�
 | --- | --- | --- |
 | `physics.engine` | `"newton"` | 啟動時選擇物理引擎，可設為 `newton` 或 `physx`。 |
 | `models.search_path` | `["models"]` | 載入場景 YAML 時依序搜尋這些目錄。相對路徑從儲存庫根目錄起算，絕對路徑指向容器內的目錄。 |
-| `kit.extra_args` | `[]` | 每個字串會作為一個 Kit 參數傳入，字串內的空白會保留。 |
+| `io.plugin` | `""` | 在 gui、headless 或 stream 階段使用 `IsaacDriver.run` 時，driver 會在播放前呼叫外掛。空字串表示停用。 |
+| `kit.extra_args` | `[]` | 進階設定。每個字串會作為一個 Kit 參數傳入，字串內的空白會保留。 |
 | `stream.public_ip` | `"auto"` | Kit 與檢視器使用的位址。啟動時 `auto` 會選用預設路由網卡的 IPv4，也可指定 IPv4 或主機名稱。 |
 | `stream.serve_port` | `5173` | 瀏覽器檢視器的 HTTP 連接埠（TCP）。 |
 | `stream.signal_port` | `49100` | WebRTC 信令連接埠（TCP）。 |
@@ -188,13 +189,16 @@ engine = "physx"
 [models]
 search_path = ["/home/<user>/models", "models"]
 
+[io]
+plugin = ""
+
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
 
 ## ROS 2
 
-需要 `/clock`、關節狀態、控制命令或感測器 topic 時，請參閱 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。Driver 會在播放前載入選用的 `ISAAC_IO_PLUGIN`。ROS 2 Humble 插件目前為預發行版，其 README 列出相依套件與整合進度。
+需要 `/clock`、關節狀態、控制命令或感測器 topic 時，請參閱 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。在 `config/config.local.toml` 或透過 `--config`、`ISAAC_CONFIG` 選取的檔案中，將 `[io]` 下的 `plugin` 設為 `"module:function"`。ROS 2 Humble 插件目前為預發行版，其 README 列出相依套件與整合進度。
 
 ## 開發與測試
 
