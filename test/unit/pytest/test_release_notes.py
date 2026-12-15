@@ -116,6 +116,21 @@ def test_repository_changelog_release_body_fits_and_excludes_history():
     assert "## [Unreleased]" not in result.stdout
 
 
+def test_repository_changelog_section_is_shorter_than_the_body_limit():
+    text = CHANGELOG.read_text(encoding="utf-8")
+    start = text.index("## [1.0.0]")
+    end = text.index("\n## [", start + 1)
+    body = text[start:end].strip()
+    assert len(body) < BODY_LIMIT, f"[1.0.0] has {len(body)} characters, limit {BODY_LIMIT}"
+
+
+def test_release_candidate_notes_are_not_truncated_and_keep_the_docs_section():
+    result = _run("v1.0.0-rc2", CHANGELOG)
+    assert result.returncode == 0, result.stderr
+    assert "Truncated to fit" not in result.stdout
+    assert "### Docs" in result.stdout
+
+
 def test_release_job_publishes_the_extracted_notes_not_the_whole_changelog():
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     steps = workflow["jobs"]["release"]["steps"]
