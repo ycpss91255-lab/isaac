@@ -40,10 +40,10 @@ The framework is organized into two modules with a strict dependency direction:
 | Module | Name | ROS dependency | Responsibility |
 |---|---|---|---|
 | Module 1 | `isaac_devkit` | **none** | Python API: model import, materials, scene, sensors (catalog/placement resolution), driver lifecycle |
-| Module 2 | `isaac_ros2` (future) | depends on Module 1 | ROS 2 consumer layer: OmniGraph ROS 2 publish wiring, ROS 2 Subscribe inbound I/O, `rclpy` init helper |
+| Module 2 | the ROS 2 module (future) | depends on Module 1 | ROS 2 consumer layer: OmniGraph ROS 2 publish wiring, ROS 2 Subscribe inbound I/O, `rclpy` init helper |
 
 **Dependency direction**: Module 2 imports Module 1. The reverse is prohibited
--- `isaac_devkit` must never import from `isaac_ros2`.
+-- `isaac_devkit` must never import from the ROS 2 module.
 
 **Import-safety invariant extension**: ADR-0017 section 8 prohibits module-top
 `import omni|isaacsim|pxr` in `isaac_devkit`. This ADR extends the prohibition

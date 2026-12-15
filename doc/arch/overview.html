@@ -133,12 +133,12 @@
       <span class="source">來源　<a href="../../framework/isaac_devkit/output.py">output.py</a> · <a href="../../framework/isaac_devkit/output_hub.py">output_hub.py</a> · <a href="#adr-0023">ADR-0023</a></span>
     </figcaption>
   </figure>
-  <p>ROS 2 是可替換的下游使用者。需要 ROS I/O 時，由外部 <code>isaac_ros_io</code> 提供實作，使用者以 <code>ISAAC_IO_PLUGIN=module:function</code> 指定進入點。Driver 在播放前呼叫 <code>plugin(stage, robot_prim, config)</code>；未設定時直接繼續。早期 ADR 中的 <code>isaac_ros2</code> 與 <code>ros_io</code> 是歷史設計，目前框架只依賴這個 Python 呼叫契約。</p>
+  <p>ROS 2 是可替換的下游使用者。需要 ROS I/O 時，由外部 <code>isaac_ros_io</code> 提供實作，使用者以 <code>ISAAC_IO_PLUGIN=module:function</code> 指定進入點。Driver 在播放前呼叫 <code>plugin(stage, robot_prim, config)</code>；未設定時直接繼續。早期 ADR 中的 <code>the ROS 2 module</code> 與 <code>ros_io</code> 是歷史設計，目前框架只依賴這個 Python 呼叫契約。</p>
 </section>
 
 <section id="spawn">
   <h2><span class="num">3.</span> 從 CAD 資產到 USD 場景</h2>
-  <p>模型的交付格式是 USD。SolidWorks 匯出的 URDF 與模型來源中的物理設定由 <code>asset_converter</code> 轉成 USD。資產保真度的移交紀錄見 asset_converter#121。isaac 依 ADR-0026 載入完成的 USD。</p>
+  <p>模型的交付格式是 USD。SolidWorks 匯出的 URDF 與模型來源中的物理設定由 <code>the model converter</code> 轉成 USD。資產保真度的移交紀錄見 the model converter's handoff issue。isaac 依 ADR-0026 載入完成的 USD。</p>
   <figure>
     <div class="diagram">
       <svg viewBox="0 0 820 183" role="img" aria-label="上游由 SolidWorks 與 URDF 產生 USD。isaac 結合 USD 和場景 YAML，轉成 SpawnSpec 後寫入 stage">
@@ -146,7 +146,7 @@
         <text x="125" y="49">SolidWorks → URDF</text>
         <path class="edge" d="M230 43 H278"/>
         <rect class="overlay" x="282" y="16" width="230" height="54"/>
-        <text x="397" y="49">asset_converter</text>
+        <text x="397" y="49">the model converter</text>
         <path class="edge" d="M512 43 H560"/>
         <rect class="gen" x="564" y="16" width="236" height="54"/>
         <text x="682" y="49">模型 USD</text>
@@ -164,11 +164,11 @@
       </svg>
     </div>
     <figcaption>上排是離線資產轉換。下排顯示 isaac 如何組裝場景。<code>build_scene()</code> 呼叫 <code>to_spawn_specs()</code> 產生有序的 <code>SpawnSpec</code>，再逐筆交給 <code>_spawn()</code>。
-      <span class="source">來源　<a href="../../framework/isaac_devkit/scene.py">framework/isaac_devkit/scene.py</a> · <a href="../../test/unit/pytest/test_scene_builder.py">場景 YAML 載入與模型路徑解析測試</a> · asset_converter#121 · <a href="#adr-0026">ADR-0026</a></span>
+      <span class="source">來源　<a href="../../framework/isaac_devkit/scene.py">framework/isaac_devkit/scene.py</a> · <a href="../../test/unit/pytest/test_scene_builder.py">場景 YAML 載入與模型路徑解析測試</a> · the model converter's handoff issue · <a href="#adr-0026">ADR-0026</a></span>
     </figcaption>
   </figure>
   <p><code>load_scene()</code> 讀取一份 YAML，檢查機器人與物件的模型、姿態和覆寫欄位。相對模型路徑依序在 <code>MODEL_PATH</code> 以冒號分隔的掛載目錄下查找；未設定或為空字串時會拋出 <code>ValueError</code>。轉接器將角度制 RPY 換成 <code>(w, x, y, z)</code> 四元數，並依 <code>count</code> 與 <code>spacing</code> 展開物件實例。</p>
-  <p>執行時使用 Isaac Sim Core Experimental 的 USD backend，依序建立選用的 <code>/World/ground</code>、光源 <code>/World/light</code>、機器人 <code>/World/Robot</code> 及 <code>/World/Objects/</code> 下的實例。模型以 <code>add_reference_to_stage()</code> 引用；<code>spawn_overrides</code> 可指定 <code>visible</code>、<code>labels</code>、<code>taxonomy</code> 等允許欄位。感測器定義在模型的 TOML 設定檔中，由 asset_converter 寫入模型 USD。場景 YAML 含有 <code>sensors</code> 設定時會拋出 <code>ValueError</code>。</p>
+  <p>執行時使用 Isaac Sim Core Experimental 的 USD backend，依序建立選用的 <code>/World/ground</code>、光源 <code>/World/light</code>、機器人 <code>/World/Robot</code> 及 <code>/World/Objects/</code> 下的實例。模型以 <code>add_reference_to_stage()</code> 引用；<code>spawn_overrides</code> 可指定 <code>visible</code>、<code>labels</code>、<code>taxonomy</code> 等允許欄位。感測器定義在模型的 TOML 設定檔中，由 the model converter 寫入模型 USD。場景 YAML 含有 <code>sensors</code> 設定時會拋出 <code>ValueError</code>。</p>
 </section>
 
 <section id="driver">
@@ -333,7 +333,7 @@
         <tr id="adr-0026">
           <td><a href="../adr/0026-drop-isaac-lab-dependency.md">ADR-0026</a></td>
           <td><a href="#spawn">§3 USD 輸入邊界</a></td>
-          <td>isaac 維持官方 Isaac Sim 基底，移除 Isaac Lab 依賴，只接收 asset_converter 轉好的 USD。</td>
+          <td>isaac 維持官方 Isaac Sim 基底，移除 Isaac Lab 依賴，只接收 the model converter 轉好的 USD。</td>
         </tr>
       </tbody>
     </table>

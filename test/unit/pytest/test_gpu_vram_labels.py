@@ -29,7 +29,7 @@ _EXPECTED_CALLERS = {
 
 
 # isaac#818: label = smallest runner-accepted tier >= ceil(measured peak x 1.25 / 1024) GiB.
-# The runner (github_runner listener, ADR-0007) parses only 1/2/4/8/16/32/64/128/all, so an
+# The runner (runner listener, ADR-0007) parses only 1/2/4/8/16/32/64/128/all, so an
 # arbitrary N (e.g. 12) would be ignored and charged as a whole GPU.
 # Peaks measured per container on RTX 5090 at a9ae3d43 (MiB): headless-smoke 0, stream-smoke 3434,
 # stream-visual-e2e 3500, gui-runtime 2832, startuptests 2825,
