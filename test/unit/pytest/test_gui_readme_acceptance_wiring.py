@@ -83,7 +83,12 @@ def test_job_runs_on_the_scoped_gpu_runner_and_uploads_logs(jobs):
     assert " ".join(job["if"].split()) == " ".join(runtime["if"].split())
     inputs = job["with"]
     assert inputs["run-script"] == f"bash {SCRIPT}"
-    assert set(json.loads(inputs["runner-labels"])) == set(json.loads(runtime["with"]["runner-labels"]))
+    labels = set(json.loads(inputs["runner-labels"]))
+    runtime_labels = set(json.loads(runtime["with"]["runner-labels"]))
+    assert {label for label in labels if not label.startswith("vram-gb-")} == {
+        label for label in runtime_labels if not label.startswith("vram-gb-")
+    }
+    assert "vram-gb-8" in labels
     assert inputs["reap-container-filter"] == (
         "label=com.docker.compose.project=isaac-gui-readme-${{ github.run_id }}-${{ github.run_attempt }}"
     )
