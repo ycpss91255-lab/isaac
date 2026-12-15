@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "isaac-devkit"
-version = "0.1.0"
+version = "1.0.0"
 description = "Mounted Isaac Sim robot-simulation framework (pure/Isaac split, import-safe on hosts without Isaac Sim)."
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"

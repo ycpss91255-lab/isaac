@@ -28,6 +28,8 @@
 
 ### Changed
 
+- `framework/pyproject.toml` 與 `isaac_devkit.__version__` 的版本由 0.1.0 改為 1.0.0，與 v1.0.0 發佈一致。新增 `test_framework_version.py` 3 項測試，hosted 基準由 2296 增至 2299，core 由 1800 增至 1803。
+
 - `IsaacDriver.run` 依 `io.plugin` 指定的 `module:function` 在播放前載入外掛，預設空字串表示停用。串流腳本共用檢視器映像的預設版本，啟動時不再傳入舊的 UI 模式旗標。
 
 - 清理 `test/` 內給人看的註解與 docstring（測試程式、shell 腳本、Bats 規格），保留 shebang 與工具指令；只刪註解，測試數與行為不變。
