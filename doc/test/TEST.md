@@ -1,6 +1,6 @@
 # TEST.md
 
-**216 tests** total (bats). Hosted pytest collects **2235 tests**.
+**216 tests** total (bats). Hosted pytest collects **2238 tests**.
 
 Run `just test hosted` for the Docker-hosted suite. At release time, `just test coverage-badge v1.0.0` runs the same suite and writes `doc/badge/coverage.svg` after the test, coverage and collection gates pass. Supply the version being measured. The badge shows combined pytest line coverage for `framework/isaac_devkit` and `script/ci` to two decimal places, matching the pytest-cov gate. The badge tests check the displayed value against a pytest-cov JSON total and reject partial suites.
 
@@ -39,7 +39,7 @@ To trace a change to a test floor, run `git log -p -- test/pytest-baseline.txt` 
 
 | Group | bats | pytest hosted | pytest GPU | Total |
 |-------|-----:|--------------:|-----------:|------:|
-| core | 129 | 1774 | 57 | 1960 |
+| core | 129 | 1777 | 57 | 1963 |
 | gui | 0 | 26 | 2 | 28 |
 | stream | 74 | 129 | 0 | 203 |
 | headless | 13 | 48 | 0 | 61 |
@@ -706,7 +706,7 @@ The hosted suite runs without Isaac Sim. Run `./test/assert_pytest_baseline.sh` 
 | `test_scene_builder.py` | 106 | Checks YAML loading and validation, model path resolution (including `models.search_path` and `package://`), instance expansion, and rejection of sensor settings in scene, robot and object entries. A temporary scene YAML is loaded and its robot spawn spec is checked against the USD under the model mount. Both `load_scene` and `to_spawn_specs` reject an enabled ground without a USD path (#592). Ground specs resolve the USD against `models.search_path` and report the searched roots when the file is missing. A ground `usd_path` with a URL scheme such as `https://` or `omniverse://` is passed to the spawn unchanged, while `package://` is still resolved (#798). The pure `to_spawn_specs` adapter checks ordered ground, light, robot and prop specs, scalar-first orientation, mobility, structural variants, and JSON serialization. The YAML `variant` must be a mapping with string set names and selections. Missing USD variant sets and selections raise errors that identify the YAML key, prim path and available choices (#650). Before resolving models, scene loading rejects material fields at the top level, in `robot`, `environment`, and `environment.light`, in object entries, and in spawn overrides (#567). It also checks the override allowlist and rejects five physics keys across robot, prop, light and ground settings, with an error directing authors to configure physics in the model. |
 | `test_sensor_dispatch.py` | 31 | `core` (isaac#610). In-memory USD stages exercise all five sensor types and their official APIs, depth RenderProduct targets across the stage, authored schema list operations, lidar emitter elevations, and errors for indeterminate lidars. Three cases cover depth cameras in referenced robots and in loaded and unloaded payloads. Also checks RTX extension enablement, host import safety, ambiguous multi-target depth products, and both hosted installs of `usd-core`. |
 | `test_no_urdf_import.py` | 4 | Enforces the USD-only boundary and verifies that the USD helpers remain importable. |
-| `test_isaac_driver.py` | 69 | Checks Kit startup, physics selection, model paths, stream-stage experience and arguments, timeline synchronization, lifecycle order, I/O plugins and shutdown. |
+| `test_isaac_driver.py` | 72 | Checks Kit startup, physics selection, model paths, stream-stage experience and arguments, timeline synchronization, lifecycle order, I/O plugins and shutdown. A setup failure skips shutdown. A main failure still runs shutdown and propagates the original error even if shutdown also raises, in which case its traceback is printed. |
 | `test_prim_summary.py` | 3 | Checks the `PrimSummary` fields, link and joint classification from USD prim records, and empty-stage handling. |
 | `test_example_directory.py` | 1 | Checks that the repository root has no `example` directory. |
 | `test_dockerfile_entrypoint_orchestrator.py` | 7 | Runs the base orchestrator with a downstream hook that sources the repo bringup. Verifies logging order, hook exports reaching the watchdog and workload, an argument containing spaces, and the workload exit code. Also checks the bringup shebang, separation of base helpers and devel image wiring (isaac#249). |

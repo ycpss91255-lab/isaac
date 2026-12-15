@@ -202,7 +202,14 @@ class IsaacDriver:
             self._align_timeline(stage)
             self._play_timeline()
             self.setup(stage)
-            self.main()
+            try:
+                self.main()
+            except BaseException:
+                try:
+                    self.shutdown()
+                except BaseException:
+                    traceback.print_exc(chain=False)
+                raise
             self.shutdown()
         finally:
             failed = sys.exc_info()[0] is not None
