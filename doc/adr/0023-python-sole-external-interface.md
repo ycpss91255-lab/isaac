@@ -99,4 +99,4 @@ belong to Module 2.
 - ADR-0018 -- Isaac Lab spawn backend (sensors/ros_io unchanged by spawn
   re-base; this ADR's module split is orthogonal).
 
-> Note (#567): Isaac reads materials from USD. Define them in URDF/sim_asset so asset_converter writes them into the asset. [Issue #567](https://github.com/ycpss91255-lab/isaac/issues/567)
+> Note (#567): Isaac reads materials from USD. Define them in the robot asset's URDF so the converter writes them into the USD. [Issue #567](https://github.com/ycpss91255-lab/isaac/issues/567)

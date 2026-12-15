@@ -174,14 +174,12 @@ def test_contents_link_to_each_workflow(readme):
     workflows = (
         "just docker build -t headless", "just docker build -t gui",
         "omniverse_web_viewer", NOVA_CARTER_URL, "--ground --outputs", "isaac_ros_io",
-        "isaac_physics_test", "just test hosted",
+        "Newton", "just test hosted",
     )
     for section, marker in zip(sections, workflows, strict=False):
         assert marker in section
     assert len(sections) >= len(workflows) + 2
-    for repo in ("omniverse_web_viewer", "asset_converter", "sim_asset",
-                 "isaac_ros_io", "isaac_physics_test"):
-        assert f"](https://github.com/ycpss91255-lab/{repo})" in sections[-1]
+    assert "](https://github.com/ycpss91255-lab/isaac_ros_io)" in sections[-1]
     for target in re.findall(r"\]\(([^)#]+)\)", content):
         if "://" not in target:
             assert (path.parent / target).is_file(), target

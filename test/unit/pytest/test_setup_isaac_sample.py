@@ -21,8 +21,6 @@ _READMES = [
     "doc/README.zh-CN.md",
     "doc/README.ja.md",
 ]
-_MODEL_SOURCE = "${WS_PATH}/sim_asset"
-_MODEL_TARGET = "/home/${USER_NAME}/models/sim_asset"
 
 
 def _read_toml(path):
@@ -31,6 +29,11 @@ def _read_toml(path):
 
 def _mount_pairs(config):
     return {(volume["source"], volume["target"]) for volume in config["volumes"]}
+
+
+def _model_mount(config):
+    mount, = (volume for volume in config["volumes"] if volume.get("mode") == "ro")
+    return mount
 
 
 def test_sample_exists():
@@ -45,15 +48,17 @@ def test_sample_repeats_every_repo_mount():
     assert _mount_pairs(_read_toml(_SETUP)) <= _mount_pairs(_read_toml(_SAMPLE))
 
 
-def test_sample_mounts_sim_asset_read_only():
-    volumes = _read_toml(_SAMPLE)["volumes"]
-    assert (_MODEL_SOURCE, _MODEL_TARGET, "ro") in {
-        (volume["source"], volume["target"], volume.get("mode")) for volume in volumes
-    }
+def test_sample_mounts_models_read_only():
+    mount = _model_mount(_read_toml(_SAMPLE))
+    source = Path(mount["source"])
+    assert source.name and (source.is_absolute() or source.parent == Path("${WS_PATH}"))
+    assert Path(mount["target"]).is_absolute()
 
 
-def test_sample_model_path_points_to_sim_asset():
-    assert _read_toml(_SAMPLE)["environment"]["env_10"] == f"MODEL_PATH={_MODEL_TARGET}"
+def test_sample_model_path_points_to_mount():
+    sample = _read_toml(_SAMPLE)
+    mount = _model_mount(sample)
+    assert sample["environment"]["env_10"] == f"MODEL_PATH={mount['target']}"
 
 
 def test_merged_layer_preserves_repo_mounts_and_environment():
@@ -71,9 +76,11 @@ def test_merged_layer_preserves_repo_mounts_and_environment():
     )
     defaults = _read_toml(_SETUP)
     merged = json.loads(result.stdout)
-    assert _mount_pairs(defaults) | {(_MODEL_SOURCE, _MODEL_TARGET)} <= _mount_pairs(merged)
+    assert _mount_pairs(defaults) <= _mount_pairs(merged)
+    mount = _model_mount(_read_toml(_SAMPLE))
+    assert mount in merged["volumes"]
     assert defaults["environment"].items() <= merged["environment"].items()
-    assert merged["environment"]["env_10"] == f"MODEL_PATH={_MODEL_TARGET}"
+    assert merged["environment"]["env_10"] == f"MODEL_PATH={mount['target']}"
 
 
 def test_sample_excludes_personal_paths_email_and_urdf_references():

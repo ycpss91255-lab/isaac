@@ -1,6 +1,6 @@
 # ADR-0017 — Isaac base and downstream framework contract
 
-Downstream projects pin the base as a submodule and mount its [Python framework](../../framework/isaac_devkit/) into the simulator. The submodule revision selects the API. Applications own their drivers, assets and I/O plugins. The original convergence plan and milestones are recorded in [software_factory#16](https://github.com/ycpss91255-lab/software_factory/issues/16).
+Downstream projects pin the base as a submodule and mount its [Python framework](../../framework/isaac_devkit/) into the simulator. The submodule revision selects the API. Applications own their drivers, assets and I/O plugins. The original convergence plan and milestones are recorded in software_factory#16.
 
 Newly created ROS applications supply their own ament package. The original ROS 2 application templates are archived in [isaac_ros_io#18](https://github.com/ycpss91255-lab/isaac_ros_io/issues/18).
 
@@ -20,6 +20,6 @@ Hosted tests cover the framework without starting Kit. GPU integration tests run
 
 ## Amendment: Isaac Lab spawn backend
 
-[ADR-0026](0026-drop-isaac-lab-dependency.md) retired the Isaac Lab backend. The driver starts `isaacsim.SimulationApp` and scene composition uses Isaac Sim Core Experimental. [asset_converter](https://github.com/ycpss91255-lab/asset_converter/issues/121) owns URDF conversion.
+[ADR-0026](0026-drop-isaac-lab-dependency.md) retired the Isaac Lab backend. The driver starts `isaacsim.SimulationApp` and scene composition uses Isaac Sim Core Experimental. asset_converter owns URDF conversion.
 
 The [architecture index](../arch/overview.html#decisions) lists the decisions maintained here.

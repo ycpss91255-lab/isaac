@@ -32,7 +32,9 @@ def _reject_sensor_configs(scene):
         or "sensors" in scene.get("robot", {})
         or any("sensors" in obj for obj in scene.get("objects", []))
     ):
-        raise ValueError("sensors must come from USD; sim_asset TOML -> asset_converter -> USD")
+        raise ValueError(
+            "sensors must come from USD. Define them in the model's TOML before conversion."
+        )
 
 
 def _validate_scene(scene, source):
@@ -280,7 +282,7 @@ def _ground_options(environment):
         if not isinstance(path, str) or not path.strip():
             raise ValueError(
                 "environment.ground_overrides.usd_path must point to a ground USD, "
-                "for example one converted from sim_asset's env/room/ground"
+                "for example one converted from the model source's env/room/ground"
             )
     return _spawn_options(options, "ground")
 
@@ -288,7 +290,7 @@ def _ground_options(environment):
 def _reject_material_key(key):
     if isinstance(key, str) and key.startswith(("material", "visual_material")):
         raise ValueError(
-            f"{key}: configure materials in URDF/sim_asset so asset_converter writes them into USD"
+            f"{key}: configure materials in the robot asset's URDF before converting it to USD"
         )
 
 
@@ -300,7 +302,7 @@ def _spawn_options(options, kind):
             isinstance(key, str) and key.startswith("physics_material")
         ):
             raise ValueError(
-                f"{key}: configure physics in sim_asset so asset_converter writes it into USD"
+                f"{key}: configure physics in the model source before converting it to USD"
             )
         _reject_material_key(key)
         if key not in _SHARED_SPAWN_OPTIONS and key not in _SPAWN_OPTIONS[kind]:
