@@ -48,6 +48,7 @@
 
 ### Fixed
 
+- 四份 README 的 Nova Carter 範例在執行指令前先設定 `config/config.local.toml` 的 `engine = "physx"`。預設的 Newton 引擎下 `joint_state` 找不到關節，只會印出 `waiting for sample`；改用 PhysX 後得到形狀 `[7]` 的取樣。
 - 四語操作指南依 ADR-0019 將章名改為「每個 checkout 執行一個模擬」，並修正遙測設定指令為 `just docker setup apply`。指南區分 driver 預設擴充套件與 Newton 啟動參數、基底映像大小與 checkout 新增的磁碟用量，並補上分項工作的快取路徑後綴。指南與架構圖依事件說明 main、RC、修補版及正式版晉升的 CI 行為。`TEST.md` 修正測試清單、群組選擇、快取行為與執行條件。ADR-0009 與 ADR-0022 補註原始決策及現行實作。桌面 GUI 的 CI 測試不再設定 `PRIVACY_CONSENT=Y`，在不同意遙測的預設下實測仍通過（Create/Shape/Cube，Newton 與 PhysX）。新增 4 項 docs 測試，hosted 基準由 2292 增至 2296，docs 由 289 增至 293。
 
 - `test_no_private_repo_links.py` 新增 `倉庫#編號` 與 `組織/倉庫#編號` 的掃描，允許清單為 isaac、isaac_ros_io、base、template、omniverse_web_viewer 與公開簡稱 owv、multi_run、IsaacSim、ros1_bridge；原本只掃 GitHub 連結，且說明寫的是三個 repo，實際為五個。歷史條目中一處指向非公開 repo 的 issue 編號改為通用說明。新增 2 項 docs 測試，hosted 基準與 docs 組各加 2。

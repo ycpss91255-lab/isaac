@@ -228,3 +228,22 @@ def test_new_consent_default_requires_documentation(assignment):
     with pytest.raises(AssertionError, match=assignment):
         assert_consent_defaults_documented(readme_text, environment)
     assert_consent_defaults_documented(f"{readme_text}\n`{assignment}`", environment)
+
+
+PHYSX_OVERRIDE = '[physics]\nengine = "physx"\n'
+
+
+def official_robot_section(readme):
+    content = (ROOT / readme).read_text(encoding="utf-8")
+    sections = content.split("\n## ")
+    stream = next(i for i, section in enumerate(sections) if "just run stream" in shell_lines(section))
+    return sections[stream + 1]
+
+
+@pytest.mark.parametrize("readme", READMES)
+def test_official_robot_example_selects_physx_for_joint_state(readme):
+    section = official_robot_section(readme)
+    override = re.search(r"^```toml\n(.*?)^```", section, re.MULTILINE | re.DOTALL)
+    assert override and override[1] == PHYSX_OVERRIDE
+    assert override.start() < section.index("```bash")
+    assert "config/config.local.toml" in section[:override.start()]
