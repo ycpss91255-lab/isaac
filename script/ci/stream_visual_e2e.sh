@@ -43,7 +43,8 @@ find "${out}" -mindepth 1 -delete
 printf '{"sha":"%s","run_id":"%s","run_attempt":"%s"}\n' \
   "${GITHUB_SHA:?}" "${GITHUB_RUN_ID}" "${GITHUB_RUN_ATTEMPT}" > "${out}/attestation.json"
 chmod a+rwx "${out}"
-ports="$(smoke_host_run -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
+export STREAM_PORT_SEED="${project}"
+ports="$(smoke_host_run -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e STREAM_PORT_SEED \
   -v "${source_dir}:/probe:ro" --entrypoint python3 "${viewer_image}" /probe/ports.py)"
 read -r signal media serve http <<< "${ports}"
 echo "Starting ${project} with signal=${signal} media=${media} viewer=${serve}"

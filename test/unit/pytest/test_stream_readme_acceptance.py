@@ -109,6 +109,21 @@ case "$*" in
       exit 0
     fi
     echo "Viewer: http://$host:$port"
+    signal_port=$(sed -n 's/^signal_port *= *//p' "$4")
+    media_port=$(sed -n 's/^media_port *= *//p' "$4")
+    if [[ "$CASE" == foreign-kit ]]; then signal_port=1; media_port=2; fi
+    if [[ "$CASE" != missing-url ]]; then
+      echo "[Info] [omni.kit.livestream.app.plugin] Started primary stream server on signal port $signal_port and stream port $media_port"
+    fi
+    if [[ "$CASE" == kit-aborted ]]; then
+      echo "[Error] [omni.services.transport.server.http] address already in use"
+      echo "terminate called after throwing an instance of std::runtime_error"
+      echo "KIT-LOG-LAST-LINE"
+      exit 134
+    fi
+    if [[ "$CASE" == port-conflict-live ]]; then
+      echo "[Error] [omni.services.transport.server.http] address already in use"
+    fi
     echo "Kit listening at http://localhost:8000"
     for ((i=0; i<200; i++)); do
       [[ "$(cat "$STATE/session")" == "$$" ]] || exit 0
@@ -291,6 +306,8 @@ def test_playwright_runs_the_mounted_probe(run_acceptance):
 def test_probe_container_failure_fails_acceptance(run_acceptance):
     result, calls, _ = run_acceptance("probe-error")
     assert result.returncode != 0, result.stdout
+    assert "Kit log tail" in result.stdout
+    assert "Started primary stream server" in result.stdout
     assert "node probe.mjs exit 37" in calls
 
 
@@ -330,3 +347,30 @@ def test_http_201_cannot_count_as_a_successful_open(run_acceptance):
     result, calls, _ = run_acceptance("http-201")
     assert "http 201 http://localhost:21003" in calls
     assert result.returncode != 0
+
+
+@pytest.mark.parametrize("case", ["kit-aborted", "port-conflict-live"])
+def test_kit_failure_fails_before_the_probe_with_its_cause(run_acceptance, case):
+    result, calls, _ = run_acceptance(case)
+    assert result.returncode != 0, result.stdout
+    assert "start playwright" not in calls, calls
+    assert "address already in use" in result.stdout
+    assert "No such process" not in result.stdout
+    if case == "kit-aborted":
+        assert "exit code 134" in result.stdout
+        assert "KIT-LOG-LAST-LINE" in result.stdout
+
+
+def test_session_ending_after_the_probe_reports_its_exit_code(run_acceptance):
+    result, calls, _ = run_acceptance("session-dies-before-stop")
+    assert result.returncode != 0, result.stdout
+    assert "node probe.mjs exit 0" in calls
+    assert "Kit session exited" in result.stdout
+    assert "No such process" not in result.stdout
+
+
+def test_kit_listening_on_other_ports_cannot_pass_the_probe(run_acceptance):
+    result, calls, _ = run_acceptance("foreign-kit")
+    assert "node probe.mjs exit 0" in calls
+    assert result.returncode != 0, result.stdout
+    assert "Started primary stream server on signal port 21001 and stream port 21002" in result.stdout

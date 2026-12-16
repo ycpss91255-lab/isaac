@@ -203,7 +203,7 @@ def test_port_selection_and_viewer_readiness_use_the_daemons_host_network(run_jo
     assert result.returncode == 0, result.stdout
     prefix = "docker run --rm --network host "
     select = _one(lines, prefix, f"--entrypoint python3 {_VIEWER} /probe/ports.py")
-    for name in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
+    for name in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "STREAM_PORT_SEED"):
         assert f" -e {name} " in select
     _, serve = _ports(lines)
     ready = _one(lines, prefix, f"--entrypoint curl {_VIEWER} -fsS --max-time 2 http://{_LOOPBACK}:{serve}")
@@ -342,3 +342,18 @@ def test_visual_driver_shares_one_playwright_version():
     versions = sum(p.read_text().count("1.62.1") for p in sources
                    if p.suffix in {".sh", ".mjs", ".py"} and p.is_file())
     assert versions <= 1, "derive the image and npm version from the same pin"
+
+
+def test_every_stream_job_seeds_ports_with_its_own_project(run_job):
+    ports_module = runpy.run_path(str(_ROOT / "script/ci/visual_e2e/ports.py"))
+    readme = (_ROOT / "script/ci/stream_readme_acceptance.sh").read_text()
+    visual = (_ROOT / "script/ci/stream_visual_e2e.sh").read_text()
+    assert "STREAM_PORT_SEED" in readme and "STREAM_PORT_SEED" in visual
+    assert re.search(r'STREAM_PORT_SEED="?\$project', readme)
+    assert re.search(r'STREAM_PORT_SEED="?\$\{?project', visual)
+    assert "-e STREAM_PORT_SEED" in readme and "-e STREAM_PORT_SEED" in visual
+    selected = []
+    for seed in ("isaac-streamreadme-9-1", "isaac-visual-9-1"):
+        os.environ.update(GITHUB_RUN_ID="9", GITHUB_RUN_ATTEMPT="1", STREAM_PORT_SEED=seed)
+        selected.append(set(ports_module["select_ports"]()))
+    assert not selected[0] & selected[1]
