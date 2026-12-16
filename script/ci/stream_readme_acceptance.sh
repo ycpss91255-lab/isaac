@@ -10,11 +10,16 @@ viewer_image="$OWV_IMAGE"
 playwright_version=1.62.1
 bin=$(mktemp -d)
 session=
+launched=
+kit_exit=
 . script/ci/stream_smoke_lib.sh
 
 cleanup() {
   local result=$?
-  if [[ -n "$session" ]]; then just docker stop || result=1; fi
+  if [[ -n "$launched" ]]; then
+    (( result == 0 )) || report_kit
+    just docker stop || result=1
+  fi
   rm -rf -- "$bin"
   exit "$result"
 }
@@ -38,26 +43,69 @@ open_viewer() {
   local log="$out/$1.log" status
   script -qefc 'just run stream --config "$stream_config"' /dev/null > "$log" 2>&1 &
   session=$!
-  url=$(python3 script/ci/stream_readme_acceptance.py "$log" "$session" "$serve")
+  launched=1
+  url=$(python3 script/ci/stream_readme_acceptance.py "$log" "$session" "$serve") || {
+    require_kit_alive || true
+    return 1
+  }
   echo "Viewer: $url"
+  require_kit_alive
   status=$(docker run --rm --network host --label "$label" --entrypoint curl "$viewer_image" \
     -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url")
   echo "HTTP $status $url" | tee "$out/$1-http.log"
   [[ "$status" == 200 ]]
-  kill -0 "$session"
+  require_kit_alive
+}
+
+reap_session() {
+  [[ -n "$session" ]] || return 0
+  ! kill -0 "$session" 2>/dev/null || return 0
+  kit_exit=0
+  wait "$session" || kit_exit=$?
+  session=
+}
+
+report_kit() {
+  reap_session
+  [[ -z "$kit_exit" ]] || echo "Kit session exit code $kit_exit" >&2
+  docker ps -a --filter "label=$label" --format 'container {{.Names}}: {{.Status}}' >&2 || true
+  echo "---- Kit log tail ($out/normal.log) ----" >&2
+  tail -n 40 "$out/normal.log" >&2 || true
+  echo "---- end Kit log tail ----" >&2
+}
+
+require_kit_alive() {
+  reap_session
+  if [[ -n "$kit_exit" ]]; then
+    echo "Kit session exited early with exit code $kit_exit" >&2
+    return 1
+  fi
+  if grep -qE 'address already in use|terminate called' "$out/normal.log"; then
+    echo "Kit reported a startup failure" >&2
+    return 1
+  fi
+}
+
+require_own_stream() {
+  require_kit_alive
+  grep -qF "Started primary stream server on signal port $signal and stream port $media" "$out/normal.log" || {
+    echo "Kit log lacks 'Started primary stream server on signal port $signal and stream port $media'" >&2
+    return 1
+  }
 }
 
 stop_session() {
   local remaining
-  kill -0 "$session"
   just docker stop
   remaining=$(docker ps -aq --filter "label=$label")
   [[ -z "$remaining" ]] || { echo "Containers left after stop: $remaining" >&2; return 1; }
   wait "$session" || true
   session=
+  launched=
 }
 
-ports=$(smoke_host_run --label "$label" -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
+export STREAM_PORT_SEED="$project"
+ports=$(smoke_host_run --label "$label" -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e STREAM_PORT_SEED \
   -v "$PWD/script/ci/visual_e2e:/probe:ro" --entrypoint python3 "$viewer_image" /probe/ports.py)
 read -r signal media serve http <<< "$ports"
 export stream_config="$bin/stream.toml"
@@ -71,4 +119,5 @@ docker run --rm --network host --ipc host --label "$label" --user pwuser -w /tmp
   "mcr.microsoft.com/playwright:v${playwright_version}-noble" sh -ec 'cp /probe/probe.mjs .
     npm install --prefix /tmp --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
     exec node probe.mjs'
+require_own_stream
 stop_session

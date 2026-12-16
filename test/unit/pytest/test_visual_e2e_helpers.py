@@ -10,6 +10,7 @@ pytestmark = pytest.mark.core
 def ports(monkeypatch, load_ci_script):
     monkeypatch.setenv("GITHUB_RUN_ID", "17")
     monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
+    monkeypatch.setenv("STREAM_PORT_SEED", "isaac-visual-17-2")
     return load_ci_script("visual_e2e/ports.py")
 
 
@@ -40,6 +41,48 @@ def test_port_selection_is_repeatable_and_respects_reservations(ports, monkeypat
     assert len(selected) == 4
     assert len(set(selected)) == 4
     assert all(16000 <= p < 32000 for p in selected)
+
+
+def test_jobs_of_one_run_select_disjoint_ports(ports, monkeypatch):
+    monkeypatch.setattr(ports, "port_available", lambda port: True)
+    monkeypatch.setenv("STREAM_PORT_SEED", "isaac-visual-17-2")
+    visual = ports.select_ports()
+    monkeypatch.setenv("STREAM_PORT_SEED", "isaac-streamreadme-17-2")
+    readme = ports.select_ports()
+    assert not set(visual) & set(readme)
+    monkeypatch.setenv("STREAM_PORT_SEED", "isaac-visual-17-2")
+    assert ports.select_ports() == visual
+
+
+def test_stream_jobs_never_overlap_across_many_runs(ports, monkeypatch):
+    monkeypatch.setattr(ports, "port_available", lambda port: True)
+    for run_id in range(1, 3001):
+        monkeypatch.setenv("GITHUB_RUN_ID", str(run_id))
+        picked = []
+        for job in ("isaac-streamreadme", "isaac-visual"):
+            monkeypatch.setenv("STREAM_PORT_SEED", f"{job}-{run_id}-1")
+            picked.append(set(ports.select_ports()))
+        assert not picked[0] & picked[1], run_id
+
+
+def test_unknown_job_seed_is_rejected(ports, monkeypatch):
+    monkeypatch.setenv("STREAM_PORT_SEED", "isaac-other-17-2")
+    with pytest.raises(ValueError, match="isaac-visual"):
+        ports.select_ports()
+
+
+def test_missing_job_seed_is_rejected_with_a_named_error(ports, monkeypatch):
+    monkeypatch.delenv("STREAM_PORT_SEED")
+    with pytest.raises(ValueError, match="STREAM_PORT_SEED"):
+        ports.select_ports()
+
+
+def test_ports_held_by_another_job_are_skipped(ports, monkeypatch):
+    monkeypatch.setattr(ports, "port_available", lambda port: True)
+    other = ports.select_ports()
+    monkeypatch.setattr(ports, "port_available", lambda port: port not in other)
+    monkeypatch.setenv("STREAM_PORT_SEED", "isaac-visual-17-2")
+    assert not set(ports.select_ports()) & set(other)
 
 
 def test_exhausted_candidates_name_the_missing_port(ports, monkeypatch):
