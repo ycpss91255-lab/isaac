@@ -33,7 +33,7 @@
 
 **先決條件**
 
-Linux x86_64 主機需要 NVIDIA 驅動程式 595.58.03 以上、RTX 4080 或同等級 GPU、至少 16 GB 顯示記憶體，以及約 50 GB 可用磁碟空間。請安裝 Docker Engine、Compose v2 與 NVIDIA Container Toolkit。下方安裝 just 的指令需要 `curl` 或 `wget`，`just run scene` 需要主機上的 Python 3（`python3`）。Ubuntu 預設已安裝 `python3`，但不一定有 `curl`；只有 `wget` 時請改用下方的 `wget` 指令。使用者須能執行 Docker，並從 NGC 和 GHCR 拉取映像。[NVIDIA 硬體需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Linux x86_64 主機須符合 NVIDIA Isaac Sim 6.2.0 需求頁 Minimum Spec 欄的規格：Ubuntu 22.04 或 24.04、Intel Core i7（第 7 代）或 AMD Ryzen 5、4 核心、32 GB RAM、50 GB SSD、GeForce RTX 4080（16 GB VRAM），以及 Linux 驅動程式 595.58.03。請安裝 Docker Engine、Compose v2 與 NVIDIA Container Toolkit。下方安裝 just 的指令需要 `curl` 或 `wget`，主機上的指令（`just run scene`、`just run stream`、`just stream check`）需要 Python 3.10 以上版本（`python3`）。Ubuntu 預設已安裝 `python3`，但不一定有 `curl`；只有 `wget` 時請改用下方的 `wget` 指令。使用者須能執行 Docker，並從 NGC 和 GHCR 拉取映像。[NVIDIA 硬體需求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 將 [isaac](https://github.com/ycpss91255-lab/isaac) 複製到名稱以 `_ws` 結尾的目錄之外，讓容器將這份 checkout 掛載到 `~/work`。
 
@@ -42,7 +42,7 @@ git clone https://github.com/ycpss91255-lab/isaac.git
 cd isaac
 ```
 
-後續指令都在儲存庫根目錄執行。安裝專案指定版本的 just，並確認 `~/.local/bin` 在 `PATH` 中。
+後續指令都在儲存庫根目錄執行。安裝專案指定版本的 just。
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
@@ -54,7 +54,9 @@ curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -
 wget --https-only --secure-protocol=TLSv1_2 -qO- https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
-若主機已安裝 just，請比對 `just --version` 與 `./.base/dist/script/base/just-version.sh` 的輸出。兩者不同時，安裝指令會以 `already exists` 結束並回傳 1。在 `bash -s --` 後面加上 `--force` 即可覆蓋。非互動式 shell 也需要在 `PATH` 中包含 `~/.local/bin`。
+請在同一個 shell 執行 `export PATH="$HOME/.local/bin:$PATH"`，讓它找得到剛安裝的 `just`。要讓新開的 shell 也生效，請把這一行加進 shell 啟動檔。
+
+安裝程式只檢查 `~/.local/bin/just` 是否存在，因此 `PATH` 其他位置的 just 不會觸發錯誤。該檔案存在時，無論版本為何，安裝程式都會以 `already exists` 結束並回傳 1。請比對 `just --version` 與 `./.base/dist/script/base/just-version.sh` 的輸出，兩者不同時，在 `bash -s --` 後面加上 `--force` 覆蓋該檔案。非互動式 shell 也需要在 `PATH` 中包含 `~/.local/bin`。
 
 所有啟動模式共用以下設定，每份 checkout 執行一次。
 
@@ -87,7 +89,7 @@ just docker stop
 
 ## 桌面 GUI
 
-在設有 `DISPLAY` 的本機 X11 桌面啟動 GUI 容器，開啟 Isaac Sim 視窗。沒有 `DISPLAY` 時，setup 會自動設為 `GUI=false`，容器仍能啟動，但 `isaac-sim.sh` 會出現 `GLFW initialization failed`，不會開啟視窗。
+在設有 X11 `DISPLAY` 的本機桌面（XWayland 亦可）啟動 GUI 容器，開啟 Isaac Sim 視窗。GUI CI 只驗證 X11。setup 計算 `GUI` 時也會偵測 `WAYLAND_DISPLAY`，但僅有 Wayland 的工作階段尚未驗證。兩者都沒有設定時，setup 會算出 `GUI=false`，但 gui 階段由 `setup.toml` 強制啟用（`gui.mode = "force"`）。容器仍能啟動，但 `isaac-sim.sh` 會出現 `GLFW initialization failed`，不會開啟視窗。
 
 ```bash
 just docker build -t gui
@@ -104,7 +106,7 @@ just docker build -t stream
 just run stream
 ```
 
-請使用 Chrome 或 Chromium 開啟 `just run stream` 在 `Viewer:` 後顯示的網址。預設使用主機預設路由網卡的 IPv4 與 TCP 連接埠 5173。瀏覽器用戶端由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供。 主機上的串流指令需要 `iproute2` 與 Python 3.11 以上版本，或裝有 `tomli` 的 Python 3.10。
+請使用 Chrome 或 Chromium 開啟 `just run stream` 在 `Viewer:` 後顯示的網址。預設使用主機預設路由網卡的 IPv4 與 TCP 連接埠 5173。瀏覽器用戶端由 [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer) 提供。 主機上的串流指令需要 `iproute2` 與 Python 3.10 以上版本。
 
 ## 範例：NVIDIA 官方機器人
 
@@ -184,7 +186,7 @@ just run scene "/home/$USER/models/my robot.usd" --ground --outputs joint_state,
 engine = "newton"
 
 [models]
-search_path = ["/home/<user>/models", "models"]
+search_path = ["models"]
 
 [stream]
 serve_port = 5174
@@ -195,6 +197,8 @@ plugin = ""
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
+
+掛載模型目錄後，請把它在容器內的絕對路徑放在最前面，例如 `search_path = ["/home/<user>/models", "models"]`。列出的目錄必須存在，否則啟動時會報錯。
 
 ### 變更連接埠或 IP 位址
 
@@ -209,7 +213,7 @@ extra_args = ["--/app/name=Robot Lab"]
 | `stream.ui` | `"ui"` | `ui` 或 `scene` | `ui` 顯示完整介面，`scene` 只顯示場景。 |
 | `stream.startup_timeout_s` | `60` | 正整數 | 等待檢視器開始監聽的秒數。 |
 
-連接埠被占用時，啟動程序會停止，並列出占用者（無法辨識時顯示 `unknown`）及要修改的設定鍵。執行 `just stream check` 查看區網 IP、設定、連接埠占用者與建議的可用埠。此指令不會寫入檔案。將建議的埠號填入 `config/config.local.toml` 中對應的設定鍵，再重新啟動。例如，若檢視器的 HTTP 連接埠建議使用 5174，請在 `[stream]` 設定 `serve_port = 5174`（範例見第一小節）。若有連接埠被占用，`just stream check` 仍會列出建議的可用埠，並傳回結束碼 1，否則傳回結束碼 0。
+連接埠被占用時，啟動程序會停止，並列出占用者（無法辨識時顯示 `unknown`）及要修改的設定鍵。執行 `just stream check` 查看區網 IP、設定、連接埠占用者與建議的可用埠。此指令不會寫入檔案。將建議的埠號填入 `config/config.local.toml` 中對應的設定鍵，再重新啟動。例如，若檢視器的 HTTP 連接埠建議使用 5174，請在 `[stream]` 設定 `serve_port = 5174`（範例見第一小節）。若有連接埠被占用，`just stream check` 仍會列出建議的可用埠，並傳回結束碼 1。當 `public_ip = "auto"` 而沒有預設路由時，同樣傳回結束碼 1。連接埠都可用且位址可解析時傳回結束碼 0。
 
 若其他工作目錄的容器占用該埠，可在該目錄執行 `just docker stop`。
 
@@ -237,7 +241,7 @@ extra_args = ["--/app/name=Robot Lab"]
 
 | 設定鍵 | 預設值 | 可用值 | 說明 |
 | --- | --- | --- | --- |
-| `io.plugin` | `""` | 空字串或 `module:function` | 在 gui、headless 或 stream 階段，`IsaacDriver.run` 會在播放前呼叫外掛。空字串表示停用。 |
+| `io.plugin` | `""` | 空字串或 `module:function` | `IsaacDriver.run` 會在播放前呼叫外掛，因此只適用於 `just run scene`（含 `--driver` 腳本）。`just run stream` 與 gui 容器不會呼叫它。空字串表示停用。 |
 
 在覆寫檔的 `[io]` 設定 `plugin`。若需要 `/clock`、關節狀態、控制命令或感測器主題，請參閱 ROS 2 Humble 外掛的 README。外掛目前為預發行版，README 列出整合進度與相依套件。[isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)
 
@@ -251,7 +255,17 @@ extra_args = ["--/app/name=Robot Lab"]
 
 ## ROS 2
 
-需要 `/clock`、關節狀態、控制命令或感測器 topic 時，請參閱 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。在 `config/config.local.toml` 或透過 `--config`、`ISAAC_CONFIG` 選取的檔案中，將 `[io]` 下的 `plugin` 設為 `"module:function"`。ROS 2 Humble 插件目前為預發行版，其 README 列出相依套件與整合進度。
+需要 `/clock`、關節狀態、控制命令或感測器 topic 時，請參閱 [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)。ROS 2 Humble 插件目前為預發行版，其 README 列出相依套件與整合進度。
+
+這個外掛只會在 `just run scene` 執行。`just run stream` 與 gui 容器不會呼叫它，因此在那裡設定也不會發布 ROS topic。本儲存庫的映像並未內附此插件，所以 `isaac_ros_io` 套件必須能在容器內匯入。Isaac Sim 也必須在開機時啟用 ROS 2 bridge。請在 `config/config.local.toml`，或透過 `--config`、`ISAAC_CONFIG` 選取的檔案中設定如下。
+
+```toml
+[io]
+plugin = "isaac_ros_io:attach"
+
+[kit]
+extra_args = ["--enable", "isaacsim.ros2.bridge", "--enable", "omni.graph"]
+```
 
 ## 開發與測試
 

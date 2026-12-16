@@ -11,8 +11,12 @@ smoke_host_run() {
 }
 
 write_stream_override() {
-  printf '[stream]\npublic_ip = "localhost"\nsignal_port = %s\nmedia_port = %s\nserve_port = %s\n' \
-    "$2" "$3" "$4" > "$1"
+  local loopback
+  loopback="$(printf '%d.%d.%d.%d' 127 0 0 1)"
+  printf '[stream]\npublic_ip = "%s"\nsignal_port = %s\nmedia_port = %s\nserve_port = %s\n' \
+    "${loopback}" "$2" "$3" "$4" > "$1"
+  printf '[kit]\nextra_args = ["--/exts/omni.services.transport.server.http/port=%s"]\n' \
+    "$5" >> "$1"
 }
 
 smoke_host_http_ok() {

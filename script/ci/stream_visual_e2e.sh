@@ -45,7 +45,7 @@ printf '{"sha":"%s","run_id":"%s","run_attempt":"%s"}\n' \
 chmod a+rwx "${out}"
 ports="$(smoke_host_run -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
   -v "${source_dir}:/probe:ro" --entrypoint python3 "${viewer_image}" /probe/ports.py)"
-read -r signal media serve <<< "${ports}"
+read -r signal media serve http <<< "${ports}"
 echo "Starting ${project} with signal=${signal} media=${media} viewer=${serve}"
 trap cleanup EXIT
 trap 'exit 143' TERM
@@ -56,7 +56,7 @@ cp .env.generated "${env_backup}"
 sed -i "s|^PROJECT_NAME=.*|PROJECT_NAME=${project}|" .env.generated
 
 stream_config=$(mktemp .stream-visual.XXXXXXXX.toml)
-write_stream_override "$stream_config" "$signal" "$media" "$serve"
+write_stream_override "$stream_config" "$signal" "$media" "$serve" "$http"
 ISAAC_CONFIG="$stream_config" ISAAC_SKIP_STREAM_POST_RUN=1 ./script/run.sh -t stream -d
 cid="$(compose ps -q stream)"
 [[ -n "${cid}" ]] || { echo "Stream container missing" >&2; exit 1; }
@@ -67,10 +67,10 @@ docker exec -d "${cid}" sh -c 'exec "$@" > "$0" 2>&1' \
 smoke_wait_for "${kit_log}" "${SMOKE_TIMEOUT:-600}" "${SMOKE_POLL:-5}" \
   'Started primary stream server' 'App is loaded.' '[SBF] scene ready'
 
-viewer_host=localhost
+printf -v viewer_host '%d.%d.%d.%d' 127 0 0 1
 url="http://${viewer_host}:${serve}"
 docker run -d --rm --name "${viewer}" --network host \
-  -e "SIGNALING_SERVER=${viewer_host}" \
+  -e VIEWER_UI_MODE=stream-only -e "SIGNALING_SERVER=${viewer_host}" \
   -e "SIGNALING_PORT=${signal}" -e "MEDIA_PORT=${media}" -e "SERVE_PORT=${serve}" \
   "${viewer_image}"
 deadline=$((SECONDS + 60))

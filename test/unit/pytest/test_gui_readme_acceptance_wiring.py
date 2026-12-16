@@ -83,7 +83,12 @@ def test_job_runs_on_the_scoped_gpu_runner_and_uploads_logs(jobs):
     assert " ".join(job["if"].split()) == " ".join(runtime["if"].split())
     inputs = job["with"]
     assert inputs["run-script"] == f"bash {SCRIPT}"
-    assert set(json.loads(inputs["runner-labels"])) == set(json.loads(runtime["with"]["runner-labels"]))
+    labels = set(json.loads(inputs["runner-labels"]))
+    runtime_labels = set(json.loads(runtime["with"]["runner-labels"]))
+    assert {label for label in labels if not label.startswith("vram-gb-")} == {
+        label for label in runtime_labels if not label.startswith("vram-gb-")
+    }
+    assert "vram-gb-8" in labels
     assert inputs["reap-container-filter"] == (
         "label=com.docker.compose.project=isaac-gui-readme-${{ github.run_id }}-${{ github.run_attempt }}"
     )
@@ -224,6 +229,17 @@ case "$1" in
       fi
     done
     ;;
+  exec)
+    if [[ " $* " == *" convert "* ]]; then
+      cat > /dev/null
+      case "$OUTCOME" in
+        black-window) dark='\x00\x00\x00\xff'; light=$dark ;;
+        uniform-gray) dark='\x20\x20\x20\xff'; light=$dark ;;
+        *) dark='\x04\x04\x04\xff'; light='\x2b\x2b\x2b\xff' ;;
+      esac
+      for ((i=0; i<140; i++)); do printf '%b' "$dark" "$dark" "$dark" "$light" "$light"; done
+    fi
+    ;;
   ps|ls)
     if [[ -f "$STATE/service" ]]; then echo gui-id; fi
     if [[ -f "$STATE/sidecar" && "$*" != *com.docker.compose.service=* ]]; then echo sidecar-id; fi
@@ -315,3 +331,19 @@ def test_acceptance_rejects_invalid_controls_and_leftover_containers(
     returncode, output = run_acceptance(checkout)
     assert checkpoint in (tmp_path / "checkpoints").read_text().splitlines(), output
     assert returncode != 0, output
+
+
+def test_black_window_screenshot_fails_acceptance(checkout, tmp_path, monkeypatch):
+    monkeypatch.setenv("OUTCOME", "black-window")
+    returncode, output = run_acceptance(checkout)
+    assert returncode != 0, output
+    assert "GUI window is black or too dim" in output
+    assert not (tmp_path / "checkpoints").exists()
+
+
+def test_uniform_gray_screenshot_fails_acceptance(checkout, tmp_path, monkeypatch):
+    monkeypatch.setenv("OUTCOME", "uniform-gray")
+    returncode, output = run_acceptance(checkout)
+    assert returncode != 0, output
+    assert "luminance spread" in output
+    assert not (tmp_path / "checkpoints").exists()

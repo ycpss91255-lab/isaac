@@ -48,7 +48,7 @@ def test_runner_labels_select_one_vram_tier(jobs, job_id):
     assert isinstance(labels, list) and all(isinstance(label, str) for label in labels)
     assert {"self-hosted", "gpu"} <= set(labels)
     tiers = [label for label in labels if label.startswith("vram-gb-")]
-    assert len(tiers) == 1 and re.fullmatch(r"vram-gb-(1|2|4|8|16|32|all)", tiers[0]), tiers
+    assert len(tiers) == 1 and re.fullmatch(r"vram-gb-(1|2|4|8|12|16|32|all)", tiers[0]), tiers
 
 
 def test_artifacts_and_teardown_are_isolated_within_one_run(jobs):

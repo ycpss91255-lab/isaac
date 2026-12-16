@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+export SETUP_LANG=en
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 root="$PWD"
@@ -269,8 +271,13 @@ grep -F "usd=$remote_url defaultPrim=/MountedFixture " "$artifacts/remote.log" |
 
 readme_remote_scene=$(grep -Ex 'just run scene https://[^ ]+/nova_carter\.usd --ground --outputs [a-z0-9_,]+' README.md)
 read -r -a readme_remote_command <<<"$readme_remote_scene"
-python3 "$root/script/ci/headless_readme_acceptance.py" "$artifacts/nova-carter.log" "${readme_remote_command[3]}" -- "${readme_remote_command[@]}"
+python3 "$root/script/ci/headless_readme_acceptance.py" --values "$artifacts/nova-carter.log" "${readme_remote_command[3]}" -- "${readme_remote_command[@]}"
 grep -F "usd=${readme_remote_command[3]} " "$artifacts/nova-carter.log" | grep -F 'playing=True'
+
+nav_only_url=https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Samples/Replicator/OmniGraph/nova_carter_nav_only.usd
+python3 "$root/script/ci/headless_readme_acceptance.py" --wheels "$artifacts/nova-nav-only.log" "$nav_only_url" -- just run scene "$nav_only_url" --ground --outputs joint_state
+grep -F "usd=$nav_only_url " "$artifacts/nova-nav-only.log" | grep -F 'playing=True'
+python3 "$root/script/ci/value_change.py" wheels "$artifacts/nova-nav-only.log"
 
 unreachable_url="${remote_url%.usda}-missing.usda"
 if just run scene "$unreachable_url" >"$artifacts/unreachable.log" 2>&1; then

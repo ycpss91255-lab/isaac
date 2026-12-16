@@ -108,6 +108,8 @@ docker exec "$sidecar" timeout 600 sh -ec '
 just docker exec -T -t gui timeout 600 sh -ec \
   'until grep -rFq "Isaac Sim Full App is loaded." "$HOME/.nvidia-omniverse/logs/Kit"; do sleep 1; done'
 docker exec "$sidecar" import -window root png:- > "$artifacts/window.png"
+docker exec -i "$sidecar" convert png:- -depth 8 rgba:- < "$artifacts/window.png" |
+  python3 "$root/script/ci/gui_window_luma.py" | tee "$artifacts/window-luma.json"
 docker compose --env-file .env.generated restart -t 10 gui
 launch_status=0
 wait "$desktop_pid" || launch_status=$?

@@ -33,7 +33,7 @@ Using this repository constitutes acceptance of the [NVIDIA Isaac Sim EULA](http
 
 **Prerequisites**
 
-Use a Linux x86_64 host with NVIDIA driver 595.58.03 or newer, an RTX 4080-class GPU with at least 16 GB VRAM, and about 50 GB of free disk. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. The just installer below needs `curl` or `wget`, and `just run scene` requires Python 3 (`python3`) on the host. Ubuntu includes `python3` by default but not always `curl`; if only `wget` is present, use the `wget` command below. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+Use a Linux x86_64 host that meets the Minimum Spec column of NVIDIA’s Isaac Sim 6.2.0 requirements: Ubuntu 22.04 or 24.04, Intel Core i7 (7th generation) or AMD Ryzen 5, 4 cores, 32 GB RAM, 50 GB SSD, GeForce RTX 4080 with 16 GB VRAM, and Linux driver 595.58.03. Install Docker Engine, Compose v2 and NVIDIA Container Toolkit. The just installer below needs `curl` or `wget`, and the host commands (`just run scene`, `just run stream`, `just stream check`) require Python 3.10 or newer (`python3`). Ubuntu includes `python3` by default but not always `curl`; if only `wget` is present, use the `wget` command below. Your account needs Docker access and must be able to pull from NGC and GHCR. [NVIDIA requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 Clone [isaac](https://github.com/ycpss91255-lab/isaac) outside directories ending in `_ws` so the checkout mounts at `~/work`.
 
@@ -42,7 +42,7 @@ git clone https://github.com/ycpss91255-lab/isaac.git
 cd isaac
 ```
 
-Run all remaining commands from the checkout root. Install the project’s pinned just version and include `~/.local/bin` in your `PATH`.
+Run all remaining commands from the checkout root. Install the project’s pinned just version.
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
@@ -54,7 +54,9 @@ If the host has no `curl` but has `wget`, run this equivalent command instead. I
 wget --https-only --secure-protocol=TLSv1_2 -qO- https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
 ```
 
-If just is already installed, compare `just --version` with the output of `./.base/dist/script/base/just-version.sh`. When they differ, the installer exits 1 with `already exists`. Add `--force` after `bash -s --` to replace it. Non-interactive shells need `~/.local/bin` in `PATH` as well.
+Run `export PATH="$HOME/.local/bin:$PATH"` in the same shell so it finds the installed `just`. Add the line to your shell startup file for new shells.
+
+The installer checks only whether `~/.local/bin/just` exists, so a just elsewhere on `PATH` does not trigger an error. If that file exists, the installer exits 1 with `already exists`, whatever its version. Compare `just --version` with the output of `./.base/dist/script/base/just-version.sh`. When they differ, add `--force` after `bash -s --` to replace the file. Non-interactive shells need `~/.local/bin` in `PATH` as well.
 
 Configure this checkout once for all launch modes.
 
@@ -87,7 +89,7 @@ just docker stop
 
 ## Desktop GUI
 
-From a local X11 desktop with `DISPLAY` set, start the GUI container and open the Isaac Sim window. Without `DISPLAY`, setup sets `GUI=false` automatically. The container still starts, but `isaac-sim.sh` fails with `GLFW initialization failed` and no window opens.
+From a local desktop with an X11 `DISPLAY` set (XWayland counts), start the GUI container and open the Isaac Sim window. The GUI CI exercises X11 only. Setup also detects `WAYLAND_DISPLAY` when it computes `GUI`, but a Wayland-only session is not verified. When neither is set, setup computes `GUI=false`, but the gui stage is forced on (`gui.mode = "force"` in `setup.toml`). The container still starts, but `isaac-sim.sh` fails with `GLFW initialization failed` and no window opens.
 
 ```bash
 just docker build -t gui
@@ -104,7 +106,7 @@ just docker build -t stream
 just run stream
 ```
 
-Open the `Viewer:` URL printed by `just run stream` in Chrome or Chromium. By default it uses the host’s default-route IPv4 address and TCP port 5173. The browser client comes from [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). Stream commands on the host require `iproute2` and Python 3.11+ (or Python 3.10 with `tomli`).
+Open the `Viewer:` URL printed by `just run stream` in Chrome or Chromium. By default it uses the host’s default-route IPv4 address and TCP port 5173. The browser client comes from [omniverse_web_viewer](https://github.com/ycpss91255-lab/omniverse_web_viewer). Stream commands on the host require `iproute2` and Python 3.10 or newer.
 
 ## Example: official NVIDIA robot
 
@@ -184,7 +186,7 @@ Example `config/config.local.toml` with one override per section.
 engine = "newton"
 
 [models]
-search_path = ["/home/<user>/models", "models"]
+search_path = ["models"]
 
 [stream]
 serve_port = 5174
@@ -195,6 +197,8 @@ plugin = ""
 [kit]
 extra_args = ["--/app/name=Robot Lab"]
 ```
+
+After you mount a model directory, list its absolute container path first, for example `search_path = ["/home/<user>/models", "models"]`. A listed directory must exist, or startup fails with an error.
 
 ### Change a port or IP address
 
@@ -209,7 +213,7 @@ Use the `[stream]` settings for the stream stage.
 | `stream.ui` | `"ui"` | `ui` or `scene` | Show the full interface with `ui` or just the scene with `scene`. |
 | `stream.startup_timeout_s` | `60` | Positive integer | Seconds to wait for the viewer to start listening. |
 
-If a port is busy, startup stops and reports the holder (`unknown` if unidentified) and the key to change. Run `just stream check` to list the LAN IP, settings, port holders and suggested free ports. The command writes nothing. Copy the suggested port into `config/config.local.toml` under the reported key, then retry. For example, if it suggests 5174 for the viewer HTTP port, set `serve_port = 5174` under `[stream]` (see the example in the first subsection). If a port is held, `just stream check` still prints the suggested free ports and exits with code 1. It exits with code 0 when every port is free.
+If a port is busy, startup stops and reports the holder (`unknown` if unidentified) and the key to change. Run `just stream check` to list the LAN IP, settings, port holders and suggested free ports. The command writes nothing. Copy the suggested port into `config/config.local.toml` under the reported key, then retry. For example, if it suggests 5174 for the viewer HTTP port, set `serve_port = 5174` under `[stream]` (see the example in the first subsection). If a port is held, `just stream check` still prints the suggested free ports and exits with code 1. It also exits with code 1 when `public_ip = "auto"` and no default route exists. It exits with code 0 when every port is free and the address resolves.
 
 If another checkout holds the port, run `just docker stop` in that checkout to free it.
 
@@ -237,7 +241,7 @@ A selected file replaces `config/config.local.toml`. Include only the keys you w
 
 | Key | Default | Accepted values | Description |
 | --- | --- | --- | --- |
-| `io.plugin` | `""` | Empty string or `module:function` | On gui, headless or stream, `IsaacDriver.run` calls this hook before playback. An empty string disables it. |
+| `io.plugin` | `""` | Empty string or `module:function` | `IsaacDriver.run` calls this hook before playback, so it applies to `just run scene` (including `--driver` scripts). `just run stream` and the gui container never call it. An empty string disables it. |
 
 Set `plugin` under `[io]` in your override file. For `/clock`, joint states, commands and sensor topics, see the pre-release ROS 2 Humble plugin. Its README tracks integration and dependencies. [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io)
 
@@ -251,7 +255,17 @@ To pass an application name containing a space, set `extra_args = ["--/app/name=
 
 ## ROS 2
 
-For `/clock`, joint states, commands and sensor topics, see [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io). Set `plugin = "module:function"` under `[io]` in `config/config.local.toml` or in the file selected by `--config` or `ISAAC_CONFIG`. The ROS 2 Humble plugin is in pre-release. Its README tracks integration and dependencies.
+For `/clock`, joint states, commands and sensor topics, see [isaac_ros_io](https://github.com/ycpss91255-lab/isaac_ros_io). The ROS 2 Humble plugin is in pre-release. Its README tracks integration and dependencies.
+
+The hook runs only on `just run scene`. `just run stream` and the gui container do not call it, so this setting publishes no ROS topics there. This repository’s image does not bundle the plugin, so the `isaac_ros_io` package must be importable inside the container. Isaac Sim must also enable the ROS 2 bridge at boot. Set the following in `config/config.local.toml` or in the file selected by `--config` or `ISAAC_CONFIG`.
+
+```toml
+[io]
+plugin = "isaac_ros_io:attach"
+
+[kit]
+extra_args = ["--enable", "isaacsim.ros2.bridge", "--enable", "omni.graph"]
+```
 
 ## Development and tests
 

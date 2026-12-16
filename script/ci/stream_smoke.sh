@@ -199,6 +199,7 @@ start_default_client() {
     -e "PUBLIC_IP=${public_ip}" -e "SIGNALING_SERVER=${public_ip}" -e "MEDIA_PORT=${media_port}" \
     -e "SIGNALING_PORT=${signal_port}" \
     -e "SERVE_PORT=${_serve}" \
+    -e VIEWER_UI_MODE=stream-only \
     "${viewer_image}" >/dev/null \
     || fail "client viewer (${viewer_image}) did not start"
   for (( _i = 0; _i < 60; _i++ )); do
@@ -232,13 +233,14 @@ rm -f "${smoke_log}" 2>/dev/null || true
 
 range_start="${SMOKE_PORT_RANGE_START:-$(( 16000 + RANDOM % 14000 ))}"
 range_end="${SMOKE_PORT_RANGE_END:-31999}"
-port_error="no free port in ${range_start}-${range_end} for the stream signal, media and serve ports"
+port_error="no free port in ${range_start}-${range_end} for the stream signal, media, serve and Kit HTTP ports"
 signal_port="$(free_port "${range_start}" "${range_end}")" || fail "${port_error}"
 media_port="$(free_port "$(( signal_port + 1 ))" "${range_end}")" || fail "${port_error}"
 serve_port="$(free_port "$(( media_port + 1 ))" "${range_end}")" || fail "${port_error}"
+http_port="$(free_port "$(( serve_port + 1 ))" "${range_end}")" || fail "${port_error}"
 
 stream_config="$(mktemp .stream-smoke.XXXXXXXX.toml)"
-write_stream_override "${stream_config}" "${signal_port}" "${media_port}" "${serve_port}"
+write_stream_override "${stream_config}" "${signal_port}" "${media_port}" "${serve_port}" "${http_port}"
 export ISAAC_CONFIG="${stream_config}"
 settings="$(python3 -B "${repo_root}/script/local/stream/settings.py" viewer)"
 read -r public_ip signal_port media_port _ <<< "${settings}"

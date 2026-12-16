@@ -426,10 +426,13 @@ def test_contributing_explains_recipe_coverage_under_ci_maintenance():
     ), "維護 CI needs a subsection on running CI and updating the command table for new recipes"
 
 
-def test_nova_row_states_it_only_checks_scene_loading_and_ci_needle_lines_match_readme():
+def test_nova_row_states_the_verified_values_and_ci_needle_lines_match_readme():
     rows = {row["cmd"]: row for row in commands()}
     nova, = [row for cmd, row in rows.items() if "nova_carter.usd" in cmd]
-    assert "不驗證六種輸出" in nova["triggers"]
+    assert "不驗證六種輸出" not in nova["triggers"]
+    assert "只驗證場景載入" not in nova["triggers"]
+    for term in ("模擬時間", "IMU", "光達", "RGB", "nav_only", "輪子位移"):
+        assert term in nova["triggers"]
     assert "-vv" in rows["just docker run -t stream -d"]["triggers"]
     script = (ROOT / "script/ci/stream_readme_acceptance.sh").read_text()
     needle = rows["just run stream"]["ci_needle"].removesuffix(" /dev/null")
@@ -468,12 +471,12 @@ def test_rows_without_gpu_evidence_render_as_pending_not_as_run(repo):
     assert "gpu.yaml" in jobs
 
 
-def test_nova_and_env_11_rows_are_pending_until_gpu_ci_runs_them():
+def test_nova_and_env_11_rows_are_marked_run_after_gpu_ci_ran_them():
     rows = {row["cmd"]: row for row in commands()}
-    pending = [row for cmd, row in rows.items()
-               if "nova_carter.usd" in cmd or "environment.env_11" in cmd]
-    assert len(pending) == 2
-    for row in pending:
-        assert row["unverified"] == ["#834"]
+    ran = [row for cmd, row in rows.items()
+           if "nova_carter.usd" in cmd or "environment.env_11" in cmd]
+    assert len(ran) == 2
+    for row in ran:
+        assert not row.get("unverified")
     table = (ROOT / TABLE).read_text()
-    assert table.count("已接線，待 GPU CI 驗證（#834）") == 2
+    assert "待 GPU CI 驗證（#834）" not in table
