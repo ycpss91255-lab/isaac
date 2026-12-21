@@ -1,5 +1,5 @@
 
-ARG BASE_IMAGE="nvcr.io/nvidia/isaac-sim:6.2.0.1"
+ARG BASE_IMAGE="nvcr.io/nvidia/isaac-sim:6.3.0"
 ARG TEST_TOOLS_IMAGE="test-tools:local"
 
 # hadolint ignore=DL3006
